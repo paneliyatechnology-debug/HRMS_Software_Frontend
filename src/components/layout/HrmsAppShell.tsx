@@ -723,24 +723,24 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           setLeaves(ownLeaves);
           setLiveLeaves(ownLeaves);
         } else {
-        const needEmployees = employeesRef.current.length === 0;
-        const [attendanceData, leavesData, employeesData] = await Promise.all([
-          api.getAttendance().catch(() => []),
-          api.getLeaves().catch(() => []),
-          needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
-        ]);
-        if (needEmployees && Array.isArray(employeesData) && employeesData.length > 0) {
-          const scopedEmps = scopeEmployees(employeesData);
-          setEmployees(scopedEmps);
-          setLiveEmployees(scopedEmps);
-        }
-        const activeEmps = employeesRef.current.length > 0 ? employeesRef.current : (Array.isArray(employeesData) ? scopeEmployees(employeesData) : []);
-        const scopedAtt = scopeAttendance(attendanceData, activeEmps);
-        setAttendance(scopedAtt);
-        setLiveAttendanceRecords(scopedAtt);
-        const scopedLvs = scopeLeaves(leavesData, activeEmps);
-        setLeaves(scopedLvs);
-        setLiveLeaves(scopedLvs);
+          const needEmployees = employeesRef.current.length === 0;
+          const [attendanceData, leavesData, employeesData] = await Promise.all([
+            api.getAttendance().catch(() => []),
+            api.getLeaves().catch(() => []),
+            needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
+          ]);
+          if (needEmployees && Array.isArray(employeesData) && employeesData.length > 0) {
+            const scopedEmps = scopeEmployees(employeesData);
+            setEmployees(scopedEmps);
+            setLiveEmployees(scopedEmps);
+          }
+          const activeEmps = employeesRef.current.length > 0 ? employeesRef.current : (Array.isArray(employeesData) ? scopeEmployees(employeesData) : []);
+          const scopedAtt = scopeAttendance(attendanceData, activeEmps);
+          setAttendance(scopedAtt);
+          setLiveAttendanceRecords(scopedAtt);
+          const scopedLvs = scopeLeaves(leavesData, activeEmps);
+          setLeaves(scopedLvs);
+          setLiveLeaves(scopedLvs);
         }
       } else if (targetModule === 'chat' || targetModule === 'announcements') {
         const role = String(user?.role || '').toUpperCase();
@@ -897,7 +897,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       if (String(user?.role || '').toUpperCase() === 'SUPER_ADMIN') return;
       api.listLeaveTypes().then((types) => {
         if (Array.isArray(types)) setLeaveTypes(types);
-      }).catch(() => {});
+      }).catch(() => { });
     };
 
     window.addEventListener('hrms_leaves_updated', handleRefreshEvent);

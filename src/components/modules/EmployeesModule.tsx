@@ -669,8 +669,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                             handleToggleEmployeeStatus(emp, isAct ? 'Inactive' : 'Active');
                           }}
                           className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none cursor-pointer disabled:opacity-50 ${(emp.status || '').toLowerCase() === 'active' || (emp.status || '').toLowerCase() === 'probation'
-                              ? 'bg-[#2d6a4f]'
-                              : 'bg-slate-300'
+                            ? 'bg-[#2d6a4f]'
+                            : 'bg-slate-300'
                             }`}
                           title={
                             (emp.status || '').toLowerCase() === 'active' || (emp.status || '').toLowerCase() === 'probation'
@@ -680,8 +680,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                         >
                           <span
                             className={`inline-flex items-center justify-center h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${(emp.status || '').toLowerCase() === 'active' || (emp.status || '').toLowerCase() === 'probation'
-                                ? 'translate-x-4.5'
-                                : 'translate-x-1'
+                              ? 'translate-x-4.5'
+                              : 'translate-x-1'
                               }`}
                           >
                             {statusLoadingId === emp.id ? (
@@ -907,8 +907,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                                 handleToggleEmployeeStatus(emp, isAct ? 'Inactive' : 'Active');
                               }}
                               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ease-in-out focus:outline-none cursor-pointer disabled:opacity-50 ${(emp.status || '').toLowerCase() === 'active' || (emp.status || '').toLowerCase() === 'probation'
-                                  ? 'bg-[#2d6a4f]'
-                                  : 'bg-slate-300'
+                                ? 'bg-[#2d6a4f]'
+                                : 'bg-slate-300'
                                 }`}
                               title={
                                 (emp.status || '').toLowerCase() === 'active' || (emp.status || '').toLowerCase() === 'probation'
@@ -918,8 +918,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                             >
                               <span
                                 className={`inline-flex items-center justify-center h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition duration-200 ease-in-out ${(emp.status || '').toLowerCase() === 'active' || (emp.status || '').toLowerCase() === 'probation'
-                                    ? 'translate-x-4.5'
-                                    : 'translate-x-1'
+                                  ? 'translate-x-4.5'
+                                  : 'translate-x-1'
                                   }`}
                               >
                                 {statusLoadingId === emp.id ? (

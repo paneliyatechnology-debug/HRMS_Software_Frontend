@@ -10,7 +10,12 @@
 
 function cleanUrl(raw?: string): string {
   if (!raw) return '';
-  return raw.trim().replace(/^['"]|['"]$/g, '').replace(/\/+$/, '');
+  let val = raw.trim().replace(/^['"]|['"]$/g, '').replace(/\/+$/, '');
+  if (val && !/^https?:\/\//i.test(val)) {
+    const isLocal = /^(localhost|127\.0\.0\.1|192\.168\.|10\.)/i.test(val);
+    val = `${isLocal ? 'http' : 'https'}://${val}`;
+  }
+  return val;
 }
 
 function readLiveEnv(): { apiUrl?: string; socketUrl?: string } | null {
@@ -26,13 +31,12 @@ function readLiveEnv(): { apiUrl?: string; socketUrl?: string } | null {
 }
 
 export function getApiBaseUrl(): string {
-  // In the browser, route requests through frontend reverse proxy (/hrms-api) to maintain same-origin cookies and prevent 401 CORS issues.
-  // Next.js rewrites in next.config.ts automatically and dynamically forward /hrms-api to the backend IP configured in .env (NEXT_PUBLIC_API_URL).
-  if (typeof window !== 'undefined') {
-    return `${window.location.origin}/hrms-api`;
+  const liveApi = readLiveEnv()?.apiUrl;
+  if (liveApi) {
+    const clean = cleanUrl(liveApi);
+    if (clean) return clean.endsWith('/api') ? clean : `${clean}/api`;
   }
 
-  // Server-side / fallback
   const envUrl =
     (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_API_URL) ||
     (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_BACKEND_URL) ||
@@ -43,7 +47,7 @@ export function getApiBaseUrl(): string {
     return cleanEnv.endsWith('/api') ? cleanEnv : `${cleanEnv}/api`;
   }
 
-  return 'http://192.168.1.102:4000/api';
+  return '';
 }
 
 export function getSocketBaseUrl(): string {
@@ -61,7 +65,6 @@ export function getSocketBaseUrl(): string {
     return cleanEnv;
   }
 
-  // 3. Fallback only if no environment variable is provided in .env
-  return 'http://192.168.1.102:4000';
+  return '';
 }
 

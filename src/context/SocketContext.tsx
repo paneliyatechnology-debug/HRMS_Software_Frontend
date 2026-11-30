@@ -443,10 +443,9 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       }
     }
 
-    // Dynamically connect to WebSocket Gateway using URL from .env
-    const socketUrl = typeof window !== 'undefined'
-      ? `${window.location.protocol}//${window.location.hostname}:4000`
-      : getSocketBaseUrl();
+    // Dynamically connect to WebSocket Gateway using URL strictly from .env
+    const socketUrl = getSocketBaseUrl();
+    if (!socketUrl) return;
     const currentUserId = user.id;
     const currentRole = user.role || role || '';
 

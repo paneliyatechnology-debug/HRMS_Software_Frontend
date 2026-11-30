@@ -23,12 +23,16 @@ function getLocalIps(): string[] {
 
 const localIps = getLocalIps();
 
-const backendBase = (process.env.NEXT_PUBLIC_API_URL || 'http://192.168.1.102:4000').trim().replace(/^['"]|['"]$/g, '').replace(/\/+$/, '');
-const backendApiUrl = backendBase.endsWith('/api') ? backendBase : `${backendBase}/api`;
+const rawBackendBase = (process.env.NEXT_PUBLIC_API_URL || '').trim().replace(/^['"]|['"]$/g, '').replace(/\/+$/, '');
+const backendBase = rawBackendBase && !/^https?:\/\//i.test(rawBackendBase)
+  ? `${/^(localhost|127\.0\.0\.1|192\.168\.|10\.)/i.test(rawBackendBase) ? 'http' : 'https'}://${rawBackendBase}`
+  : rawBackendBase;
+const backendApiUrl = backendBase ? (backendBase.endsWith('/api') ? backendBase : `${backendBase}/api`) : '';
 
 const nextConfig: NextConfig = {
   transpilePackages: ['@vladmandic/face-api'],
   async rewrites() {
+    if (!backendApiUrl) return [];
     return [
       {
         source: '/hrms-api/:path*',

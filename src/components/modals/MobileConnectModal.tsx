@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useModalOverlay } from '../../lib/useModalOverlay';
+import { getSocketBaseUrl } from '../../lib/config';
 import {
   Smartphone,
   X,
@@ -32,7 +33,7 @@ export const MobileConnectModal: React.FC<MobileConnectModalProps> = ({
   }>({
     ip: '',
     mobileUrl: '',
-    backendUrl: 'http://192.168.1.102:4000',
+    backendUrl: getSocketBaseUrl(),
   });
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);

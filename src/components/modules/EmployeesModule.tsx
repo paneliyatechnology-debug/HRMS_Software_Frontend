@@ -53,6 +53,11 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   const [localEmployees, setLocalEmployees] = useState<Employee[]>(employees || []);
   const [fetchLoading, setFetchLoading] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const PAGE_SIZE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+  const [serverPageEmployees, setServerPageEmployees] = useState<Employee[] | null>(null);
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
+  const [serverTotalPages, setServerTotalPages] = useState<number | null>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -228,7 +233,57 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   const [noticePriority, setNoticePriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium');
   const [noticeLoading, setNoticeLoading] = useState(false);
 
-  const sourceEmployees = localEmployees.length > 0 ? localEmployees : (employees || []);
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedStatus, selectedRole, selectedJoining]);
+
+  useEffect(() => {
+    if (portalMode !== 'admin') return;
+    let active = true;
+    const statusParam = selectedStatus !== 'All' ? selectedStatus : undefined;
+    const searchParam = search.trim() || undefined;
+    setFetchLoading(true);
+    api
+      .listUsersPaginated({
+        page: currentPage,
+        limit: PAGE_SIZE,
+        search: searchParam,
+        status: statusParam,
+        companyId: user?.companyId,
+      })
+      .then((res) => {
+        if (!active) return;
+        if (res.employees.length > 0 || res.total === 0) {
+          setServerPageEmployees(res.employees);
+          setServerTotal(res.total);
+          setServerTotalPages(res.totalPages);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setServerPageEmployees(null);
+      })
+      .finally(() => {
+        if (active) setFetchLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentPage, search, selectedStatus, portalMode, user?.companyId]);
+
+  const isBackendPaginated =
+    portalMode === 'admin' &&
+    selectedRole === 'All' &&
+    serverPageEmployees !== null &&
+    serverTotal !== null &&
+    serverPageEmployees.length <= PAGE_SIZE &&
+    (serverTotal > serverPageEmployees.length || (serverTotalPages ?? 1) > 1);
+
+  const sourceEmployees = isBackendPaginated
+    ? serverPageEmployees
+    : localEmployees.length > 0
+      ? localEmployees
+      : (employees || []);
   const query = search.trim().toLowerCase();
   const filtered = sourceEmployees.filter((emp) => {
     const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.toLowerCase();
@@ -265,6 +320,19 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
 
     return matchesSearch && matchesStatus && matchesRole;
   });
+
+  const totalItems = isBackendPaginated ? (serverTotal ?? filtered.length) : filtered.length;
+  const totalPages = isBackendPaginated
+    ? Math.max(1, serverTotalPages ?? Math.ceil(totalItems / PAGE_SIZE))
+    : Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const paginatedEmployees = isBackendPaginated
+    ? filtered.slice(0, PAGE_SIZE)
+    : filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const startItem = totalItems === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endItem = isBackendPaginated
+    ? Math.min(totalItems, (safePage - 1) * PAGE_SIZE + paginatedEmployees.length)
+    : Math.min(totalItems, safePage * PAGE_SIZE);
 
   const handleOpenRemoveModal = (emp: Employee) => {
     setRemovingEmp(emp);
@@ -615,7 +683,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               )}
             </div>
           ) : (
-            filtered.map((emp, empIdx) => {
+            paginatedEmployees.map((emp, empIdx) => {
               const isCurrentUser =
                 emp.email === user.email ||
                 emp.id === user.employeeId ||
@@ -835,7 +903,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   </td>
                 </tr>
               ) : (
-                filtered.map((emp, empIdx) => {
+                paginatedEmployees.map((emp, empIdx) => {
                   const isCurrentUser =
                     emp.email === user.email ||
                     emp.id === user.employeeId ||
@@ -1006,34 +1074,67 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           </table>
         </div>
 
-        {/* Pagination Footer */}
+        {/* Pagination Footer (Fixed 10 per page + Backend Pagination) */}
         <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <div className="flex items-center gap-2">
-            <span>Rows per page</span>
-            <select className="bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-700 cursor-pointer">
-              <option value="10">10</option>
-              <option value="25">25</option>
-              <option value="50">50</option>
-            </select>
+            <span className="py-1 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600">
+              10 / page
+            </span>
           </div>
 
           <div className="flex items-center gap-3">
             <span>
-              1–{filtered.length} of {filtered.length}
+              {startItem}–{endItem} of {totalItems}
             </span>
             <div className="flex items-center gap-1">
               <button
-                disabled
-                className="w-7 h-7 rounded-lg border border-slate-200 text-slate-300 flex items-center justify-center cursor-not-allowed"
+                type="button"
+                disabled={safePage <= 1 || fetchLoading}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                className="w-7 h-7 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"
+                aria-label="Previous page"
               >
                 ‹
               </button>
-              <button className="w-7 h-7 rounded-lg bg-slate-900 text-white font-bold text-xs flex items-center justify-center">
-                1
-              </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
+                if (
+                  totalPages > 7 &&
+                  pageNum !== 1 &&
+                  pageNum !== totalPages &&
+                  Math.abs(pageNum - safePage) > 1
+                ) {
+                  if (pageNum === 2 || pageNum === totalPages - 1) {
+                    return (
+                      <span key={pageNum} className="px-1 text-slate-400 select-none">
+                        ...
+                      </span>
+                    );
+                  }
+                  return null;
+                }
+                const isAct = pageNum === safePage;
+                return (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    disabled={fetchLoading}
+                    onClick={() => setCurrentPage(pageNum)}
+                    className={`w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center cursor-pointer transition ${
+                      isAct
+                        ? 'bg-[#2d6a4f] text-white shadow-xs'
+                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
               <button
-                disabled
-                className="w-7 h-7 rounded-lg border border-slate-200 text-slate-300 flex items-center justify-center cursor-not-allowed"
+                type="button"
+                disabled={safePage >= totalPages || fetchLoading}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                className="w-7 h-7 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"
+                aria-label="Next page"
               >
                 ›
               </button>

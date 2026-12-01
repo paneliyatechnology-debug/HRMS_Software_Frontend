@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppNotice, useSocket } from '../../context/SocketContext';
+import { ThemedDatePicker } from '../modals/LeaveModal';
 
 interface NotificationsModuleProps {
   onNavigateModule?: (module: string) => void;
@@ -280,43 +281,15 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
             >
               Yesterday
             </button>
-            <div className="relative inline-flex items-center">
-              <button
-                type="button"
-                onClick={() => {
-                  const el = dateInputRef.current;
-                  if (!el) return;
-                  if (typeof (el as any).showPicker === 'function') {
-                    (el as any).showPicker();
-                  } else {
-                    el.focus();
-                    el.click();
-                  }
-                }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                  selectedDate && selectedDate !== todayDateKey && selectedDate !== yesterdayDateKey
-                    ? 'bg-[#d8f3dc] text-[#1b4332]'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <Calendar className="w-3.5 h-3.5 text-[#2d6a4f] shrink-0" />
-                <span>
-                  {selectedDate && selectedDate !== todayDateKey && selectedDate !== yesterdayDateKey
-                    ? getDateHeading(selectedDate)
-                    : 'Pick Date'}
-                </span>
-              </button>
-              <input
-                ref={dateInputRef}
-                type="date"
-                value={selectedDate}
-                max={todayDateKey}
-                onChange={(e) => setSelectedDate(e.target.value)}
-                aria-label="Filter notifications by date"
-                tabIndex={-1}
-                className="sr-only"
-              />
-            </div>
+            <ThemedDatePicker
+              id="notifications-date-picker"
+              value={selectedDate && selectedDate !== todayDateKey && selectedDate !== yesterdayDateKey ? selectedDate : ''}
+              maxDate={todayDateKey}
+              onChange={setSelectedDate}
+              placeholder="Pick Date"
+              align="right"
+              compact
+            />
             {selectedDate && (
               <button
                 type="button"

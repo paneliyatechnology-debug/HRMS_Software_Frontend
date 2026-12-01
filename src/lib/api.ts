@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getApiBaseUrl } from './config';
+import { getApiBaseUrl, getHttpApiBaseUrl } from './config';
 import { getCookie, setCookie, removeCookie } from './cookies';
 import { LeaveRequest, AttendanceRecord, LeaveDayBreakdown, LeaveDaySession } from '../types/hrms';
 
@@ -69,7 +69,7 @@ const notConnected = async (..._args: unknown[]) => null;
 
 // Interceptor: inject base URL, credentials, and Authorization token
 http.interceptors.request.use((config) => {
-  config.baseURL = getApiBaseUrl();
+  config.baseURL = getHttpApiBaseUrl();
   if (typeof window !== 'undefined') {
     const token =
       getCookie('hrms_auth_token') ||
@@ -177,7 +177,7 @@ http.interceptors.response.use(
         if (!refreshPromise) {
           refreshPromise = axios
             .post(
-              `${getApiBaseUrl()}/users/refresh`,
+              `${getHttpApiBaseUrl()}/users/refresh`,
               {},
               { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
             )
@@ -2992,6 +2992,103 @@ async function getDashboard() {
   }
 }
 
+function extractPaginationMeta(res: any, itemCount: number, fallbackPage = 1, fallbackLimit = 10) {
+  const totalRaw =
+    res?.total ??
+    res?.totalCount ??
+    res?.count ??
+    res?.meta?.total ??
+    res?.meta?.totalCount ??
+    res?.pagination?.total ??
+    res?.pagination?.totalCount;
+  const total = typeof totalRaw === 'number' && Number.isFinite(totalRaw) ? totalRaw : itemCount;
+  const pageRaw = res?.page ?? res?.currentPage ?? res?.meta?.page ?? res?.pagination?.page;
+  const page = typeof pageRaw === 'number' && pageRaw > 0 ? pageRaw : fallbackPage;
+  const totalPagesRaw = res?.totalPages ?? res?.meta?.totalPages ?? res?.pagination?.totalPages;
+  const totalPages =
+    typeof totalPagesRaw === 'number' && totalPagesRaw > 0
+      ? totalPagesRaw
+      : Math.max(1, Math.ceil(total / Math.max(1, fallbackLimit)));
+  return { total, page, totalPages };
+}
+
+async function listUsersPaginated(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+  companyId?: string;
+}) {
+  const page = params?.page || 1;
+  const limit = params?.limit || 10;
+  try {
+    if (isEmployeeSession()) {
+      return { employees: [], total: 0, page: 1, totalPages: 1 };
+    }
+    const res = await listUsers({ ...params, page, limit });
+    const users = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : Array.isArray(res) ? res : [];
+    const mapped = users.map(userToEmployee);
+    const meta = extractPaginationMeta(res, mapped.length, page, limit);
+    return { employees: mapped, ...meta };
+  } catch {
+    return { employees: [], total: 0, page, totalPages: 1 };
+  }
+}
+
+async function listLeavesPaginated(params?: {
+  page?: number;
+  limit?: number;
+  userId?: string;
+  status?: string;
+}) {
+  const page = params?.page || 1;
+  const limit = params?.limit || 10;
+  try {
+    const res = await deduplicatedGet('/leaves', { params: { ...params, page, limit } });
+    const rawList = Array.isArray(res)
+      ? res
+      : Array.isArray(res?.leaves)
+        ? res.leaves
+        : Array.isArray(res?.data)
+          ? res.data
+          : [];
+    const mapped = rawList.map(backendLeaveToFrontend);
+    const meta = extractPaginationMeta(res, mapped.length, page, limit);
+    return { leaves: mapped, ...meta };
+  } catch {
+    return { leaves: [], total: 0, page, totalPages: 1 };
+  }
+}
+
+async function listAttendancePaginated(params?: {
+  page?: number;
+  limit?: number;
+  date?: string;
+  month?: number | string;
+  year?: number | string;
+  userId?: string;
+}) {
+  const page = params?.page || 1;
+  const limit = params?.limit || 10;
+  try {
+    const res = await listAttendance({ ...params, page, limit });
+    const rawList = Array.isArray(res)
+      ? res
+      : Array.isArray(res?.attendance)
+        ? res.attendance
+        : Array.isArray(res?.records)
+          ? res.records
+          : Array.isArray(res?.data)
+            ? res.data
+            : [];
+    const mapped = rawList.map(backendAttendanceToFrontend);
+    const meta = extractPaginationMeta(res, mapped.length, page, limit);
+    return { records: mapped, ...meta };
+  } catch {
+    return { records: [], total: 0, page, totalPages: 1 };
+  }
+}
+
 async function getEmployees() {
   if (!canListUsers()) return [];
   try {
@@ -3362,6 +3459,7 @@ export const api = new Proxy({
   logout,
   refreshToken,
   listUsers,
+  listUsersPaginated,
   getProfile,
   getUser,
   getMe,
@@ -3435,6 +3533,7 @@ export const api = new Proxy({
   createCalendarEvent,
   deleteCalendarEvent,
   listAttendance,
+  listAttendancePaginated,
   getAttendance,
   getAttendanceRecord,
   updateAttendance,
@@ -3454,6 +3553,7 @@ export const api = new Proxy({
   // Leaves (5)
   applyLeave,
   listLeaves,
+  listLeavesPaginated,
   getLeaves,
   getLeave,
   acceptLeave,

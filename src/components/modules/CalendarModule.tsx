@@ -1070,7 +1070,20 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           )}
 
         {/* Quick Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode(viewMode === 'holidays' ? 'grid' : 'holidays')}
+            className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-all shadow-2xs active:scale-95 cursor-pointer ${
+              viewMode === 'holidays'
+                ? 'bg-[#2d6a4f] text-white border-[#2d6a4f]'
+                : 'bg-white hover:bg-[#f8f9fa] border-[#ced4da] text-[#212529] hover:text-[#1b4332]'
+            }`}
+            title="View All Company Holidays"
+          >
+            <ListOrdered className="w-3.5 h-3.5" />
+            <span>{viewMode === 'holidays' ? 'Back to Calendar' : `Holiday List (${holidaysList.length})`}</span>
+          </button>
           {portalMode !== 'employee' && (
             <>
               <button
@@ -1104,8 +1117,115 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       </div>
     </div>
 
-      {/* Main 2-Column Layout */ }
-  <div className="flex flex-col lg:flex-row gap-5 items-start">
+      {viewMode === 'holidays' ? (
+        <div className="rounded-2xl bg-white border border-[#dee2e6] p-5 sm:p-6 shadow-2xs space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#e9ecef]">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                className="px-3 py-1.5 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] hover:bg-[#e9ecef] text-xs font-semibold text-[#212529] flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <div>
+                <h3 className="text-lg font-bold text-[#212529] tracking-tight">
+                  Company Holidays
+                </h3>
+                <p className="text-xs text-[#6c757d]">
+                  {filteredHolidays.length} scheduled holiday{filteredHolidays.length === 1 ? '' : 's'}
+                </p>
+              </div>
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-[#6c757d] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={holidaySearchQuery}
+                onChange={(e) => setHolidaySearchQuery(e.target.value)}
+                placeholder="Search holidays..."
+                className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f] text-xs text-[#212529]"
+              />
+            </div>
+          </div>
+
+          {filteredHolidays.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {filteredHolidays.map((h) => {
+                let mName = '';
+                let dNum: number | string = '';
+                if (h.date) {
+                  const parts = normalizeDate(h.date).split('-');
+                  if (parts.length === 3) {
+                    const hDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                    mName = hDate.toLocaleDateString('en-US', { month: 'short' });
+                    dNum = hDate.getDate();
+                  }
+                }
+
+                const holidayId = String(h.id || (h as any)._id || (h as any).holidayId || '').trim();
+
+                return (
+                  <div
+                    key={holidayId || `${h.name}-${h.date}`}
+                    className="p-4 rounded-xl bg-white border border-[#dee2e6] hover:border-[#74c69d] hover:shadow-xs transition-all flex items-start justify-between gap-3"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-[#d8f3dc] border border-[#95d5b2] text-[#1b4332] flex flex-col items-center justify-center shrink-0">
+                        <span className="text-[10px] font-semibold uppercase text-[#2d6a4f] leading-none">{mName || 'DAY'}</span>
+                        <span className="text-base font-semibold leading-none mt-0.5">{dNum || '--'}</span>
+                      </div>
+
+                      <div className="min-w-0">
+                        <h4 className="font-extrabold text-sm text-[#212529] leading-snug truncate">{h.name}</h4>
+                        <p className="text-xs text-[#6c757d] mt-0.5 font-medium">
+                          {normalizeDate(h.date)} &bull; {h.dayOfWeek || 'Weekday'}
+                        </p>
+                        <span className="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#d8f3dc] text-[#1b4332] border border-[#95d5b2]">
+                          {h.type || 'Public'}
+                        </span>
+                        {h.description && (
+                          <p className="text-[11px] text-[#6c757d] mt-1 leading-relaxed">
+                            {h.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {portalMode !== 'employee' && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeletingHoliday({ id: holidayId, name: h.name });
+                        }}
+                        className="p-1.5 rounded-xl text-[#6c757d] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                        title="Delete Holiday"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="py-12 px-4 text-center rounded-xl border border-dashed border-[#dee2e6] bg-[#f8f9fa]/60">
+              <div className="w-11 h-11 rounded-2xl bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center mx-auto mb-3">
+                <CalendarIcon className="w-5 h-5" />
+              </div>
+              <p className="text-sm font-semibold text-[#212529]">No holidays found</p>
+              <p className="text-xs text-[#6c757d] mt-1">
+                {holidaySearchQuery ? 'Try adjusting your search query.' : 'No company holidays have been added yet.'}
+              </p>
+            </div>
+          )}
+        </div>
+      ) : (
+      /* Main 2-Column Layout */
+      <div className="flex flex-col lg:flex-row gap-5 items-start">
     {/* LEFT COLUMN: Compact Mini Month Calendar */}
     <div className="w-full lg:w-[320px] shrink-0 rounded-2xl bg-[#f8f9fa] border border-[#e9ecef] p-5">
       <div className="flex items-center justify-between mb-4">
@@ -1396,71 +1516,10 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                 No events or holidays for this selection.
               </div>
             )}
-
-            {filteredHolidays.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-4 mt-4 border-t border-[#e9ecef]">
-                      {filteredHolidays.map((h) => {
-                        let mName = '';
-                        let dNum: number | string = '';
-                        if (h.date) {
-                          const parts = h.date.split('-');
-                          if (parts.length === 3) {
-                            const hDate = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-                            mName = hDate.toLocaleDateString('en-US', { month: 'short' });
-                            dNum = hDate.getDate();
-                          }
-                        }
-
-                        const holidayId = String(h.id || (h as any)._id || (h as any).holidayId || '').trim();
-
-                        return (
-                          <div
-                            key={holidayId || `${h.name}-${h.date}`}
-                            className="p-4 rounded-xl bg-white border border-[#dee2e6] hover:border-[#74c69d] hover:shadow-xs transition-all flex items-start justify-between gap-3"
-                          >
-                            <div className="flex items-start gap-3">
-                              <div className="w-12 h-12 rounded-xl bg-[#d8f3dc] border border-[#95d5b2] text-[#1b4332] flex flex-col items-center justify-center shrink-0">
-                                <span className="text-[10px] font-semibold uppercase text-[#2d6a4f] leading-none">{mName || 'DAY'}</span>
-                                <span className="text-base font-semibold leading-none mt-0.5">{dNum || '--'}</span>
-                              </div>
-
-                              <div>
-                                <h4 className="font-extrabold text-sm text-[#212529] leading-snug">{h.name}</h4>
-                                <p className="text-xs text-[#6c757d] mt-0.5 font-medium">
-                                  {h.date} &bull; {h.dayOfWeek || 'Weekday'}
-                                </p>
-                                <span className="inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#d8f3dc] text-[#1b4332] border border-[#95d5b2]">
-                                  {h.type || 'Public'} Holiday
-                                </span>
-                                {h.description && (
-                                  <p className="text-[11px] text-[#6c757d] mt-1 leading-relaxed">
-                                    {h.description}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-
-                            {portalMode !== 'employee' && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setDeletingHoliday({ id: holidayId, name: h.name });
-                                }}
-                                className="p-1.5 rounded-xl text-[#6c757d] hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                                title="Delete Holiday"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-            )}
           </div>
         </div>
       </div>
+      )}
 
                 {/* =========================================================================
           MODAL: ADD EVENT

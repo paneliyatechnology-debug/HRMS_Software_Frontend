@@ -195,7 +195,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
   const [currentPage, setCurrentPage] = useState(1);
   const [downloadingAll, setDownloadingAll] = useState(false);
-  const pageSize = 5;
+  const pageSize = 10;
 
   // Find corresponding employee record for bank details and tax info
   const currentEmpId = user.employeeId || user.id || '';

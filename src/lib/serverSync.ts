@@ -1,7 +1,7 @@
 import axios from 'axios';
-import { getApiBaseUrl } from './config';
+import { getHttpApiBaseUrl } from './config';
 
-const axiosClient = axios.create({ baseURL: getApiBaseUrl(), withCredentials: true });
+const axiosClient = axios.create({ baseURL: getHttpApiBaseUrl(), withCredentials: true });
 import { getAllCompanies, saveCompanies, CompanyTenant } from './companyService';
 
 const CHAT_CONVERSATIONS_KEY = 'hrms_chat_conversations_records';

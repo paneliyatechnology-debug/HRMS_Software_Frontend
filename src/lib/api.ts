@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { getApiBaseUrl } from './config';
-import { getCookie, setCookie } from './cookies';
+import { getCookie, setCookie, removeCookie } from './cookies';
 import { LeaveRequest, AttendanceRecord, LeaveDayBreakdown, LeaveDaySession } from '../types/hrms';
 
 export const http = axios.create({
@@ -121,10 +121,18 @@ http.interceptors.request.use((config) => {
 });
 
 let sessionEnding = false;
+let refreshPromise: Promise<string | null> | null = null;
 
 function endExpiredSession() {
   if (sessionEnding || typeof window === 'undefined') return;
   sessionEnding = true;
+  removeCookie('hrms_is_authenticated');
+  removeCookie('hrms_auth_user');
+  removeCookie('hrms_auth_token');
+  removeCookie('bearerToken');
+  removeCookie('accessToken');
+  removeCookie('token');
+  clearApiCache();
   window.dispatchEvent(new CustomEvent('hrms_session_expired'));
 }
 
@@ -159,23 +167,36 @@ http.interceptors.response.use(
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
+      !sessionEnding &&
       !originalRequest.url?.includes('/users/login') &&
       !originalRequest.url?.includes('/users/refresh') &&
       !originalRequest.url?.includes('/users/logout')
     ) {
       originalRequest._retry = true;
       try {
-        const refreshRes = await axios.post(
-          `${getApiBaseUrl()}/users/refresh`,
-          {},
-          { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
-        );
-        const data = refreshRes.data;
-        const token = data?.token || data?.accessToken;
-        if (token && typeof window !== 'undefined') {
-          setCookie('hrms_auth_token', token);
-          setCookie('bearerToken', token);
-          setCookie('accessToken', token);
+        if (!refreshPromise) {
+          refreshPromise = axios
+            .post(
+              `${getApiBaseUrl()}/users/refresh`,
+              {},
+              { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
+            )
+            .then((refreshRes) => {
+              const data = refreshRes.data;
+              const token = data?.token || data?.accessToken || null;
+              if (token && typeof window !== 'undefined') {
+                setCookie('hrms_auth_token', token);
+                setCookie('bearerToken', token);
+                setCookie('accessToken', token);
+              }
+              return token;
+            })
+            .finally(() => {
+              refreshPromise = null;
+            });
+        }
+        const token = await refreshPromise;
+        if (token) {
           if (originalRequest.headers && typeof originalRequest.headers.set === 'function') {
             originalRequest.headers.set('Authorization', `Bearer ${token}`);
           } else if (originalRequest.headers) {
@@ -271,9 +292,17 @@ async function login(email: string, password: string) {
     const response = await http.post('/users/login', { email, password }, {
       headers: { 'Content-Type': 'application/json' },
     });
+    sessionEnding = false;
     clearApiCache();
     const data = response.data;
-    const token = data?.token || data?.accessToken || (data && typeof data === 'object' && 'token' in data ? (data as any).token : null);
+    const token =
+      data?.token ||
+      data?.accessToken ||
+      data?.access_token ||
+      data?.data?.token ||
+      data?.data?.accessToken ||
+      data?.data?.access_token ||
+      null;
     if (token && typeof window !== 'undefined') {
       setCookie('hrms_auth_token', token);
       setCookie('bearerToken', token);

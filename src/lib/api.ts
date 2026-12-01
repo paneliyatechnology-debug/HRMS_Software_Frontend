@@ -827,8 +827,9 @@ async function listHolidays() {
           ? data.data
           : [];
     return rawList.map(backendHolidayToFrontend);
-  } catch {
-    return [];
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Holidays could not be loaded.');
   }
 }
 
@@ -3217,7 +3218,7 @@ const getWorkStatus = getAttendanceLogic;
 
 async function getWorkHistory(page = 1, limit = 100) {
   try {
-    return await deduplicatedGet('/attendance', { params: { page, limit } });
+    return await deduplicatedGet('/attendance', { params: { page, limit, date: 'all' } });
   } catch {
     return { sessions: [] };
   }

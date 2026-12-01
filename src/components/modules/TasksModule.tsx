@@ -25,6 +25,7 @@ import {
   RefreshCw,
   AlertTriangle,
   RotateCcw,
+  ClipboardList,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
@@ -391,25 +392,35 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   }, [tasks]);
 
   return (
-    <div className="space-y-5 w-full select-none">
+    <div className="space-y-5 w-full select-none overflow-x-hidden">
       {/* ── Top Header Controls ───────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-            <CheckSquare className="w-5 h-5 text-emerald-600" />
-            <span>Tasks &amp; Project Deliverables</span>
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Organize team workload, assign project tasks, and track real-time delivery status.
-          </p>
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#F2F8F5] via-white to-[#eaf6ef] border border-[#E1E8E4] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+        <img
+          src="/images/task-assets/wave.svg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute right-0 bottom-0 h-20 w-72 object-cover opacity-70 select-none"
+        />
+        <div className="relative z-10 flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#d9f3e4] border border-[#bde9cf] text-[#087C35] flex items-center justify-center shrink-0">
+            <CheckSquare className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#182820] tracking-tight truncate">
+              Tasks &amp; Project Deliverables
+            </h2>
+            <p className="text-xs text-[#68766F] mt-0.5">
+              Organize team workload, assign project tasks, and track real-time delivery status.
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="relative z-10 flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={fetchTasks}
             disabled={loading}
-            className="p-2 rounded-xl bg-white text-slate-600 hover:text-slate-900 border border-slate-200 shadow-2xs hover:bg-slate-50 transition active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="p-2 rounded-xl bg-white text-[#68766F] hover:text-[#182820] border border-[#E1E8E4] shadow-2xs hover:bg-[#F2F8F5] transition active:scale-95 disabled:opacity-50 cursor-pointer"
             title="Refresh tasks from server"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -419,8 +430,8 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             <button
               type="button"
               onClick={handleOpenCreateModal}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 hover:opacity-90 cursor-pointer"
-              style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 hover:opacity-95 cursor-pointer"
+              style={{ background: 'linear-gradient(135deg, #087C35, #065D35)' }}
             >
               <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>Add New Task</span>
@@ -430,50 +441,98 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
       </div>
 
       {/* ── Metric Cards ─────────────────────────────────── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 sm:gap-4">
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Total Tasks</span>
-          <div className="text-2xl font-semibold text-slate-900 mt-1">{stats.total}</div>
-          <span className="text-[10px] text-slate-500 font-normal">All logged work items</span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+        {/* Total Tasks */}
+        <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-white to-[#f4f6f5] border border-[#E1E8E4] shadow-xs flex flex-col justify-between min-h-[118px]">
+          <svg className="pointer-events-none absolute right-0 bottom-0 w-32 h-14 opacity-70" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 80 C60 80 95 45 140 25 S180 5 200 0 V80 Z" fill="#e5e9e7" />
+            <path d="M40 80 C100 80 130 60 165 38 S188 22 200 16 V80 Z" fill="#d5dcd8" opacity="0.6" />
+          </svg>
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#68766F]">Total Tasks</span>
+            <div className="w-8 h-8 rounded-xl bg-slate-100 text-[#68766F] flex items-center justify-center shrink-0">
+              <ClipboardList className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="relative z-10 mt-2">
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#182820] leading-none">{stats.total}</div>
+            <span className="text-[11px] text-[#68766F] font-medium mt-1.5 block">All logged work items</span>
+          </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-600">In Progress</span>
-          <div className="text-2xl font-semibold text-sky-700 mt-1">{stats.inProgress}</div>
-          <span className="text-[10px] text-slate-500 font-normal">Currently active sprints</span>
+        {/* In Progress */}
+        <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-white to-[#eef9f2] border border-[#cdebd9] shadow-xs flex flex-col justify-between min-h-[118px]">
+          <svg className="pointer-events-none absolute right-0 bottom-0 w-32 h-14 opacity-80" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 80 C60 80 95 45 140 25 S180 5 200 0 V80 Z" fill="#d9f3e4" />
+            <path d="M40 80 C100 80 130 60 165 38 S188 22 200 16 V80 Z" fill="#bde9cf" opacity="0.7" />
+          </svg>
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#087C35]">In Progress</span>
+            <div className="w-8 h-8 rounded-xl bg-[#d9f3e4] text-[#087C35] flex items-center justify-center shrink-0">
+              <RefreshCw className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="relative z-10 mt-2">
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#087C35] leading-none">{stats.inProgress}</div>
+            <span className="text-[11px] text-[#68766F] font-medium mt-1.5 block">Currently active sprints</span>
+          </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-600">Pending Review</span>
-          <div className="text-2xl font-semibold text-amber-700 mt-1">{stats.inReview + stats.todo}</div>
-          <span className="text-[10px] text-slate-500 font-normal">To-do &amp; Review queue</span>
+        {/* Pending Review */}
+        <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-white to-[#fffbeb] border border-[#f5e3aa] shadow-xs flex flex-col justify-between min-h-[118px]">
+          <svg className="pointer-events-none absolute right-0 bottom-0 w-32 h-14 opacity-80" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 80 C60 80 95 45 140 25 S180 5 200 0 V80 Z" fill="#fef3c7" />
+            <path d="M40 80 C100 80 130 60 165 38 S188 22 200 16 V80 Z" fill="#fde68a" opacity="0.7" />
+          </svg>
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#C28A08]">Pending Review</span>
+            <div className="w-8 h-8 rounded-xl bg-amber-100 text-[#C28A08] flex items-center justify-center shrink-0">
+              <Clock className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="relative z-10 mt-2">
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#C28A08] leading-none">{stats.inReview + stats.todo}</div>
+            <span className="text-[11px] text-[#68766F] font-medium mt-1.5 block">To-do &amp; Review queue</span>
+          </div>
         </div>
 
-        <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600">Completed</span>
-          <div className="text-2xl font-semibold text-emerald-700 mt-1">{stats.completed}</div>
-          <span className="text-[10px] text-slate-500 font-normal">Verified deliverables</span>
+        {/* Completed */}
+        <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-white to-[#eef9f2] border border-[#cdebd9] shadow-xs flex flex-col justify-between min-h-[118px]">
+          <svg className="pointer-events-none absolute right-0 bottom-0 w-32 h-14 opacity-80" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 80 C60 80 95 45 140 25 S180 5 200 0 V80 Z" fill="#d9f3e4" />
+            <path d="M40 80 C100 80 130 60 165 38 S188 22 200 16 V80 Z" fill="#bde9cf" opacity="0.7" />
+          </svg>
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#065D35]">Completed</span>
+            <div className="w-8 h-8 rounded-xl bg-[#d9f3e4] text-[#087C35] flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="relative z-10 mt-2">
+            <div className="text-2xl sm:text-3xl font-extrabold text-[#065D35] leading-none">{stats.completed}</div>
+            <span className="text-[11px] text-[#68766F] font-medium mt-1.5 block">Verified deliverables</span>
+          </div>
         </div>
       </div>
 
       {/* ── Search & Filter Toolbar ───────────────────────── */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 rounded-2xl bg-white border border-slate-200/80 shadow-2xs">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-white border border-[#E1E8E4] shadow-xs">
+        <div className="flex items-center gap-2 flex-1 min-w-0 px-3 py-2 bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl focus-within:border-[#087C35] focus-within:bg-white transition">
+          <Search className="w-4 h-4 text-[#68766F] shrink-0" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search task title or description..."
-            className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+            className="w-full bg-transparent text-xs text-[#182820] placeholder:text-[#68766F] focus:outline-hidden"
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+            className="px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
           >
             <option value="ALL">All Statuses</option>
             <option value="TODO">To Do</option>
@@ -485,7 +544,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+            className="px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
           >
             <option value="ALL">All Priorities</option>
             <option value="LOW">Low</option>
@@ -515,50 +574,69 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
 
       {/* ── Tasks Table / Cards ───────────────────────────── */}
       {loading ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center shadow-2xs">
-          <BouncingDotsLoader size="md" colorClass="bg-[#1b4332]" className="mx-auto mb-2" />
-          <p className="text-xs font-bold text-slate-700">Loading tasks from backend database...</p>
+        <div className="bg-white rounded-3xl border border-[#E1E8E4] p-12 text-center shadow-xs">
+          <BouncingDotsLoader size="md" colorClass="bg-[#065D35]" className="mx-auto mb-2" />
+          <p className="text-xs font-bold text-[#182820]">Loading tasks from backend database...</p>
         </div>
       ) : filteredTasks.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-12 sm:p-16 text-center shadow-2xs">
-          <div className="w-12 h-12 rounded-2xl bg-slate-50 text-slate-400 flex items-center justify-center mx-auto mb-3 border border-slate-200">
-            <CheckSquare className="w-6 h-6 text-slate-400" />
+        <div className="relative overflow-hidden bg-white rounded-3xl border border-[#E1E8E4] p-10 sm:p-16 text-center shadow-xs">
+          {/* Bottom-left & bottom-right decorative mint waves */}
+          <img
+            src="/images/task-assets/wave.svg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 bottom-0 w-64 h-24 object-cover -scale-x-100 opacity-80 select-none"
+          />
+          <img
+            src="/images/task-assets/wave.svg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute right-0 bottom-0 w-64 h-24 object-cover opacity-80 select-none"
+          />
+
+          <div className="relative z-10 max-w-md mx-auto">
+            <img
+              src="/images/task-assets/clipboard.svg"
+              alt="No tasks illustration"
+              className="w-44 h-32 mx-auto mb-3 object-contain select-none"
+            />
+            <p className="text-lg font-extrabold text-[#182820]">
+              {tasks.length === 0 ? 'No Tasks Created Yet' : 'No tasks found'}
+            </p>
+            <p className="text-xs text-[#68766F] mt-1.5 max-w-sm mx-auto">
+              {searchQuery || statusFilter !== 'ALL' || priorityFilter !== 'ALL'
+                ? 'Try adjusting your search query or filters to find what you are looking for.'
+                : 'Create the first task deliverable for your team using the button below.'}
+            </p>
+            {searchQuery || statusFilter !== 'ALL' || priorityFilter !== 'ALL' ? (
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setStatusFilter('ALL');
+                    setPriorityFilter('ALL');
+                  }}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[#087C35] bg-[#F2F8F5] border border-[#cdebd9] hover:bg-[#d9f3e4] transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Clear Filters</span>
+                </button>
+              </div>
+            ) : canManageTasks(user) ? (
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={handleOpenCreateModal}
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold text-white transition inline-flex items-center gap-1.5 cursor-pointer shadow-sm hover:opacity-95 active:scale-95"
+                  style={{ background: 'linear-gradient(135deg, #087C35, #065D35)' }}
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span>Create New Task</span>
+                </button>
+              </div>
+            ) : null}
           </div>
-          <p className="text-sm font-bold text-slate-800">
-            {tasks.length === 0 ? 'No Tasks Created Yet' : 'No tasks found'}
-          </p>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-            {searchQuery || statusFilter !== 'ALL' || priorityFilter !== 'ALL'
-              ? 'Try adjusting your search query or filters to find what you are looking for.'
-              : 'Create the first task deliverable for your team using the button below.'}
-          </p>
-          {searchQuery || statusFilter !== 'ALL' || priorityFilter !== 'ALL' ? (
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setStatusFilter('ALL');
-                  setPriorityFilter('ALL');
-                }}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Clear Filters</span>
-              </button>
-            </div>
-          ) : canManageTasks(user) ? (
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={handleOpenCreateModal}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Create New Task</span>
-              </button>
-            </div>
-          ) : null}
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">

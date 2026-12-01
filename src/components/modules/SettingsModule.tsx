@@ -401,6 +401,25 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
             if (data.company) setCompanyData((prev) => ({ ...prev, ...data.company }));
             if (data.workSchedule) {
               setScheduleData((prev) => ({ ...prev, ...data.workSchedule }));
+            } else if (data.shiftStart || data.shiftEnd) {
+              const localCfg = getWorkScheduleConfig(adminCompanyId);
+              const startStr = data.shiftStart
+                ? formatMinutesToTimeString(parseTimeToMinutes(String(data.shiftStart)))
+                : localCfg.shiftStartTime;
+              const endStr = data.shiftEnd
+                ? formatMinutesToTimeString(parseTimeToMinutes(String(data.shiftEnd)))
+                : localCfg.shiftEndTime;
+              let diffM = parseTimeToMinutes(endStr) - parseTimeToMinutes(startStr);
+              if (diffM <= 0) diffM += 24 * 60;
+              const fullH = Math.round((diffM / 60) * 100) / 100;
+              setScheduleData({
+                ...localCfg,
+                shiftStartTime: startStr,
+                shiftEndTime: endStr,
+                gracePeriodMinutes: data.graceMinutes !== undefined ? Number(data.graceMinutes) : localCfg.gracePeriodMinutes,
+                workingHoursPerDay: fullH || localCfg.workingHoursPerDay,
+                halfDayHours: fullH ? Math.round((fullH / 2) * 100) / 100 : localCfg.halfDayHours,
+              });
             } else {
               setScheduleData(getWorkScheduleConfig(adminCompanyId));
             }
@@ -443,15 +462,24 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         carryForwardLimit: Math.max(0, Number(leavePolicyData.carryForwardLimit) || 0),
       };
       setLeavePolicyData(sanitizedLeavePolicy);
-      await api.updateSettings({
-        company: companyData,
-        workSchedule: scheduleData,
-        leavePolicy: sanitizedLeavePolicy,
-        payrollPolicy: {
-          payCycle: 'Monthly',
-          disbursementDate: 28,
-          pfContributionPercent: 12,
-        },
+      const toHHmm = (timeStr?: string, fallback = '09:30') => {
+        if (!timeStr || !/\d{1,2}:\d{2}/.test(timeStr)) return fallback;
+        const mins = ((parseTimeToMinutes(timeStr) % 1440) + 1440) % 1440;
+        const hh = String(Math.floor(mins / 60)).padStart(2, '0');
+        const mm = String(mins % 60).padStart(2, '0');
+        return `${hh}:${mm}`;
+      };
+      const shiftStart24 = toHHmm(scheduleData.shiftStartTime, '09:30');
+      const shiftEnd24 = toHHmm(scheduleData.shiftEndTime, '18:30');
+      const weeklyOffsStr = Array.isArray(scheduleData.weekendDays) && scheduleData.weekendDays.length > 0
+        ? scheduleData.weekendDays.join(',')
+        : '0';
+
+      await api.saveAttendanceSettings({
+        shiftStart: shiftStart24,
+        shiftEnd: shiftEnd24,
+        graceMinutes: Number(scheduleData.gracePeriodMinutes ?? 15),
+        weeklyOffs: weeklyOffsStr,
       });
 
       if (typeof window !== 'undefined') {
@@ -1317,29 +1345,53 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
 
               {/* Shift Hours */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Shift Start Time *</label>
-                  <input
-                    type="text"
-                    value={scheduleData.shiftStartTime || '09:00 AM'}
-                    onChange={(e) => setScheduleData({ ...scheduleData, shiftStartTime: e.target.value })}
-                    placeholder="09:00 AM"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold focus:bg-white focus:outline-none focus:border-emerald-600"
-                  />
-                  <p className="text-[10px] text-slate-400 mt-1">Official time work begins in the morning.</p>
-                </div>
+                {(() => {
+                  const handleShiftTimeChange = (field: 'shiftStartTime' | 'shiftEndTime', value: string) => {
+                    const next = { ...scheduleData, [field]: value };
+                    const startStr = (field === 'shiftStartTime' ? value : next.shiftStartTime) || '';
+                    const endStr = (field === 'shiftEndTime' ? value : next.shiftEndTime) || '';
+                    const timePattern = /\d{1,2}:\d{2}/;
+                    if (timePattern.test(startStr) && timePattern.test(endStr)) {
+                      const startMins = parseTimeToMinutes(startStr);
+                      const endMins = parseTimeToMinutes(endStr);
+                      let diffMins = endMins - startMins;
+                      if (diffMins <= 0) diffMins += 24 * 60;
+                      const fullHours = Math.round((diffMins / 60) * 100) / 100;
+                      const halfHours = Math.round((fullHours / 2) * 100) / 100;
+                      next.workingHoursPerDay = fullHours;
+                      next.halfDayHours = halfHours;
+                    }
+                    setScheduleData(next);
+                  };
 
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Shift End Time *</label>
-                  <input
-                    type="text"
-                    value={scheduleData.shiftEndTime || '06:00 PM'}
-                    onChange={(e) => setScheduleData({ ...scheduleData, shiftEndTime: e.target.value })}
-                    placeholder="06:00 PM"
-                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold focus:bg-white focus:outline-none focus:border-emerald-600"
-                  />
-                  <p className="text-[10px] text-slate-400 mt-1">Official shift wrap-up and punch-out time.</p>
-                </div>
+                  return (
+                    <>
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Shift Start Time *</label>
+                        <input
+                          type="text"
+                          value={scheduleData.shiftStartTime || '09:00 AM'}
+                          onChange={(e) => handleShiftTimeChange('shiftStartTime', e.target.value)}
+                          placeholder="09:00 AM"
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold focus:bg-white focus:outline-none focus:border-emerald-600"
+                        />
+                        <p className="text-[10px] text-slate-400 mt-1">Official time work begins in the morning.</p>
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">Shift End Time *</label>
+                        <input
+                          type="text"
+                          value={scheduleData.shiftEndTime || '06:00 PM'}
+                          onChange={(e) => handleShiftTimeChange('shiftEndTime', e.target.value)}
+                          placeholder="06:00 PM"
+                          className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold focus:bg-white focus:outline-none focus:border-emerald-600"
+                        />
+                        <p className="text-[10px] text-slate-400 mt-1">Official shift wrap-up and punch-out time.</p>
+                      </div>
+                    </>
+                  );
+                })()}
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Early Arrival Buffer (Minutes)</label>
@@ -1371,8 +1423,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                   <label className="block font-bold text-slate-700 mb-1">Full Day Work Hours</label>
                   <input
                     type="number"
-                    min="1"
-                    max="16"
+                    min="0.5"
+                    max="24"
+                    step="0.5"
                     value={scheduleData.workingHoursPerDay || 8}
                     onChange={(e) => setScheduleData({ ...scheduleData, workingHoursPerDay: Number(e.target.value) })}
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-semibold focus:bg-white focus:outline-none focus:border-emerald-600"
@@ -1383,8 +1436,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                   <label className="block font-bold text-slate-700 mb-1">Half Day Minimum Hours</label>
                   <input
                     type="number"
-                    min="1"
-                    max="8"
+                    min="0.5"
+                    max="12"
+                    step="0.5"
                     value={scheduleData.halfDayHours || 4}
                     onChange={(e) => setScheduleData({ ...scheduleData, halfDayHours: Number(e.target.value) })}
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-semibold focus:bg-white focus:outline-none focus:border-emerald-600"

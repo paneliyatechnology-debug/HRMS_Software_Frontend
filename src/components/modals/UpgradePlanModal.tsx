@@ -48,6 +48,7 @@ const PLAN_FEATURE_LABELS: Record<string, string> = {
   payroll: 'Payroll & Payslips',
   geofence: 'Office Geofence',
   recruitment: 'Recruitment & Hiring',
+  ai_assistant: 'AI Assistant',
 };
 
 type LivePlan = {

@@ -30,6 +30,8 @@ import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { useCompanyLive } from '../../lib/useCompanyLive';
+import { EmployeePayslipsModule } from './EmployeePayslipsModule';
+import { SalarySlipDocument } from '../common/SalarySlipDocument';
 
 interface PayrollModuleProps {
   payrollRecords: PayrollRecord[];
@@ -63,7 +65,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   });
   const [periodStart, setPeriodStart] = useState('');
   const [periodEnd, setPeriodEnd] = useState('');
-  const [activeTab, setActiveTab] = useState<'runs' | 'salaries' | 'advances' | 'reports'>('runs');
+  const [activeTab, setActiveTab] = useState<'runs' | 'salaries' | 'advances' | 'reports' | 'my-payslips'>('runs');
 
   const [yearNum, monthNum] = useMemo(() => {
     const [y, m] = selectedMonth.split('-').map(Number);
@@ -85,6 +87,17 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
   // Selected Payslip Modal
   const [selectedPayslip, setSelectedPayslip] = useState<any | null>(null);
+  const [selectedPayslipBank, setSelectedPayslipBank] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (!selectedPayslip?.userId) {
+      setSelectedPayslipBank(null);
+      return;
+    }
+    api.getBankDetails(selectedPayslip.userId)
+      .then((res) => setSelectedPayslipBank(res?.bank || null))
+      .catch(() => setSelectedPayslipBank(null));
+  }, [selectedPayslip?.userId]);
 
   // Payment Modal
   const [payingRecord, setPayingRecord] = useState<any | null>(null);
@@ -95,6 +108,19 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [payNotes, setPayNotes] = useState('');
   const [payBusy, setPayBusy] = useState(false);
+
+  // Reusable Action Input Modal (replaces native browser window.prompt)
+  const [promptModal, setPromptModal] = useState<{
+    title: string;
+    label: string;
+    placeholder?: string;
+    inputType?: 'text' | 'number';
+    confirmText: string;
+    confirmVariant?: 'rose' | 'amber' | 'emerald';
+    value: string;
+    onConfirm: (val: string) => Promise<void>;
+  } | null>(null);
+  const [promptBusy, setPromptBusy] = useState(false);
 
   const openPayModal = (rec: any) => {
     setPayingRecord(rec);
@@ -292,7 +318,15 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
         periodEnd: periodEnd || undefined,
         userIds: selectedUserIds.length ? selectedUserIds : undefined,
       });
-      setPreviewItems(res?.items || []);
+      const items = res?.items || [];
+      if (items.length === 0) {
+        showToast({
+          title: 'No Salary Structures',
+          message: 'Please configure employee salaries in the Salaries tab first.',
+          type: 'warning',
+        });
+      }
+      setPreviewItems(items);
     } catch (err: any) {
       showToast({ title: 'Preview Failed', message: err.message, type: 'error' });
     } finally {
@@ -335,32 +369,54 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
     }
   };
 
-  const handleReject = async (rec: any) => {
-    const reason = window.prompt(`Enter rejection reason for ${rec.userName}:`, 'Needs attendance verification');
-    if (reason === null) return;
-    try {
-      await api.rejectPayroll(rec.id, reason);
-      showToast({ title: 'Rejected', message: `Payroll rejected for ${rec.userName}.`, type: 'warning' });
-      loadRunsAndDashboard();
-    } catch (err: any) {
-      showToast({ title: 'Reject Failed', message: err.message, type: 'error' });
-    }
+  const handleReject = (rec: any) => {
+    setPromptModal({
+      title: 'Reject Payroll',
+      label: `Enter rejection reason for ${rec.userName}`,
+      placeholder: 'Needs attendance verification',
+      confirmText: 'Reject Payroll',
+      confirmVariant: 'rose',
+      value: 'Needs attendance verification',
+      onConfirm: async (reason) => {
+        try {
+          await api.rejectPayroll(rec.id, reason);
+          showToast({ title: 'Rejected', message: `Payroll rejected for ${rec.userName}.`, type: 'warning' });
+          loadRunsAndDashboard();
+        } catch (err: any) {
+          showToast({ title: 'Reject Failed', message: err.message, type: 'error' });
+        }
+      },
+    });
   };
 
   const handleHoldRecord = async (rec: any, hold: boolean) => {
-    let reason: string | undefined;
-    if (hold) {
-      const entered = window.prompt(`Enter hold reason for ${rec.userName}:`, 'Pending clearance');
-      if (entered === null) return;
-      reason = entered;
+    if (!hold) {
+      try {
+        await api.holdPayrollRecord(rec.id, false);
+        showToast({ title: 'Hold Released', message: `${rec.userName} updated.`, type: 'info' });
+        loadRunsAndDashboard();
+      } catch (err: any) {
+        showToast({ title: 'Action Failed', message: err.message, type: 'error' });
+      }
+      return;
     }
-    try {
-      await api.holdPayrollRecord(rec.id, hold, reason);
-      showToast({ title: hold ? 'Put On Hold' : 'Hold Released', message: `${rec.userName} updated.`, type: 'info' });
-      loadRunsAndDashboard();
-    } catch (err: any) {
-      showToast({ title: 'Action Failed', message: err.message, type: 'error' });
-    }
+    setPromptModal({
+      title: 'Put Payroll On Hold',
+      label: `Enter hold reason for ${rec.userName}`,
+      placeholder: 'Pending clearance',
+      confirmText: 'Put On Hold',
+      confirmVariant: 'amber',
+      value: 'Pending clearance',
+      onConfirm: async (reason) => {
+        try {
+          await api.holdPayrollRecord(rec.id, true, reason);
+          showToast({ title: 'Put On Hold', message: `${rec.userName} updated.`, type: 'info' });
+          loadRunsAndDashboard();
+        } catch (err: any) {
+          showToast({ title: 'Action Failed', message: err.message, type: 'error' });
+        }
+      },
+    });
   };
 
   const handleConfirmPay = async (e: React.FormEvent) => {
@@ -455,16 +511,35 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
   const handleToggleStructureHold = async (s: any) => {
     const hold = !s.isSalaryHeld;
-    const reason = hold ? window.prompt(`Hold reason for ${s.userName}:`, 'Administrative hold') ?? undefined : undefined;
-    if (hold && reason === undefined) return;
-    try {
-      await api.holdSalaryStructure(s.id, hold, reason);
-      showToast({ title: hold ? 'Salary Held' : 'Hold Released', message: `${s.userName} updated.`, type: 'info' });
-      fetchSalaries();
-      loadRunsAndDashboard();
-    } catch (err: any) {
-      showToast({ title: 'Failed', message: err.message, type: 'error' });
+    if (!hold) {
+      try {
+        await api.holdSalaryStructure(s.id, false);
+        showToast({ title: 'Hold Released', message: `${s.userName} updated.`, type: 'info' });
+        fetchSalaries();
+        loadRunsAndDashboard();
+      } catch (err: any) {
+        showToast({ title: 'Failed', message: err.message, type: 'error' });
+      }
+      return;
     }
+    setPromptModal({
+      title: 'Hold Employee Salary',
+      label: `Hold reason for ${s.userName}`,
+      placeholder: 'Administrative hold',
+      confirmText: 'Hold Salary',
+      confirmVariant: 'amber',
+      value: 'Administrative hold',
+      onConfirm: async (reason) => {
+        try {
+          await api.holdSalaryStructure(s.id, true, reason);
+          showToast({ title: 'Salary Held', message: `${s.userName} updated.`, type: 'info' });
+          fetchSalaries();
+          loadRunsAndDashboard();
+        } catch (err: any) {
+          showToast({ title: 'Failed', message: err.message, type: 'error' });
+        }
+      },
+    });
   };
 
   const handleCreateAdvance = async (e: React.FormEvent) => {
@@ -483,26 +558,47 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
     }
   };
 
-  const handleManualRecover = async (adv: any) => {
-    const val = window.prompt(`Enter recovery amount (Pending: ${inr(adv.pendingAmount)}):`, String(adv.pendingAmount));
-    if (!val) return;
-    const amt = Number(val);
-    if (!Number.isFinite(amt) || amt <= 0) return;
-    try {
-      await api.recoverAdvanceManually(adv.id, amt, 'Manual recovery via Payroll UI');
-      showToast({ title: 'Recovered', message: `Recovered ${inr(amt)}.`, type: 'success' });
-      fetchAdvances();
-    } catch (err: any) {
-      showToast({ title: 'Recovery Failed', message: err.message, type: 'error' });
-    }
+  const handleManualRecover = (adv: any) => {
+    setPromptModal({
+      title: 'Manual Advance Recovery',
+      label: `Enter recovery amount (Pending: ${inr(adv.pendingAmount)})`,
+      inputType: 'number',
+      confirmText: 'Recover Amount',
+      confirmVariant: 'emerald',
+      value: String(adv.pendingAmount ?? ''),
+      onConfirm: async (val) => {
+        const amt = Number(val);
+        if (!Number.isFinite(amt) || amt <= 0) {
+          showToast({ title: 'Invalid Amount', message: 'Please enter a valid positive amount.', type: 'warning' });
+          return;
+        }
+        try {
+          await api.recoverAdvanceManually(adv.id, amt, 'Manual recovery via Payroll UI');
+          showToast({ title: 'Recovered', message: `Recovered ${inr(amt)}.`, type: 'success' });
+          fetchAdvances();
+        } catch (err: any) {
+          showToast({ title: 'Recovery Failed', message: err.message, type: 'error' });
+        }
+      },
+    });
   };
 
   const saveBankDate = async () => {
     if (!bankDate) return;
     setSavingBankDate(true);
     try {
-      await api.saveBankFormDate(bankDate);
-      showToast({ title: 'Saved', message: 'Salary release date updated.', type: 'success' });
+      const res: any = await api.saveBankFormDate(bankDate);
+      if (res?.autoGeneratedCount > 0) {
+        await loadRunsAndDashboard();
+        onRefresh();
+        showToast({
+          title: 'Saved & Auto-Generated',
+          message: `Release date saved and ${res.autoGeneratedCount} previous month payroll record(s) generated automatically.`,
+          type: 'success',
+        });
+      } else {
+        showToast({ title: 'Saved', message: 'Salary release date updated.', type: 'success' });
+      }
     } catch (err: any) {
       showToast({ title: 'Failed', message: err.message, type: 'error' });
     } finally {
@@ -513,30 +609,33 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   return (
     <div className="space-y-6 pb-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Payroll &amp; Compensation</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Payroll &amp; Compensation</h2>
+          <p className="text-[11.5px] text-slate-500 mt-0.5 leading-snug">
             Hours-based salary, EPF compliance, advance recovery, approvals, and statutory reports.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold">
+        <div className="flex items-center max-w-full overflow-x-auto shrink-0 [scrollbar-width:none]">
+          <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-semibold whitespace-nowrap">
             {([
               ['runs', 'Payroll Runs', Play],
               ['salaries', 'Salary & PF', Users],
               ['advances', 'Advances', Wallet],
               ['reports', 'Reports', BarChart3],
+              ...(!['ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase())
+                ? ([['my-payslips', 'My Payslips', FileText]] as const)
+                : []),
             ] as const).map(([key, label, Icon]) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setActiveTab(key)}
-                className={`px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition cursor-pointer ${activeTab === key ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition cursor-pointer focus:outline-none ${activeTab === key ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
               >
-                <Icon className="w-3.5 h-3.5" />
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{label}</span>
               </button>
             ))}
@@ -545,7 +644,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
       </div>
 
       {/* Dashboard KPIs */}
-      {canManage && dashboard && (
+      {canManage && dashboard && activeTab !== 'my-payslips' && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
           <div className="bg-white border border-slate-200 rounded-2xl p-4">
             <p className="text-[11px] font-semibold text-slate-500">Total Net Payroll</p>
@@ -587,13 +686,23 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
               <input
                 type="month"
                 value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
+                onChange={(e) => {
+                  setSelectedMonth(e.target.value);
+                  setPeriodStart('');
+                  setPeriodEnd('');
+                }}
                 className="px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-800"
               />
               <input
                 type="date"
                 value={periodStart}
-                onChange={(e) => setPeriodStart(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPeriodStart(val);
+                  if (val && val.length >= 7) {
+                    setSelectedMonth(val.slice(0, 7));
+                  }
+                }}
                 title="Custom Period Start (Optional)"
                 className="px-2.5 py-2 rounded-xl border border-slate-200 text-slate-700"
               />
@@ -1097,6 +1206,11 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
         </div>
       )}
 
+      {/* TAB 5: MY PAYSLIPS (HR / Self-Service View) */}
+      {activeTab === 'my-payslips' && (
+        <EmployeePayslipsModule onRefresh={onRefresh} />
+      )}
+
       {/* MODAL: PREVIEW PAYROLL */}
       {mounted && previewItems && createPortal(
         <div className="fixed inset-0 z-[9999] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setPreviewItems(null)}>
@@ -1110,6 +1224,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                   <tr>
                     <th className="py-2 px-3">Employee</th>
+                    <th className="py-2 px-3">Days</th>
                     <th className="py-2 px-3">Payable Hrs</th>
                     <th className="py-2 px-3">Gross</th>
                     <th className="py-2 px-3">PF (Emp/Er)</th>
@@ -1121,12 +1236,23 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                   {previewItems.map((item) => (
                     <tr key={item.userId}>
                       <td className="py-2 px-3 font-semibold">{item.userName}</td>
-                      <td className="py-2 px-3">{(() => {
-                        const mins = Math.round(Number(item.payableHours || 0) * 60);
-                        const h = Math.floor(mins / 60);
-                        const m = mins % 60;
-                        return `${h}h ${String(m).padStart(2, '0')}m`;
-                      })()}</td>
+                      <td className="py-2 px-3 text-slate-700">
+                        <span className="font-semibold">{item.presentDays ?? 0}d</span>
+                        <span className="text-slate-400"> / {item.workingDays ?? 30}d</span>
+                      </td>
+                      <td className="py-2 px-3">
+                        <div>{(() => {
+                          const mins = Math.round(Number(item.payableHours || 0) * 60);
+                          const h = Math.floor(mins / 60);
+                          const m = mins % 60;
+                          return `${h}h ${String(m).padStart(2, '0')}m`;
+                        })()}</div>
+                        {Number(item.overtimeHours || 0) > 0 && (
+                          <div className="text-[10px] text-emerald-700 font-semibold">
+                            +{fmtHoursMin(item.overtimeHours)} OT ({inr(item.overtimePay)})
+                          </div>
+                        )}
+                      </td>
                       <td className="py-2 px-3">{inr(item.grossSalary)}</td>
                       <td className="py-2 px-3">{inr(item.employeePfAmount)} / {inr(item.employerPfAmount)}</td>
                       <td className="py-2 px-3 text-amber-700">{inr(item.advanceSalaryDeduction)}</td>
@@ -1360,43 +1486,176 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: PAYSLIP DETAIL */}
       {mounted && selectedPayslip && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setSelectedPayslip(null)}>
-          <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 text-xs" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">{selectedPayslip.userName}</h3>
-                <p className="text-slate-500">{selectedPayslip.payrollMonth} • {selectedPayslip.status}</p>
+        <div
+          className="fixed inset-0 z-[9999] bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          onClick={() => setSelectedPayslip(null)}
+        >
+          <div
+            className="bg-white rounded-2xl sm:rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200/80 my-auto max-h-[90vh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top Action Bar */}
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white print:hidden">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                    Salary Slip • {selectedPayslip.payrollMonth}
+                  </h3>
+                  <p className="text-xs text-slate-500 truncate">
+                    Official payroll statement for {selectedPayslip.userName}
+                  </p>
+                </div>
               </div>
-              <button onClick={() => setSelectedPayslip(null)} className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
-            </div>
-            <div className="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-xl">
-              <div>Worked: <b>{fmtHoursMin(selectedPayslip.actualWorkingHours)}</b></div>
-              <div>Overtime: <b>{selectedPayslip.overtimeHours}h</b></div>
-              <div>Paid Leave: <b>{selectedPayslip.paidLeaveDays}d</b></div>
-              <div>Unpaid Leave: <b>{selectedPayslip.unpaidLeaveDays}d</b></div>
-            </div>
-            <div className="space-y-1">
-              <div className="flex justify-between"><span>Earned Basic</span><span>{inr(selectedPayslip.earnedBasicSalary)}</span></div>
-              <div className="flex justify-between"><span>HRA + Allowances</span><span>{inr(selectedPayslip.hra + selectedPayslip.da + selectedPayslip.otherAllowances + selectedPayslip.travelAllowance + selectedPayslip.medicalAllowance)}</span></div>
-              <div className="flex justify-between"><span>Bonus + Overtime</span><span>{inr(selectedPayslip.bonus + selectedPayslip.incentives + selectedPayslip.overtimePay)}</span></div>
-              <div className="flex justify-between font-bold border-t border-slate-100 pt-1"><span>Gross Salary</span><span>{inr(selectedPayslip.grossSalary)}</span></div>
-              <div className="flex justify-between text-rose-700"><span>Employee PF</span><span>-{inr(selectedPayslip.employeePfAmount)}</span></div>
-              <div className="flex justify-between text-rose-700"><span>Advance Recovery</span><span>-{inr(selectedPayslip.advanceSalaryDeduction)}</span></div>
-              <div className="flex justify-between text-rose-700"><span>PT + TDS + Loan + Other</span><span>-{inr(selectedPayslip.professionalTax + selectedPayslip.tds + selectedPayslip.loanDeduction + selectedPayslip.otherDeductions)}</span></div>
-              <div className="flex justify-between text-base font-black text-emerald-800 border-t border-slate-200 pt-2">
-                <span>Net Salary</span><span>{inr(selectedPayslip.netSalary)}</span>
-              </div>
-              <div className="text-[11px] text-slate-500 pt-1">
-                Employer PF (separate): {inr(selectedPayslip.employerPfAmount)}
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => api.downloadPayslipFile(selectedPayslip.id)}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPayslip(null)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button onClick={() => api.downloadPayslipFile(selectedPayslip.id)} className="px-4 py-2 rounded-xl bg-emerald-700 text-white font-semibold flex items-center gap-1.5 cursor-pointer">
-                <Download className="w-3.5 h-3.5" />
-                <span>Download PDF</span>
-              </button>
+
+            {/* Body */}
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-slate-50/50 [scrollbar-width:thin]">
+              <SalarySlipDocument
+                id="admin-printable-payslip"
+                slip={{
+                  id: selectedPayslip.id,
+                  payrollMonth: selectedPayslip.payrollMonth,
+                  periodStart: selectedPayslip.periodStart,
+                  periodEnd: selectedPayslip.periodEnd,
+                  status: selectedPayslip.status,
+                  employeeName: selectedPayslip.userName,
+                  employeeCode: selectedPayslip.employeeCode || `EMP-${String(selectedPayslip.userId || '').slice(0, 6).toUpperCase()}`,
+                  designation: selectedPayslip.designation || selectedPayslip.role || 'Staff',
+                  departmentName: selectedPayslip.departmentName || 'General',
+                  employmentType: selectedPayslip.employmentType || 'Full Time',
+                  joiningDate: selectedPayslip.joiningDate,
+                  paymentDate: selectedPayslip.paidAt ? String(selectedPayslip.paidAt).slice(0, 10) : undefined,
+                  paymentMethod: selectedPayslip.paymentMethod,
+                  workingDays: selectedPayslip.workingDays ?? selectedPayslip.workingDaysPerMonth,
+                  presentDays: selectedPayslip.presentDays,
+                  paidLeaveDays: selectedPayslip.paidLeaveDays,
+                  unpaidLeaveDays: selectedPayslip.unpaidLeaveDays,
+                  actualWorkingHours: selectedPayslip.actualWorkingHours,
+                  overtimeHours: selectedPayslip.overtimeHours,
+                  basicSalary: selectedPayslip.earnedBasicSalary,
+                  hra: selectedPayslip.hra,
+                  da: selectedPayslip.da,
+                  otherAllowances: selectedPayslip.otherAllowances,
+                  travelAllowance: selectedPayslip.travelAllowance,
+                  medicalAllowance: selectedPayslip.medicalAllowance,
+                  overtimePay: selectedPayslip.overtimePay,
+                  bonus: Number(selectedPayslip.bonus || 0) + Number(selectedPayslip.incentives || 0),
+                  otherEarnings: selectedPayslip.otherEarnings,
+                  grossSalary: selectedPayslip.grossSalary,
+                  employeePfRate: selectedPayslip.employeePfRate,
+                  employeePfAmount: selectedPayslip.employeePfAmount,
+                  professionalTax: selectedPayslip.professionalTax,
+                  tds: selectedPayslip.tds,
+                  advanceSalaryDeduction: selectedPayslip.advanceSalaryDeduction,
+                  loanDeduction: selectedPayslip.loanDeduction,
+                  otherDeductions: selectedPayslip.otherDeductions,
+                  totalDeductions: selectedPayslip.totalDeductions,
+                  employerPfAmount: selectedPayslip.employerPfAmount,
+                  netSalary: selectedPayslip.netSalary,
+                  isHeld: selectedPayslip.isHeld,
+                  holdReason: selectedPayslip.holdReason,
+                }}
+                company={{
+                  name: user?.companyName,
+                  address: (user as any)?.companyAddress || 'Human Resource & Payroll Division',
+                  logoUrl: (user as any)?.companyLogoUrl || (user as any)?.logoUrl,
+                }}
+                bank={selectedPayslipBank}
+              />
             </div>
           </div>
+        </div>,
+        document.body,
+      )}
+
+      {/* MODAL: ACTION INPUT (HOLD / REJECT / RECOVER) */}
+      {mounted && promptModal && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !promptBusy && setPromptModal(null)}
+        >
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (promptBusy) return;
+              setPromptBusy(true);
+              try {
+                await promptModal.onConfirm(promptModal.value);
+                setPromptModal(null);
+              } finally {
+                setPromptBusy(false);
+              }
+            }}
+            className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 text-xs shadow-xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-slate-900">{promptModal.title}</h3>
+              <button
+                type="button"
+                disabled={promptBusy}
+                onClick={() => setPromptModal(null)}
+                className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <label className="font-semibold text-slate-700 block">{promptModal.label}</label>
+              <input
+                type={promptModal.inputType || 'text'}
+                required
+                autoFocus
+                value={promptModal.value}
+                placeholder={promptModal.placeholder}
+                onChange={(e) => setPromptModal((prev) => (prev ? { ...prev, value: e.target.value } : null))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={promptBusy}
+                onClick={() => setPromptModal(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={promptBusy}
+                className={`px-4 py-2 rounded-xl text-white font-semibold cursor-pointer disabled:opacity-50 ${
+                  promptModal.confirmVariant === 'rose'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : promptModal.confirmVariant === 'amber'
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-emerald-700 hover:bg-emerald-800'
+                }`}
+              >
+                {promptBusy ? 'Saving...' : promptModal.confirmText}
+              </button>
+            </div>
+          </form>
         </div>,
         document.body,
       )}

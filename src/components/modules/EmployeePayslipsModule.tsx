@@ -35,13 +35,37 @@ import {
 } from '../../lib/payrollService';
 import { getAllEmployees } from '../../lib/employeeService';
 import { api } from '../../lib/api';
+import { SalarySlipDocument } from '../common/SalarySlipDocument';
 
 function amount(value: unknown) {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function toPayrollRecord(row: any): PayrollRecord {
+type EmployeePayslipItem = PayrollRecord & {
+  periodStart?: string;
+  periodEnd?: string;
+  presentDays?: number;
+  workingDays?: number;
+  actualWorkingHours?: number;
+  overtimeHours?: number;
+  paidLeaveDays?: number;
+  unpaidLeaveDays?: number;
+  employerPfAmount?: number;
+  employeePfRate?: number;
+  da?: number;
+  otherAllowances?: number;
+  travelAllowance?: number;
+  medicalAllowance?: number;
+  otherEarnings?: number;
+  loanDeduction?: number;
+  advanceSalaryDeduction?: number;
+  joiningDate?: string;
+  employmentType?: string;
+  avatarUrl?: string;
+};
+
+function toPayrollRecord(row: any): EmployeePayslipItem {
   const year = Number(row?.year || 0);
   const month = Number(row?.month || 0);
   const payrollMonth = row?.payrollMonth || (year && month ? `${year}-${String(month).padStart(2, '0')}` : '');
@@ -54,6 +78,26 @@ function toPayrollRecord(row: any): PayrollRecord {
   return {
     id: String(row?.id || ''),
     payrollMonth,
+    periodStart: row?.periodStart ? String(row.periodStart).slice(0, 10) : undefined,
+    periodEnd: row?.periodEnd ? String(row.periodEnd).slice(0, 10) : undefined,
+    presentDays: amount(row?.presentDays),
+    workingDays: amount(row?.workingDays ?? row?.workingDaysPerMonth ?? 30),
+    actualWorkingHours: amount(row?.actualWorkingHours),
+    overtimeHours: amount(row?.overtimeHours),
+    paidLeaveDays: amount(row?.paidLeaveDays),
+    unpaidLeaveDays: amount(row?.unpaidLeaveDays),
+    employerPfAmount: amount(row?.employerPfAmount),
+    employeePfRate: amount(row?.employeePfRate ?? 12),
+    da: amount(row?.da),
+    otherAllowances: amount(row?.otherAllowances),
+    travelAllowance: amount(row?.travelAllowance),
+    medicalAllowance: amount(row?.medicalAllowance),
+    otherEarnings: amount(row?.otherEarnings),
+    loanDeduction: amount(row?.loanDeduction),
+    advanceSalaryDeduction: amount(row?.advanceSalaryDeduction),
+    joiningDate: row?.joiningDate ? String(row.joiningDate).slice(0, 10) : undefined,
+    employmentType: row?.employmentType || undefined,
+    avatarUrl: row?.avatarUrl || undefined,
     employeeId: row?.employeeId || row?.userId || '',
     employeeName: row?.employeeName || row?.userName || '',
     employeeCode: row?.employeeCode || '',
@@ -86,8 +130,8 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
   const { user } = useAuth();
   const { showToast } = useSocket();
   const [mounted, setMounted] = useState(false);
-  const [payslips, setPayslips] = useState<PayrollRecord[]>([]);
-  const [selectedPayslip, setSelectedPayslip] = useState<PayrollRecord | null>(null);
+  const [payslips, setPayslips] = useState<EmployeePayslipItem[]>([]);
+  const [selectedPayslip, setSelectedPayslip] = useState<EmployeePayslipItem | null>(null);
   const [bank, setBank] = useState<{ bankName: string; accountHolderName?: string; accountNumber: string; ifsc: string } | null>(null);
   const [isBankModalOpen, setIsBankModalOpen] = useState(false);
   const [bankSaving, setBankSaving] = useState(false);
@@ -684,9 +728,21 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                         <div className="w-7 h-7 rounded-lg bg-[#e8f5ec] text-[#15803d] flex items-center justify-center shrink-0">
                           <Calendar className="w-3.5 h-3.5" />
                         </div>
-                        <span className="font-bold text-slate-900">
-                          {formatShortMonth(rec.payrollMonth)}
-                        </span>
+                        <div>
+                          <div className="font-bold text-slate-900">
+                            {formatShortMonth(rec.payrollMonth)}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {rec.periodStart && rec.periodEnd ? `${rec.periodStart} → ${rec.periodEnd}` : ''}
+                            {(rec.presentDays || rec.paidLeaveDays || rec.unpaidLeaveDays) ? (
+                              <span className="ml-1">
+                                • {rec.presentDays ?? 0}/{rec.workingDays ?? 30}d
+                                {Number(rec.paidLeaveDays || 0) > 0 ? ` • PL ${rec.paidLeaveDays}d` : ''}
+                                {Number(rec.unpaidLeaveDays || 0) > 0 ? ` • UL ${rec.unpaidLeaveDays}d` : ''}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
                       </div>
                     </td>
 
@@ -697,12 +753,20 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
 
                     {/* Gross Earnings */}
                     <td className="py-3.5 px-4 font-semibold text-slate-800">
-                      ₹{amount(rec.grossSalary).toLocaleString('en-IN')}
+                      <div>₹{amount(rec.grossSalary).toLocaleString('en-IN')}</div>
+                      {(Number(rec.overtimeHours || 0) > 0 || Number(rec.overtimePay || 0) > 0) && (
+                        <div className="text-[11px] font-medium text-emerald-700">
+                          OT: {rec.overtimeHours ?? 0}h (+₹{amount(rec.overtimePay).toLocaleString('en-IN')})
+                        </div>
+                      )}
                     </td>
 
                     {/* Deductions */}
                     <td className="py-3.5 px-4 font-semibold text-slate-700">
-                      ₹{amount(rec.totalDeductions).toLocaleString('en-IN')}
+                      <div>₹{amount(rec.totalDeductions).toLocaleString('en-IN')}</div>
+                      <div className="text-[11px] font-medium text-rose-600">
+                        PF: ₹{amount(rec.pfDeduction).toLocaleString('en-IN')}
+                      </div>
                     </td>
 
                     {/* Net Take-Home */}
@@ -864,7 +928,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-3xl w-full shadow-2xl border border-slate-200/80 relative animate-in fade-in zoom-in-95 my-auto max-h-[90vh] flex flex-col overflow-hidden cursor-default transition-all"
+            className="bg-white rounded-2xl sm:rounded-3xl max-w-4xl w-full shadow-2xl border border-slate-200/80 relative animate-in fade-in zoom-in-95 my-auto max-h-[90vh] flex flex-col overflow-hidden cursor-default transition-all"
           >
             {/* Modal Actions Header (Hidden when printing) */}
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white print:hidden">
@@ -899,181 +963,58 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
             </div>
 
             {/* PRINTABLE SLIP CONTENT */}
-            <div className="p-4 sm:p-6 flex-1 overflow-y-auto [scrollbar-width:thin]">
-              <div id="printable-payslip" className="p-6 sm:p-8 rounded-2xl border border-slate-200 bg-white space-y-6">
-              {/* Company Branding */}
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b-2 border-slate-200">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white font-black text-lg flex items-center justify-center shadow-xs">
-                      {(user?.companyName?.[0] || 'O').toUpperCase()}
-                    </div>
-                    <div>
-                      <h2 className="text-xl font-black text-slate-900 tracking-tight">
-                        {user?.companyName || 'Corporate Organization'}
-                      </h2>
-                      <p className="text-[11px] font-bold text-emerald-700">
-                        Human Resource Management & Payroll Division
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-2 max-w-sm">
-                    {user?.companyName ? `Corporate Payroll Division • ${user.companyName}` : 'Corporate Payroll & Finance Division'}
-                  </p>
-                </div>
-
-                <div className="sm:text-right">
-                  <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-black uppercase tracking-wider inline-block">
-                    PAYSLIP CONFIRMATION
-                  </span>
-                  <p className="text-xs font-extrabold text-slate-900 mt-2">
-                    Pay Period: {formatMonthName(selectedPayslip.payrollMonth)}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Disbursed: {selectedPayslip.paymentDate || 'Not paid yet'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Employee & Bank Details Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
-                <div className="space-y-1.5">
-                  <p className="flex justify-between">
-                    <span className="font-bold text-slate-500">Employee Name:</span>
-                    <span className="font-extrabold text-slate-900">{selectedPayslip.employeeName || currentEmpName || 'Employee'}</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="font-bold text-slate-500">Employee Code:</span>
-                    <span className="font-bold text-slate-800 font-mono">
-                      {selectedPayslip.employeeCode || employeeDetails?.employeeCode || (user as any).employeeCode || '—'}
-                    </span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="font-bold text-slate-500">Designation:</span>
-                    <span className="font-bold text-slate-800">
-                      {selectedPayslip.designationTitle || employeeDetails?.designationTitle || (employeeDetails as any)?.designation || (user as any).designation || user?.role || 'EMPLOYEE'}
-                    </span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="font-bold text-slate-500">Department:</span>
-                    <span className="font-bold text-slate-800">
-                      {selectedPayslip.departmentName || employeeDetails?.departmentName || (user as any).departmentName || 'General'}
-                    </span>
-                  </p>
-                </div>
-
-                <div className="space-y-1.5 border-t sm:border-t-0 sm:border-l border-slate-200 sm:pl-4 pt-2 sm:pt-0">
-                  <p className="flex justify-between">
-                    <span className="font-bold text-slate-500">Bank Name:</span>
-                    <span className="font-bold text-slate-800">{bank?.bankName || 'Not added'}</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="font-bold text-slate-500">Account Number:</span>
-                    <span className="font-bold text-slate-800 font-mono">{bank?.accountNumber ? `****${bank.accountNumber.slice(-4)}` : 'Not added'}</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="font-bold text-slate-500">IFSC:</span>
-                    <span className="font-bold text-slate-800">{bank?.ifsc || 'Not added'}</span>
-                  </p>
-                  <p className="flex justify-between">
-                    <span className="font-bold text-slate-500">Status:</span>
-                    <span className="font-bold text-slate-800">{selectedPayslip.status || 'Generated'}</span>
-                  </p>
-                </div>
-              </div>
-
-              {/* Side-by-Side Earnings and Deductions Table */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Earnings Column */}
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <div className="bg-emerald-50 px-4 py-2 border-b border-emerald-100 flex justify-between items-center">
-                    <span className="font-black text-xs text-emerald-900 uppercase">Earnings</span>
-                    <span className="font-bold text-xs text-emerald-700">Amount (INR)</span>
-                  </div>
-                  <div className="p-3 text-xs space-y-2">
-                    <div className="flex justify-between text-slate-700">
-                      <span>Basic Salary</span>
-                      <span className="font-bold">₹{amount(selectedPayslip.basicSalary).toLocaleString('en-IN')}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-700">
-                      <span>House Rent Allowance (HRA)</span>
-                      <span className="font-bold">₹{amount(selectedPayslip.hra).toLocaleString('en-IN')}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-700">
-                      <span>Special / Conveyance Allowance</span>
-                      <span className="font-bold">₹{amount(selectedPayslip.allowances).toLocaleString('en-IN')}</span>
-                    </div>
-                    {selectedPayslip.bonus > 0 && (
-                      <div className="flex justify-between text-slate-700">
-                        <span>Performance Bonus / Incentive</span>
-                        <span className="font-bold text-emerald-600">+₹{amount(selectedPayslip.bonus).toLocaleString('en-IN')}</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex justify-between items-center text-xs font-black text-slate-900">
-                    <span>Total Gross Earnings:</span>
-                    <span className="text-sm font-black text-slate-900">
-                      ₹{amount(selectedPayslip.grossSalary).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Deductions Column */}
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <div className="bg-rose-50 px-4 py-2 border-b border-rose-100 flex justify-between items-center">
-                    <span className="font-black text-xs text-rose-900 uppercase">Deductions</span>
-                    <span className="font-bold text-xs text-rose-700">Amount (INR)</span>
-                  </div>
-                  <div className="p-3 text-xs space-y-2">
-                    <div className="flex justify-between text-slate-700">
-                      <span>Deductions</span>
-                      <span className="font-bold">₹{amount(selectedPayslip.totalDeductions).toLocaleString('en-IN')}</span>
-                    </div>
-                  </div>
-                  <div className="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex justify-between items-center text-xs font-black text-slate-900">
-                    <span>Total Deductions:</span>
-                    <span className="text-sm font-black text-rose-600">
-                      -₹{amount(selectedPayslip.totalDeductions).toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Net Take-Home Highlight Banner */}
-              <div className="p-4 sm:p-5 rounded-xl bg-indigo-50 border-2 border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <span className="text-[11px] font-black uppercase text-indigo-700 tracking-wider">
-                    Net Take-Home Disbursed Amount
-                  </span>
-                  <p className="text-xs text-indigo-900/80 font-medium mt-0.5 italic">
-                    {numberToWords(amount(selectedPayslip.netSalary))}
-                  </p>
-                </div>
-
-                <div className="text-left sm:text-right">
-                  <p className="text-2xl sm:text-3xl font-semibold tracking-tight text-indigo-700">
-                    ₹{amount(selectedPayslip.netSalary).toLocaleString('en-IN')}
-                  </p>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full inline-block mt-0.5">
-                    ● Disbursed to Bank
-                  </span>
-                </div>
-              </div>
-
-              {/* Verification & Stamp Footer */}
-              <div className="pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-[11px] text-slate-500">
-                <div>
-                  <p className="font-bold text-slate-700">{user?.companyName || 'Corporate'} HR & Finance Systems</p>
-                  <p className="text-[10px]">This is a computer generated salary document and does not require a physical signature.</p>
-                </div>
-
-                <div className="text-left sm:text-right">
-                  <span className="inline-block px-3 py-1 rounded-lg border-2 border-emerald-600 text-emerald-700 font-black text-[10px] uppercase tracking-widest rotate-[-2deg]">
-                    ✓ PAID & CONFIRMED
-                  </span>
-                </div>
-              </div>
-            </div>
+            <div className="p-4 sm:p-6 flex-1 overflow-y-auto bg-slate-50/50 [scrollbar-width:thin]">
+              <SalarySlipDocument
+                id="printable-payslip"
+                slip={{
+                  id: selectedPayslip.id,
+                  payrollMonth: selectedPayslip.payrollMonth,
+                  periodStart: selectedPayslip.periodStart,
+                  periodEnd: selectedPayslip.periodEnd,
+                  status: selectedPayslip.status,
+                  employeeName: selectedPayslip.employeeName || currentEmpName || 'Employee',
+                  employeeCode: selectedPayslip.employeeCode || employeeDetails?.employeeCode || (user as any).employeeCode || 'EMP',
+                  designation: selectedPayslip.designationTitle || employeeDetails?.designationTitle || (employeeDetails as any)?.designation || (user as any).designation || user?.role || 'EMPLOYEE',
+                  departmentName: selectedPayslip.departmentName || employeeDetails?.departmentName || (user as any).departmentName || 'General',
+                  employmentType: selectedPayslip.employmentType || (employeeDetails as any)?.employmentType || 'Full Time',
+                  joiningDate: selectedPayslip.joiningDate || (employeeDetails as any)?.joiningDate,
+                  paymentDate: selectedPayslip.paymentDate,
+                  paymentMethod: selectedPayslip.paymentMethod,
+                  avatarUrl: selectedPayslip.avatarUrl || (employeeDetails as any)?.avatarUrl || (user as any)?.avatarUrl,
+                  workingDays: selectedPayslip.workingDays,
+                  presentDays: selectedPayslip.presentDays,
+                  paidLeaveDays: selectedPayslip.paidLeaveDays,
+                  unpaidLeaveDays: selectedPayslip.unpaidLeaveDays,
+                  actualWorkingHours: selectedPayslip.actualWorkingHours,
+                  overtimeHours: selectedPayslip.overtimeHours,
+                  basicSalary: selectedPayslip.basicSalary,
+                  hra: selectedPayslip.hra,
+                  da: selectedPayslip.da,
+                  otherAllowances: selectedPayslip.otherAllowances,
+                  travelAllowance: selectedPayslip.travelAllowance,
+                  medicalAllowance: selectedPayslip.medicalAllowance,
+                  overtimePay: selectedPayslip.overtimePay,
+                  bonus: selectedPayslip.bonus,
+                  otherEarnings: selectedPayslip.otherEarnings,
+                  grossSalary: selectedPayslip.grossSalary,
+                  employeePfRate: selectedPayslip.employeePfRate,
+                  employeePfAmount: selectedPayslip.pfDeduction,
+                  professionalTax: selectedPayslip.professionalTax,
+                  tds: selectedPayslip.taxDeduction,
+                  advanceSalaryDeduction: selectedPayslip.advanceSalaryDeduction,
+                  loanDeduction: selectedPayslip.loanDeduction,
+                  otherDeductions: selectedPayslip.otherDeductions,
+                  totalDeductions: selectedPayslip.totalDeductions,
+                  employerPfAmount: selectedPayslip.employerPfAmount,
+                  netSalary: selectedPayslip.netSalary,
+                }}
+                company={{
+                  name: user?.companyName,
+                  address: (user as any)?.companyAddress || 'Human Resource & Payroll Division',
+                  logoUrl: (user as any)?.companyLogoUrl || (user as any)?.logoUrl,
+                }}
+                bank={bank}
+              />
             </div>
           </div>
         </div>,

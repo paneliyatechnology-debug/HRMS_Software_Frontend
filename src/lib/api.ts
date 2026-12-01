@@ -3218,7 +3218,7 @@ const getWorkStatus = getAttendanceLogic;
 
 async function getWorkHistory(page = 1, limit = 100) {
   try {
-    return await deduplicatedGet('/attendance', { params: { page, limit } });
+    return await deduplicatedGet('/attendance', { params: { page, limit, date: 'all' } });
   } catch {
     return { sessions: [] };
   }

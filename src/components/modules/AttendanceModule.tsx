@@ -121,6 +121,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     lastCompletedSession,
     punches: sessionPunches,
     attendanceLogic: sessionAttendanceLogic,
+    refresh: refreshWorkSession,
   } = useWorkSession();
   // Strict role check: If role is not an admin, user MUST be in employee self-service view
   const rawRole = (user?.role || '').trim().toUpperCase();
@@ -229,6 +230,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [selectedDept, setSelectedDept] = useState('All');
   const [selectedDesig, setSelectedDesig] = useState('All');
   const [selectedDate, setSelectedDate] = useState(() => getTodayDateString());
+  const [startDate, setStartDate] = useState(() => getTodayDateString());
+  const [endDate, setEndDate] = useState(() => getTodayDateString());
+  const isDateRangeMode = Boolean(startDate && endDate && startDate !== endDate);
   const [dateRecords, setDateRecords] = useState<AttendanceRecord[]>([]);
   const [dateLoading, setDateLoading] = useState(false);
   const [attendancePage, setAttendancePage] = useState(1);
@@ -264,33 +268,31 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   }, [employees, records]);
 
-  useEffect(() => {
-    if (isEmployeeView) return;
+  const fetchDateRangeRecords = useCallback(async (from: string, to: string) => {
     const todayStr = getTodayDateString();
-    if (!selectedDate || selectedDate === todayStr) {
+    if (!from || !to || (from === todayStr && to === todayStr)) {
       setDateRecords([]);
       return;
     }
-    let cancelled = false;
     setDateLoading(true);
-    api.getAttendance({ date: selectedDate, limit: 100 })
-      .then((res: any) => {
-        if (cancelled) return;
-        const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-        setDateRecords(list);
-      })
-      .catch(() => {
-        if (!cancelled) setDateRecords([]);
-      })
-      .finally(() => {
-        if (!cancelled) setDateLoading(false);
-      });
-    return () => { cancelled = true; };
-  }, [selectedDate, isEmployeeView]);
+    try {
+      const res: any = await api.getAttendance({ startDate: from, endDate: to, limit: 500 });
+      const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+      setDateRecords(list);
+    } catch {
+      setDateRecords([]);
+    } finally {
+      setDateLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchDateRangeRecords(startDate, endDate);
+  }, [startDate, endDate, fetchDateRangeRecords]);
 
   useEffect(() => {
     setAttendancePage(1);
-  }, [attendanceSearch, selectedDept, selectedEmp, selectedDesig, selectedDate, isEmployeeView, attendancePageSize]);
+  }, [attendanceSearch, selectedDept, selectedEmp, selectedDesig, selectedDate, startDate, endDate, isEmployeeView, attendancePageSize]);
 
   const renderPaginationBar = (totalItems: number) => {
     if (totalItems <= 0) return null;
@@ -642,23 +644,36 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [workStatusData, setWorkStatusData] = useState<any>(null);
   const [attendanceSummaryData, setAttendanceSummaryData] = useState<any | null>(null);
   const [attendanceCalendarData, setAttendanceCalendarData] = useState<any | null>(null);
+  const [monthlyRecords, setMonthlyRecords] = useState<AttendanceRecord[]>([]);
   const [historySessions, setHistorySessions] = useState<any[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const isFetchingWorkStatusRef = React.useRef(false);
 
+  const MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'
+  ];
+  const currentMonthIdx = Math.max(0, MONTH_NAMES.indexOf(selectedMonth));
+  const currentYearNum = parseInt(selectedYear, 10) || 2026;
+  const totalDaysInSelectedMonth = new Date(currentYearNum, currentMonthIdx + 1, 0).getDate();
+
   const fetchAttendanceSummaryAndCalendar = useCallback(async () => {
     try {
-      const [sumRes, calRes] = await Promise.all([
-        api.getAttendanceSummary().catch(() => null),
-        api.getAttendanceCalendar().catch(() => null),
+      const month = currentMonthIdx + 1;
+      const year = currentYearNum;
+      const [sumRes, calRes, monthAttRes] = await Promise.all([
+        api.getAttendanceSummary({ month, year }).catch(() => null),
+        api.getAttendanceCalendar({ month, year }).catch(() => null),
+        api.getAttendance({ month, year, limit: 1000 }).catch(() => []),
       ]);
       if (sumRes) setAttendanceSummaryData(sumRes);
       if (calRes) setAttendanceCalendarData(calRes);
+      setMonthlyRecords(Array.isArray(monthAttRes) ? monthAttRes : []);
     } catch (err) {
       console.warn('[AttendanceModule] Could not load attendance summary/calendar:', err);
     }
-  }, []);
+  }, [currentMonthIdx, currentYearNum]);
 
   const fetchWorkStatus = useCallback(async () => {
     if (isFetchingWorkStatusRef.current) return;
@@ -694,6 +709,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     void fetchAttendanceSummaryAndCalendar();
     void fetchWorkStatus();
     void loadWorkHistory();
+    void refreshWorkSession();
     onRefresh?.();
   });
 
@@ -721,13 +737,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     };
   }, []);
 
-  const MONTH_NAMES = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December'
-  ];
-  const currentMonthIdx = Math.max(0, MONTH_NAMES.indexOf(selectedMonth));
-  const currentYearNum = parseInt(selectedYear, 10) || 2026;
-  const totalDaysInSelectedMonth = new Date(currentYearNum, currentMonthIdx + 1, 0).getDate();
+  useEffect(() => {
+    void fetchAttendanceSummaryAndCalendar();
+  }, [fetchAttendanceSummaryAndCalendar]);
 
   const daysInMonth = React.useMemo(() => {
     return Array.from({ length: totalDaysInSelectedMonth }, (_, i) => {
@@ -748,6 +760,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         : [];
     const allEmpRecs = [
       ...records.filter(
+        (r) =>
+          r.employeeId === emp.id ||
+          (emp.employeeCode && r.employeeCode === emp.employeeCode) ||
+          (r.employeeName &&
+            r.employeeName.trim().toLowerCase() ===
+            `${emp.firstName || ''} ${emp.lastName || ''}`.trim().toLowerCase())
+      ),
+      ...monthlyRecords.filter(
         (r) =>
           r.employeeId === emp.id ||
           (emp.employeeCode && r.employeeCode === emp.employeeCode) ||
@@ -874,6 +894,33 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       })
       : employees;
   }, [isEmployeeView, selfEmployee, attQ, employees]);
+
+  const rangeFilteredRecords = React.useMemo(() => {
+    if (!isDateRangeMode) return [];
+    return dateRecords
+      .filter((r) => {
+        const emp = employees.find(
+          (e) =>
+            e.id === r.employeeId ||
+            (e.employeeCode && r.employeeCode === e.employeeCode) ||
+            (`${e.firstName || ''} ${e.lastName || ''}`.trim().toLowerCase() === String(r.employeeName || '').trim().toLowerCase())
+        );
+        if (isEmployeeView && !isMyAttendanceRecord(r)) return false;
+        if (selectedEmp !== 'All' && r.employeeId !== selectedEmp && emp?.id !== selectedEmp) return false;
+        if (selectedDept !== 'All' && (emp?.departmentName || '') !== selectedDept) return false;
+        if (selectedDesig !== 'All' && (emp?.designationTitle || '') !== selectedDesig) return false;
+        if (attQ) {
+          const text = `${emp?.firstName || ''} ${emp?.lastName || ''} ${r.employeeName || ''} ${emp?.employeeCode || r.employeeCode || ''} ${emp?.departmentName || ''}`.toLowerCase();
+          if (!text.includes(attQ)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const dCmp = String(b.date || '').localeCompare(String(a.date || ''));
+        if (dCmp !== 0) return dCmp;
+        return String(a.employeeName || '').localeCompare(String(b.employeeName || ''));
+      });
+  }, [isDateRangeMode, dateRecords, employees, isEmployeeView, selectedEmp, selectedDept, selectedDesig, attQ]);
 
   const getEmpTodayRecord = (emp: Employee): AttendanceRecord | null => {
     const todayStr = getTodayDateString();
@@ -1201,13 +1248,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       map.set(todayKey, authoritativeTodayRec);
     }
 
+    if (startDate !== todayDateStr || endDate !== todayDateStr) {
+      return dateRecords
+        .filter((r) => isMyAttendanceRecord(r))
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    }
+
     // Sort descending by date (newest first)
     return Array.from(map.values()).sort((a, b) => {
       const aTime = (a as any).createdAt || a.date || '';
       const bTime = (b as any).createdAt || b.date || '';
       return String(bTime).localeCompare(String(aTime));
     });
-  }, [records, liveRecords, historySessions, selfEmployee, isMyAttendanceRecord, myEmpId, nowTick, todaySummary, workStatusData, activeSession, lastCompletedSession, liveWorkedHMS, sessionWorkedHMS, sessionBreakWords, sessionBreakHMS, totalWorkedHMS, totalBreakHMS, sessionPunches, sessionAttendanceLogic]);
+  }, [records, liveRecords, historySessions, dateRecords, startDate, endDate, selfEmployee, isMyAttendanceRecord, myEmpId, nowTick, todaySummary, workStatusData, activeSession, lastCompletedSession, liveWorkedHMS, sessionWorkedHMS, sessionBreakWords, sessionBreakHMS, totalWorkedHMS, totalBreakHMS, sessionPunches, sessionAttendanceLogic]);
 
   // Helper to reliably extract and format break time for any attendance record
   const secondsFromPunches = (rec: AttendanceRecord) => {
@@ -1880,20 +1933,52 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 )}
               </div>
             )}
-            {!isEmployeeView && resolvedTab === 'today' && (
-              <div className="flex items-center gap-1.5">
+            {resolvedTab === 'today' && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-bold text-slate-500">From:</span>
                 <input
                   type="date"
-                  value={selectedDate}
-                  max={getTodayDateString()}
-                  onChange={(e) => setSelectedDate(e.target.value || getTodayDateString())}
+                  value={startDate}
+                  max={endDate || getTodayDateString()}
+                  onChange={(e) => {
+                    const nextStart = e.target.value || getTodayDateString();
+                    setStartDate(nextStart);
+                    if (nextStart > endDate) {
+                      setEndDate(nextStart);
+                      setSelectedDate(nextStart);
+                    } else if (nextStart === endDate) {
+                      setSelectedDate(nextStart);
+                    }
+                  }}
                   className="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
-                  title="Filter attendance by date"
+                  title="Start date"
                 />
-                {selectedDate !== getTodayDateString() && (
+                <span className="text-[11px] font-bold text-slate-400">to</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  min={startDate}
+                  max={getTodayDateString()}
+                  onChange={(e) => {
+                    const nextEnd = e.target.value || getTodayDateString();
+                    setEndDate(nextEnd);
+                    if (nextEnd < startDate) {
+                      setStartDate(nextEnd);
+                    }
+                    setSelectedDate(nextEnd);
+                  }}
+                  className="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  title="End date"
+                />
+                {(startDate !== getTodayDateString() || endDate !== getTodayDateString()) && (
                   <button
                     type="button"
-                    onClick={() => setSelectedDate(getTodayDateString())}
+                    onClick={() => {
+                      const todayStr = getTodayDateString();
+                      setStartDate(todayStr);
+                      setEndDate(todayStr);
+                      setSelectedDate(todayStr);
+                    }}
                     className="py-1.5 px-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
                   >
                     Today
@@ -1936,12 +2021,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         const todayRecords = isEmployeeView
           ? mergedRecords.filter((r) => r.date === todayDate && isMyAttendanceRecord(r))
           : (employeeTodayRecords.length > 0 ? employeeTodayRecords : mergedRecords.filter((r) => r.date === todayDate));
+        const isTodayViewing = todayDate === getTodayDateString();
         const isRecDone = (r: AttendanceRecord) =>
           Boolean(r.isCompleted || (r.checkOut && r.checkOut.trim() !== '' && r.checkOut !== '—') || (r as any).status === 'Completed');
         const isRecBreak = (r: AttendanceRecord) =>
-          Boolean(!isRecDone(r) && r.isOnBreak);
+          Boolean(isTodayViewing && !isRecDone(r) && r.isOnBreak);
         const isRecWorking = (r: AttendanceRecord) =>
-          Boolean(!isRecDone(r) && !r.isOnBreak && ((r.checkIn && r.checkIn !== '—') || (r as any).clock?.isLive));
+          Boolean(isTodayViewing && !isRecDone(r) && !r.isOnBreak && ((r.checkIn && r.checkIn !== '—') || (r as any).clock?.isLive));
 
         const workingCount = todayRecords.filter(isRecWorking).length;
         const onBreakCount = todayRecords.filter(isRecBreak).length;
@@ -2050,16 +2136,22 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     <h3 className="text-[15px] sm:text-base font-bold text-[#17251F] tracking-tight">
                       {isEmployeeView
                         ? 'Daily Attendance Records'
-                        : "Today's log"}
+                        : isDateRangeMode
+                          ? `Attendance Log (${startDate} to ${endDate})`
+                          : startDate !== getTodayDateString()
+                            ? `Attendance Log (${startDate})`
+                            : "Today's log"}
                     </h3>
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E8F5EC] text-[#087A50] border border-[#bde4cc]">
-                      {isDataLoading ? (
+                      {isDataLoading || dateLoading ? (
                         <span className="inline-flex items-center gap-1.5 text-slate-500 font-medium">
                           <span className="w-1.5 h-1.5 rounded-full bg-[#087A50] animate-ping" />
                           Loading...
                         </span>
                       ) : isEmployeeView ? (
                         `${employeeDailyRecords.length} ${employeeDailyRecords.length === 1 ? 'Day Logged' : 'Days Logged'}`
+                      ) : isDateRangeMode ? (
+                        `${rangeFilteredRecords.length} ${rangeFilteredRecords.length === 1 ? 'Record' : 'Records'}`
                       ) : (
                         `${visibleEmployees.length} Employees`
                       )}
@@ -2082,7 +2174,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     type="button"
                     onClick={async () => {
                       clearApiCache('/attendance/logic');
-                      await Promise.all([fetchWorkStatus(), loadWorkHistory()]);
+                      await Promise.all([
+                        fetchWorkStatus(),
+                        loadWorkHistory(),
+                        refreshWorkSession(),
+                        fetchDateRangeRecords(startDate, endDate),
+                      ]);
                       onRefresh?.();
                     }}
                     className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#17251F] bg-white border border-slate-200 hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
@@ -2320,10 +2417,37 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   )}
                 </>
               ) : (
+                (() => {
+                  const adminRows: { emp: Employee; rec: AttendanceRecord | null; rowKey: string }[] = isDateRangeMode
+                    ? rangeFilteredRecords.map((rec) => {
+                        const emp =
+                          employees.find(
+                            (e) =>
+                              e.id === rec.employeeId ||
+                              (e.employeeCode && rec.employeeCode === e.employeeCode) ||
+                              (`${e.firstName || ''} ${e.lastName || ''}`.trim().toLowerCase() ===
+                                String(rec.employeeName || '').trim().toLowerCase())
+                          ) ||
+                          ({
+                            id: rec.employeeId || '',
+                            firstName: rec.employeeName || 'Employee',
+                            lastName: '',
+                            employeeCode: rec.employeeCode || '',
+                            departmentName: 'General',
+                          } as Employee);
+                        return { emp, rec, rowKey: `${rec.id || `${emp.id}-${rec.date}`}` };
+                      })
+                    : visibleEmployees.map((emp) => ({
+                        emp,
+                        rec: getEmpTodayRecord(emp),
+                        rowKey: emp.id,
+                      }));
+
+                  return (
                 <>
                   {/* VIEW 2: Admin Today's Live Workforce Shift Log */}
                   <div className="md:hidden divide-y divide-slate-100">
-                    {isDataLoading ? (
+                    {isDataLoading || dateLoading ? (
                       <div className="divide-y divide-slate-100">
                         {Array.from({ length: 4 }).map((_, idx) => (
                           <div key={`skel-m-${idx}`} className="p-3.5 space-y-2.5 animate-pulse">
@@ -2350,14 +2474,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           </div>
                         ))}
                       </div>
-                    ) : visibleEmployees.length === 0 ? (
+                    ) : adminRows.length === 0 ? (
                       <div className="p-8 text-center space-y-3">
                         <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
                           <Search className="w-5 h-5" />
                         </div>
-                        <p className="text-xs font-bold text-slate-800">No employees found</p>
+                        <p className="text-xs font-bold text-slate-800">{isDateRangeMode ? 'No attendance records found' : 'No employees found'}</p>
                         <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                          No staff members match &quot;{attendanceSearch || selectedDept || selectedEmp}&quot;. Try resetting your filters.
+                          {isDateRangeMode
+                            ? `No attendance records found between ${startDate} and ${endDate}.`
+                            : `No staff members match "${attendanceSearch || selectedDept || selectedEmp}". Try resetting your filters.`}
                         </p>
                         {(attendanceSearch || selectedDept !== 'All' || selectedEmp !== 'All') && (
                           <button
@@ -2375,25 +2501,25 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         )}
                       </div>
                     ) : (
-                      visibleEmployees
+                      adminRows
                         .slice((attendancePage - 1) * attendancePageSize, attendancePage * attendancePageSize)
-                        .map((emp) => {
-                          const rec = getEmpTodayRecord(emp);
+                        .map(({ emp, rec, rowKey }) => {
+                          const isRecToday = !rec?.date || rec.date === getTodayDateString();
                           const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '—') || (rec as any).status === 'Completed');
-                          const isOnBreak = rec && !isDone && Boolean(rec.isOnBreak);
-                          const isWorking = rec && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '—');
+                          const isOnBreak = rec && isRecToday && !isDone && Boolean(rec.isOnBreak);
+                          const isWorking = rec && isRecToday && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '—');
 
                           const liveSecs = rec ? getLiveActiveSeconds(rec) : 0;
                           const breakSecs = rec ? getLiveBreakSeconds(rec) : 0;
                           const isWfhActive = Boolean(wfhMap[emp.id] || wfhMap[emp.id.toLowerCase()]);
-                          const isExpanded = expandedAdminEmpId === emp.id;
+                          const isExpanded = expandedAdminEmpId === rowKey;
 
                           return (
                             <div
-                              key={emp.id}
+                              key={rowKey}
                               className={`p-3.5 space-y-2.5 transition-colors cursor-pointer ${isExpanded ? 'bg-emerald-50/20 border-l-4 border-l-emerald-600' : 'hover:bg-slate-50/70'
                                 }`}
-                              onClick={() => setExpandedAdminEmpId(isExpanded ? null : emp.id)}
+                              onClick={() => setExpandedAdminEmpId(isExpanded ? null : rowKey)}
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <div className="flex items-center gap-2.5 min-w-0">
@@ -2491,6 +2617,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur-sm border-b border-slate-200/80 text-[13px] font-semibold text-slate-900">
                         <tr>
                           <th className="py-3.5 px-5 font-semibold">Employee Name</th>
+                          {isDateRangeMode && <th className="py-3.5 px-4 font-semibold">Date</th>}
                           <th className="py-3.5 px-4 font-semibold">Clock In - Out</th>
                           <th className="py-3.5 px-4 font-semibold">Hours</th>
                           <th className="py-3.5 px-4 font-semibold">Break</th>
@@ -2500,7 +2627,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
-                        {isDataLoading ? (
+                        {isDataLoading || dateLoading ? (
                           Array.from({ length: 6 }).map((_, idx) => (
                             <tr key={`skel-d-${idx}`} className="animate-pulse">
                               <td className="py-4 px-5 flex items-center gap-3">
@@ -2530,17 +2657,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               </td>
                             </tr>
                           ))
-                        ) : visibleEmployees.length === 0 ? (
+                        ) : adminRows.length === 0 ? (
                           <tr>
-                            <td colSpan={7} className="py-12 text-center">
+                            <td colSpan={isDateRangeMode ? 8 : 7} className="py-12 text-center">
                               <div className="max-w-sm mx-auto space-y-3">
                                 <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
                                   <Search className="w-5 h-5" />
                                 </div>
                                 <div>
-                                  <h4 className="text-xs font-bold text-slate-800">No Employees Found</h4>
+                                  <h4 className="text-xs font-bold text-slate-800">{isDateRangeMode ? 'No Attendance Records Found' : 'No Employees Found'}</h4>
                                   <p className="text-[11px] text-slate-400 mt-0.5">
-                                    No staff members match &quot;{attendanceSearch || selectedDept || selectedEmp}&quot;.
+                                    {isDateRangeMode
+                                      ? `No attendance records found between ${startDate} and ${endDate}.`
+                                      : `No staff members match "${attendanceSearch || selectedDept || selectedEmp}".`}
                                   </p>
                                 </div>
                                 {(attendanceSearch || selectedDept !== 'All' || selectedEmp !== 'All') && (
@@ -2561,23 +2690,24 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             </td>
                           </tr>
                         ) : (
-                          visibleEmployees
+                          adminRows
                             .slice((attendancePage - 1) * attendancePageSize, attendancePage * attendancePageSize)
-                            .map((emp) => {
-                              const rec = getEmpTodayRecord(emp);
+                            .map(({ emp, rec, rowKey }) => {
+                              const isRecToday = !rec?.date || rec.date === getTodayDateString();
                               const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '—') || (rec as any).status === 'Completed');
-                              const isOnBreak = rec && !isDone && Boolean(rec.isOnBreak);
-                              const isWorking = rec && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '—');
+                              const isOnBreak = rec && isRecToday && !isDone && Boolean(rec.isOnBreak);
+                              const isWorking = rec && isRecToday && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '—');
+                              const isMissingOut = rec && !isRecToday && !isDone && Boolean(rec.checkIn && rec.checkIn !== '—');
 
                               const liveSecs = rec ? getLiveActiveSeconds(rec) : 0;
                               const breakSecs = rec ? getLiveBreakSeconds(rec) : 0;
                               const isWfhActive = Boolean(wfhMap[emp.id] || wfhMap[emp.id.toLowerCase()]);
-                              const isExpanded = expandedAdminEmpId === emp.id;
+                              const isExpanded = expandedAdminEmpId === rowKey;
 
                               return (
-                                <React.Fragment key={emp.id}>
+                                <React.Fragment key={rowKey}>
                                   <tr
-                                    onClick={() => setExpandedAdminEmpId(isExpanded ? null : emp.id)}
+                                    onClick={() => setExpandedAdminEmpId(isExpanded ? null : rowKey)}
                                     className={`hover:bg-slate-50/70 transition-colors cursor-pointer ${isExpanded ? 'bg-emerald-50/20 border-l-4 border-l-emerald-600' : ''
                                       }`}
                                   >
@@ -2609,6 +2739,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         </div>
                                       </div>
                                     </td>
+                                    {isDateRangeMode && (
+                                      <td className="py-4 px-4 text-[12.5px] font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                                        {rec?.date || '—'}
+                                      </td>
+                                    )}
                                     <td className="py-4 px-4 text-[13px] font-medium text-slate-700 tabular-nums whitespace-nowrap">
                                       {rec?.checkIn ? (
                                         <span>
@@ -2663,6 +2798,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                           <Check className="w-3 h-3 text-emerald-600" />
                                           Completed
                                         </span>
+                                      ) : isMissingOut ? (
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                          Missing Out
+                                        </span>
                                       ) : (
                                         <span className="inline-flex items-center px-3 py-1 rounded-full text-[11.5px] font-medium bg-rose-50/60 text-rose-600 border border-rose-200">
                                           Not Punched
@@ -2674,7 +2813,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         type="button"
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          setExpandedAdminEmpId(isExpanded ? null : emp.id);
+                                          setExpandedAdminEmpId(isExpanded ? null : rowKey);
                                         }}
                                         className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer border ${isExpanded
                                             ? 'bg-emerald-700 text-white border-emerald-700'
@@ -2691,7 +2830,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                                   {isExpanded && (
                                     <tr className="bg-slate-50/70 border-b border-slate-200">
-                                      <td colSpan={7} className="py-3 px-4 sm:px-6">
+                                      <td colSpan={isDateRangeMode ? 8 : 7} className="py-3 px-4 sm:px-6">
                                         <div className="space-y-3">
                                           {renderPunchTimeline(
                                             Array.isArray(rec?.punches) ? rec.punches : [],
@@ -2724,8 +2863,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       </tbody>
                     </table>
                   </div>
-                  {renderPaginationBar(visibleEmployees.length)}
+                  {renderPaginationBar(adminRows.length)}
                 </>
+                  );
+                })()
               )}
             </div>
 
@@ -3618,9 +3759,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             const monthStr = String(currentMonthIdx + 1).padStart(2, '0');
                             const dateStr = `${currentYearNum}-${monthStr}-${dayStr}`;
                             const record = isEmployeeView
-                              ? records.find((r) => r.date === dateStr && isMyAttendanceRecord(r)) ||
+                              ? monthlyRecords.find((r) => r.date === dateStr && isMyAttendanceRecord(r)) ||
+                              records.find((r) => r.date === dateStr && isMyAttendanceRecord(r)) ||
                               liveRecords.find((r) => r.date === dateStr && isMyAttendanceRecord(r))
-                              : records.find((r) => r.employeeId === emp.id && r.date === dateStr) ||
+                              : monthlyRecords.find((r) => r.employeeId === emp.id && r.date === dateStr) ||
+                              records.find((r) => r.employeeId === emp.id && r.date === dateStr) ||
                               liveRecords.find((r) => r.employeeId === emp.id && r.date === dateStr);
 
                             let icon = <span className="text-slate-300">-</span>;

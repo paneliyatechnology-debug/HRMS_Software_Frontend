@@ -391,7 +391,8 @@ export function calculateBreakAndWorkedSecondsFromPunches(rec: AttendanceRecord 
  */
 export function getLiveActiveSeconds(record: AttendanceRecord): number {
   if (!record) return 0;
-  const sharedClock = computeShiftClock(record);
+  const isPastDate = Boolean(record.date && record.date < getTodayDateString());
+  const sharedClock = !isPastDate ? computeShiftClock(record) : null;
   if (sharedClock && sharedClock.worked > 0) return sharedClock.worked;
 
   const isCheckedOut = Boolean(
@@ -429,7 +430,7 @@ export function getLiveActiveSeconds(record: AttendanceRecord): number {
 
   // 2. If On Break: Timer PAUSED / STOPPED, return frozen net active seconds
   if (isOnBreak) {
-    if (record.checkIn && record.checkIn !== '—') {
+    if (!isPastDate && record.checkIn && record.checkIn !== '—') {
       const inTs = parseTimeStringToTimestamp(record.checkIn, record.date, record.createdAt);
       const breakStart = record.lastBreakTimestamp || Date.now();
       if (inTs > 0 && breakStart >= inTs) {
@@ -444,13 +445,22 @@ export function getLiveActiveSeconds(record: AttendanceRecord): number {
     if (record.activeSeconds && record.activeSeconds > 0) {
       return Math.max(0, record.activeSeconds - breakSecs);
     }
+    if (record.workingHours && record.workingHours > 0) {
+      return Math.max(0, Math.round(record.workingHours * 3600));
+    }
     return 0;
   }
 
-  // 3. If Checked In & working: Timer CALCULATING LIVE & TICKING
+  // 3. If Checked In & working: Timer CALCULATING LIVE & TICKING (today only; past dates stay frozen)
   if (Array.isArray((record as any).punches) && (record as any).punches.length > 0) {
     const fromPunches = calculateBreakAndWorkedSecondsFromPunches(record).workSeconds;
     if (fromPunches > 0) return fromPunches;
+  }
+
+  if (isPastDate) {
+    if (record.activeSeconds && record.activeSeconds > 0) return Math.max(0, record.activeSeconds - breakSecs);
+    if (record.workingHours && record.workingHours > 0) return Math.max(0, Math.round(record.workingHours * 3600));
+    return 0;
   }
 
   if (record.checkIn && record.checkIn !== '—') {
@@ -474,7 +484,8 @@ export function getLiveActiveSeconds(record: AttendanceRecord): number {
  */
 export function getLiveBreakSeconds(record: AttendanceRecord): number {
   if (!record) return 0;
-  const sharedClock = computeShiftClock(record);
+  const isPastDate = Boolean(record.date && record.date < getTodayDateString());
+  const sharedClock = !isPastDate ? computeShiftClock(record) : null;
   if (sharedClock && sharedClock.breakSeconds > 0) return sharedClock.breakSeconds;
   const anyRec = record as any;
 
@@ -519,7 +530,7 @@ export function getLiveBreakSeconds(record: AttendanceRecord): number {
     });
   }
 
-  if (!record.isCompleted && !record.checkOut && record.isOnBreak && record.lastBreakTimestamp) {
+  if (!isPastDate && !record.isCompleted && !record.checkOut && record.isOnBreak && record.lastBreakTimestamp) {
     const elapsed = Math.max(0, Math.floor((Date.now() - record.lastBreakTimestamp) / 1000));
     brk += elapsed;
   }

@@ -269,14 +269,14 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               prev.map((m) =>
                 m.id === tempBotId
                   ? {
-                      ...m,
-                      id: doneData?.assistantMessage?.id || m.id,
-                      conversationId: doneData?.conversationId || m.conversationId,
-                      content: doneData?.assistantMessage?.content || m.content,
-                      status: 'completed',
-                      toolActivity: null,
-                      attachments: doneData?.attachments?.length ? doneData.attachments : m.attachments,
-                    }
+                    ...m,
+                    id: doneData?.assistantMessage?.id || m.id,
+                    conversationId: doneData?.conversationId || m.conversationId,
+                    content: doneData?.assistantMessage?.content || m.content,
+                    status: 'completed',
+                    toolActivity: null,
+                    attachments: doneData?.attachments?.length ? doneData.attachments : m.attachments,
+                  }
                   : m,
               ),
             );
@@ -354,14 +354,14 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 prev.map((m) =>
                   m.id === tempBotId
                     ? {
-                        ...m,
-                        id: doneData?.assistantMessage?.id || m.id,
-                        conversationId: doneData?.conversationId || resolvedConvId || m.conversationId,
-                        content: doneData?.assistantMessage?.content || m.content,
-                        status: 'completed',
-                        toolActivity: null,
-                        attachments: doneData?.attachments?.length ? doneData.attachments : m.attachments,
-                      }
+                      ...m,
+                      id: doneData?.assistantMessage?.id || m.id,
+                      conversationId: doneData?.conversationId || resolvedConvId || m.conversationId,
+                      content: doneData?.assistantMessage?.content || m.content,
+                      status: 'completed',
+                      toolActivity: null,
+                      attachments: doneData?.attachments?.length ? doneData.attachments : m.attachments,
+                    }
                     : m,
                 ),
               );

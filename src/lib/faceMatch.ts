@@ -365,7 +365,7 @@ export async function scanKioskFace(video: HTMLVideoElement, withDescriptor = tr
   const height = video.videoHeight;
   if (!width || !height) return null;
   const faceapi = await faceApi();
-  const max = withDescriptor ? 320 : 192;
+  const max = withDescriptor ? 256 : 192;
   const scale = Math.min(1, max / Math.max(width, height));
   const canvas = scanCanvas || document.createElement('canvas');
   scanCanvas = canvas;
@@ -374,9 +374,9 @@ export async function scanKioskFace(video: HTMLVideoElement, withDescriptor = tr
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  const minScore = withDescriptor ? 0.5 : 0.35;
+  const minScore = withDescriptor ? 0.48 : 0.35;
   const options = new faceapi.TinyFaceDetectorOptions({
-    inputSize: withDescriptor ? 320 : 160,
+    inputSize: withDescriptor ? 256 : 160,
     scoreThreshold: minScore,
   });
   // Fast Tiny landmarks for tracking/liveness frames; Full 68-point landmarks for descriptor generation (matches enrollment!).

@@ -156,8 +156,8 @@ export async function evaluateFacePad(video, box) {
     const latencyMs = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
 
     let verdict = 'spoof';
-    if (liveScore >= 0.55) verdict = 'live';
-    else if (liveScore >= 0.20) verdict = 'uncertain';
+    if (liveScore >= 0.38) verdict = 'live';
+    else if (liveScore >= 0.15) verdict = 'uncertain';
 
     return {
       ready: true,

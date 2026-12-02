@@ -27,6 +27,7 @@ import {
   AlertCircle,
   Eye,
   MoreVertical,
+  Camera,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -100,6 +101,9 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const [groupPanel, setGroupPanel] = useState(false);
   const [groupName, setGroupName] = useState('');
   const [groupMemberIds, setGroupMemberIds] = useState<string[]>([]);
+  const [groupPhotoFile, setGroupPhotoFile] = useState<File | null>(null);
+  const [groupPhotoPreview, setGroupPhotoPreview] = useState('');
+  const [groupPhotoUpdating, setGroupPhotoUpdating] = useState(false);
   const [chatPeople, setChatPeople] = useState<Array<{ userId: string; name: string; role: string; avatarUrl?: string; avatar?: string; profilePhoto?: string; photoUrl?: string; image?: string }>>([]);
   const [staffAvatarMap, setStaffAvatarMap] = useState<Record<string, string>>({});
   const [brokenAvatarUrls, setBrokenAvatarUrls] = useState<Record<string, boolean>>({});
@@ -249,13 +253,14 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const groupIdOf = (conversationId: string) => (
     conversationId.startsWith('group-') ? conversationId.slice('group-'.length) : ''
   );
-  const toGroupConversation = (group: { id: string; name: string; createdBy?: string; memberCount?: number; lastMessage?: string; lastMessageAt?: string }): ChatConversation => ({
+  const toGroupConversation = (group: { id: string; name: string; avatarUrl?: string; createdBy?: string; memberCount?: number; lastMessage?: string; lastMessageAt?: string }): ChatConversation => ({
     id: `group-${group.id}`,
     type: 'direct',
     title: group.name,
     createdBy: group.createdBy || '',
     participantIds: [`group-${group.id}`],
     participantNames: { [`group-${group.id}`]: group.name },
+    participantAvatars: group.avatarUrl ? { [`group-${group.id}`]: group.avatarUrl } : undefined,
     participantDesignations: { [`group-${group.id}`]: `Group · ${group.memberCount || 0} members` },
     lastMessage: group.lastMessage?.startsWith('system:') ? group.lastMessage.slice(7) : (group.lastMessage || ''),
     lastMessageTimestamp: group.lastMessageAt || undefined,
@@ -1472,10 +1477,57 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 
             {groupPanel && activeConversation.id.startsWith('group-') && (
               <div className="absolute inset-0 z-20 flex flex-col bg-white">
-                <div className="h-[62px] px-3 border-b border-[#dee2e6] flex items-center gap-2 shrink-0">
+                <div className="h-[62px] px-3 border-b border-[#dee2e6] flex items-center gap-3 shrink-0">
                   <button type="button" onClick={() => setGroupPanel(false)} className="p-2 rounded-full text-[#495057] hover:bg-[#f8f9fa] cursor-pointer" title="Back to chat">
                     <ArrowLeft className="w-5 h-5" />
                   </button>
+                  <div className="relative shrink-0">
+                    {activeOtherInfo.avatarUrl ? (
+                      <img
+                        src={getSharpAvatarUrl(activeOtherInfo.avatarUrl, 96)}
+                        alt={activeOtherInfo.name}
+                        className="w-10 h-10 rounded-full object-cover border border-[#95d5b2]"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-[#d8f3dc] text-[#1b4332] font-bold text-sm flex items-center justify-center border border-[#95d5b2]">
+                        {(activeOtherInfo.name || 'G')[0]?.toUpperCase()}
+                      </div>
+                    )}
+                    {(String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id) && (
+                      <label
+                        className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#2d6a4f] text-white flex items-center justify-center cursor-pointer shadow border border-white"
+                        title="Change group photo"
+                      >
+                        {groupPhotoUpdating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          disabled={groupPhotoUpdating}
+                          onChange={async (event) => {
+                            const file = event.target.files?.[0];
+                            event.target.value = '';
+                            if (!file || !activeConversation) return;
+                            setGroupPhotoUpdating(true);
+                            try {
+                              await api.updateChatGroup(groupIdOf(activeConversation.id), { photo: file });
+                              const groupRes = await api.listChatGroups();
+                              const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
+                              setConversations((prev) => [
+                                ...groups.map(toGroupConversation),
+                                ...prev.filter((conv) => !conv.id.startsWith('group-')),
+                              ]);
+                              showToast({ title: 'Group', message: 'Group photo updated.', type: 'success', module: 'chat' });
+                            } catch (err: any) {
+                              showToast({ title: 'Group', message: err?.message || 'Could not update group photo.', type: 'error', module: 'chat' });
+                            } finally {
+                              setGroupPhotoUpdating(false);
+                            }
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
                   <div className="min-w-0">
                     <h3 className="text-[15px] font-semibold text-[#212529] truncate">{activeOtherInfo.name}</h3>
                     <p className="text-[11px] text-[#6c757d]">{groupMemberRows.length} members</p>
@@ -2149,12 +2201,31 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
             </div>
             <div className="p-4 space-y-3 max-h-[60vh] overflow-y-auto">
               {groupAdding ? null : (
-                <input
-                  value={groupName}
-                  onChange={(event) => setGroupName(event.target.value)}
-                  placeholder="Group name"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                />
+                <div className="flex items-center gap-3">
+                  <label className="relative w-12 h-12 rounded-full bg-[#d8f3dc] text-[#1b4332] border border-[#95d5b2] flex items-center justify-center cursor-pointer shrink-0 overflow-hidden" title="Add group photo">
+                    {groupPhotoPreview ? (
+                      <img src={groupPhotoPreview} alt="Group preview" className="w-full h-full object-cover" />
+                    ) : (
+                      <Camera className="w-5 h-5" />
+                    )}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] || null;
+                        setGroupPhotoFile(file);
+                        setGroupPhotoPreview(file ? URL.createObjectURL(file) : '');
+                      }}
+                    />
+                  </label>
+                  <input
+                    value={groupName}
+                    onChange={(event) => setGroupName(event.target.value)}
+                    placeholder="Group name"
+                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                </div>
               )}
               {chatPeople.filter((person) => String(user?.role || '').toUpperCase() === 'ADMIN' || person.role === 'ADMIN' || person.role === 'HR' || person.role === 'MANAGER').map((person) => (
                 <label key={person.userId} className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
@@ -2181,8 +2252,10 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       setGroupMemberRows(Array.isArray(members?.data) ? members.data : []);
                       showToast({ title: 'Group', message: 'Members added.', type: 'success', module: 'chat' });
                     } else {
-                      const created = await api.createChatGroup({ name: groupName, memberIds: groupMemberIds });
+                      const created = await api.createChatGroup({ name: groupName, memberIds: groupMemberIds, photo: groupPhotoFile });
                       if (created?.id) setActiveConversationId(`group-${created.id}`);
+                      setGroupPhotoFile(null);
+                      setGroupPhotoPreview('');
                       showToast({ title: 'Group', message: 'Group created.', type: 'success', module: 'chat' });
                     }
                     setGroupOpen(false);

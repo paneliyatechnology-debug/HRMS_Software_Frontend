@@ -1699,13 +1699,46 @@ async function listChatGroups() {
   }
 }
 
-async function createChatGroup(payload: { name: string; memberIds: string[] }) {
+async function createChatGroup(payload: { name: string; memberIds: string[]; photo?: File | null }) {
   try {
-    const res = await http.post('/chat/groups', payload, { headers: { 'Content-Type': 'application/json' } });
+    if (payload.photo) {
+      const form = new FormData();
+      form.append('name', payload.name);
+      form.append('memberIds', JSON.stringify(payload.memberIds));
+      form.append('photo', payload.photo);
+      const res = await http.post('/chat/groups', form);
+      return res.data;
+    }
+    const res = await http.post(
+      '/chat/groups',
+      { name: payload.name, memberIds: payload.memberIds },
+      { headers: { 'Content-Type': 'application/json' } },
+    );
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to create group.');
+  }
+}
+
+async function updateChatGroup(groupId: string, payload: { name?: string; photo?: File | null; avatarUrl?: string | null }) {
+  try {
+    if (payload.photo) {
+      const form = new FormData();
+      if (payload.name !== undefined) form.append('name', payload.name);
+      form.append('photo', payload.photo);
+      const res = await http.patch(`/chat/groups/${groupId}`, form);
+      return res.data;
+    }
+    const res = await http.patch(
+      `/chat/groups/${groupId}`,
+      { name: payload.name, avatarUrl: payload.avatarUrl },
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update group profile.');
   }
 }
 
@@ -3613,6 +3646,7 @@ export const api = new Proxy({
   listMyTeams,
   listChatGroups,
   createChatGroup,
+  updateChatGroup,
   addChatGroupMember,
   listChatGroupMembers,
   removeChatGroupMember,

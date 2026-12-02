@@ -746,9 +746,9 @@ export default function FaceClockPage() {
       });
     };
     const nextDelay = () => {
-      if (missedRef.current >= 3) return 280;
+      if (missedRef.current >= 2) return 260;
       const avg = avgScanMsRef.current;
-      return avg < 80 ? 150 : Math.min(240, Math.max(150, Math.round(avg * 0.6)));
+      return avg < 60 ? 80 : Math.min(140, Math.max(80, Math.round(avg * 0.45)));
     };
     const loop = async () => {
       if (stopped) return;

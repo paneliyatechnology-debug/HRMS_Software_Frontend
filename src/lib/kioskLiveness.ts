@@ -120,11 +120,20 @@ export function stepLiveness(
     };
   }
   if (padResult.verdict === 'spoof') {
+    const nextSuspicion = state.suspicionScore + 1;
+    if (nextSuspicion >= 3) {
+      return {
+        state: initialLivenessState(),
+        passed: false,
+        failedSpoof: true,
+        prompt: 'Face is not match.',
+      };
+    }
     return {
-      state: initialLivenessState(),
+      state: { ...state, suspicionScore: nextSuspicion },
       passed: false,
-      failedSpoof: true,
-      prompt: 'Face is not match.',
+      failedSpoof: false,
+      prompt: 'Hold steady and look at the camera...',
     };
   }
 

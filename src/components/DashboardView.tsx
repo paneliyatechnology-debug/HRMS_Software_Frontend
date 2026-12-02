@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { getSharpAvatarUrl } from '../lib/imageUtils';
 import {
   Clock,
   Calendar,
@@ -1768,9 +1769,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             >
                               <td className="font-semibold text-[#343a40]">
                                 <div className="flex items-center gap-2.5">
-                                  <div className="w-7 h-7 rounded-full bg-[#d8f3dc] text-[#1b4332] font-bold text-xs flex items-center justify-center shrink-0">
-                                    {emp.firstName?.[0] || 'E'}
-                                  </div>
+                                  {emp.avatarUrl ? (
+                                    <img
+                                      src={getSharpAvatarUrl(emp.avatarUrl, 80)}
+                                      alt={`${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Employee'}
+                                      className="w-7 h-7 rounded-full object-cover border border-emerald-200 shrink-0"
+                                    />
+                                  ) : (
+                                    <div className="w-7 h-7 rounded-full bg-[#d8f3dc] text-[#1b4332] font-bold text-xs flex items-center justify-center shrink-0">
+                                      {emp.firstName?.[0] || 'E'}
+                                    </div>
+                                  )}
                                   <span className="truncate">{emp.firstName} {emp.lastName}</span>
                                 </div>
                               </td>

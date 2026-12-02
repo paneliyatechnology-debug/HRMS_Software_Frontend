@@ -615,9 +615,11 @@ export default function FaceClockPage() {
           title: 'Face is not match',
           detail: pad.verdict === 'error'
             ? 'Anti-spoof model unavailable. Please retry.'
-            : 'Spoof or photo attack detected. Please try again.',
+            : 'Please look directly at the camera in good lighting.',
           speech: { kind: 'not-matched' },
         });
+        holdRef.current = true;
+        holdUntilRef.current = Date.now() + 2500;
         return;
       }
 
@@ -737,16 +739,16 @@ export default function FaceClockPage() {
           speech: { kind: 'not-matched' },
         });
         lastFaceRef.current = null;
-        holdRef.current = false;
-        holdUntilRef.current = 0;
+        holdRef.current = true;
+        holdUntilRef.current = Date.now() + 2500;
         livenessRef.current = initialLivenessState();
         updateStatus('Look at the camera.');
       });
     };
     const nextDelay = () => {
-      if (missedRef.current >= 3) return 220;
+      if (missedRef.current >= 3) return 280;
       const avg = avgScanMsRef.current;
-      return avg < 80 ? 15 : Math.min(70, Math.max(25, Math.round(avg * 0.4)));
+      return avg < 80 ? 150 : Math.min(240, Math.max(150, Math.round(avg * 0.6)));
     };
     const loop = async () => {
       if (stopped) return;

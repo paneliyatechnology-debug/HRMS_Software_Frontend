@@ -170,15 +170,18 @@ http.interceptors.response.use(
       !sessionEnding &&
       !originalRequest.url?.includes('/users/login') &&
       !originalRequest.url?.includes('/users/refresh') &&
-      !originalRequest.url?.includes('/users/logout')
+      !originalRequest.url?.includes('/users/logout') &&
+      !(typeof window !== 'undefined' && /^\/(login|register|reset-password|set-password|features|how-it-works|faq|portals)?$/.test(window.location.pathname) && !localStorage.getItem('hrms_refresh_token'))
     ) {
       originalRequest._retry = true;
       try {
         if (!refreshPromise) {
+          const storedRefresh =
+            typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_refresh_token') || undefined : undefined;
           refreshPromise = axios
             .post(
               `${getHttpApiBaseUrl()}/users/refresh`,
-              {},
+              storedRefresh ? { refreshToken: storedRefresh } : {},
               { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
             )
             .then((refreshRes) => {
@@ -188,6 +191,11 @@ http.interceptors.response.use(
                 setCookie('hrms_auth_token', token);
                 setCookie('bearerToken', token);
                 setCookie('accessToken', token);
+                try {
+                  localStorage.setItem('hrms_auth_token', token);
+                } catch {
+                  // ignore storage errors
+                }
               }
               return token;
             })
@@ -307,6 +315,14 @@ async function login(email: string, password: string) {
       setCookie('hrms_auth_token', token);
       setCookie('bearerToken', token);
       setCookie('accessToken', token);
+      try {
+        localStorage.setItem('hrms_auth_token', token);
+        if (data?.refreshToken) {
+          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
     return data;
   } catch (error) {
@@ -345,13 +361,20 @@ async function resetPassword(data: { token?: string; password: string; confirmPa
 
 // 6. POST /users/logout
 async function logout() {
+  const storedRefresh =
+    typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_refresh_token') || undefined : undefined;
   try {
     clearApiCache();
-    const response = await http.post('/users/logout');
+    const response = await http.post('/users/logout', storedRefresh ? { refreshToken: storedRefresh } : {});
     return response.data;
   } catch {
     clearApiCache();
     return { success: true };
+  } finally {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('hrms_auth_token');
+      localStorage.removeItem('hrms_refresh_token');
+    }
   }
 }
 
@@ -365,6 +388,14 @@ async function refreshToken() {
       setCookie('hrms_auth_token', token);
       setCookie('bearerToken', token);
       setCookie('accessToken', token);
+      try {
+        localStorage.setItem('hrms_auth_token', token);
+        if (data?.refreshToken) {
+          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
     return data;
   } catch (error) {

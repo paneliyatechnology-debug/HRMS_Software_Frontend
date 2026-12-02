@@ -50,19 +50,29 @@ export const AIMessageBubble: React.FC<{
   }
 
   return (
-    <div className="flex items-start gap-2.5">
+    <div className="flex items-start gap-2.5 min-w-0">
       <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#087C35] to-[#065D35] text-white flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
         <Bot className="w-4 h-4" />
       </div>
       <div
-        className={`max-w-[86%] px-3.5 py-2.5 rounded-2xl rounded-tl-sm border shadow-2xs ${
+        className={`min-w-0 max-w-[85%] overflow-hidden px-3.5 py-2.5 rounded-2xl rounded-tl-sm border shadow-2xs ${
           message.status === 'error'
             ? 'bg-rose-50/70 border-rose-200 text-rose-900'
             : 'bg-white border-[#E1E8E4] text-[#182820]'
         }`}
       >
-        <div className="prose prose-xs max-w-none text-xs leading-relaxed break-words [&_table]:w-full [&_table]:border-collapse [&_table]:my-2 [&_th]:bg-[#F2F8F5] [&_th]:border [&_th]:border-[#D6ECE0] [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-bold [&_td]:border [&_td]:border-[#E1E8E4] [&_td]:px-2 [&_td]:py-1 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-1 [&_strong]:text-[#065D35]">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
+        <div className="prose prose-xs max-w-none text-xs leading-relaxed break-words [&_th]:bg-[#F2F8F5] [&_th]:border-b [&_th]:border-r [&_th]:border-[#D6ECE0] [&_th:last-child]:border-r-0 [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-bold [&_td]:border-t [&_td]:border-r [&_td]:border-[#E1E8E4] [&_td:last-child]:border-r-0 [&_td]:px-2 [&_td]:py-1.5 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-1 [&_strong]:text-[#065D35]">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            skipHtml
+            components={{
+              table: ({ children }) => (
+                <div className="w-full overflow-x-auto my-2 rounded-lg border border-[#D6ECE0] [scrollbar-width:thin]">
+                  <table className="w-full border-collapse text-[11px] whitespace-nowrap">{children}</table>
+                </div>
+              ),
+            }}
+          >
             {message.content}
           </ReactMarkdown>
         </div>

@@ -15,6 +15,9 @@ function cleanUrl(raw?: string): string {
     const isLocal = /^(localhost|127\.0\.0\.1|192\.168\.|10\.)/i.test(val);
     val = `${isLocal ? 'http' : 'https'}://${val}`;
   }
+  if (/^http:\/\/[^/]+\.up\.railway\.app\b/i.test(val)) {
+    val = val.replace(/^http:\/\//i, 'https://');
+  }
   return val;
 }
 
@@ -56,18 +59,7 @@ export function getApiBaseUrl(): string {
  * so httpOnly auth & refresh-token cookies are stored and sent reliably over HTTP.
  */
 export function getHttpApiBaseUrl(): string {
-  const direct = getApiBaseUrl();
-  if (typeof window !== 'undefined' && direct) {
-    try {
-      const targetOrigin = new URL(direct).origin;
-      if (targetOrigin !== window.location.origin) {
-        return '/hrms-api';
-      }
-    } catch {
-      // Fallback to direct URL if parsing fails
-    }
-  }
-  return direct;
+  return getApiBaseUrl();
 }
 
 export function getSocketBaseUrl(): string {

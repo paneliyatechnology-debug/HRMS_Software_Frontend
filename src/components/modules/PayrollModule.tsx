@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import {
   CreditCard,
   Download,
@@ -138,7 +139,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [bankDate, setBankDate] = useState('');
   const [savingBankDate, setSavingBankDate] = useState(false);
-  const [staffOptions, setStaffOptions] = useState<Array<{ id: string; name: string }>>([]);
+  const [staffOptions, setStaffOptions] = useState<Array<{ id: string; name: string; avatarUrl?: string }>>([]);
 
   // Configure Salary Modal
   const [editingSalaryEmp, setEditingSalaryEmp] = useState<any | null>(null);
@@ -271,7 +272,11 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
         setStaffOptions(
           list
             .filter((e: any) => String(e.role || '').toUpperCase() !== 'ADMIN')
-            .map((e: any) => ({ id: e.id, name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email })),
+            .map((e: any) => ({
+              id: e.id,
+              name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email,
+              avatarUrl: e.avatarUrl || '',
+            })),
         );
       }
     }).catch(() => undefined);
@@ -796,8 +801,26 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                     pagedRecords.map((rec) => (
                       <tr key={rec.id} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4">
-                          <div className="font-bold text-slate-900">{rec.userName || 'Employee'}</div>
-                          <div className="text-[11px] text-slate-500">{rec.departmentName || 'General'}</div>
+                          <div className="flex items-center gap-2.5">
+                            {(() => {
+                              const av = staffOptions.find((x: any) => x.id === rec.userId)?.avatarUrl;
+                              return av ? (
+                                <img
+                                  src={getSharpAvatarUrl(av, 80)}
+                                  alt={rec.userName || 'Employee'}
+                                  className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
+                                  {(rec.userName || 'E')[0]?.toUpperCase()}
+                                </div>
+                              );
+                            })()}
+                            <div>
+                              <div className="font-bold text-slate-900">{rec.userName || 'Employee'}</div>
+                              <div className="text-[11px] text-slate-500">{rec.departmentName || 'General'}</div>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-3 px-3 tabular-nums">
                           <div>{fmtHoursMin(rec.actualWorkingHours)} / {fmtHoursMin(rec.overtimeHours)} OT</div>
@@ -985,8 +1008,26 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                           />
                         </td>
                         <td className="py-3 px-4">
-                          <div className="font-bold text-slate-900">{s.userName}</div>
-                          <div className="text-[11px] text-slate-500">{s.departmentName || 'General'}</div>
+                          <div className="flex items-center gap-2.5">
+                            {(() => {
+                              const av = staffOptions.find((x: any) => x.id === s.userId)?.avatarUrl;
+                              return av ? (
+                                <img
+                                  src={getSharpAvatarUrl(av, 80)}
+                                  alt={s.userName || 'Employee'}
+                                  className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                                />
+                              ) : (
+                                <div className="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
+                                  {(s.userName || 'E')[0]?.toUpperCase()}
+                                </div>
+                              );
+                            })()}
+                            <div>
+                              <div className="font-bold text-slate-900">{s.userName}</div>
+                              <div className="text-[11px] text-slate-500">{s.departmentName || 'General'}</div>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-3 px-3 font-bold text-slate-900">{inr(s.monthlySalary)}</td>
                         <td className="py-3 px-3">{inr(s.basicSalary)} / {inr(s.hra)}</td>
@@ -1086,7 +1127,25 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 ) : (
                   advances.map((a) => (
                     <tr key={a.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-bold text-slate-900">{a.userName}</td>
+                      <td className="py-3 px-4 font-bold text-slate-900">
+                        <div className="flex items-center gap-2.5">
+                          {(() => {
+                            const av = staffOptions.find((x: any) => x.id === a.userId)?.avatarUrl;
+                            return av ? (
+                              <img
+                                src={getSharpAvatarUrl(av, 80)}
+                                alt={a.userName || 'Employee'}
+                                className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-7 h-7 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center justify-center shrink-0 border border-emerald-200">
+                                {(a.userName || 'E')[0]?.toUpperCase()}
+                              </div>
+                            );
+                          })()}
+                          <span>{a.userName}</span>
+                        </div>
+                      </td>
                       <td className="py-3 px-3">{a.advanceDate}</td>
                       <td className="py-3 px-3 font-semibold">{inr(a.amount)}</td>
                       <td className="py-3 px-3 text-emerald-700">{inr(a.recoveredAmount)}</td>

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
+import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import {
   LogOut,
@@ -36,6 +37,7 @@ interface ResignationItem {
   id: string;
   employeeId: string;
   employeeName?: string;
+  avatarUrl?: string;
   employeeCode?: string;
   departmentName?: string;
   designationTitle?: string;
@@ -108,6 +110,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
         id: String(r.id || r._id || Math.random()),
         employeeId: String(r.employeeId || r.userId || ''),
         employeeName: r.employeeName || (r.user ? `${r.user.firstName || ''} ${r.user.lastName || ''}`.trim() : 'Staff Member'),
+        avatarUrl: r.avatarUrl || r.user?.avatarUrl || '',
         employeeCode: r.employeeCode || r.user?.employeeCode || 'EMP',
         departmentName: r.departmentName || r.department || r.user?.departmentName || 'General',
         designationTitle: r.designationTitle || r.designation || r.user?.designationTitle || 'Employee',
@@ -533,9 +536,17 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                     <div key={`mob-${rec.id}`} className="p-4 space-y-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200">
-                            {rec.employeeName?.[0] || 'E'}
-                          </div>
+                          {rec.avatarUrl ? (
+                            <img
+                              src={getSharpAvatarUrl(rec.avatarUrl, 80)}
+                              alt={rec.employeeName || 'Employee'}
+                              className="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200">
+                              {rec.employeeName?.[0] || 'E'}
+                            </div>
+                          )}
                           <div className="min-w-0">
                             <p className="font-bold text-slate-900 text-sm truncate">{rec.employeeName}</p>
                             <p className="text-[11px] text-slate-400 font-mono truncate">
@@ -614,9 +625,17 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                 return (
                       <tr key={rec.id} className="hover:bg-slate-50/70 transition-colors">
                         <td className="py-3 px-4 font-medium text-slate-900 flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200">
-                            {rec.employeeName?.[0] || 'E'}
-                </div>
+                          {rec.avatarUrl ? (
+                            <img
+                              src={getSharpAvatarUrl(rec.avatarUrl, 80)}
+                              alt={rec.employeeName || 'Employee'}
+                              className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 border border-slate-200">
+                              {rec.employeeName?.[0] || 'E'}
+                            </div>
+                          )}
                           <div>
                             <p className="font-bold text-slate-900">{rec.employeeName}</p>
                             <p className="text-[10px] text-slate-400 font-mono">

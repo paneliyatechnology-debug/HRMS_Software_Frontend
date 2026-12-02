@@ -124,19 +124,7 @@ export const CompaniesModule: React.FC = () => {
 
   return (
     <div className="space-y-5 w-full animate-in fade-in">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <Building2 className="w-5 h-5" />
-            </span>
-            All Companies
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Review registered companies and approve or reject company access requests.
-          </p>
-        </div>
-
+      <div className="flex justify-end">
         <button
           type="button"
           onClick={() => void loadCompanies()}

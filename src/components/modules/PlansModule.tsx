@@ -14,6 +14,7 @@ import {
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useModalOverlay } from '../../lib/useModalOverlay';
+import { ThemedSelect } from '../common/ThemedControls';
 
 const PLAN_FEATURE_OPTIONS = [
   { key: 'face_clock', label: 'Face Clock Kiosk' },
@@ -164,21 +165,8 @@ export const PlansModule: React.FC = () => {
 
   return (
     <div className="space-y-5 w-full animate-in fade-in">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <Crown className="w-5 h-5" />
-            </span>
-            Subscription Plans
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Create, edit, delete, and assign subscription plans for companies.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
             type="button"
             onClick={() => void loadData()}
             disabled={loading}
@@ -197,7 +185,6 @@ export const PlansModule: React.FC = () => {
           >
             <Plus className="w-4 h-4" /> Create Plan
           </button>
-        </div>
       </div>
 
       {/* Summary Strip */}
@@ -407,14 +394,14 @@ export const PlansModule: React.FC = () => {
               {editingPlan && (
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">Status</label>
-                  <select
+                  <ThemedSelect
                     value={planForm.status}
                     onChange={(e) => setPlanForm({ ...planForm, status: e.target.value as 'Active' | 'Inactive' })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                   >
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
               )}
               <div>
@@ -540,7 +527,7 @@ export const PlansModule: React.FC = () => {
             <div className="text-xs space-y-2">
               <label className="font-bold text-slate-700 block">Select Company *</label>
               {companies.length > 0 ? (
-                <select
+                <ThemedSelect
                   required
                   value={sellCompanyId}
                   onChange={(e) => setSellCompanyId(e.target.value)}
@@ -552,7 +539,7 @@ export const PlansModule: React.FC = () => {
                       {c.name} ({c.status})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               ) : (
                 <input
                   required

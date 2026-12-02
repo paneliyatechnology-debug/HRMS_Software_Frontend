@@ -26,6 +26,7 @@ import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { getRoleDefinition } from '../../lib/roleConfig';
 import { canDeleteUser } from '../../lib/rolePermissions';
+import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
 interface EmployeesModuleProps {
   employees: Employee[];
@@ -587,7 +588,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           {/* Active status dropdown */}
           <div className="relative">
-            <select
+            <ThemedSelect
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
               className="appearance-none pl-3 pr-7 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
@@ -595,13 +596,13 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="All">All Statuses</option>
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
-            </select>
+            </ThemedSelect>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {/* Role filter dropdown */}
           <div className="relative">
-            <select
+            <ThemedSelect
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
               className="appearance-none pl-3 pr-7 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
@@ -611,13 +612,13 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="HR">HR</option>
               <option value="MANAGER">Manager</option>
               <option value="EMPLOYEE">Employee</option>
-            </select>
+            </ThemedSelect>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {/* Any joining date dropdown */}
           <div className="relative">
-            <select
+            <ThemedSelect
               value={selectedJoining}
               onChange={(e) => setSelectedJoining(e.target.value)}
               className="appearance-none pl-3 pr-7 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
@@ -625,7 +626,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="Any">Any joining date</option>
               <option value="Oct2026">October 2026</option>
               <option value="ThisYear">This Year</option>
-            </select>
+            </ThemedSelect>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
@@ -1265,7 +1266,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 <label className="font-bold text-slate-700 block mb-1.5 text-xs">
                   Urgency / Priority Level
                 </label>
-                <select
+                <ThemedSelect
                   id="select-notice-priority"
                   value={noticePriority}
                   onChange={(e) => setNoticePriority(e.target.value as any)}
@@ -1275,7 +1276,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   <option value="Medium">Medium Priority (Standard Notice)</option>
                   <option value="High">High Priority (Action Required)</option>
                   <option value="Urgent">Urgent Notice (Immediate Attention)</option>
-                </select>
+                </ThemedSelect>
               </div>
 
               <div>
@@ -1389,8 +1390,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Date of Birth (Birthday)</label>
-                <input
-                  type="date"
+                <ThemedDateInput
                   value={editForm.dateOfBirth}
                   max={new Date().toISOString().slice(0, 10)}
                   onChange={(e) => setEditForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
@@ -1399,7 +1399,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Gender</label>
-                <select
+                <ThemedSelect
                   value={editForm.gender}
                   onChange={(e) => setEditForm((f) => ({ ...f, gender: e.target.value }))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
@@ -1407,11 +1407,11 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
                   <option value="Other">Other</option>
-                </select>
+                </ThemedSelect>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Role</label>
-                <select
+                <ThemedSelect
                   value={editForm.role}
                   onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
@@ -1420,18 +1420,18 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   <option value="MANAGER">Manager</option>
                   <option value="HR">HR</option>
                   <option value="ADMIN">Admin</option>
-                </select>
+                </ThemedSelect>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Status</label>
-                <select
+                <ThemedSelect
                   value={editForm.status}
                   onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value }))}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
                 >
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
-                </select>
+                </ThemedSelect>
               </div>
               <div className="sm:col-span-2">
                 <label className="block font-semibold text-slate-700 mb-1">Address</label>

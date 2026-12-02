@@ -40,6 +40,7 @@ import { api } from '../../lib/api';
 import { Employee } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
 import { useModalOverlay } from '../../lib/useModalOverlay';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface BiometricHubModalProps {
   isOpen: boolean;
@@ -421,7 +422,7 @@ export const BiometricHubModal: React.FC<BiometricHubModalProps> = ({
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Manufacturer Brand *</label>
-                  <select
+                  <ThemedSelect
                     value={formBrand}
                     onChange={(e) => setFormBrand(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 font-semibold focus:ring-2 focus:ring-slate-900 focus:outline-hidden"
@@ -434,7 +435,7 @@ export const BiometricHubModal: React.FC<BiometricHubModalProps> = ({
                     <option value="Hikvision">Hikvision Face Terminal</option>
                     <option value="Matrix">Matrix COSEC</option>
                     <option value="Other">Other Compatible Device</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
 
                 <div>
@@ -462,14 +463,14 @@ export const BiometricHubModal: React.FC<BiometricHubModalProps> = ({
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Connection Protocol</label>
-                  <select
+                  <ThemedSelect
                     value={formConnType}
                     onChange={(e) => setFormConnType(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 font-semibold"
                   >
                     <option value="cloud_push_adms">Cloud Push / ADMS (Device pushes directly to Internet)</option>
                     <option value="local_agent_bridge">Local LAN Gateway (Agent PC reads port 4370)</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
 
                 <div>
@@ -688,7 +689,7 @@ export const BiometricHubModal: React.FC<BiometricHubModalProps> = ({
               <div className="space-y-3 bg-white p-4 rounded-2xl border border-slate-200">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Select Employee (or Enter Code)</label>
-                  <select
+                  <ThemedSelect
                     value={simEmpCode}
                     onChange={(e) => setSimEmpCode(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-900 font-semibold"
@@ -698,7 +699,7 @@ export const BiometricHubModal: React.FC<BiometricHubModalProps> = ({
                         {emp.employeeCode} • {emp.firstName} {emp.lastName} ({emp.departmentName})
                       </option>
                     ))}
-                  </select>
+                  </ThemedSelect>
                 </div>
 
                 <div>
@@ -734,7 +735,7 @@ export const BiometricHubModal: React.FC<BiometricHubModalProps> = ({
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Simulate Through Device</label>
-                  <select
+                  <ThemedSelect
                     value={selectedDevice?.id || ''}
                     onChange={(e) => {
                       const found = devices.find((d) => d.id === e.target.value);
@@ -747,7 +748,7 @@ export const BiometricHubModal: React.FC<BiometricHubModalProps> = ({
                         {d.deviceName} ({d.brand} {d.model}) - {d.branchLocation}
                       </option>
                     ))}
-                  </select>
+                  </ThemedSelect>
                 </div>
 
                 <button

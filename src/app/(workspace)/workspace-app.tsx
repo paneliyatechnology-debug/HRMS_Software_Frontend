@@ -592,6 +592,7 @@ export function WorkspaceApp() {
           onSelectEmployee={setSelectedEmployee}
           employees={employees}
           portalMode={portalMode}
+          activeModule={activeModule}
           pendingLeavesCount={pendingLeavesCount}
           unreadChatCount={unreadChatCount}
         />

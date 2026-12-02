@@ -47,6 +47,7 @@ import { resolveCompanyBrandAvatar } from '../../lib/companyService';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth, isUserAdminRole } from '../../context/AuthContext';
 import { ASSIGNABLE_ROLE_DEFINITIONS, getRoleDefinition } from '../../lib/roleConfig';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface OrganizationModuleProps {
   departments: Department[];
@@ -1536,7 +1537,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="block text-xs font-bold text-slate-800 mb-1.5">
                   Department <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <ThemedSelect
                   required
                   value={assignDeptId}
                   onChange={(e) => handleAssignDeptChange(e.target.value)}
@@ -1550,7 +1551,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {d.name} ({d.code})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               {/* Employee Selector */}
@@ -1563,7 +1564,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                     No registered employees found.
                   </p>
                 ) : (
-                  <select
+                  <ThemedSelect
                     required
                     value={assignEmployeeId}
                     onChange={(e) => handleAssignEmployeeChange(e.target.value)}
@@ -1581,7 +1582,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                         </option>
                       );
                     })}
-                  </select>
+                  </ThemedSelect>
                 )}
               </div>
 
@@ -1590,7 +1591,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="block text-xs font-bold text-slate-800 mb-1.5">
                   Role <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <ThemedSelect
                   value={assignRole}
                   onChange={(e) => setAssignRole(e.target.value as Role)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-500 transition cursor-pointer"
@@ -1600,7 +1601,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {r.label} ({r.role})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               {/* Assignment Preview Card */}
@@ -1985,7 +1986,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="text-xs font-bold text-slate-700 block mb-1">
                   Department
                 </label>
-                <select
+                <ThemedSelect
                   value={teamDeptId}
                   onChange={(e) => setTeamDeptId(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
@@ -1996,7 +1997,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {d.name} ({d.code})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               <div>
@@ -2113,7 +2114,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="text-xs font-bold text-slate-700 block mb-1">
                   Department
                 </label>
-                <select
+                <ThemedSelect
                   value={editTeamDeptId}
                   onChange={(e) => setEditTeamDeptId(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
@@ -2124,7 +2125,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {d.name} ({d.code})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -2224,7 +2225,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="text-xs font-bold text-slate-700 block mb-1">
                   Choose Leader <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <ThemedSelect
                   required
                   value={selectedLeaderUserId}
                   onChange={(e) => setSelectedLeaderUserId(e.target.value)}
@@ -2236,7 +2237,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {emp.firstName} {emp.lastName} ({emp.departmentName || 'Staff'})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -2406,7 +2407,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   Add Employee to Team
                 </label>
                 <div className="flex items-center gap-2">
-                  <select
+                  <ThemedSelect
                     required
                     value={selectedAddMemberUserId}
                     onChange={(e) => setSelectedAddMemberUserId(e.target.value)}
@@ -2434,7 +2435,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                           {emp.firstName} {emp.lastName} ({emp.departmentName || emp.designation || 'Staff'})
                         </option>
                       ))}
-                  </select>
+                  </ThemedSelect>
                   <button
                     type="submit"
                     disabled={submittingMemberAction || !selectedAddMemberUserId}

@@ -46,6 +46,7 @@ import {
   isDateWeekend,
   getWeekendPolicyDescription,
 } from '../../lib/shiftScheduleService';
+import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
 function clockLabel(value?: string | null) {
   if (!value) return '';
@@ -1571,8 +1572,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                         <div className="grid grid-cols-2 gap-3">
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Date</label>
-                            <input
-                              type="date"
+                            <ThemedDateInput
                               value={eventDate}
                               onChange={(e) => setEventDate(e.target.value)}
                               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
@@ -1581,7 +1581,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                           </div>
                           <div>
                             <label className="block text-xs font-semibold text-slate-700 mb-1">Category</label>
-                            <select
+                            <ThemedSelect
                               value={eventCategory}
                               onChange={(e) => setEventCategory(e.target.value as any)}
                               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
@@ -1590,7 +1590,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                               <option value="Celebration">Celebration</option>
                               <option value="Meeting">Meeting</option>
                               <option value="Other">Other</option>
-                            </select>
+                            </ThemedSelect>
                           </div>
                         </div>
                         <div>

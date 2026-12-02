@@ -19,6 +19,7 @@ import { TrainingProgram, EmployeeTraining, Employee } from '../../types/hrms';
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
+import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
 interface TrainingModuleProps {
   programs?: TrainingProgram[];
@@ -536,8 +537,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-semibold text-slate-700 block mb-1.5">Start Date</label>
-                    <input
-                      type="date"
+                    <ThemedDateInput
                       value={newStartDate}
                       onChange={(e) => setNewStartDate(e.target.value)}
                       className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -545,8 +545,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                   </div>
                   <div>
                     <label className="text-xs font-semibold text-slate-700 block mb-1.5">End Date</label>
-                    <input
-                      type="date"
+                    <ThemedDateInput
                       value={newEndDate}
                       onChange={(e) => setNewEndDate(e.target.value)}
                       className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -609,7 +608,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
               <div className="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs sm:text-sm flex-1">
                 <div>
                   <label className="text-xs font-semibold text-slate-700 block mb-1.5">Select Course *</label>
-                  <select
+                  <ThemedSelect
                     value={selectedProgramId}
                     onChange={(e) => setSelectedProgramId(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -619,12 +618,12 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                         {p.title} ({p.durationHours} hrs)
                       </option>
                     ))}
-                  </select>
+                  </ThemedSelect>
                 </div>
 
                 <div>
                   <label className="text-xs font-semibold text-slate-700 block mb-1.5">Select Employee *</label>
-                  <select
+                  <ThemedSelect
                     value={selectedEmployeeId}
                     onChange={(e) => setSelectedEmployeeId(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -634,7 +633,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                         {emp.firstName} {emp.lastName} ({emp.employeeCode})
                       </option>
                     ))}
-                  </select>
+                  </ThemedSelect>
                 </div>
               </div>
 

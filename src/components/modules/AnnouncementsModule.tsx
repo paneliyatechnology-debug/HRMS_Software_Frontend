@@ -27,6 +27,7 @@ import { Employee } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import { canManageNotices } from '../../lib/rolePermissions';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface AnnouncementsModuleProps {
   employees?: Employee[];
@@ -279,27 +280,14 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         </div>
       )}
 
-      {/* Top Header Card (Fixed) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs shrink-0">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#52b788] to-[#2d6a4f] text-white flex items-center justify-center shadow-md shrink-0">
-              <Megaphone className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-slate-900 tracking-tight">Notice Board &amp; Announcements</h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  {boardNotices.length} Live {boardNotices.length === 1 ? 'Notice' : 'Notices'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Company circulars, administrative alerts, and workforce bulletins
-              </p>
-            </div>
-          </div>
+      {/* Top Action Bar (Fixed) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            {boardNotices.length} Live {boardNotices.length === 1 ? 'Notice' : 'Notices'}
+          </span>
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
               onClick={loadNotices}
@@ -366,7 +354,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 />
               </div>
 
-              <select
+              <ThemedSelect
                 value={selectedPriority}
                 onChange={(e) => setSelectedPriority(e.target.value)}
                 className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
@@ -376,7 +364,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 <option value="HIGH">High Priority</option>
                 <option value="NORMAL">Standard</option>
                 <option value="LOW">Low</option>
-              </select>
+              </ThemedSelect>
             </div>
           )}
 
@@ -611,7 +599,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Priority Level</label>
-                  <select
+                  <ThemedSelect
                     value={noticePriority}
                     onChange={(e) => setNoticePriority(e.target.value as any)}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
@@ -620,12 +608,12 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                     <option value="HIGH">High Priority</option>
                     <option value="URGENT">Urgent Action Required</option>
                     <option value="LOW">Low / Information</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Audience</label>
-                  <select
+                  <ThemedSelect
                     value={targetAudience}
                     onChange={(e) => setTargetAudience(e.target.value as any)}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
@@ -633,7 +621,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                     <option value="ALL">All Company Staff</option>
                     <option value="DEPARTMENT">Specific Department</option>
                     <option value="SPECIFIC">Single Employee</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
               </div>
 
@@ -653,7 +641,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
               {targetAudience === 'SPECIFIC' && (
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Target Employee</label>
-                  <select
+                  <ThemedSelect
                     value={targetEmployeeId}
                     onChange={(e) => setTargetEmployeeId(e.target.value)}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
@@ -664,7 +652,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                         {emp.firstName} {emp.lastName} ({emp.employeeCode || emp.id})
                       </option>
                     ))}
-                  </select>
+                  </ThemedSelect>
                 </div>
               )}
 

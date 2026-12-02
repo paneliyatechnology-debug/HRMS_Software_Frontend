@@ -24,6 +24,7 @@ import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { useCompanyLive } from '../../lib/useCompanyLive';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface TeamDirectoryModuleProps {
   employees?: Employee[];
@@ -899,20 +900,6 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
             <ChevronRight className="w-3 h-3 text-slate-400" />
             <span className="text-slate-800 font-semibold">Team &amp; Directory</span>
           </div>
-
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#1b4332] text-white flex items-center justify-center shadow-sm shrink-0">
-              <Users className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-tight">
-                Company Directory
-              </h2>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Explore our company&apos;s people, departments, and teams.
-              </p>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -1048,7 +1035,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         </div>
 
         <div className="lg:col-span-2">
-          <select
+          <ThemedSelect
             value={deptFilter}
             onChange={(e) => {
               setDeptFilter(e.target.value);
@@ -1062,11 +1049,11 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 {d}
               </option>
             ))}
-          </select>
+          </ThemedSelect>
         </div>
 
         <div className="lg:col-span-2">
-          <select
+          <ThemedSelect
             value={teamFilter}
             onChange={(e) => {
               setTeamFilter(e.target.value);
@@ -1080,11 +1067,11 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 {t}
               </option>
             ))}
-          </select>
+          </ThemedSelect>
         </div>
 
         <div className="lg:col-span-2">
-          <select
+          <ThemedSelect
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
@@ -1095,7 +1082,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
             <option value="All">All Status</option>
             <option value="Active">Active</option>
             <option value="Inactive">Inactive</option>
-          </select>
+          </ThemedSelect>
         </div>
 
         <div className="lg:col-span-1">

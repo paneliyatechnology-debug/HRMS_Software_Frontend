@@ -35,6 +35,7 @@ import { JobOpening, Candidate, CandidateStatus, Department } from '../../types/
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { BulkCandidateImportModal } from '../modals/BulkCandidateImportModal';
+import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
 interface RecruitmentModuleProps {
   jobs: JobOpening[];
@@ -544,24 +545,10 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
           aria-hidden="true"
           className="pointer-events-none select-none absolute -top-2 -left-2 w-44 opacity-40 mix-blend-multiply"
         />
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#E8F5EC] border border-[#CDE7D6] text-[#087C35] flex items-center justify-center shrink-0">
-              <UsersRound className="w-5 h-5" strokeWidth={2} />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-extrabold text-[#182820] tracking-tight leading-tight">
-                Candidate Pipeline Stages
-              </h2>
-              <p className="text-[11.5px] text-[#68766F] mt-0.5 leading-snug">
-                Click any stage card below to filter candidates in the roster.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-end gap-3">
+          <div className="flex flex-wrap lg:flex-nowrap items-center gap-2 shrink-0 ml-auto">
             <div className="relative shrink-0">
-              <select
+              <ThemedSelect
                 id="select-job-requisition-filter"
                 value={selectedJob}
                 onChange={(e) => setSelectedJob(e.target.value)}
@@ -573,7 +560,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     {job.title}
                   </option>
                 ))}
-              </select>
+              </ThemedSelect>
               <ChevronDown className="w-3.5 h-3.5 text-[#68766F] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" strokeWidth={2} />
             </div>
 
@@ -974,7 +961,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   {/* Stage Dropdown */}
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] font-bold text-slate-500">Stage:</span>
-                    <select
+                    <ThemedSelect
                       value={cand.status}
                       onChange={(e) =>
                         handleStageChange(cand.id, e.target.value as CandidateStatus)
@@ -998,7 +985,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                       <option value="Interview">Interview</option>
                       <option value="Offer">Offer</option>
                       <option value="Hired">Hired</option>
-                    </select>
+                    </ThemedSelect>
                   </div>
 
                   {/* Stage Context Actions */}
@@ -1099,7 +1086,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   <label className="text-xs font-semibold text-slate-700 block mb-1">
                     Department
                   </label>
-                  <select
+                  <ThemedSelect
                     id="select-job-department"
                     value={jobDepartment}
                     onChange={(e) => setJobDepartment(e.target.value)}
@@ -1118,7 +1105,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                         <option value="Administration & Management">Administration</option>
                       </>
                     )}
-                  </select>
+                  </ThemedSelect>
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-700 block mb-1">
@@ -1234,7 +1221,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   <label className="text-xs font-semibold text-slate-700 block mb-1.5">
                     Target Job Opening *
                   </label>
-                  <select
+                  <ThemedSelect
                     value={candJobId}
                     onChange={(e) => setCandJobId(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
@@ -1244,7 +1231,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                         {j.title}
                       </option>
                     ))}
-                  </select>
+                  </ThemedSelect>
                 </div>
 
                 <div>
@@ -1702,8 +1689,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     Joining Date <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="date"
+                  <ThemedDateInput
                     required
                     value={offerJoiningDate}
                     onChange={(e) => setOfferJoiningDate(e.target.value)}

@@ -74,6 +74,7 @@ import {
   getWeekendPolicyDescription,
   WorkScheduleConfig,
 } from '../../lib/shiftScheduleService';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface SettingsModuleProps {
   portalMode?: 'employee' | 'admin';
@@ -779,7 +780,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <Calendar className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Date Format</span>
               </label>
-              <select
+              <ThemedSelect
                 value={empPreferences.dateFormat}
                 onChange={(e) => setEmpPreferences({ ...empPreferences, dateFormat: e.target.value })}
                 className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-600"
@@ -787,7 +788,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <option value="DD/MM/YYYY">DD/MM/YYYY (e.g. 29/10/2026)</option>
                 <option value="MM/DD/YYYY">MM/DD/YYYY (e.g. 10/29/2026)</option>
                 <option value="YYYY-MM-DD">YYYY-MM-DD (e.g. 2026-10-29)</option>
-              </select>
+              </ThemedSelect>
             </div>
 
             <div>
@@ -795,7 +796,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <Globe className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Display Language</span>
               </label>
-              <select
+              <ThemedSelect
                 value={empPreferences.language}
                 onChange={(e) => setEmpPreferences({ ...empPreferences, language: e.target.value })}
                 className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-600"
@@ -803,7 +804,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <option value="English">English</option>
                 <option value="Hindi">Hindi (हिंदी)</option>
                 <option value="Gujarati">Gujarati (àª—à«àªœàª°àª¾àª¤à«€)</option>
-              </select>
+              </ThemedSelect>
             </div>
           </div>
 
@@ -2216,7 +2217,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
             <form onSubmit={handleUpdateOrderStatus} className="p-6 space-y-3.5 text-xs overflow-y-auto">
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">Status</label>
-                <select
+                <ThemedSelect
                   value={orderStatusVal}
                   onChange={(e) => setOrderStatusVal(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600 font-semibold"
@@ -2225,7 +2226,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                   <option value="Completed">Completed</option>
                   <option value="Pending">Pending</option>
                   <option value="Cancelled">Cancelled</option>
-                </select>
+                </ThemedSelect>
               </div>
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
                 <button

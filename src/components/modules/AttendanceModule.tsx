@@ -44,6 +44,7 @@ import {
   ScanFace,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
+import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
 const BiometricHubModal = dynamic(
   () => import('../modals/BiometricHubModal').then((m) => m.BiometricHubModal),
@@ -1932,8 +1933,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             {resolvedTab === 'today' && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[11px] font-bold text-slate-500">From:</span>
-                <input
-                  type="date"
+                <ThemedDateInput
                   value={startDate}
                   max={endDate || getTodayDateString()}
                   onChange={(e) => {
@@ -1950,8 +1950,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   title="Start date"
                 />
                 <span className="text-[11px] font-bold text-slate-400">to</span>
-                <input
-                  type="date"
+                <ThemedDateInput
                   value={endDate}
                   min={startDate}
                   max={getTodayDateString()}
@@ -1991,7 +1990,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           {(resolvedTab as string) === 'summary' && (
             <div className="flex items-center gap-2 text-xs">
               <span className="font-bold text-slate-500">Month:</span>
-              <select
+              <ThemedSelect
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 className="py-1.5 px-2.5 rounded-xl bg-white border border-slate-200 font-semibold text-slate-800 shadow-2xs"
@@ -1999,7 +1998,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 <option value="October">October 2026</option>
                 <option value="November">November 2026</option>
                 <option value="December">December 2026</option>
-              </select>
+              </ThemedSelect>
             </div>
           )}
         </div>
@@ -4121,13 +4120,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     <span className="text-slate-500 text-[11px]">
                       Showing verified live attendance records for <strong>{detailEmp.firstName} {detailEmp.lastName}</strong>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setDetailEmp(null)}
-                      className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#2d6a4f] hover:bg-[#1b4332] transition cursor-pointer"
-                    >
-                      Back to Attendance
-                    </button>
                   </div>
                 </div>
               </div>
@@ -4171,7 +4163,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             <form onSubmit={handleRegularizeSubmit} className="mt-4 space-y-3.5 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Select Employee</label>
-                <select
+                <ThemedSelect
                   value={regEmpId}
                   onChange={(e) => setRegEmpId(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-medium"
@@ -4181,14 +4173,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       {emp.firstName} {emp.lastName}{(emp.id === user?.employeeId || emp.id === user?.id || (Boolean(emp.email) && emp.email === user?.email)) ? ' (You)' : ''} ({emp.employeeCode} - {emp.departmentName})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Date</label>
-                  <input
-                    type="date"
+                  <ThemedDateInput
                     value={regDate}
                     min={new Date().toISOString().split('T')[0]}
                     onChange={(e) => setRegDate(e.target.value)}
@@ -4197,14 +4188,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Status</label>
-                  <select
+                  <ThemedSelect
                     value={regStatus}
                     onChange={(e) => setRegStatus(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-medium"
                   >
                     <option value="Present">Present</option>
                     <option value="Half Day">Half Day</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
               </div>
 

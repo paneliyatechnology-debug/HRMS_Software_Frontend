@@ -1023,7 +1023,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           onOpenLeaveModal={() => setLeaveModalOpen(true)}
           onOpenAddEmployeeModal={() => setAddEmployeeModalOpen(true)}
           onOpenMobileModal={() => setMobileModalOpen(true)}
-          onOpenProfile={handleOpenMyProfile}
+          onOpenProfile={() => navigateToModule('profile')}
           onNavigateSettings={() => navigateToModule('settings')}
           onOpenChat={() => navigateToModule('chat')}
           onOpenSearchModal={() => setSearchModalOpen(true)}

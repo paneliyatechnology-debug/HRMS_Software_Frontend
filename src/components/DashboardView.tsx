@@ -85,6 +85,7 @@ import {
   isModuleAllowedForUser,
 } from '../lib/rolePermissions';
 import { useWorkSession } from '../context/WorkSessionContext';
+import { ThemedSelect } from './common/ThemedControls';
 
 function formatDisplayName(first?: string, last?: string): string {
   const f = (first || '').trim();
@@ -3362,7 +3363,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <label className="text-xs font-semibold text-slate-700 block mb-1.5">
                   Urgency / Priority Level
                 </label>
-                <select
+                <ThemedSelect
                   id="select-dash-notice-priority"
                   value={dashNoticePriority}
                   onChange={(e) => setDashNoticePriority(e.target.value as any)}
@@ -3372,7 +3373,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <option value="Medium">Medium Priority (Standard Notice)</option>
                   <option value="High">High Priority (Action Required)</option>
                   <option value="Urgent">Urgent Notice (Immediate Attention)</option>
-                </select>
+                </ThemedSelect>
               </div>
 
               <div>

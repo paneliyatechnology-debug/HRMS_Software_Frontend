@@ -15,6 +15,9 @@ function cleanUrl(raw?: string): string {
     const isLocal = /^(localhost|127\.0\.0\.1|192\.168\.|10\.)/i.test(val);
     val = `${isLocal ? 'http' : 'https'}://${val}`;
   }
+  if (/^http:\/\/[^/]+\.up\.railway\.app\b/i.test(val)) {
+    val = val.replace(/^http:\/\//i, 'https://');
+  }
   return val;
 }
 
@@ -48,6 +51,15 @@ export function getApiBaseUrl(): string {
   }
 
   return '';
+}
+
+/**
+ * Browser HTTP requests use Next.js's same-origin `/hrms-api` rewrite whenever the
+ * backend URL is on a different origin (e.g. localhost:3000 -> 192.168.1.104:4000),
+ * so httpOnly auth & refresh-token cookies are stored and sent reliably over HTTP.
+ */
+export function getHttpApiBaseUrl(): string {
+  return getApiBaseUrl();
 }
 
 export function getSocketBaseUrl(): string {

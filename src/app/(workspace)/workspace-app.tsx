@@ -1,48 +1,57 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { AlertTriangle, LogOut } from 'lucide-react';
 import { Sidebar } from '../../components/Sidebar';
 import { Header } from '../../components/Header';
 import { DashboardView } from '../../components/DashboardView';
-import { CalendarModule } from '../../components/modules/CalendarModule';
-import { EmployeesModule } from '../../components/modules/EmployeesModule';
-import { AttendanceModule } from '../../components/modules/AttendanceModule';
-import { LeaveModule } from '../../components/modules/LeaveModule';
-import { PayrollModule } from '../../components/modules/PayrollModule';
-import { EmployeePayslipsModule } from '../../components/modules/EmployeePayslipsModule';
-import { RecruitmentModule } from '../../components/modules/RecruitmentModule';
-import { PerformanceModule } from '../../components/modules/PerformanceModule';
-import { OrganizationModule } from '../../components/modules/OrganizationModule';
-import { TrainingModule } from '../../components/modules/TrainingModule';
-import { DocumentsModule } from '../../components/modules/DocumentsModule';
-import { AssetsModule } from '../../components/modules/AssetsModule';
-import { ResignationsModule } from '../../components/modules/ResignationsModule';
-import { AnnouncementsModule } from '../../components/modules/AnnouncementsModule';
-import { ChatModule } from '../../components/modules/ChatModule';
-import { ReportsModule } from '../../components/modules/ReportsModule';
-import { AuditLogsModule } from '../../components/modules/AuditLogsModule';
-import { SettingsModule } from '../../components/modules/SettingsModule';
-import { CompaniesModule } from '../../components/modules/CompaniesModule';
-import { PlansModule } from '../../components/modules/PlansModule';
-import { OrdersModule } from '../../components/modules/OrdersModule';
-import { SupportModule } from '../../components/modules/SupportModule';
-import { TasksModule } from '../../components/modules/TasksModule';
-import { TeamDirectoryModule } from '../../components/modules/TeamDirectoryModule';
-import { ProfileModule } from '../../components/modules/ProfileModule';
-import { NotificationsModule } from '../../components/modules/NotificationsModule';
 import { getTotalUnreadChatCount, ADMIN_USER_ID } from '../../lib/chatService';
 import { moduleFromPath, pathForModule } from '../../lib/appRoutes';
-
-import { AttendanceModal } from '../../components/modals/AttendanceModal';
-import { LeaveModal } from '../../components/modals/LeaveModal';
-import { EmployeeDrawer } from '../../components/modals/EmployeeDrawer';
-import { EmployeeProfileModal } from '../../components/modals/EmployeeProfileModal';
-import { GlobalSearchModal } from '../../components/modals/GlobalSearchModal';
-import { UpgradePlanModal } from '../../components/modals/UpgradePlanModal';
 import { LandingPage } from '../../components/landing/LandingPage';
 import { MobileBottomNav } from '../../components/common/MobileBottomNav';
+
+const ModuleLoadingSkeleton = () => (
+  <div className="space-y-4 animate-pulse">
+    <div className="h-24 rounded-2xl bg-white border border-slate-200/80" />
+    <div className="h-64 rounded-2xl bg-white border border-slate-200/80" />
+  </div>
+);
+
+const CalendarModule = dynamic(() => import('../../components/modules/CalendarModule').then((m) => m.CalendarModule), { loading: () => <ModuleLoadingSkeleton /> });
+const EmployeesModule = dynamic(() => import('../../components/modules/EmployeesModule').then((m) => m.EmployeesModule), { loading: () => <ModuleLoadingSkeleton /> });
+const AttendanceModule = dynamic(() => import('../../components/modules/AttendanceModule').then((m) => m.AttendanceModule), { loading: () => <ModuleLoadingSkeleton /> });
+const LeaveModule = dynamic(() => import('../../components/modules/LeaveModule').then((m) => m.LeaveModule), { loading: () => <ModuleLoadingSkeleton /> });
+const PayrollModule = dynamic(() => import('../../components/modules/PayrollModule').then((m) => m.PayrollModule), { loading: () => <ModuleLoadingSkeleton /> });
+const EmployeePayslipsModule = dynamic(() => import('../../components/modules/EmployeePayslipsModule').then((m) => m.EmployeePayslipsModule), { loading: () => <ModuleLoadingSkeleton /> });
+const RecruitmentModule = dynamic(() => import('../../components/modules/RecruitmentModule').then((m) => m.RecruitmentModule), { loading: () => <ModuleLoadingSkeleton /> });
+const PerformanceModule = dynamic(() => import('../../components/modules/PerformanceModule').then((m) => m.PerformanceModule), { loading: () => <ModuleLoadingSkeleton /> });
+const OrganizationModule = dynamic(() => import('../../components/modules/OrganizationModule').then((m) => m.OrganizationModule), { loading: () => <ModuleLoadingSkeleton /> });
+const TrainingModule = dynamic(() => import('../../components/modules/TrainingModule').then((m) => m.TrainingModule), { loading: () => <ModuleLoadingSkeleton /> });
+const DocumentsModule = dynamic(() => import('../../components/modules/DocumentsModule').then((m) => m.DocumentsModule), { loading: () => <ModuleLoadingSkeleton /> });
+const AssetsModule = dynamic(() => import('../../components/modules/AssetsModule').then((m) => m.AssetsModule), { loading: () => <ModuleLoadingSkeleton /> });
+const ResignationsModule = dynamic(() => import('../../components/modules/ResignationsModule').then((m) => m.ResignationsModule), { loading: () => <ModuleLoadingSkeleton /> });
+const AnnouncementsModule = dynamic(() => import('../../components/modules/AnnouncementsModule').then((m) => m.AnnouncementsModule), { loading: () => <ModuleLoadingSkeleton /> });
+const ChatModule = dynamic(() => import('../../components/modules/ChatModule').then((m) => m.ChatModule), { loading: () => <ModuleLoadingSkeleton /> });
+const ReportsModule = dynamic(() => import('../../components/modules/ReportsModule').then((m) => m.ReportsModule), { loading: () => <ModuleLoadingSkeleton /> });
+const AuditLogsModule = dynamic(() => import('../../components/modules/AuditLogsModule').then((m) => m.AuditLogsModule), { loading: () => <ModuleLoadingSkeleton /> });
+const SettingsModule = dynamic(() => import('../../components/modules/SettingsModule').then((m) => m.SettingsModule), { loading: () => <ModuleLoadingSkeleton /> });
+const CompaniesModule = dynamic(() => import('../../components/modules/CompaniesModule').then((m) => m.CompaniesModule), { loading: () => <ModuleLoadingSkeleton /> });
+const PlansModule = dynamic(() => import('../../components/modules/PlansModule').then((m) => m.PlansModule), { loading: () => <ModuleLoadingSkeleton /> });
+const OrdersModule = dynamic(() => import('../../components/modules/OrdersModule').then((m) => m.OrdersModule), { loading: () => <ModuleLoadingSkeleton /> });
+const SupportModule = dynamic(() => import('../../components/modules/SupportModule').then((m) => m.SupportModule), { loading: () => <ModuleLoadingSkeleton /> });
+const TasksModule = dynamic(() => import('../../components/modules/TasksModule').then((m) => m.TasksModule), { loading: () => <ModuleLoadingSkeleton /> });
+const TeamDirectoryModule = dynamic(() => import('../../components/modules/TeamDirectoryModule').then((m) => m.TeamDirectoryModule), { loading: () => <ModuleLoadingSkeleton /> });
+const ProfileModule = dynamic(() => import('../../components/modules/ProfileModule').then((m) => m.ProfileModule), { loading: () => <ModuleLoadingSkeleton /> });
+const NotificationsModule = dynamic(() => import('../../components/modules/NotificationsModule').then((m) => m.NotificationsModule), { loading: () => <ModuleLoadingSkeleton /> });
+
+const AttendanceModal = dynamic(() => import('../../components/modals/AttendanceModal').then((m) => m.AttendanceModal), { ssr: false });
+const LeaveModal = dynamic(() => import('../../components/modals/LeaveModal').then((m) => m.LeaveModal), { ssr: false });
+const EmployeeDrawer = dynamic(() => import('../../components/modals/EmployeeDrawer').then((m) => m.EmployeeDrawer), { ssr: false });
+const EmployeeProfileModal = dynamic(() => import('../../components/modals/EmployeeProfileModal').then((m) => m.EmployeeProfileModal), { ssr: false });
+const GlobalSearchModal = dynamic(() => import('../../components/modals/GlobalSearchModal').then((m) => m.GlobalSearchModal), { ssr: false });
+const UpgradePlanModal = dynamic(() => import('../../components/modals/UpgradePlanModal').then((m) => m.UpgradePlanModal), { ssr: false });
 import { WavyBackground } from '../../components/common/WavyBackground';
 import { BouncingDotsLoader } from '../../components/common/BouncingDotsLoader';
 import { checkEmployeePunchEligibility } from '../../lib/attendanceService';
@@ -169,7 +178,17 @@ export function WorkspaceApp() {
     return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
 
-  const loadData = async () => {
+  const isFetchingDataRef = useRef(false);
+  const activeModuleRef = useRef(activeModule);
+  activeModuleRef.current = activeModule;
+  const employeesRef = useRef<Employee[]>([]);
+  employeesRef.current = employees;
+  const leavesRef = useRef<LeaveRequest[]>([]);
+  leavesRef.current = leaves;
+
+  const loadData = async (targetModule: string = activeModuleRef.current) => {
+    if (isFetchingDataRef.current) return;
+    isFetchingDataRef.current = true;
     try {
       const role = String(user?.role || '').toUpperCase();
       const isSuperAdmin = role === 'SUPER_ADMIN';
@@ -179,6 +198,43 @@ export function WorkspaceApp() {
       const canReadCompanyLists = ['ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'HR', 'MANAGER'].includes(role);
       const hasPayroll = isSuperAdmin || planGate.features.includes('payroll');
       const hasRecruitment = isSuperAdmin || planGate.features.includes('recruitment');
+
+      const needStats = targetModule === 'dashboard';
+      const needEmployees =
+        canReadCompanyLists &&
+        (targetModule === 'dashboard' ||
+          targetModule === 'employees' ||
+          targetModule === 'team' ||
+          ((targetModule === 'attendance' ||
+            targetModule === 'calendar' ||
+            targetModule === 'leave' ||
+            targetModule === 'payroll' ||
+            targetModule === 'payslips' ||
+            targetModule === 'assets' ||
+            targetModule === 'organization' ||
+            targetModule === 'tasks' ||
+            targetModule === 'performance' ||
+            targetModule === 'training' ||
+            targetModule === 'documents' ||
+            targetModule === 'resignations' ||
+            targetModule === 'reports') &&
+            employeesRef.current.length === 0));
+      const needDepartments =
+        canReadCompanyLists &&
+        ['employees', 'team', 'recruitment', 'organization', 'tasks', 'performance', 'training', 'documents', 'resignations', 'reports'].includes(targetModule);
+      const needDesignations =
+        canReadCompanyLists &&
+        ['employees', 'team', 'organization', 'reports'].includes(targetModule);
+      const needLeaves =
+        !isSuperAdmin && ['dashboard', 'leave', 'calendar', 'attendance'].includes(targetModule);
+      const needAttendance =
+        !isSuperAdmin && ['dashboard', 'attendance', 'calendar'].includes(targetModule);
+      const needPayroll =
+        !isSuperAdmin && hasPayroll && ['payroll', 'payslips'].includes(targetModule);
+      const needJobsAndCandidates =
+        canReadCompanyLists && hasRecruitment && targetModule === 'recruitment';
+      const needAssets = canReadCompanyLists && targetModule === 'assets';
+
       const [
         statsData,
         employeesData,
@@ -191,26 +247,17 @@ export function WorkspaceApp() {
         candidatesData,
         assetsData,
       ] = await Promise.all([
-        api.getDashboardStats().catch(() => null),
-        canReadCompanyLists ? api.getEmployees().catch(() => []) : Promise.resolve([]),
-        canReadCompanyLists ? api.getDepartments().catch(() => []) : Promise.resolve([]),
-        canReadCompanyLists ? api.getDesignations().catch(() => []) : Promise.resolve([]),
-        !isSuperAdmin ? api.getLeaves().catch(() => []) : Promise.resolve([]),
-        !isSuperAdmin ? api.getAttendance().catch(() => []) : Promise.resolve([]),
-        !isSuperAdmin && hasPayroll ? api.getPayroll().catch(() => []) : Promise.resolve([]),
-        canReadCompanyLists && hasRecruitment ? api.getJobs().catch(() => []) : Promise.resolve([]),
-        canReadCompanyLists && hasRecruitment ? api.getCandidates().catch(() => []) : Promise.resolve([]),
-        canReadCompanyLists ? api.getAssets().catch(() => []) : Promise.resolve([]),
+        needStats ? api.getDashboardStats().catch(() => null) : Promise.resolve(null),
+        needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(null),
+        needDepartments ? api.getDepartments().catch(() => []) : Promise.resolve(null),
+        needDesignations ? api.getDesignations().catch(() => []) : Promise.resolve(null),
+        needLeaves ? api.getLeaves().catch(() => []) : Promise.resolve(null),
+        needAttendance ? api.getAttendance().catch(() => []) : Promise.resolve(null),
+        needPayroll ? api.getPayroll().catch(() => []) : Promise.resolve(null),
+        needJobsAndCandidates ? api.getJobs().catch(() => []) : Promise.resolve(null),
+        needJobsAndCandidates ? api.getCandidates().catch(() => []) : Promise.resolve(null),
+        needAssets ? api.getAssets().catch(() => []) : Promise.resolve(null),
       ]);
-
-      const seenEmpIds = new Set<string>();
-      const safeEmployees = Array.isArray(employeesData)
-        ? employeesData.filter((emp) => {
-          if (!emp || !emp.id || seenEmpIds.has(emp.id)) return false;
-          seenEmpIds.add(emp.id);
-          return true;
-        })
-        : [];
 
       // Multi-Tenant Isolation: Scope data to the logged-in company
       const activeCompanyId =
@@ -218,93 +265,113 @@ export function WorkspaceApp() {
         (typeof window !== 'undefined' ? localStorage.getItem('hrms_company_id') : null) ||
         'comp-paneliya';
 
-      let scopedEmployees: Employee[] = [];
-      if (activeCompanyId === 'comp-paneliya' || activeCompanyId === 'cmp-1') {
-        scopedEmployees = safeEmployees.filter(
-          (e) => !e.companyId || e.companyId === 'comp-paneliya' || e.companyId === 'cmp-1'
-        );
-      } else {
-        scopedEmployees = safeEmployees.filter(
-          (e) =>
-            e.companyId === activeCompanyId ||
-            (e as any).companyCode === activeCompanyId ||
-            (user?.companyCode && (e as any).companyCode === user.companyCode)
-        );
-      }
-      setEmployees(scopedEmployees);
+      let scopedEmployees = employeesRef.current;
+      if (employeesData !== null) {
+        const seenEmpIds = new Set<string>();
+        const safeEmployees = Array.isArray(employeesData)
+          ? employeesData.filter((emp) => {
+            if (!emp || !emp.id || seenEmpIds.has(emp.id)) return false;
+            seenEmpIds.add(emp.id);
+            return true;
+          })
+          : [];
 
-      // Scope Leaves to this company only
+        if (activeCompanyId === 'comp-paneliya' || activeCompanyId === 'cmp-1') {
+          scopedEmployees = safeEmployees.filter(
+            (e) => !e.companyId || e.companyId === 'comp-paneliya' || e.companyId === 'cmp-1'
+          );
+        } else {
+          scopedEmployees = safeEmployees.filter(
+            (e) =>
+              e.companyId === activeCompanyId ||
+              (e as any).companyCode === activeCompanyId ||
+              (user?.companyCode && (e as any).companyCode === user.companyCode)
+          );
+        }
+        setEmployees(scopedEmployees);
+      }
+
       const scopedEmpIds = new Set(scopedEmployees.map((e) => e.id));
       if (user?.employeeId) scopedEmpIds.add(user.employeeId);
       if (user?.id) scopedEmpIds.add(user.id);
 
-      const rawLeaves = Array.isArray(leavesData) ? leavesData : [];
-      const scopedLeaves = rawLeaves.filter((l) => {
-        if (scopedEmpIds.has(l.employeeId)) return true;
-        if ((l as any).companyId && (l as any).companyId === activeCompanyId) return true;
-        if (user?.companyCode && (l as any).companyCode === user.companyCode) return true;
-        if (user?.email && (l as any).employeeEmail?.toLowerCase() === user.email.toLowerCase()) return true;
-        if (activeCompanyId === 'comp-paneliya' && (!(l as any).companyId || (l as any).companyId === 'cmp-1')) return true;
-        return false;
-      });
-      setLeaves(scopedLeaves);
-
-      // Scope Attendance to this company only
-      const rawAttendance = Array.isArray(attendanceData) ? attendanceData : [];
-      const scopedAttendance = rawAttendance.filter(
-        (a) => scopedEmpIds.has(a.employeeId) || ((a as any).companyId && (a as any).companyId === activeCompanyId)
-      );
-      setAttendance(scopedAttendance);
-
-      // Scope Payroll to this company only
-      const rawPayroll = Array.isArray(payrollData) ? payrollData : [];
-      const scopedPayroll = rawPayroll.filter(
-        (p) => scopedEmpIds.has(p.employeeId) || ((p as any).companyId && (p as any).companyId === activeCompanyId)
-      );
-      setPayroll(scopedPayroll);
-
-      // Dynamic Company-Scoped Dashboard Stats
-      if (activeCompanyId !== 'comp-paneliya') {
-        const anyStats = statsData as any;
-        setStats({
-          totalEmployees: scopedEmployees.length,
-          onLeave: scopedLeaves.filter((l) => (l.status || '').toLowerCase() === 'approved').length,
-          pendingLeaves: scopedLeaves.filter((l) => (l.status || '').toLowerCase() === 'pending').length,
-          attendanceRate: scopedEmployees.length > 0 ? (anyStats?.attendanceRate || 0) : 0,
-          totalHours: scopedEmployees.length > 0 ? (anyStats?.totalHours || 0) : 0,
-          overtimeHours: 0,
-          lateArrivals: 0,
-          earlyDepartures: 0,
+      let scopedLeaves = leavesRef.current;
+      if (leavesData !== null) {
+        const rawLeaves = Array.isArray(leavesData) ? leavesData : [];
+        scopedLeaves = rawLeaves.filter((l) => {
+          if (scopedEmpIds.has(l.employeeId)) return true;
+          if ((l as any).companyId && (l as any).companyId === activeCompanyId) return true;
+          if (user?.companyCode && (l as any).companyCode === user.companyCode) return true;
+          if (user?.email && (l as any).employeeEmail?.toLowerCase() === user.email.toLowerCase()) return true;
+          if (activeCompanyId === 'comp-paneliya' && (!(l as any).companyId || (l as any).companyId === 'cmp-1')) return true;
+          return false;
         });
-      } else if (statsData) {
-        setStats(statsData);
+        setLeaves(scopedLeaves);
       }
 
-      setDepartments(Array.isArray(departmentsData) ? departmentsData : []);
-      setDesignations(Array.isArray(designationsData) ? designationsData : []);
-      setJobs(Array.isArray(jobsData) ? jobsData : []);
-      setCandidates(Array.isArray(candidatesData) ? candidatesData : []);
-      setAssets(Array.isArray(assetsData) ? assetsData : []);
+      if (attendanceData !== null) {
+        const rawAttendance = Array.isArray(attendanceData) ? attendanceData : [];
+        const scopedAttendance = rawAttendance.filter(
+          (a) => scopedEmpIds.has(a.employeeId) || ((a as any).companyId && (a as any).companyId === activeCompanyId)
+        );
+        setAttendance(scopedAttendance);
+      }
+
+      if (payrollData !== null) {
+        const rawPayroll = Array.isArray(payrollData) ? payrollData : [];
+        const scopedPayroll = rawPayroll.filter(
+          (p) => scopedEmpIds.has(p.employeeId) || ((p as any).companyId && (p as any).companyId === activeCompanyId)
+        );
+        setPayroll(scopedPayroll);
+      }
+
+      if (needStats) {
+        if (activeCompanyId !== 'comp-paneliya') {
+          const anyStats = statsData as any;
+          setStats({
+            totalEmployees: scopedEmployees.length,
+            onLeave: scopedLeaves.filter((l) => (l.status || '').toLowerCase() === 'approved').length,
+            pendingLeaves: scopedLeaves.filter((l) => (l.status || '').toLowerCase() === 'pending').length,
+            attendanceRate: scopedEmployees.length > 0 ? (anyStats?.attendanceRate || 0) : 0,
+            totalHours: scopedEmployees.length > 0 ? (anyStats?.totalHours || 0) : 0,
+            overtimeHours: 0,
+            lateArrivals: 0,
+            earlyDepartures: 0,
+          });
+        } else if (statsData) {
+          setStats(statsData);
+        }
+      }
+
+      if (departmentsData !== null) setDepartments(Array.isArray(departmentsData) ? departmentsData : []);
+      if (designationsData !== null) setDesignations(Array.isArray(designationsData) ? designationsData : []);
+      if (jobsData !== null) setJobs(Array.isArray(jobsData) ? jobsData : []);
+      if (candidatesData !== null) setCandidates(Array.isArray(candidatesData) ? candidatesData : []);
+      if (assetsData !== null) setAssets(Array.isArray(assetsData) ? assetsData : []);
     } catch (err) {
       console.warn('API sync warning (using real data fallback):', err);
+    } finally {
+      isFetchingDataRef.current = false;
     }
   };
 
   useEffect(() => {
     const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
     if (isAuthenticated && (isSuperAdmin || (planGate.checked && planGate.premium))) {
-      loadData();
+      void loadData(activeModule);
       const pollInterval = setInterval(() => {
-        loadData();
-      }, 10000);
-      const handleUpdate = () => loadData();
+        if (document.visibilityState === 'visible') {
+          void loadData(activeModuleRef.current);
+        }
+      }, 30000);
+      const handleUpdate = () => void loadData(activeModuleRef.current);
       let lastResumeAt = 0;
       const handleResumeSync = () => {
         if (document.visibilityState && document.visibilityState !== 'visible') return;
         const now = Date.now();
-        if (now - lastResumeAt < 1500) return;
+        if (now - lastResumeAt < 3000) return;
         lastResumeAt = now;
-        void loadData();
+        void loadData(activeModuleRef.current);
         window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
       };
       window.addEventListener('hrms_employees_updated', handleUpdate);
@@ -333,7 +400,7 @@ export function WorkspaceApp() {
       setAssets([]);
       setSelectedEmployee(null);
     }
-  }, [isAuthenticated, user?.employeeId, user?.id, user?.role, planGate.checked, planGate.premium]);
+  }, [isAuthenticated, activeModule, user?.employeeId, user?.id, user?.role, planGate.checked, planGate.premium]);
 
   useCompanyLive(['all'], () => {
     const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';

@@ -112,7 +112,6 @@ const LeaveModal = dynamic(() => import('../modals/LeaveModal').then((m) => m.Le
 import { EmployeeDrawer } from '../modals/EmployeeDrawer';
 const EmployeeProfileModal = dynamic(() => import('../modals/EmployeeProfileModal').then((m) => m.EmployeeProfileModal), { ssr: false });
 const GlobalSearchModal = dynamic(() => import('../modals/GlobalSearchModal').then((m) => m.GlobalSearchModal), { ssr: false });
-const MobileConnectModal = dynamic(() => import('../modals/MobileConnectModal').then((m) => m.MobileConnectModal), { ssr: false });
 import { MobileBottomNav } from '../common/MobileBottomNav';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { WavyBackground } from '../common/WavyBackground';
@@ -1328,13 +1327,6 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           onSelectEmployee={setSelectedEmployee}
           onNavigateModule={navigateToModule}
           portalMode={portalMode}
-        />
-      )}
-
-      {mobileModalOpen && (
-        <MobileConnectModal
-          isOpen={mobileModalOpen}
-          onClose={() => setMobileModalOpen(false)}
         />
       )}
     </div>

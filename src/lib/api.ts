@@ -1,6 +1,6 @@
 import axios from 'axios';
-import { getApiBaseUrl } from './config';
-import { getCookie, setCookie } from './cookies';
+import { getApiBaseUrl, getHttpApiBaseUrl } from './config';
+import { getCookie, setCookie, removeCookie } from './cookies';
 import { LeaveRequest, AttendanceRecord, LeaveDayBreakdown, LeaveDaySession } from '../types/hrms';
 
 export const http = axios.create({
@@ -69,7 +69,7 @@ const notConnected = async (..._args: unknown[]) => null;
 
 // Interceptor: inject base URL, credentials, and Authorization token
 http.interceptors.request.use((config) => {
-  config.baseURL = getApiBaseUrl();
+  config.baseURL = getHttpApiBaseUrl();
   if (typeof window !== 'undefined') {
     const token =
       getCookie('hrms_auth_token') ||
@@ -121,10 +121,18 @@ http.interceptors.request.use((config) => {
 });
 
 let sessionEnding = false;
+let refreshPromise: Promise<string | null> | null = null;
 
 function endExpiredSession() {
   if (sessionEnding || typeof window === 'undefined') return;
   sessionEnding = true;
+  removeCookie('hrms_is_authenticated');
+  removeCookie('hrms_auth_user');
+  removeCookie('hrms_auth_token');
+  removeCookie('bearerToken');
+  removeCookie('accessToken');
+  removeCookie('token');
+  clearApiCache();
   window.dispatchEvent(new CustomEvent('hrms_session_expired'));
 }
 
@@ -159,23 +167,44 @@ http.interceptors.response.use(
       error.response?.status === 401 &&
       originalRequest &&
       !originalRequest._retry &&
+      !sessionEnding &&
       !originalRequest.url?.includes('/users/login') &&
       !originalRequest.url?.includes('/users/refresh') &&
-      !originalRequest.url?.includes('/users/logout')
+      !originalRequest.url?.includes('/users/logout') &&
+      !(typeof window !== 'undefined' && /^\/(login|register|reset-password|set-password|features|how-it-works|faq|portals)?$/.test(window.location.pathname) && !localStorage.getItem('hrms_refresh_token'))
     ) {
       originalRequest._retry = true;
       try {
-        const refreshRes = await axios.post(
-          `${getApiBaseUrl()}/users/refresh`,
-          {},
-          { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
-        );
-        const data = refreshRes.data;
-        const token = data?.token || data?.accessToken;
-        if (token && typeof window !== 'undefined') {
-          setCookie('hrms_auth_token', token);
-          setCookie('bearerToken', token);
-          setCookie('accessToken', token);
+        if (!refreshPromise) {
+          const storedRefresh =
+            typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_refresh_token') || undefined : undefined;
+          refreshPromise = axios
+            .post(
+              `${getHttpApiBaseUrl()}/users/refresh`,
+              storedRefresh ? { refreshToken: storedRefresh } : {},
+              { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
+            )
+            .then((refreshRes) => {
+              const data = refreshRes.data;
+              const token = data?.token || data?.accessToken || null;
+              if (token && typeof window !== 'undefined') {
+                setCookie('hrms_auth_token', token);
+                setCookie('bearerToken', token);
+                setCookie('accessToken', token);
+                try {
+                  localStorage.setItem('hrms_auth_token', token);
+                } catch {
+                  // ignore storage errors
+                }
+              }
+              return token;
+            })
+            .finally(() => {
+              refreshPromise = null;
+            });
+        }
+        const token = await refreshPromise;
+        if (token) {
           if (originalRequest.headers && typeof originalRequest.headers.set === 'function') {
             originalRequest.headers.set('Authorization', `Bearer ${token}`);
           } else if (originalRequest.headers) {
@@ -271,13 +300,29 @@ async function login(email: string, password: string) {
     const response = await http.post('/users/login', { email, password }, {
       headers: { 'Content-Type': 'application/json' },
     });
+    sessionEnding = false;
     clearApiCache();
     const data = response.data;
-    const token = data?.token || data?.accessToken || (data && typeof data === 'object' && 'token' in data ? (data as any).token : null);
+    const token =
+      data?.token ||
+      data?.accessToken ||
+      data?.access_token ||
+      data?.data?.token ||
+      data?.data?.accessToken ||
+      data?.data?.access_token ||
+      null;
     if (token && typeof window !== 'undefined') {
       setCookie('hrms_auth_token', token);
       setCookie('bearerToken', token);
       setCookie('accessToken', token);
+      try {
+        localStorage.setItem('hrms_auth_token', token);
+        if (data?.refreshToken) {
+          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
     return data;
   } catch (error) {
@@ -316,13 +361,20 @@ async function resetPassword(data: { token?: string; password: string; confirmPa
 
 // 6. POST /users/logout
 async function logout() {
+  const storedRefresh =
+    typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_refresh_token') || undefined : undefined;
   try {
     clearApiCache();
-    const response = await http.post('/users/logout');
+    const response = await http.post('/users/logout', storedRefresh ? { refreshToken: storedRefresh } : {});
     return response.data;
   } catch {
     clearApiCache();
     return { success: true };
+  } finally {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('hrms_auth_token');
+      localStorage.removeItem('hrms_refresh_token');
+    }
   }
 }
 
@@ -336,6 +388,14 @@ async function refreshToken() {
       setCookie('hrms_auth_token', token);
       setCookie('bearerToken', token);
       setCookie('accessToken', token);
+      try {
+        localStorage.setItem('hrms_auth_token', token);
+        if (data?.refreshToken) {
+          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
     return data;
   } catch (error) {
@@ -2963,6 +3023,103 @@ async function getDashboard() {
   }
 }
 
+function extractPaginationMeta(res: any, itemCount: number, fallbackPage = 1, fallbackLimit = 10) {
+  const totalRaw =
+    res?.total ??
+    res?.totalCount ??
+    res?.count ??
+    res?.meta?.total ??
+    res?.meta?.totalCount ??
+    res?.pagination?.total ??
+    res?.pagination?.totalCount;
+  const total = typeof totalRaw === 'number' && Number.isFinite(totalRaw) ? totalRaw : itemCount;
+  const pageRaw = res?.page ?? res?.currentPage ?? res?.meta?.page ?? res?.pagination?.page;
+  const page = typeof pageRaw === 'number' && pageRaw > 0 ? pageRaw : fallbackPage;
+  const totalPagesRaw = res?.totalPages ?? res?.meta?.totalPages ?? res?.pagination?.totalPages;
+  const totalPages =
+    typeof totalPagesRaw === 'number' && totalPagesRaw > 0
+      ? totalPagesRaw
+      : Math.max(1, Math.ceil(total / Math.max(1, fallbackLimit)));
+  return { total, page, totalPages };
+}
+
+async function listUsersPaginated(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+  companyId?: string;
+}) {
+  const page = params?.page || 1;
+  const limit = params?.limit || 10;
+  try {
+    if (isEmployeeSession()) {
+      return { employees: [], total: 0, page: 1, totalPages: 1 };
+    }
+    const res = await listUsers({ ...params, page, limit });
+    const users = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : Array.isArray(res) ? res : [];
+    const mapped = users.map(userToEmployee);
+    const meta = extractPaginationMeta(res, mapped.length, page, limit);
+    return { employees: mapped, ...meta };
+  } catch {
+    return { employees: [], total: 0, page, totalPages: 1 };
+  }
+}
+
+async function listLeavesPaginated(params?: {
+  page?: number;
+  limit?: number;
+  userId?: string;
+  status?: string;
+}) {
+  const page = params?.page || 1;
+  const limit = params?.limit || 10;
+  try {
+    const res = await deduplicatedGet('/leaves', { params: { ...params, page, limit } });
+    const rawList = Array.isArray(res)
+      ? res
+      : Array.isArray(res?.leaves)
+        ? res.leaves
+        : Array.isArray(res?.data)
+          ? res.data
+          : [];
+    const mapped = rawList.map(backendLeaveToFrontend);
+    const meta = extractPaginationMeta(res, mapped.length, page, limit);
+    return { leaves: mapped, ...meta };
+  } catch {
+    return { leaves: [], total: 0, page, totalPages: 1 };
+  }
+}
+
+async function listAttendancePaginated(params?: {
+  page?: number;
+  limit?: number;
+  date?: string;
+  month?: number | string;
+  year?: number | string;
+  userId?: string;
+}) {
+  const page = params?.page || 1;
+  const limit = params?.limit || 10;
+  try {
+    const res = await listAttendance({ ...params, page, limit });
+    const rawList = Array.isArray(res)
+      ? res
+      : Array.isArray(res?.attendance)
+        ? res.attendance
+        : Array.isArray(res?.records)
+          ? res.records
+          : Array.isArray(res?.data)
+            ? res.data
+            : [];
+    const mapped = rawList.map(backendAttendanceToFrontend);
+    const meta = extractPaginationMeta(res, mapped.length, page, limit);
+    return { records: mapped, ...meta };
+  } catch {
+    return { records: [], total: 0, page, totalPages: 1 };
+  }
+}
+
 async function getEmployees() {
   if (!canListUsers()) return [];
   try {
@@ -3333,6 +3490,7 @@ export const api = new Proxy({
   logout,
   refreshToken,
   listUsers,
+  listUsersPaginated,
   getProfile,
   getUser,
   getMe,
@@ -3406,6 +3564,7 @@ export const api = new Proxy({
   createCalendarEvent,
   deleteCalendarEvent,
   listAttendance,
+  listAttendancePaginated,
   getAttendance,
   getAttendanceRecord,
   updateAttendance,
@@ -3425,6 +3584,7 @@ export const api = new Proxy({
   // Leaves (5)
   applyLeave,
   listLeaves,
+  listLeavesPaginated,
   getLeaves,
   getLeave,
   acceptLeave,

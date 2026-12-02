@@ -66,18 +66,24 @@ interface ThemedDatePickerProps {
   id: string;
   value: string;
   minDate?: string;
+  maxDate?: string;
   onChange: (val: string) => void;
   hasError?: boolean;
   align?: 'left' | 'right';
+  placeholder?: string;
+  compact?: boolean;
 }
 
 export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
   id,
   value,
   minDate,
+  maxDate,
   onChange,
   hasError = false,
   align = 'left',
+  placeholder = 'Select date',
+  compact = false,
 }) => {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -134,16 +140,27 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
         id={id}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border bg-white text-slate-800 flex items-center justify-between gap-2 transition-all cursor-pointer ${
-          hasError
-            ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/20'
-            : open
-              ? 'border-[#2d6a4f] ring-2 ring-[#2d6a4f]/20 shadow-xs'
-              : 'border-slate-300 hover:border-[#2d6a4f]/60'
-        }`}
+        className={
+          compact
+            ? `inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                value
+                  ? 'bg-[#d8f3dc] text-[#1b4332]'
+                  : open
+                    ? 'bg-slate-100 text-slate-900'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`
+            : `w-full px-3 py-2.5 text-xs sm:text-sm rounded-xl border bg-white text-slate-800 flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                hasError
+                  ? 'border-rose-500 ring-2 ring-rose-500/20 bg-rose-50/20'
+                  : open
+                    ? 'border-[#2d6a4f] ring-2 ring-[#2d6a4f]/20 shadow-xs'
+                    : 'border-slate-300 hover:border-[#2d6a4f]/60'
+              }`
+        }
       >
-        <span className="font-medium truncate">{formatDisplayDate(value)}</span>
-        <Calendar className={`w-4 h-4 shrink-0 ${open ? 'text-[#2d6a4f]' : 'text-slate-500'}`} />
+        {compact && <Calendar className="w-3.5 h-3.5 text-[#2d6a4f] shrink-0" />}
+        <span className="font-medium truncate">{value ? formatDisplayDate(value) : placeholder}</span>
+        {!compact && <Calendar className={`w-4 h-4 shrink-0 ${open ? 'text-[#2d6a4f]' : 'text-slate-500'}`} />}
       </button>
 
       {open && (
@@ -186,7 +203,7 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
           <div className="grid grid-cols-7 gap-1">
             {cells.map((cell, idx) => {
               if (!cell) return <div key={`empty-${idx}`} />;
-              const isDisabled = Boolean(minDate && cell.dateStr < minDate);
+              const isDisabled = Boolean((minDate && cell.dateStr < minDate) || (maxDate && cell.dateStr > maxDate));
               const isSelected = cell.dateStr === value;
               const isToday = cell.dateStr === todayStr;
               return (

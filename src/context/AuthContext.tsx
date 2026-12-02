@@ -185,6 +185,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message.toLowerCase() : '';
+      if (
+        msg.includes('login') ||
+        msg.includes('unauthorized') ||
+        msg.includes('auth') ||
+        msg.includes('401')
+      ) {
+        setPlanStatus({ checked: false, premium: false, expired: false, features: [] });
+        return;
+      }
       if (msg.includes('plan') || msg.includes('expired')) {
         setPlanStatus({
           checked: true,
@@ -194,19 +203,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
         return;
       }
-      console.error('Failed to check company plan status:', err);
+      console.warn('Could not check company plan status:', err);
     }
   }, [isAuthenticated, user?.id, user?.role]);
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || !isAuthenticated) return;
     void refreshPlanStatus();
     const onFocus = () => {
       void refreshPlanStatus();
     };
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [isLoading, refreshPlanStatus]);
+  }, [isLoading, isAuthenticated, refreshPlanStatus]);
 
   const enrichUserData = async (baseUser: any) => {
     if (!baseUser) return baseUser;
@@ -294,8 +303,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const storedAuth = typeof window !== 'undefined' ? getCookie('hrms_is_authenticated') : null;
     const cachedUserStr = typeof window !== 'undefined' ? getCookie('hrms_auth_user') : null;
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '';
+    const isPublicAuthRoute =
+      currentPath === '/login' ||
+      currentPath === '/register' ||
+      currentPath.startsWith('/reset-password') ||
+      currentPath.startsWith('/set-password');
 
-    if (storedAuth === 'true' && cachedUserStr) {
+    if (storedAuth === 'true' && cachedUserStr && !isPublicAuthRoute) {
+      let active = true;
       try {
         const cachedUser = JSON.parse(cachedUserStr);
         if (cachedUser?.id) {
@@ -305,7 +321,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setPortalModeState(allowedPortal);
           api.getProfile()
             .then((profile) => {
-              if (!profile?.user) return;
+              if (!active || !profile?.user) return;
               const role = profile.user.role || cachedUser.role;
               const permissions = profile.permissions || [];
               const portal = portalFromPermissions(permissions) || 'employee';
@@ -395,21 +411,35 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await api.login(identifier.trim(), password);
       if (res && res.user) {
-        const token = res.token || res.accessToken || res.data?.token || res.data?.accessToken;
+        const token =
+          res.token ||
+          res.accessToken ||
+          res.access_token ||
+          res.data?.token ||
+          res.data?.accessToken ||
+          res.data?.access_token;
         if (token) {
           setCookie('hrms_auth_token', token);
           setCookie('bearerToken', token);
+          setCookie('accessToken', token);
         }
-        const profile = await api.getProfile();
+        let profile: any = null;
+        try {
+          profile = await api.getProfile();
+        } catch {
+          profile = null;
+        }
         const userRole = profile?.user?.role || res.user.role || org.role || 'EMPLOYEE';
-        const permissions = profile?.permissions || [];
+        const permissions = profile?.permissions || res.permissions || [];
         const targetPortal = portalFromPermissions(permissions) || 'employee';
-        const companyProfile = profile?.company || null;
+        const companyProfile = profile?.company || res.company || null;
         const dynamicModules =
           profile?.allowedModules ||
           profile?.user?.allowedModules ||
           profile?.modules ||
-          profile?.user?.modules;
+          profile?.user?.modules ||
+          res.allowedModules ||
+          res.modules;
         const enriched = await enrichUserData({
           ...res.user,
           ...profile?.user,

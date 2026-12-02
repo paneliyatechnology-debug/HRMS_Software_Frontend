@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { getHttpApiBaseUrl } from '../../lib/config';
 import {
   Building2,
   ShieldCheck,
@@ -63,7 +64,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
 
   useEffect(() => {
     let active = true;
-    fetch('/hrms-api/plans/public')
+    fetch(`${getHttpApiBaseUrl()}/plans/public`)
       .then((response) => response.json())
       .then((body) => {
         if (!active) return;

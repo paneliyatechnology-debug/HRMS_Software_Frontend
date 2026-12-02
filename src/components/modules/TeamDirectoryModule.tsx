@@ -73,7 +73,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   const [profileTab, setProfileTab] = useState<'overview' | 'team'>('overview');
   const [copiedId, setCopiedId] = useState(false);
 
-  const PAGE_SIZE = 6;
+  const PAGE_SIZE = 10;
 
   const normalizeRoleLabel = (rawRole?: string) => {
     const r = String(rawRole || 'EMPLOYEE').trim().toUpperCase();

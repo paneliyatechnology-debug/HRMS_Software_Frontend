@@ -145,7 +145,40 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
   const [avatarByEmployee, setAvatarByEmployee] = useState<Record<string, string>>({});
   const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState<number>(10);
+  const itemsPerPage = 10;
+  const [serverPageLeaves, setServerPageLeaves] = useState<LeaveRequest[] | null>(null);
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
+  const [serverTotalPages, setServerTotalPages] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (search.trim()) return;
+    let active = true;
+    api
+      .listLeavesPaginated({
+        page: currentPage,
+        limit: itemsPerPage,
+        status: statusFilter !== 'All' ? statusFilter : undefined,
+      })
+      .then((res) => {
+        if (!active) return;
+        if (res.leaves.length <= itemsPerPage && (res.total > res.leaves.length || res.totalPages > 1)) {
+          setServerPageLeaves(res.leaves);
+          setServerTotal(res.total);
+          setServerTotalPages(res.totalPages);
+        } else {
+          setServerPageLeaves(null);
+          setServerTotal(null);
+          setServerTotalPages(null);
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setServerPageLeaves(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [currentPage, statusFilter, search]);
 
   useEffect(() => {
     if (!viewingLeave) return;
@@ -493,11 +526,20 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     return matchesSearch && matchesStatus;
   });
 
-  const totalPages = Math.max(1, Math.ceil(displayedLeaves.length / itemsPerPage));
+  const isBackendPaginated =
+    !search.trim() && serverPageLeaves !== null && serverTotal !== null;
+  const totalItemsCount = isBackendPaginated ? (serverTotal ?? displayedLeaves.length) : displayedLeaves.length;
+  const totalPages = isBackendPaginated
+    ? Math.max(1, serverTotalPages ?? Math.ceil(totalItemsCount / itemsPerPage))
+    : Math.max(1, Math.ceil(displayedLeaves.length / itemsPerPage));
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
   const startIndex = (safeCurrentPage - 1) * itemsPerPage;
-  const endIndex = Math.min(startIndex + itemsPerPage, displayedLeaves.length);
-  const paginatedLeaves = displayedLeaves.slice(startIndex, endIndex);
+  const paginatedLeaves = isBackendPaginated
+    ? serverPageLeaves.slice(0, itemsPerPage)
+    : displayedLeaves.slice(startIndex, Math.min(startIndex + itemsPerPage, displayedLeaves.length));
+  const endIndex = isBackendPaginated
+    ? Math.min(startIndex + paginatedLeaves.length, totalItemsCount)
+    : Math.min(startIndex + itemsPerPage, displayedLeaves.length);
 
   const handleOpenApproveModal = (leave: LeaveRequest) => {
     setApprovingLeave(leave);
@@ -1459,32 +1501,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
         </div>
 
         {/* Pagination Bar */}
-        {displayedLeaves.length > 0 && (
+        {totalItemsCount > 0 && (
           <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0">
             <div className="flex items-center gap-3 text-slate-500 font-medium">
               <span>
-                Showing <span className="font-bold text-slate-800">{displayedLeaves.length === 0 ? 0 : startIndex + 1}</span> to{' '}
+                Showing <span className="font-bold text-slate-800">{totalItemsCount === 0 ? 0 : startIndex + 1}</span> to{' '}
                 <span className="font-bold text-slate-800">{endIndex}</span> of{' '}
-                <span className="font-bold text-slate-800">{displayedLeaves.length}</span> records
+                <span className="font-bold text-slate-800">{totalItemsCount}</span> records
               </span>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-slate-400">Rows:</span>
-                <select
-                  aria-label="Rows per page"
-                  value={itemsPerPage}
-                  onChange={(e) => {
-                    setItemsPerPage(Number(e.target.value));
-                    setCurrentPage(1);
-                  }}
-                  className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#2d6a4f] cursor-pointer"
-                >
-                  {[5, 10, 20, 50].map((size) => (
-                    <option key={size} value={size}>
-                      {size}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <span className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600">
+                10 / page
+              </span>
             </div>
 
             <div className="flex items-center gap-1.5">

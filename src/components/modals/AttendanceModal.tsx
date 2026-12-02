@@ -163,12 +163,12 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   const [faceError, setFaceError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const captureRef = useRef<(verifiedDescriptor?: number[]) => void>(() => {});
+  const captureRef = useRef<(verifiedDescriptor?: number[], verifiedFrame?: HTMLCanvasElement | null) => void>(() => { });
   const blinkReadyRef = useRef(false);
   const captureLock = useRef(false);
   const profileFaceRef = useRef<number[] | null>(null);
   const matchedFaceRef = useRef<number[] | null>(null);
-  const punchRef = useRef<(photo: string, face: number[]) => void>(() => {});
+  const punchRef = useRef<(photo: string, face: number[]) => void>(() => { });
   const pendingCameraRef = useRef<Promise<MediaStream> | null>(null);
 
   // Stop camera helper
@@ -315,7 +315,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
           radiusMeters: Number(fence.radiusMeters) || 500,
           enabled: fence.enabled !== false,
         });
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     tick();
@@ -348,10 +348,10 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       message: '',
       record: rows.length
         ? ({
-            checkIn: firstIn?.time,
-            checkOut: lastOut?.time,
-            punches: rows,
-          } as any)
+          checkIn: firstIn?.time,
+          checkOut: lastOut?.time,
+          punches: rows,
+        } as any)
         : null,
     });
     setLiveWorkedHMS(sessionStatus === 'completed' ? totalWorkedHMS : sessionWorked);
@@ -474,7 +474,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         setFaceState('match');
         setFaceError(null);
         matchedFaceRef.current = result.descriptor;
-        captureRef.current(result.descriptor);
+        captureRef.current(result.descriptor, result.frameCanvas);
       } catch (error) {
         if (!stopped) {
           setFaceState('none');
@@ -713,10 +713,11 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     ctx.fillText(`${nowStr} • Verified by Paneliya HRMS`, 14, height - 16);
   };
 
-  const drawMatchedSelfie = (video: HTMLVideoElement) => {
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    if (!vw || !vh || video.readyState < 2) return null;
+  const drawMatchedSelfie = (source: HTMLVideoElement | HTMLCanvasElement) => {
+    const vw = source instanceof HTMLVideoElement ? source.videoWidth : source.width;
+    const vh = source instanceof HTMLVideoElement ? source.videoHeight : source.height;
+    if (!vw || !vh) return null;
+    if (source instanceof HTMLVideoElement && source.readyState < 2) return null;
     const canvas = document.createElement('canvas');
     canvas.width = vw;
     canvas.height = vh;
@@ -727,13 +728,13 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     ctx.save();
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
     ctx.restore();
     drawWatermarkBanner(ctx, canvas.width, canvas.height);
     return canvas.toDataURL('image/jpeg', 0.9);
   };
 
-  const handleMatchAndPunch = async (verifiedDescriptor?: number[]) => {
+  const handleMatchAndPunch = async (verifiedDescriptor?: number[], verifiedFrame?: HTMLCanvasElement | null) => {
     if (captureLock.current || !videoRef.current) return;
     if (needsFace && !user.avatarUrl) {
       const message = 'Upload your profile photo first. It must clearly show your face.';
@@ -744,6 +745,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     captureLock.current = true;
     try {
       let descriptor = Array.isArray(verifiedDescriptor) && verifiedDescriptor.length ? verifiedDescriptor : null;
+      let frameSource: HTMLVideoElement | HTMLCanvasElement = verifiedFrame || videoRef.current;
       if (!descriptor) {
         const [{ matchLiveFace, profileDescriptor, sameProfileFace }, { evaluateFacePad }] = await Promise.all([
           import('../../lib/faceMatch'),
@@ -757,7 +759,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
           return;
         }
         const result = await matchLiveFace(videoRef.current);
-        if (!result.aligned || !result.descriptor || !result.box) {
+        if (!result.aligned || !result.descriptor || !result.box || !result.frameCanvas) {
           setFaceState('none');
           const message = 'Keep your face inside the circle.';
           setFaceError(message);
@@ -784,8 +786,9 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
           return;
         }
         descriptor = result.descriptor;
+        frameSource = result.frameCanvas;
       }
-      const photo = drawMatchedSelfie(videoRef.current);
+      const photo = drawMatchedSelfie(frameSource);
       if (!photo) {
         const message = 'Camera frame was not ready. Look at the camera and try again.';
         setFaceError(message);
@@ -807,7 +810,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       notifyPunchError('Face check failed', message);
     }
   };
-  captureRef.current = (verifiedDescriptor?: number[]) => { void handleMatchAndPunch(verifiedDescriptor); };
+  captureRef.current = (verifiedDescriptor?: number[], verifiedFrame?: HTMLCanvasElement | null) => { void handleMatchAndPunch(verifiedDescriptor, verifiedFrame); };
 
   // Retake selfie
   const handleRetakeSelfie = () => {
@@ -1008,9 +1011,8 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`bg-white rounded-2xl sm:rounded-3xl w-full p-5 sm:p-6 border border-slate-200/80 shadow-2xl relative cursor-default max-h-[92vh] overflow-y-auto animate-in fade-in zoom-in-95 my-auto transition-all ${
-          selfieMode !== 'idle' ? 'max-w-xl' : 'max-w-md'
-        }`}
+        className={`bg-white rounded-2xl sm:rounded-3xl w-full p-5 sm:p-6 border border-slate-200/80 shadow-2xl relative cursor-default max-h-[92vh] overflow-y-auto animate-in fade-in zoom-in-95 my-auto transition-all ${selfieMode !== 'idle' ? 'max-w-xl' : 'max-w-md'
+          }`}
       >
         <button
           onClick={handleModalClose}
@@ -1210,20 +1212,19 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
                 <Clock className="w-6 h-6 text-[#2d6a4f]" />
               </div>
               <h3 className="text-base sm:text-lg font-bold text-slate-900">Attendance Punch Clock</h3>
-              
+
             </div>
 
             {/* Clean Normal Digital Timer Display */}
             <div className="bg-[#f8f9fa] rounded-2xl p-4 sm:p-5 text-center border border-[#dee2e6] my-3">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 <span
-                  className={`w-2 h-2 rounded-full ${
-                    punchState.status === 'working'
+                  className={`w-2 h-2 rounded-full ${punchState.status === 'working'
                       ? 'bg-[#2d6a4f] animate-pulse'
                       : punchState.status === 'on_break'
                         ? 'bg-amber-500'
                         : 'bg-slate-400'
-                  }`}
+                    }`}
                 />
                 <span>
                   {punchState.status === 'working'
@@ -1237,18 +1238,17 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
               </div>
 
               <div
-                className={`text-3xl sm:text-4xl font-normal tracking-tight tabular-nums ${
-                  punchState.status === 'on_break' ? 'text-amber-700' : 'text-[#1b4332]'
-                }`}
+                className={`text-3xl sm:text-4xl font-normal tracking-tight tabular-nums ${punchState.status === 'on_break' ? 'text-amber-700' : 'text-[#1b4332]'
+                  }`}
               >
                 {punchState.status === 'not_started'
                   ? time
                     ? time.toLocaleTimeString('en-US', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: true,
-                      })
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                      hour12: true,
+                    })
                     : '--:--:--'
                   : liveWorkedHMS}
               </div>
@@ -1260,11 +1260,11 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
                     ? `Shift Finalized • Total: ${liveWorkedHMS}`
                     : time
                       ? time.toLocaleDateString('en-US', {
-                          weekday: 'long',
-                          year: 'numeric',
-                          month: 'long',
-                          day: 'numeric',
-                        })
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                      })
                       : ''}
               </p>
             </div>

@@ -391,14 +391,8 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     const backendTotalWorkedSecs = Number(logic.totalMinutes || 0) * 60;
     const backendTotalBreakSecs = Number(logic.breakMinutes || 0) * 60;
-    const priorWorkedSecs = Math.max(
-      segmented.priorWorkedSeconds,
-      segmented.sessions.length === 0 ? backendTotalWorkedSecs : 0
-    );
-    const priorBreakSecs = Math.max(
-      segmented.priorBreakSeconds,
-      segmented.sessions.length === 0 ? backendTotalBreakSecs : 0
-    );
+    const priorWorkedSecs = segmented.priorWorkedSeconds;
+    const priorBreakSecs = segmented.priorBreakSeconds;
 
     if (resolved === 'working') {
       let startMs =
@@ -593,7 +587,29 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Initial fetch on mount & listen to cross-component punch events
   useEffect(() => {
     const role = String(user?.role || '').toUpperCase();
-    if (!isAuthenticated || (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium))) return;
+    if (!isAuthenticated) {
+      liveClockRef.current = {
+        status: 'not_started',
+        sessionStartTimeMs: null,
+        sessionClosedBreaksSeconds: 0,
+        currentBreakStartTimeMs: null,
+        sessionFrozenWorkedSeconds: null,
+        priorSessionsWorkedSeconds: 0,
+        priorSessionsBreakSeconds: 0,
+        finalDayWorkedSeconds: 0,
+        finalDayBreakSeconds: 0,
+      };
+      setStatus('not_started');
+      setActiveSession(null);
+      setCurrentBreak(null);
+      setLastCompletedSession(null);
+      setTodaySummary(null);
+      setAttendanceLogic(null);
+      setPunches([]);
+      tick();
+      return;
+    }
+    if (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium)) return;
     refresh();
 
     const handleExternalUpdate = () => {
@@ -601,6 +617,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
 
     window.addEventListener('hrms_work_status_updated', handleExternalUpdate);
+    window.addEventListener('hrms_attendance_updated', handleExternalUpdate);
     const handleTick = (event: Event) => {
       const serverNow = (event as CustomEvent).detail?.serverNow;
       if (!serverNow) return;
@@ -618,10 +635,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     window.addEventListener('hrms_attendance_tick', handleTick);
     return () => {
       window.removeEventListener('hrms_work_status_updated', handleExternalUpdate);
+      window.removeEventListener('hrms_attendance_updated', handleExternalUpdate);
       window.removeEventListener('hrms_attendance_live', handleLive);
       window.removeEventListener('hrms_attendance_tick', handleTick);
     };
-  }, [isAuthenticated, refresh, applyAttendanceLogic]);
+  }, [isAuthenticated, user?.id, user?.role, planStatus.checked, planStatus.premium, refresh, applyAttendanceLogic, tick]);
 
   // Master 1-second live chronometer tick
   useEffect(() => {

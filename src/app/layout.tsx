@@ -5,6 +5,8 @@ import { AuthProvider } from '../context/AuthContext';
 import { ThemeProvider } from '../context/ThemeContext';
 import { SocketProvider } from '../context/SocketContext';
 import { WorkSessionProvider } from '../context/WorkSessionContext';
+import { AIChatProvider } from '../context/AIChatContext';
+import { AIAssistant } from '../components/ai-assistant/AIAssistant';
 import { OfflineScreen } from '../components/common/OfflineScreen';
 import { PhoneSecureLink } from '../components/common/PhoneSecureLink';
 
@@ -80,7 +82,10 @@ export default function RootLayout({
           <AuthProvider>
             <SocketProvider>
               <WorkSessionProvider>
-                {children}
+                <AIChatProvider>
+                  {children}
+                  <AIAssistant />
+                </AIChatProvider>
               </WorkSessionProvider>
             </SocketProvider>
           </AuthProvider>

@@ -1,0 +1,102 @@
+'use client';
+
+import React, { useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { Bot, Check, CheckCheck, Copy, RotateCcw, User } from 'lucide-react';
+import type { AiMessage } from '../../services/ai.service';
+import { AIReportAttachmentCard } from './AIReportAttachment';
+
+export const AIMessageBubble: React.FC<{
+  message: AiMessage;
+  onRetry?: () => void;
+}> = ({ message, onRetry }) => {
+  const [copied, setCopied] = useState(false);
+  const isUser = message.role === 'user';
+  const timeLabel = (() => {
+    try {
+      return new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch {
+      return '';
+    }
+  })();
+
+  const handleCopy = async () => {
+    if (!message.content) return;
+    try {
+      await navigator.clipboard.writeText(message.content);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // ignore
+    }
+  };
+
+  if (isUser) {
+    return (
+      <div className="flex items-end justify-end gap-2">
+        <div className="max-w-[82%] bg-[#E8F5EC] border border-[#CDE7D6] text-[#182820] px-3.5 py-2.5 rounded-2xl rounded-br-sm shadow-2xs">
+          <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">{message.content}</p>
+          <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#68766F]">
+            <span>{timeLabel}</span>
+            <CheckCheck className="w-3 h-3 text-[#087C35]" />
+          </div>
+        </div>
+        <div className="w-7 h-7 rounded-full bg-[#065D35] text-white flex items-center justify-center shrink-0 shadow-2xs">
+          <User className="w-3.5 h-3.5" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-start gap-2.5">
+      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#087C35] to-[#065D35] text-white flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
+        <Bot className="w-4 h-4" />
+      </div>
+      <div
+        className={`max-w-[86%] px-3.5 py-2.5 rounded-2xl rounded-tl-sm border shadow-2xs ${
+          message.status === 'error'
+            ? 'bg-rose-50/70 border-rose-200 text-rose-900'
+            : 'bg-white border-[#E1E8E4] text-[#182820]'
+        }`}
+      >
+        <div className="prose prose-xs max-w-none text-xs leading-relaxed break-words [&_table]:w-full [&_table]:border-collapse [&_table]:my-2 [&_th]:bg-[#F2F8F5] [&_th]:border [&_th]:border-[#D6ECE0] [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-bold [&_td]:border [&_td]:border-[#E1E8E4] [&_td]:px-2 [&_td]:py-1 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-1 [&_strong]:text-[#065D35]">
+          <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>
+            {message.content}
+          </ReactMarkdown>
+        </div>
+
+        {Array.isArray(message.attachments) &&
+          message.attachments.map((att) => <AIReportAttachmentCard key={att.id} attachment={att} />)}
+
+        <div className="mt-1.5 flex items-center justify-between gap-3 text-[10px] text-[#68766F]">
+          <div className="flex items-center gap-2">
+            {message.content && (
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1 hover:text-[#065D35] transition cursor-pointer"
+                title="Copy response"
+              >
+                {copied ? <Check className="w-3 h-3 text-[#087C35]" /> : <Copy className="w-3 h-3" />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            )}
+            {message.status === 'error' && onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="inline-flex items-center gap-1 text-rose-700 hover:text-rose-900 font-semibold cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Retry</span>
+              </button>
+            )}
+          </div>
+          <span>{timeLabel}</span>
+        </div>
+      </div>
+    </div>
+  );
+};

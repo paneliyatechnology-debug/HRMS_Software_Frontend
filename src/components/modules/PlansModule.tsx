@@ -21,6 +21,7 @@ const PLAN_FEATURE_OPTIONS = [
   { key: 'payroll', label: 'Payroll & Payslips' },
   { key: 'geofence', label: 'Office Geofence' },
   { key: 'recruitment', label: 'Recruitment & Hiring' },
+  { key: 'ai_assistant', label: 'AI Assistant' },
 ] as const;
 
 const ALL_FEATURE_KEYS = PLAN_FEATURE_OPTIONS.map((f) => f.key);

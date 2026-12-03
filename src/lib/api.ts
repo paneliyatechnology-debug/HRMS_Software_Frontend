@@ -685,8 +685,78 @@ async function getKioskSession() {
   }
 }
 
+async function analyzeFaceFrame(frameBlob: Blob, checkLiveness = true) {
+  try {
+    const form = new FormData();
+    form.append('photo', frameBlob, 'frame.jpg');
+    form.append('checkLiveness', String(checkLiveness));
+    const response = await http.post('/attendance/face-analyze', form);
+    return response.data as {
+      ok: boolean;
+      code: string;
+      message: string;
+      faceCount?: number;
+      box?: { x: number; y: number; width: number; height: number } | null;
+      brightness?: number;
+      sharpness?: number;
+      yaw?: number;
+      ear?: number;
+      livenessStatus?: 'live' | 'challenge' | 'fake' | 'unknown';
+      livenessScore?: number;
+      latencyMs?: number;
+    };
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? (error.response?.data?.message || error.response?.data?.error) : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Face analysis failed.');
+  }
+}
+
+async function getFaceBiometricStatus() {
+  try {
+    const response = await http.get('/users/face-status');
+    return response.data as { enrolled: boolean; embeddingVersion: string | null; needsReenrollment: boolean };
+  } catch {
+    return { enrolled: false, embeddingVersion: null, needsReenrollment: false };
+  }
+}
+
+async function enrollFaceBiometrics(samples: Blob[], employeeId?: string) {
+  try {
+    const form = new FormData();
+    samples.forEach((blob, idx) => form.append('images', blob, `sample-${idx}.jpg`));
+    const url = employeeId ? `/users/${employeeId}/face-enroll` : '/users/face-enroll';
+    const response = await http.post(url, form);
+    clearApiCache('/users');
+    return response.data as {
+      ok: boolean;
+      message: string;
+      embeddingVersion: string;
+      sampleCount: number;
+      livenessScore: number;
+    };
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? (error.response?.data?.message || error.response?.data?.error) : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Face enrollment failed.');
+  }
+}
+
+async function deleteFaceBiometrics(employeeId?: string) {
+  try {
+    const url = employeeId ? `/users/${employeeId}/face-biometrics` : '/users/face-biometrics';
+    const response = await http.delete(url);
+    clearApiCache('/users');
+    return response.data as { deleted: boolean };
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? (error.response?.data?.message || error.response?.data?.error) : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Could not delete face biometrics.');
+  }
+}
+
 async function faceKioskClock(data: {
-  faceDescriptor: number[];
+  photoBlob?: Blob;
+  challengeBlobs?: Blob[];
+  challengeType?: string;
+  faceDescriptor?: number[];
   photo?: string;
   action?: 'clock-in' | 'clock-out' | 'break-in' | 'break-out';
   scanNonce?: string;
@@ -694,22 +764,40 @@ async function faceKioskClock(data: {
 }) {
   try {
     clearApiCache('/attendance');
-    const response = await http.post('/attendance/face-kiosk', {
-      faceDescriptor: data.faceDescriptor,
-      photo: data.photo || undefined,
-      action: data.action || undefined,
-      scanNonce: data.scanNonce || undefined,
-      kioskSessionToken: data.kioskSessionToken || undefined,
-    }, {
-      headers: { 'Content-Type': 'application/json' },
-    });
+    let response;
+    if (data.photoBlob) {
+      const form = new FormData();
+      form.append('photo', data.photoBlob, 'kiosk.jpg');
+      (data.challengeBlobs || []).forEach((b, idx) => form.append('challengeFrames', b, `ch-${idx}.jpg`));
+      if (data.challengeType) form.append('challengeType', data.challengeType);
+      if (data.action) form.append('action', data.action);
+      if (data.scanNonce) form.append('scanNonce', data.scanNonce);
+      if (data.kioskSessionToken) form.append('kioskSessionToken', data.kioskSessionToken);
+      response = await http.post('/attendance/face-kiosk', form);
+    } else {
+      response = await http.post(
+        '/attendance/face-kiosk',
+        {
+          faceDescriptor: data.faceDescriptor,
+          photo: data.photo || undefined,
+          action: data.action || undefined,
+          scanNonce: data.scanNonce || undefined,
+          kioskSessionToken: data.kioskSessionToken || undefined,
+        },
+        { headers: { 'Content-Type': 'application/json' } },
+      );
+    }
     clearApiCache('/attendance');
     return response.data as {
       matched: boolean;
+      code?: string;
       action: 'clock-in' | 'clock-out' | 'break-in' | 'break-out' | 'choose' | 'none';
       state?: 'working' | 'on_break';
       options?: Array<'break-in' | 'break-out' | 'clock-out'>;
       message?: string;
+      confidence?: number;
+      livenessStatus?: string;
+      livenessScore?: number;
       employee?: { id: string; firstName?: string; lastName?: string; avatarUrl?: string | null; role?: string };
       logic?: {
         shiftStart?: string;
@@ -744,6 +832,20 @@ async function saveKioskVoice(data: { kioskVoiceLang: string; kioskVoiceGender: 
   } catch (error) {
     const message = axios.isAxiosError(error) ? (error.response?.data?.message || error.response?.data?.error) : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to save voice settings.');
+  }
+}
+
+async function verifyFaceSelfie(photoBlob: Blob, challengeBlobs: Blob[] = [], challengeType = '') {
+  try {
+    const form = new FormData();
+    form.append('photo', photoBlob, 'selfie.jpg');
+    challengeBlobs.forEach((b, idx) => form.append('challengeFrames', b, `ch-${idx}.jpg`));
+    if (challengeType) form.append('challengeType', challengeType);
+    const response = await http.post('/attendance/face-verify', form);
+    return response.data as { match: boolean; message?: string };
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? (error.response?.data?.message || error.response?.data?.error) : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Face verification failed.');
   }
 }
 
@@ -3565,6 +3667,11 @@ export const api = new Proxy({
 
   // Attendance (14)
   verifyFace,
+  analyzeFaceFrame,
+  getFaceBiometricStatus,
+  enrollFaceBiometrics,
+  deleteFaceBiometrics,
+  verifyFaceSelfie,
   faceKioskClock,
   getKioskSession,
   clock,

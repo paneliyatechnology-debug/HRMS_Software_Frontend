@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Camera } from 'lucide-react';
+import { Camera, ScanFace, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { api } from '../../lib/api';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { validateImageFile } from '../../lib/imageUtils';
+import { FaceEnrollModal } from '../profile/FaceEnrollModal';
 
 const LIMITED = ['EMPLOYEE', 'HR', 'MANAGER'];
 
@@ -16,12 +17,16 @@ export function ProfilePhotoCard() {
   const role = String(user?.role || '').toUpperCase();
   const limited = LIMITED.includes(role);
   const [access, setAccess] = useState<{ canUpload: boolean; locked: boolean; requestStatus: string | null } | null>(null);
+  const [faceStatus, setFaceStatus] = useState<{ enrolled: boolean; embeddingVersion: string | null; needsReenrollment: boolean } | null>(null);
+  const [enrollOpen, setEnrollOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [requesting, setRequesting] = useState(false);
 
   const load = async () => {
     try {
-      setAccess(await api.getPhotoAccess());
+      const [acc, fst] = await Promise.all([api.getPhotoAccess(), api.getFaceBiometricStatus()]);
+      setAccess(acc);
+      setFaceStatus(fst);
     } catch {
       setAccess(null);
     }
@@ -113,9 +118,48 @@ export function ProfilePhotoCard() {
                 {pending ? 'Waiting for admin approval' : 'Ask admin to change photo'}
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setEnrollOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-[#087C35] hover:bg-[#065D35] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <ScanFace className="w-3.5 h-3.5" />
+              {faceStatus?.enrolled ? 'Re-enroll Live Face' : 'Enroll Live Face (3 Angles)'}
+            </button>
+
+            {faceStatus?.enrolled && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api.deleteFaceBiometrics();
+                    showToast({ type: 'info', title: 'Biometrics removed', message: 'Your face biometrics were deleted.' });
+                    await load();
+                  } catch (err: any) {
+                    showToast({ type: 'error', title: 'Delete failed', message: err?.message || 'Could not delete biometrics.' });
+                  }
+                }}
+                className="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold text-xs flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Face Data
+              </button>
+            )}
           </div>
+          {faceStatus?.needsReenrollment && (
+            <p className="mt-2 text-[11px] font-semibold text-amber-700">
+              Your legacy face profile needs 3-angle live re-enrollment for the upgraded Face Attendance system.
+            </p>
+          )}
         </div>
       </div>
+      <FaceEnrollModal
+        open={enrollOpen}
+        employeeName={`${user.firstName || ''} ${user.lastName || ''}`.trim()}
+        onClose={() => setEnrollOpen(false)}
+        onEnrolled={() => void load()}
+      />
     </div>
   );
 }

@@ -419,61 +419,39 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       if (!video || stopped || captureLock.current || busy) return;
       busy = true;
       try {
-        const [{ matchLiveFace, profileDescriptor, sameProfileFace }, { evaluateFacePad }] = await Promise.all([
-          import('../../lib/faceMatch'),
-          import('../../lib/facePad'),
-        ]);
-        const result = await matchLiveFace(video);
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        if (!w || !h) return;
+        const scale = Math.min(1, 640 / Math.max(w, h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.86));
+        if (!blob || stopped || captureLock.current) return;
+
+        const analysis = await api.analyzeFaceFrame(blob, true);
         if (stopped || captureLock.current) return;
-        if (!result.descriptor || !result.box) {
-          setFaceState('none');
+        if (!analysis.ok) {
+          setFaceState(analysis.code === 'FAKE_FACE' ? 'mismatch' : 'none');
+          setFaceError(analysis.message || 'Position your face inside the frame.');
           return;
         }
-        if (!result.aligned) {
-          setFaceState('none');
-          setFaceError(null);
-          return;
-        }
-        const pad = await evaluateFacePad(video, result.box);
-        if (stopped || captureLock.current) return;
-        if (pad.verdict === 'busy') return;
-        if (pad.verdict === 'spoof' || (!pad.ready && pad.verdict === 'error')) {
-          setFaceState('mismatch');
-          setFaceError('Photo or screen spoof detected. Show your real live face.');
-          return;
-        }
-        try {
-          if (!profileFaceRef.current && user.avatarUrl) {
-            profileFaceRef.current = await profileDescriptor(user.avatarUrl);
-          }
-          if (!sameProfileFace(profileFaceRef.current, result.descriptor)) {
-            setFaceState('mismatch');
-            setFaceError('This face does not match your profile photo. Clock in and clock out are blocked.');
-            return;
-          }
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Face check failed.';
-          if (/does not match|profile photo/i.test(message)) {
-            setFaceState('mismatch');
-            setFaceError('This face does not match your profile photo. Clock in and clock out are blocked.');
-          } else {
-            setFaceState('none');
-            setFaceError(message);
-          }
-          return;
-        }
+        await api.verifyFaceSelfie(blob);
         if (stopped || captureLock.current) return;
         blinkReadyRef.current = true;
         stopped = true;
         window.clearInterval(timer);
         setFaceState('match');
         setFaceError(null);
-        matchedFaceRef.current = result.descriptor;
-        captureRef.current(result.descriptor, result.frameCanvas);
+        captureRef.current([], canvas);
       } catch (error) {
         if (!stopped) {
-          setFaceState('none');
-          setFaceError(error instanceof Error ? error.message : 'Face check failed.');
+          const message = error instanceof Error ? error.message : 'Face check failed.';
+          setFaceState(/fake|not registered|match|spoof/i.test(message) ? 'mismatch' : 'none');
+          setFaceError(message);
         }
       } finally {
         busy = false;
@@ -741,47 +719,31 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     try {
       let descriptor = Array.isArray(verifiedDescriptor) && verifiedDescriptor.length ? verifiedDescriptor : null;
       let frameSource: HTMLVideoElement | HTMLCanvasElement = verifiedFrame || videoRef.current;
-      if (!descriptor) {
-        const [{ matchLiveFace, profileDescriptor, sameProfileFace }, { evaluateFacePad }] = await Promise.all([
-          import('../../lib/faceMatch'),
-          import('../../lib/facePad'),
-        ]);
-        if (!user.avatarUrl) {
-          const message = 'Upload your profile photo first. It must clearly show your face.';
-          setFaceError(message);
-          notifyPunchError('Face check failed', message);
+      if (!verifiedFrame) {
+        const video = videoRef.current;
+        const w = video.videoWidth;
+        const h = video.videoHeight;
+        if (!w || !h) {
           captureLock.current = false;
           return;
         }
-        const result = await matchLiveFace(videoRef.current);
-        if (!result.aligned || !result.descriptor || !result.box || !result.frameCanvas) {
-          setFaceState('none');
-          const message = 'Keep your face inside the circle.';
-          setFaceError(message);
-          notifyPunchError('Face check failed', message);
+        const scale = Math.min(1, 640 / Math.max(w, h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
           captureLock.current = false;
           return;
         }
-        const pad = await evaluateFacePad(videoRef.current, result.box);
-        if (pad.verdict === 'spoof' || (!pad.ready && pad.verdict === 'error')) {
-          setFaceState('mismatch');
-          const message = 'Photo or screen spoof detected. Show your real live face.';
-          setFaceError(message);
-          notifyPunchError('Live face required', message);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.86));
+        if (!blob) {
           captureLock.current = false;
           return;
         }
-        if (!profileFaceRef.current) profileFaceRef.current = await profileDescriptor(user.avatarUrl);
-        if (!sameProfileFace(profileFaceRef.current, result.descriptor)) {
-          setFaceState('mismatch');
-          const message = 'This face does not match your profile photo. Clock in and clock out are blocked.';
-          setFaceError(message);
-          notifyPunchError('Face does not match', message);
-          captureLock.current = false;
-          return;
-        }
-        descriptor = result.descriptor;
-        frameSource = result.frameCanvas;
+        await api.verifyFaceSelfie(blob);
+        frameSource = canvas;
       }
       const photo = drawMatchedSelfie(frameSource);
       if (!photo) {
@@ -791,12 +753,12 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         captureLock.current = false;
         return;
       }
-      matchedFaceRef.current = descriptor;
+      matchedFaceRef.current = descriptor || [];
       setFaceState('match');
       setFaceError(null);
       setCapturedPhoto(photo);
       stopCameraStream();
-      punchRef.current(photo, descriptor);
+      punchRef.current(photo, descriptor || []);
     } catch (error) {
       captureLock.current = false;
       setFaceState('none');

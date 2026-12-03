@@ -24,9 +24,6 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { api } from '../../lib/api';
-import { prepareFaceModels, sameProfileFace, scanKioskFace } from '../../lib/faceMatch';
-import { evaluateFacePad, preparePadModel } from '../../lib/facePad.js';
-import { evaluatePassiveFrame, initialLivenessState, stepLiveness, type LivenessState } from '../../lib/kioskLiveness';
 import {
   KIOSK_VOICE_LANGUAGES,
   buildKioskPhrase,
@@ -49,10 +46,25 @@ type PendingChoice = {
   employee: { id: string; firstName?: string; lastName?: string; avatarUrl?: string | null };
   state: 'working' | 'on_break';
   options: Array<'break-in' | 'break-out' | 'clock-out'>;
-  descriptor: number[];
+  photoBlob: Blob;
   photo?: string;
   message?: string;
 };
+
+async function captureKioskFrame(video: HTMLVideoElement): Promise<{ blob: Blob; scale: number } | null> {
+  const width = video.videoWidth;
+  const height = video.videoHeight;
+  if (!width || !height) return null;
+  const scale = Math.min(1, 640 / Math.max(width, height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.85));
+  return blob ? { blob, scale } : null;
+}
 
 function canOpenKiosk(role?: string) {
   const normalized = String(role || '').trim().toUpperCase();
@@ -124,7 +136,9 @@ export default function FaceClockPage() {
   }, [socket, isConnected]);
 
   const runFaceKiosk = async (payload: {
-    faceDescriptor: number[];
+    photoBlob: Blob;
+    challengeBlobs?: Blob[];
+    challengeType?: string;
     action?: 'clock-in' | 'clock-out' | 'break-in' | 'break-out';
     scanNonce?: string;
   }): Promise<Awaited<ReturnType<typeof api.faceKioskClock>>> => {
@@ -134,40 +148,18 @@ export default function FaceClockPage() {
       kioskSessionRef.current = fresh;
       token = fresh.token;
     }
-    const body = { ...payload, kioskSessionToken: token };
-    const activeSocket = socketRef.current;
-    if (activeSocket && connectedRef.current) {
-      try {
-        const res = await activeSocket.timeout(3500).emitWithAck('face_kiosk_clock', body);
-        if (res?.ok && res.data) {
-          return res.data;
-        }
-        if (res && res.ok === false && res.error) {
-          throw new Error(String(res.error));
-        }
-      } catch (err: unknown) {
-        if (err instanceof Error && !err.message.includes('timed out')) {
-          throw err;
-        }
-      }
-    }
-    return api.faceKioskClock(body);
+    return api.faceKioskClock({ ...payload, kioskSessionToken: token });
   };
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const wakeLockRef = useRef<any>(null);
   const missedRef = useRef(0);
-  const lastFaceRef = useRef<number[] | null>(null);
-  const livenessRef = useRef<LivenessState>(initialLivenessState());
-  const avgScanMsRef = useRef(80);
-  const padReadyRef = useRef(false);
-  const padErrorRef = useRef<string | null>(null);
+  const avgScanMsRef = useRef(120);
   const kioskSessionRef = useRef<{ token: string; expiresAt: number }>({ token: '', expiresAt: 0 });
   const holdRef = useRef(false);
   const holdUntilRef = useRef(0);
   const checkingRef = useRef(false);
-  const differRef = useRef(0);
   const scanToneRef = useRef<'ok' | 'warn'>('ok');
 
   const [status, setStatus] = useState('Starting camera…');
@@ -207,7 +199,6 @@ export default function FaceClockPage() {
 
   useEffect(() => {
     setReady(true);
-    void prepareFaceModels().catch(() => undefined);
   }, []);
 
   // Live clock display on kiosk
@@ -408,19 +399,6 @@ export default function FaceClockPage() {
               if (!cancelled) kioskSessionRef.current = sess;
             })
             .catch(() => undefined);
-          void Promise.all([prepareFaceModels(), preparePadModel()])
-            .then(() => {
-              if (!cancelled) {
-                padReadyRef.current = true;
-                padErrorRef.current = null;
-              }
-            })
-            .catch((err: unknown) => {
-              if (!cancelled) {
-                padReadyRef.current = false;
-                padErrorRef.current = err instanceof Error ? err.message : 'Anti-spoof PAD model failed to load.';
-              }
-            });
         }
       })
       .catch(() => {
@@ -522,239 +500,196 @@ export default function FaceClockPage() {
       if (!video || stopped || inFlight) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       if (pendingChoiceRef.current || checkingRef.current) return;
+      if (holdRef.current && Date.now() < holdUntilRef.current) return;
+      holdRef.current = false;
+      holdUntilRef.current = 0;
+
       inFlight = true;
       const t0 = performance.now();
-      if (!padReadyRef.current) {
-        if (padErrorRef.current) {
-          inFlight = false;
-          updateStatus('Anti-spoof model failed to load. Attendance blocked.');
-          return;
-        }
-        try {
-          await preparePadModel();
-          padReadyRef.current = true;
-          padErrorRef.current = null;
-        } catch (err: unknown) {
-          padReadyRef.current = false;
-          padErrorRef.current = err instanceof Error ? err.message : 'PAD model load failed.';
-          inFlight = false;
-          updateStatus('Anti-spoof model failed to load. Attendance blocked.');
-          return;
-        }
-      }
-
-      const needDescriptor = holdRef.current;
-      let live: Awaited<ReturnType<typeof scanKioskFace>> = null;
+      let captured: { blob: Blob; scale: number } | null = null;
+      let analysis: Awaited<ReturnType<typeof api.analyzeFaceFrame>> | null = null;
       try {
-        live = await scanKioskFace(video, needDescriptor);
-      } catch {
+        captured = await captureKioskFrame(video);
+        if (!captured) {
+          inFlight = false;
+          return;
+        }
+        analysis = await api.analyzeFaceFrame(captured.blob, true);
+      } catch (err: unknown) {
         inFlight = false;
+        if (stopped) return;
+        const msg = err instanceof Error ? err.message : 'Face recognition service unavailable.';
+        updateStatus(msg);
         return;
       }
+
       const scanMs = performance.now() - t0;
       avgScanMsRef.current = avgScanMsRef.current * 0.7 + scanMs * 0.3;
       inFlight = false;
       if (stopped) return;
 
-      paintScan(overlayRef.current, video, live, scanToneRef.current);
-      if (!live) {
-        missedRef.current += 1;
-        if (missedRef.current >= 6) {
-          lastFaceRef.current = null;
-          livenessRef.current = initialLivenessState();
-          holdRef.current = false;
-          holdUntilRef.current = 0;
-          differRef.current = 0;
-          scanToneRef.current = 'ok';
-          updateStatus('Look at the camera.');
-        }
-        return;
-      }
-      const descriptor = live.descriptor;
-      missedRef.current = 0;
-      if (holdRef.current) {
-        if (Date.now() < holdUntilRef.current && lastFaceRef.current && descriptor && sameProfileFace(lastFaceRef.current, descriptor)) {
-          differRef.current = 0;
-          return;
-        }
-        if (Date.now() < holdUntilRef.current) {
-          differRef.current += 1;
-          if (differRef.current < 3) return;
-        }
-        holdRef.current = false;
-        holdUntilRef.current = 0;
-        differRef.current = 0;
-        scanToneRef.current = 'ok';
-      }
-
-      const quality = evaluatePassiveFrame(live.liveness, video.videoWidth);
-      if (!quality.qualityOk) {
-        livenessRef.current = initialLivenessState();
-        updateStatus(quality.prompt || 'Look at the camera.');
-        return;
-      }
-
-      // Dedicated MiniFASNetV2 PAD inference (runs only on quality-approved face)
-      const pad = await evaluateFacePad(video, live.box);
-      if (stopped) return;
-      if (pad.verdict === 'busy') return;
-
-      const nextLiv = stepLiveness(
-        livenessRef.current,
-        live.liveness,
-        descriptor,
-        video.videoWidth,
-        pad,
-      );
-      livenessRef.current = nextLiv.state;
-
-      if (nextLiv.failedSpoof) {
-        updateStatus(nextLiv.prompt);
-        setResult({
-          tone: 'error',
-          title: 'Face is not match',
-          detail: pad.verdict === 'error'
-            ? 'Anti-spoof model unavailable. Please retry.'
-            : 'Please look directly at the camera in good lighting.',
-          speech: { kind: 'not-matched' },
-        });
-        holdRef.current = true;
-        holdUntilRef.current = Date.now() + 2500;
-        return;
-      }
-
-      if (!nextLiv.passed) {
-        updateStatus(nextLiv.prompt);
-        return;
-      }
-
-      // PAD passed -> now compute Full 68-point face descriptor for identity matching
-      livenessRef.current = initialLivenessState();
-      checkingRef.current = true;
-      updateStatus('Checking this face…');
-      let matchDescriptor = descriptor;
-      if (!matchDescriptor) {
-        try {
-          const finalScan = await scanKioskFace(video, true);
-          if (
-            finalScan?.descriptor &&
-            finalScan.score >= 0.52 &&
-            (finalScan.yaw == null || Math.abs(finalScan.yaw) <= 0.22)
-          ) {
-            matchDescriptor = finalScan.descriptor;
+      const inv = captured.scale > 0 ? 1 / captured.scale : 1;
+      const scaledBox = analysis.box
+        ? {
+            x: analysis.box.x * inv,
+            y: analysis.box.y * inv,
+            width: analysis.box.width * inv,
+            height: analysis.box.height * inv,
           }
-        } catch {
-          matchDescriptor = null;
-        }
-      }
-      if (!matchDescriptor) {
-        checkingRef.current = false;
-        updateStatus('Look clearly at the camera.');
-        return;
-      }
-      const scanNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      void runFaceKiosk({
-        faceDescriptor: matchDescriptor,
-        scanNonce,
-      }).then((saved) => {
-        checkingRef.current = false;
-        if (stopped) return;
-        lastFaceRef.current = matchDescriptor;
-        const name = `${saved.employee?.firstName || ''} ${saved.employee?.lastName || ''}`.trim() || 'Employee';
-        const avatar = saved.employee?.avatarUrl || null;
-        if (saved.action === 'choose' && saved.employee && saved.state) {
-          setResult(null);
-          setPendingChoice({
-            employee: saved.employee,
-            state: saved.state,
-            options: saved.options || (saved.state === 'on_break' ? ['break-out'] : ['break-in', 'clock-out']),
-            descriptor: matchDescriptor,
-            message: saved.message,
+        : undefined;
+      paintScan(overlayRef.current, video, scaledBox ? { box: scaledBox } : null, scanToneRef.current);
+
+      if (!analysis.ok) {
+        missedRef.current += 1;
+        if (analysis.code === 'FAKE_FACE') {
+          setResult({
+            tone: 'error',
+            title: 'Fake face detected.',
+            detail: 'Please present your real live face in front of the camera.',
+            speech: { kind: 'not-matched' },
           });
           holdRef.current = true;
-          holdUntilRef.current = Date.now() + 4000;
-          setStatus(saved.state === 'on_break' ? `${name}: End your break?` : `${name}: Choose Break or Check Out.`);
+          holdUntilRef.current = Date.now() + 2500;
+          updateStatus('Fake face detected.');
           return;
         }
-        if (saved.action === 'clock-in') {
-          const lateMinutes = saved.logic?.lateMinutes ?? 0;
-          if (lateMinutes > 0) {
-            const hrs = Math.floor(lateMinutes / 60);
-            const mins = lateMinutes % 60;
-            const lateText = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`;
-            scanToneRef.current = 'warn';
-            setResult({
-              tone: 'warn',
-              title: `${name} clocked in`,
-              detail: `Late by ${lateText}${saved.logic?.shiftStart ? ` (Shift: ${saved.logic.shiftStart})` : ''}`,
-              photo: avatar,
-              speech: { kind: 'clock-in', name, lateText },
+        updateStatus(analysis.message || 'Position your face inside the frame.');
+        return;
+      }
+
+      missedRef.current = 0;
+      checkingRef.current = true;
+      let challengeBlobs: Blob[] = [];
+      let challengeType = '';
+
+      if (analysis.livenessStatus === 'challenge') {
+        challengeType = Math.random() < 0.5 ? 'head_turn' : 'blink';
+        updateStatus(
+          challengeType === 'blink'
+            ? 'Checking liveness. Please blink naturally.'
+            : 'Checking liveness. Turn head slightly.',
+        );
+        for (let i = 0; i < 2; i++) {
+          await new Promise((r) => setTimeout(r, 320));
+          if (stopped) {
+            checkingRef.current = false;
+            return;
+          }
+          const ch = await captureKioskFrame(video);
+          if (ch) challengeBlobs.push(ch.blob);
+        }
+      } else {
+        updateStatus('Face detected.');
+      }
+
+      updateStatus('Verifying identity.');
+      const scanNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      void runFaceKiosk({
+        photoBlob: captured.blob,
+        challengeBlobs,
+        challengeType,
+        scanNonce,
+      })
+        .then((saved) => {
+          checkingRef.current = false;
+          if (stopped) return;
+          if (!saved.matched && saved.code === 'CHALLENGE_REQUIRED') {
+            updateStatus('Checking liveness.');
+            return;
+          }
+          const name = `${saved.employee?.firstName || ''} ${saved.employee?.lastName || ''}`.trim() || 'Employee';
+          const avatar = saved.employee?.avatarUrl || null;
+          if (saved.action === 'choose' && saved.employee && saved.state) {
+            setResult(null);
+            setPendingChoice({
+              employee: saved.employee,
+              state: saved.state,
+              options: saved.options || (saved.state === 'on_break' ? ['break-out'] : ['break-in', 'clock-out']),
+              photoBlob: captured!.blob,
+              message: saved.message,
             });
-          } else {
+            holdRef.current = true;
+            holdUntilRef.current = Date.now() + 5000;
+            setStatus(saved.state === 'on_break' ? `${name}: End your break?` : `${name}: Choose Break or Check Out.`);
+            return;
+          }
+          if (saved.action === 'clock-in') {
+            const lateMinutes = saved.logic?.lateMinutes ?? 0;
+            if (lateMinutes > 0) {
+              const hrs = Math.floor(lateMinutes / 60);
+              const mins = lateMinutes % 60;
+              const lateText = hrs > 0 ? `${hrs}h ${mins}m` : `${mins} min`;
+              scanToneRef.current = 'warn';
+              setResult({
+                tone: 'warn',
+                title: `${name} — Attendance marked successfully.`,
+                detail: `Late by ${lateText}${saved.logic?.shiftStart ? ` (Shift: ${saved.logic.shiftStart})` : ''}`,
+                photo: avatar,
+                speech: { kind: 'clock-in', name, lateText },
+              });
+            } else {
+              scanToneRef.current = 'ok';
+              setResult({
+                tone: 'ok',
+                title: `${name} — Attendance marked successfully.`,
+                detail: saved.logic?.shiftStart ? `On time (Shift: ${saved.logic.shiftStart})` : (saved.message || 'Clock in saved.'),
+                photo: avatar,
+                speech: { kind: 'clock-in', name },
+              });
+            }
+          } else if (saved.action === 'clock-out') {
             scanToneRef.current = 'ok';
             setResult({
               tone: 'ok',
-              title: `${name} clocked in`,
-              detail: saved.logic?.shiftStart ? `On time (Shift: ${saved.logic.shiftStart})` : (saved.message || 'Clock in saved.'),
+              title: `${name} — Attendance marked successfully.`,
+              detail: saved.message || 'Clock out saved.',
               photo: avatar,
-              speech: { kind: 'clock-in', name },
+              speech: { kind: 'clock-out', name },
             });
+          } else if (saved.action === 'break-in') {
+            scanToneRef.current = 'warn';
+            setResult({
+              tone: 'warn',
+              title: `${name} is on break`,
+              detail: saved.message || 'Break started.',
+              photo: avatar,
+              speech: { kind: 'break-in', name },
+            });
+          } else if (saved.action === 'break-out') {
+            scanToneRef.current = 'ok';
+            setResult({
+              tone: 'ok',
+              title: `${name} is back from break`,
+              detail: saved.message || 'Break ended.',
+              photo: avatar,
+              speech: { kind: 'break-out', name },
+            });
+          } else {
+            scanToneRef.current = 'warn';
+            setResult({ tone: 'warn', title: name, detail: saved.message || 'Clock is not allowed right now.', photo: avatar });
           }
-        } else if (saved.action === 'clock-out') {
-          scanToneRef.current = 'ok';
+          holdRef.current = true;
+          holdUntilRef.current = Date.now() + 5000;
+          setStatus('Next person, position your face inside the frame.');
+        })
+        .catch((error: unknown) => {
+          checkingRef.current = false;
+          if (stopped) return;
+          const message = error instanceof Error ? error.message : 'Face not registered.';
           setResult({
-            tone: 'ok',
-            title: `${name} clocked out`,
-            detail: saved.message || 'Clock out saved.',
-            photo: avatar,
-            speech: { kind: 'clock-out', name },
+            tone: 'error',
+            title: /fake/i.test(message) ? 'Fake face detected.' : 'Face not registered.',
+            detail: message,
+            speech: { kind: 'not-matched' },
           });
-        } else if (saved.action === 'break-in') {
-          scanToneRef.current = 'warn';
-          setResult({
-            tone: 'warn',
-            title: `${name} is on break`,
-            detail: saved.message || 'Break started.',
-            photo: avatar,
-            speech: { kind: 'break-in', name },
-          });
-        } else if (saved.action === 'break-out') {
-          scanToneRef.current = 'ok';
-          setResult({
-            tone: 'ok',
-            title: `${name} is back from break`,
-            detail: saved.message || 'Break ended.',
-            photo: avatar,
-            speech: { kind: 'break-out', name },
-          });
-        } else {
-          scanToneRef.current = 'warn';
-          setResult({ tone: 'warn', title: name, detail: saved.message || 'Clock is not allowed right now.', photo: avatar });
-        }
-        holdRef.current = true;
-        holdUntilRef.current = Date.now() + 5000;
-        setStatus('Next person, look at the camera.');
-      }).catch((error: unknown) => {
-        checkingRef.current = false;
-        if (stopped) return;
-        const message = error instanceof Error ? error.message : 'Face clock failed.';
-        setResult({
-          tone: 'error',
-          title: 'Not matched',
-          detail: message,
-          speech: { kind: 'not-matched' },
+          holdRef.current = true;
+          holdUntilRef.current = Date.now() + 2500;
+          updateStatus('Position your face inside the frame.');
         });
-        lastFaceRef.current = null;
-        holdRef.current = true;
-        holdUntilRef.current = Date.now() + 2500;
-        livenessRef.current = initialLivenessState();
-        updateStatus('Look at the camera.');
-      });
     };
     const nextDelay = () => {
       if (missedRef.current >= 2) return 260;
-      const avg = avgScanMsRef.current;
-      return avg < 60 ? 80 : Math.min(140, Math.max(80, Math.round(avg * 0.45)));
+      return 140;
     };
     const loop = async () => {
       if (stopped) return;
@@ -786,15 +721,13 @@ export default function FaceClockPage() {
     setStatus('Saving…');
     try {
       const saved = await runFaceKiosk({
-        faceDescriptor: pendingChoice.descriptor,
+        photoBlob: pendingChoice.photoBlob,
         action,
       });
       const name = `${saved.employee?.firstName || pendingChoice.employee.firstName || ''} ${saved.employee?.lastName || pendingChoice.employee.lastName || ''}`.trim() || 'Employee';
       const avatar = saved.employee?.avatarUrl ?? pendingChoice.employee.avatarUrl ?? null;
-      lastFaceRef.current = pendingChoice.descriptor;
       holdRef.current = true;
       holdUntilRef.current = Date.now() + 5000;
-      livenessRef.current = initialLivenessState();
       setPendingChoice(null);
       if (action === 'break-in') {
         scanToneRef.current = 'warn';

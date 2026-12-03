@@ -32,6 +32,7 @@ import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { canManageTasks } from '../../lib/rolePermissions';
 import { Employee, Department } from '../../types/hrms';
+import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
 interface TasksModuleProps {
   employees?: Employee[];
@@ -168,6 +169,16 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     setCreateModalOpen(true);
   };
 
+  useEffect(() => {
+    const onOpenAddTask = () => {
+      if (canManageTasks(user)) {
+        handleOpenCreateModal();
+      }
+    };
+    window.addEventListener('hrms_open_add_task_modal', onOpenAddTask);
+    return () => window.removeEventListener('hrms_open_add_task_modal', onOpenAddTask);
+  });
+
   // Open Edit Modal
   const handleOpenEditModal = (task: TaskItem) => {
     setEditTaskData(task);
@@ -240,7 +251,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
       showToast?.({
         type: 'warning',
         title: 'Team Leader Required',
-        message: 'આ ટીમમાં àª¹àªœà« Team Leader સેટ નથી. કૃપા કરીને પહેલા Organization > Teams માં જઈને લીડર અસાઇન કરો.',
+        message: 'No Team Leader is assigned to this team. Please assign a Team Leader in Organization > Teams first.',
       });
       return;
     }
@@ -286,7 +297,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
       showToast?.({
         type: 'warning',
         title: 'Team Leader Required',
-        message: 'આ ટીમમાં àª¹àªœà« Team Leader સેટ નથી. કૃપા કરીને પહેલા Organization > Teams માં જઈને લીડર અસાઇન કરો.',
+        message: 'No Team Leader is assigned to this team. Please assign a Team Leader in Organization > Teams first.',
       });
       return;
     }
@@ -393,53 +404,6 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
 
   return (
     <div className="space-y-5 w-full select-none overflow-x-hidden">
-      {/* ── Top Header Controls ───────────────────────────── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#F2F8F5] via-white to-[#eaf6ef] border border-[#E1E8E4] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-        <img
-          src="/images/task-assets/wave.svg"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute right-0 bottom-0 h-20 w-72 object-cover opacity-70 select-none"
-        />
-        <div className="relative z-10 flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#d9f3e4] border border-[#bde9cf] text-[#087C35] flex items-center justify-center shrink-0">
-            <CheckSquare className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-extrabold text-[#182820] tracking-tight truncate">
-              Tasks &amp; Project Deliverables
-            </h2>
-            <p className="text-xs text-[#68766F] mt-0.5">
-              Organize team workload, assign project tasks, and track real-time delivery status.
-            </p>
-          </div>
-        </div>
-
-        <div className="relative z-10 flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={fetchTasks}
-            disabled={loading}
-            className="p-2 rounded-xl bg-white text-[#68766F] hover:text-[#182820] border border-[#E1E8E4] shadow-2xs hover:bg-[#F2F8F5] transition active:scale-95 disabled:opacity-50 cursor-pointer"
-            title="Refresh tasks from server"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-
-          {canManageTasks(user) && (
-            <button
-              type="button"
-              onClick={handleOpenCreateModal}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 hover:opacity-95 cursor-pointer"
-              style={{ background: 'linear-gradient(135deg, #087C35, #065D35)' }}
-            >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-              <span>Add New Task</span>
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* ── Metric Cards ─────────────────────────────────── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
         {/* Total Tasks */}
@@ -529,7 +493,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
+          <ThemedSelect
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             className="px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
@@ -539,9 +503,9 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             <option value="IN_PROGRESS">In Progress</option>
             <option value="IN_REVIEW">In Review</option>
             <option value="COMPLETED">Completed</option>
-          </select>
+          </ThemedSelect>
 
-          <select
+          <ThemedSelect
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
             className="px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
@@ -551,7 +515,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             <option value="MEDIUM">Medium</option>
             <option value="HIGH">High</option>
             <option value="URGENT">Urgent</option>
-          </select>
+          </ThemedSelect>
         </div>
       </div>
 
@@ -671,7 +635,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                       </div>
                       <span className="truncate max-w-[140px]">{assigneeName}</span>
                     </div>
-                    <select
+                    <ThemedSelect
                       value={task.status}
                       onChange={(e) => handleQuickStatusChange(task, e.target.value)}
                       className={`text-xs font-bold px-2.5 py-1.5 rounded-full border border-slate-200 cursor-pointer ${sBadge.bg} ${sBadge.text} focus:outline-hidden`}
@@ -680,7 +644,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                       <option value="IN_PROGRESS">In Progress</option>
                       <option value="IN_REVIEW">In Review</option>
                       <option value="COMPLETED">Completed</option>
-                    </select>
+                    </ThemedSelect>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                     <span className="text-[11px] text-slate-500">
@@ -764,7 +728,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <select
+                        <ThemedSelect
                           value={task.status}
                           onChange={(e) => handleQuickStatusChange(task, e.target.value)}
                           className={`text-[11px] font-bold px-2 py-1 rounded-full border border-slate-200 cursor-pointer ${sBadge.bg} ${sBadge.text} focus:outline-hidden`}
@@ -773,7 +737,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                           <option value="IN_PROGRESS">In Progress</option>
                           <option value="IN_REVIEW">In Review</option>
                           <option value="COMPLETED">Completed</option>
-                        </select>
+                        </ThemedSelect>
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -858,7 +822,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => {
             setCreateModalOpen(false);
             setEditTaskData(null);
@@ -933,7 +897,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <label className="text-xs font-bold text-slate-700 block mb-1">
                       Priority Level
                     </label>
-                    <select
+                    <ThemedSelect
                       value={formPriority}
                       onChange={(e) => setFormPriority(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
@@ -942,14 +906,14 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                       <option value="MEDIUM">Medium</option>
                       <option value="HIGH">High</option>
                       <option value="URGENT">Urgent</option>
-                    </select>
+                    </ThemedSelect>
                   </div>
 
                   <div>
                     <label className="text-xs font-bold text-slate-700 block mb-1">
                       Initial Status
                     </label>
-                    <select
+                    <ThemedSelect
                       value={formStatus}
                       onChange={(e) => setFormStatus(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
@@ -958,7 +922,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                       <option value="IN_PROGRESS">In Progress</option>
                       <option value="IN_REVIEW">In Review</option>
                       <option value="COMPLETED">Completed</option>
-                    </select>
+                    </ThemedSelect>
                   </div>
                 </div>
 
@@ -967,7 +931,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <label className="text-xs font-bold text-slate-700 block mb-1">
                       Assignee
                     </label>
-                    <select
+                    <ThemedSelect
                       value={formAssigneeId}
                       onChange={(e) => setFormAssigneeId(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
@@ -978,14 +942,14 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                           {emp.firstName} {emp.lastName}
                         </option>
                       ))}
-                    </select>
+                    </ThemedSelect>
                   </div>
 
                   <div>
                     <label className="text-xs font-bold text-slate-700 block mb-1">
                       Associated Team
                     </label>
-                    <select
+                    <ThemedSelect
                       value={formTeamId}
                       onChange={(e) => setFormTeamId(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
@@ -996,7 +960,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                           {t.name}
                         </option>
                       ))}
-                    </select>
+                    </ThemedSelect>
                   </div>
                 </div>
 
@@ -1005,9 +969,9 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div className="space-y-0.5 min-w-0">
-                      <p className="font-bold text-amber-900">આ ટીમમાં àª¹àªœà« Team Leader સેટ નથી</p>
+                      <p className="font-bold text-amber-900">Team Leader Not Assigned</p>
                       <p className="text-[11px] text-amber-800 leading-relaxed">
-                        âš ï¸ કૃપા કરીને પહેલા <span className="font-semibold underline">Organization &gt; Teams</span> માં જઈને લીડર અસાઇન કરો, àª…àª¨à«àª¯àª¥àª¾ àªŸàª¾àª¸à«àª• સબમિટ કરવા પર 400 Bad Request આવશે.
+                        Please assign a Team Leader in <span className="font-semibold underline">Organization &gt; Teams</span> first before saving a task for this team.
                       </p>
                     </div>
                   </div>
@@ -1018,8 +982,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <label className="text-xs font-bold text-slate-700 block mb-1">
                       Starting Date
                     </label>
-                    <input
-                      type="date"
+                    <ThemedDateInput
                       value={formStartDate}
                       onChange={(e) => setFormStartDate(e.target.value)}
                       className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition text-slate-700 text-xs font-medium"
@@ -1029,8 +992,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <label className="text-xs font-bold text-slate-700 block mb-1">
                       Ending Date
                     </label>
-                    <input
-                      type="date"
+                    <ThemedDateInput
                       value={formEndDate}
                       min={formStartDate || undefined}
                       onChange={(e) => setFormEndDate(e.target.value)}
@@ -1055,7 +1017,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                 <button
                   type="submit"
                   disabled={submitting || Boolean(selectedFormTeam && !teamHasLeader)}
-                  title={selectedFormTeam && !teamHasLeader ? 'આ ટીમમાં Team Leader સેટ નથી' : undefined}
+                  title={selectedFormTeam && !teamHasLeader ? 'No Team Leader assigned to this team' : undefined}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
@@ -1075,7 +1037,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setViewTaskData(null)}
         >
           <div
@@ -1165,7 +1127,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setDeletingTaskId(null)}
         >
           <div

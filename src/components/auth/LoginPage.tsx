@@ -1382,7 +1382,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
       {forgotModalOpen && (
         <div
           id="modal-forgot-password-backdrop"
-          className="fixed inset-0 z-[100] bg-white/45 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget && !forgotLoading) {
               setForgotModalOpen(false);

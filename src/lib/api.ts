@@ -1591,7 +1591,11 @@ async function listLeaves(params?: { page?: number; limit?: number; userId?: str
         ? data.leaves
         : Array.isArray(data?.data)
           ? data.data
-          : [];
+          : Array.isArray(data?.items)
+            ? data.items
+            : Array.isArray(data?.records)
+              ? data.records
+              : [];
     return rawList.map(backendLeaveToFrontend);
   } catch {
     return [];

@@ -47,6 +47,7 @@ import { resolveCompanyBrandAvatar } from '../../lib/companyService';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth, isUserAdminRole } from '../../context/AuthContext';
 import { ASSIGNABLE_ROLE_DEFINITIONS, getRoleDefinition } from '../../lib/roleConfig';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface OrganizationModuleProps {
   departments: Department[];
@@ -792,27 +793,25 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           TAB: ABOUT / OVERVIEW
       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {activeTab === 'about' && (
-        <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2 duration-300">
-
-          {/* ── Dynamic Organization Hero Banner ─────────── */}
+        <div className="space-y-5 animate-in fade-in duration-200">
           {(() => {
             const rawCompName = currentCompany?.companyName || currentCompany?.name || user?.companyName || user?.companyCode;
             const compName = getSafeString(rawCompName, 'Company Workspace');
             const compInitial = (compName[0] || 'C').toUpperCase();
             const compLogo = resolveCompanyBrandAvatar(currentCompany, user, employees);
             const compIndustry = getSafeString(currentCompany?.industry || currentCompany?.industrySector, 'Corporate Workspace');
-            const compDesc = getSafeString(currentCompany?.description, 'Corporate workspace structure and workforce management identity.');
-            const compEmail = getSafeString(currentCompany?.email || currentCompany?.contactEmail || (isUserAdminRole(user?.role) ? user?.email : ''), 'Not provided');
-            const compPhone = getSafeString(currentCompany?.phone || currentCompany?.contactPhone || (user as any)?.phone, 'Not provided');
-            const compAddress = getSafeString(currentCompany?.address, 'Not provided');
+            const compDesc = getSafeString(currentCompany?.description, '');
+            const compEmail = getSafeString(currentCompany?.email || currentCompany?.contactEmail || (isUserAdminRole(user?.role) ? user?.email : ''), '—');
+            const compPhone = getSafeString(currentCompany?.phone || currentCompany?.contactPhone || (user as any)?.phone, '—');
+            const compAddress = getSafeString(currentCompany?.address, '—');
             const cityStr = getSafeString(currentCompany?.city, '');
             const stateStr = getSafeString(currentCompany?.state, '');
             const compCityState = cityStr && stateStr
               ? `${cityStr}, ${stateStr}`
-              : cityStr || stateStr || (compAddress !== 'Not provided' ? compAddress : 'Not provided');
-            const compGst = getSafeString(currentCompany?.gstNumber || currentCompany?.panNumber || currentCompany?.taxId || currentCompany?.companyCode, 'Not provided');
-            const compWebsite = getSafeString(currentCompany?.website, 'Not provided');
-            const estYear = currentCompany?.createdAt ? new Date(currentCompany.createdAt).getFullYear() : 'Established';
+              : cityStr || stateStr || '—';
+            const compGst = getSafeString(currentCompany?.gstNumber || currentCompany?.panNumber || currentCompany?.taxId || currentCompany?.companyCode, '—');
+            const compWebsite = getSafeString(currentCompany?.website, '—');
+            const estYear = currentCompany?.createdAt ? new Date(currentCompany.createdAt).getFullYear() : null;
             const ownerDisplayName = getSafeString(
               currentCompany?.adminUser?.fullName || (isUserAdminRole(user?.role) ? `${user?.firstName || ''} ${user?.lastName || ''}`.trim() : ''),
               'Company Leadership'
@@ -823,263 +822,201 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
 
             return (
               <>
-                <div className="relative rounded-3xl overflow-hidden shadow-xl" style={{ background: 'linear-gradient(135deg, #1b4332 0%, #2d6a4f 45%, #081c15 100%)' }}>
-                  {/* Glow blobs */}
-                  <div className="absolute top-0 right-0 w-[500px] h-[500px] rounded-full opacity-30 pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.3), transparent 70%)', transform: 'translate(30%, -40%)' }} />
-                  <div className="absolute bottom-0 left-0 w-[400px] h-[400px] rounded-full opacity-25 pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(52,211,153,0.2), transparent 70%)', transform: 'translate(-30%, 40%)' }} />
+                {/* ── Clean Company Header Card ── */}
+                <div className="bg-white rounded-2xl border border-[#dee2e6] p-5 sm:p-6 shadow-xs space-y-5">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                    <div className="flex items-start sm:items-center gap-4 min-w-0">
+                      <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-gradient-to-br from-[#1b4332] to-[#2d6a4f] text-white font-bold text-2xl flex items-center justify-center shrink-0 overflow-hidden border border-[#dee2e6] shadow-xs">
+                        {compLogo ? (
+                          <img src={compLogo} alt={compName} className="w-full h-full object-cover" />
+                        ) : (
+                          <span>{compInitial}</span>
+                        )}
+                      </div>
 
-                  <div className="relative z-10 p-6 sm:p-10">
-                    <div className="flex flex-col lg:flex-row gap-6 lg:gap-8 items-start lg:items-center">
-                      {/* Company logo area */}
-                      <div className="flex items-center gap-5 min-w-0">
-                        <div className="relative shrink-0">
-                          <div
-                            className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl flex items-center justify-center font-black text-white text-4xl shadow-2xl border border-white/20 overflow-hidden bg-white"
-                            style={compLogo ? undefined : { background: 'linear-gradient(135deg, #52b788, #40916c, #2d6a4f)' }}
-                          >
-                            {compLogo ? (
-                              <img src={compLogo} alt={compName} className="w-full h-full object-cover" />
-                            ) : (
-                              compInitial
-                            )}
-                          </div>
-                          <span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-emerald-400 border-2 border-white flex items-center justify-center">
-                            <span className="w-2 h-2 rounded-full bg-white"></span>
-                          </span>
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 mb-2">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                              <Check className="w-3 h-3 shrink-0" /> {currentCompany?.status || 'Active'} Company
-                            </span>
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">
-                              {estYear}
-                            </span>
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                onClick={handleOpenEditCompany}
-                                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-bold bg-[#2d6a4f] hover:bg-[#40916c] text-white border border-[#95d5b2]/50 shadow-xs transition cursor-pointer"
-                              >
-                                <Edit2 className="w-3 h-3" />
-                                <span>Edit Profile</span>
-                              </button>
-                            )}
-                          </div>
-                          <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight truncate">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-lg sm:text-xl font-bold text-[#212529] tracking-tight truncate">
                             {compName}
                           </h2>
-                          <p className="text-emerald-300 text-xs sm:text-sm font-semibold mt-1">
-                            {compIndustry}
-                          </p>
-                          <p className="text-emerald-100/80 text-xs mt-2 max-w-xl leading-relaxed line-clamp-2">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#d8f3dc] text-[#1b4332] border border-[#95d5b2]">
+                            <Check className="w-3 h-3" /> {currentCompany?.status || 'Active'}
+                          </span>
+                          {estYear && (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#f8f9fa] text-[#495057] border border-[#dee2e6]">
+                              Est. {estYear}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs font-medium text-[#2d6a4f]">{compIndustry}</p>
+                        {compDesc && (
+                          <p className="text-xs text-[#6c757d] max-w-2xl leading-relaxed line-clamp-2">
                             {compDesc}
                           </p>
-                        </div>
-                      </div>
-
-                      {/* KPI Stats */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-3 lg:ml-auto shrink-0 w-full lg:w-auto">
-                        {[
-                          { label: 'Total Workforce', value: `${totalEmployees}`, sub: 'Active Staff', icon: Users, color: 'text-emerald-300' },
-                          { label: 'Departments', value: `${totalDepts}`, sub: 'Core Divisions', icon: Layers, color: 'text-teal-300' },
-                          { label: 'Teams', value: `${totalTeams}`, sub: 'Active Teams', icon: Users, color: 'text-emerald-200' },
-                          { label: 'Locations', value: `${totalLocations || (currentCompany?.address ? 1 : 0)}`, sub: 'Offices', icon: MapPin, color: 'text-amber-300' },
-                        ].map(({ label, value, sub, icon: Icon, color }) => (
-                          <div
-                            key={label}
-                            className="relative p-3.5 sm:p-4 rounded-2xl overflow-hidden cursor-default"
-                            style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', backdropFilter: 'blur(10px)' }}
-                          >
-                            <Icon className={`w-4 h-4 ${color} mb-2`} />
-                            <div className="text-xl sm:text-2xl font-semibold tracking-tight text-white">{value}</div>
-                            <div className={`text-[10px] font-bold uppercase tracking-wider ${color}`}>{label}</div>
-                            <div className="text-[10px] text-white/50 mt-0.5">{sub}</div>
-                          </div>
-                        ))}
+                        )}
                       </div>
                     </div>
+
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={handleOpenEditCompany}
+                        className="self-start lg:self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#1b4332] hover:bg-[#2d6a4f] text-white shadow-xs transition cursor-pointer shrink-0"
+                      >
+                        <Edit2 className="w-3.5 h-3.5" />
+                        <span>Edit Company</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Clean KPI Summary Strip */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-[#e9ecef]">
+                    {[
+                      { label: 'Total Workforce', value: totalEmployees, icon: Users },
+                      { label: 'Departments', value: totalDepts, icon: Layers },
+                      { label: 'Active Teams', value: totalTeams, icon: Network },
+                      { label: 'Locations', value: totalLocations || (compAddress !== '—' ? 1 : 0), icon: MapPin },
+                    ].map(({ label, value, icon: Icon }) => (
+                      <div
+                        key={label}
+                        className="p-3.5 rounded-xl bg-[#f8f9fa] border border-[#e9ecef] flex items-center gap-3"
+                      >
+                        <div className="w-9 h-9 rounded-lg bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-lg font-bold text-[#212529] leading-none">{value}</div>
+                          <div className="text-[11px] font-medium text-[#6c757d] mt-1 truncate">{label}</div>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
-                {/* ── Info Grid: Leadership + Corporate Identity ───── */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                  {/* Leadership Card */}
-                  <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-                    <div className="p-6">
-                      <div className="flex items-center gap-2.5 mb-5">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center">
-                          <Crown className="w-5 h-5 text-emerald-600" />
+                {/* ── 2-Column Details Grid ── */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+                  {/* Corporate Identity & Contact */}
+                  <div className="bg-white rounded-2xl border border-[#dee2e6] p-5 sm:p-6 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between pb-3 border-b border-[#e9ecef]">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center">
+                          <Building2 className="w-4 h-4" />
                         </div>
                         <div>
-                          <h3 className="text-sm font-black text-slate-900">Founder &amp; Executive Leadership</h3>
-                          <p className="text-[11px] text-slate-400">Authenticated enterprise management</p>
+                          <h3 className="text-sm font-bold text-[#212529]">Company Details</h3>
+                          <p className="text-[11px] text-[#6c757d]">Official workspace &amp; contact information</p>
                         </div>
-                        <span className="ml-auto px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black border border-emerald-200 uppercase tracking-wide">
-                          Verified
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      {[
+                        { label: 'Legal Name', value: compName, mono: false },
+                        { label: 'Industry Sector', value: compIndustry, mono: false },
+                        { label: 'Tax ID / GSTIN', value: compGst, mono: true },
+                        { label: 'Official Email', value: compEmail, mono: false },
+                        { label: 'Contact Phone', value: compPhone, mono: false },
+                        { label: 'Website', value: compWebsite, mono: false },
+                        { label: 'City & State', value: compCityState, mono: false },
+                        { label: 'Registered Address', value: compAddress, mono: false, fullSpan: true },
+                      ].map(({ label, value, mono, fullSpan }) => (
+                        <div
+                          key={label}
+                          className={`${fullSpan ? 'sm:col-span-2' : ''} p-3 rounded-xl bg-[#f8f9fa] border border-[#e9ecef] min-w-0`}
+                        >
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c757d] block mb-0.5">
+                            {label}
+                          </span>
+                          <span className={`font-semibold text-[#212529] text-xs sm:text-sm break-words block ${mono ? 'font-mono' : ''}`}>
+                            {value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Leadership & Workspace Overview */}
+                  <div className="bg-white rounded-2xl border border-[#dee2e6] p-5 sm:p-6 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between pb-3 border-b border-[#e9ecef]">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center">
+                          <Crown className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-[#212529]">Leadership &amp; Overview</h3>
+                          <p className="text-[11px] text-[#6c757d]">Organization administration &amp; profile</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-[#f8f9fa] border border-[#e9ecef] flex items-center gap-3.5">
+                      <div className="w-12 h-12 rounded-full bg-[#1b4332] text-white font-bold text-base flex items-center justify-center shrink-0">
+                        {(ownerDisplayName[0] || 'L').toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-[#212529] truncate">{ownerDisplayName}</h4>
+                        <p className="text-xs font-semibold text-[#2d6a4f]">{ownerDisplayRole}</p>
+                        <p className="text-[11px] text-[#6c757d] truncate">{compName}</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3 text-xs">
+                      <div className="p-3.5 rounded-xl bg-[#f8f9fa] border border-[#e9ecef]">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c757d] block mb-1">
+                          About Organization
                         </span>
+                        <p className="text-xs text-[#495057] leading-relaxed">
+                          {compDesc || 'No company description added yet.'}
+                        </p>
                       </div>
 
-                      {/* Executive Leadership Profile */}
-                      <div className="p-4 rounded-2xl border border-slate-100 bg-gradient-to-br from-slate-50 to-emerald-50/30">
-                        <div className="flex items-center gap-4">
-                          <div
-                            className="w-14 h-14 rounded-2xl flex items-center justify-center text-white font-black text-lg shadow-md shrink-0"
-                            style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
-                          >
-                            {(ownerDisplayName[0] || 'L').toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <h4 className="text-base font-black text-slate-900 truncate">{ownerDisplayName}</h4>
-                            <p className="text-xs font-bold text-emerald-700">{ownerDisplayRole}</p>
-                            <p className="text-[11px] text-slate-500 mt-0.5">{compName}</p>
-                          </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="p-3 rounded-xl bg-[#f8f9fa] border border-[#e9ecef]">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c757d] block mb-0.5">
+                            Primary Email
+                          </span>
+                          <span className="font-semibold text-[#212529] truncate block select-all">{compEmail}</span>
                         </div>
-                      </div>
-
-                      {/* Quote */}
-                      <div className="mt-4 p-4 rounded-2xl bg-slate-50 border-l-4 border-emerald-500 text-xs text-slate-600 leading-relaxed italic">
-                        "Our core foundation is our people. We believe in providing an empowering workspace with complete transparency and dependable engineering excellence."
-                      </div>
-
-                      {/* Contact Grid */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                          <div className="text-[10px] text-slate-400 font-bold uppercase flex items-center gap-1.5 mb-1">
-                            <Mail className="w-3 h-3" /> Direct Email
-                          </div>
-                          <p className="text-xs font-bold text-emerald-700 truncate select-all">{compEmail}</p>
-                        </div>
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-                          <div className="text-[10px] text-slate-400 font-bold uppercase flex items-center gap-1.5 mb-1">
-                            <MapPin className="w-3 h-3" /> Location
-                          </div>
-                          <p className="text-xs font-bold text-slate-800 truncate">{compCityState}</p>
+                        <div className="p-3 rounded-xl bg-[#f8f9fa] border border-[#e9ecef]">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c757d] block mb-0.5">
+                            Headquarters
+                          </span>
+                          <span className="font-semibold text-[#212529] truncate block">{compCityState}</span>
                         </div>
                       </div>
                     </div>
                   </div>
-
-                  {/* Corporate Identity Card */}
-                  <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-                    <div className="p-6">
-                      <div className="flex items-center gap-2.5 mb-5">
-                        <div className="w-9 h-9 rounded-xl bg-emerald-50 flex items-center justify-center">
-                          <Shield className="w-5 h-5 text-emerald-600" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-black text-slate-900">Corporate Identity &amp; Tax</h3>
-                          <p className="text-[11px] text-slate-400">Official company registration details</p>
-                        </div>
-                        <span className="ml-auto px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-black border border-emerald-200 uppercase tracking-wide">
-                          Official
-                        </span>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        {[
-                          { icon: Shield, label: 'Legal Name', value: compName, mono: false },
-                          { icon: Sparkles, label: 'Industry', value: compIndustry, mono: false },
-                          { icon: FileText, label: 'Tax ID / GSTIN', value: compGst, mono: true },
-                          { icon: Mail, label: 'Official Email', value: compEmail, mono: false },
-                          { icon: Phone, label: 'Contact Phone', value: compPhone, mono: false },
-                          { icon: Globe, label: 'Website', value: compWebsite, mono: false },
-                          { icon: MapPin, label: 'City & State', value: compCityState, mono: false },
-                        ].map(({ icon: Icon, label, value, mono }) => (
-                          <div
-                            key={label}
-                            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-100 hover:bg-emerald-50/40 hover:border-emerald-100 transition-colors group"
-                          >
-                            <div className="flex items-center gap-2.5 text-xs text-slate-500">
-                              <Icon className="w-3.5 h-3.5 text-emerald-600 group-hover:text-emerald-700 transition-colors" />
-                              <span className="font-medium">{label}</span>
-                            </div>
-                            <span className={`text-xs font-bold text-slate-800 ${mono ? 'font-mono' : ''} max-w-[220px] truncate text-right`}>
-                              {value}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* ── Three Value Cards ──────────────────────────── */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                  {[
-                    {
-                      icon: MapPin,
-                      title: 'Corporate Headquarters',
-                      color: 'from-emerald-600 to-teal-500',
-                      bg: 'bg-emerald-50',
-                      iconColor: 'text-emerald-600',
-                      body: compAddress !== 'Not provided' ? compAddress : 'Corporate office address is not provided yet.',
-                      footer: compCityState,
-                    },
-                    {
-                      icon: Target,
-                      title: 'Mission & Vision',
-                      color: 'from-emerald-500 to-teal-500',
-                      bg: 'bg-emerald-50',
-                      iconColor: 'text-emerald-600',
-                      body: compDesc,
-                      footer: compName,
-                    },
-                    {
-                      icon: Heart,
-                      title: 'Workplace Values',
-                      color: 'from-rose-500 to-pink-500',
-                      bg: 'bg-rose-50',
-                      iconColor: 'text-rose-600',
-                      body: 'Dedicated to transparency, teamwork, employee wellness, and building sustainable business operations.',
-                      footer: 'Growth • Excellence • Integrity',
-                    },
-                  ].map(({ icon: Icon, title, color, bg, iconColor, body, footer }) => (
-                    <div
-                      key={title}
-                      className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden hover:shadow-md transition-shadow group"
-                    >
-                      <div className="p-5">
-                        <div className={`w-10 h-10 rounded-xl ${bg} flex items-center justify-center mb-4 group-hover:scale-110 transition-transform`}>
-                          <Icon className={`w-5 h-5 ${iconColor}`} />
-                        </div>
-                        <h4 className="text-sm font-black text-slate-900 mb-2">{title}</h4>
-                        <p className="text-xs text-slate-500 leading-relaxed line-clamp-3">{body}</p>
-                        <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500">{footer}</div>
-                      </div>
-                    </div>
-                  ))}
                 </div>
               </>
             );
           })()}
 
-          {/* ── Department Snapshot ─────────────────────────── */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          {/* ── Active Departments Card ── */}
+          <div className="bg-white rounded-2xl border border-[#dee2e6] shadow-xs overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#e9ecef] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center">
-                  <Network className="w-4 h-4 text-white" />
+                <div className="w-8 h-8 rounded-lg bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center">
+                  <Network className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">Active Departments</h3>
-                  <p className="text-[11px] text-slate-400">Core divisions — {departments.length} registered</p>
+                  <h3 className="text-sm font-bold text-[#212529]">Active Departments</h3>
+                  <p className="text-[11px] text-[#6c757d]">{departments.length} registered departments</p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setActiveTab('departments')}
-                className="flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-800 transition-colors cursor-pointer"
+                className="flex items-center gap-1 text-xs font-semibold text-[#1b4332] hover:text-[#2d6a4f] transition-colors cursor-pointer"
               >
                 View All <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
             <div className="p-5">
               {departments.length === 0 ? (
-                <div className="text-center py-8 text-slate-400 text-sm">No departments yet.</div>
+                <div className="text-center py-6 text-[#6c757d] text-xs">No departments yet.</div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                   {departments.map((dept, idx) => {
-                    const c = DEPT_COLORS[idx % DEPT_COLORS.length];
                     const deptCode = getSafeString(dept.code, 'DEP');
                     const deptName = getSafeString(dept.name, 'Unnamed Department');
                     const deptHead = getSafeString(dept.headName, 'Unassigned');
@@ -1087,21 +1024,21 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       <div
                         key={dept.id || idx}
                         onClick={() => setActiveTab('departments')}
-                        className={`p-4 rounded-2xl border ${c.border} ${c.light} hover:shadow-md transition-all cursor-pointer group`}
+                        className="p-3.5 rounded-xl border border-[#e9ecef] bg-[#f8f9fa] hover:bg-white hover:border-[#95d5b2] transition-all cursor-pointer group"
                       >
-                        <div className="flex items-center justify-between mb-2.5">
-                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${c.badge}`}>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#d8f3dc] text-[#1b4332]">
                             {deptCode}
                           </span>
-                          <span className="text-[10px] text-slate-400 flex items-center gap-1 font-semibold">
-                            <Users className="w-2.5 h-2.5" /> {dept.employeeCount || 0}
+                          <span className="text-[11px] text-[#6c757d] flex items-center gap-1 font-medium">
+                            <Users className="w-3 h-3" /> {dept.employeeCount || 0}
                           </span>
                         </div>
-                        <h5 className={`text-sm font-bold text-slate-900 group-hover:${c.text} transition-colors`}>
+                        <h5 className="text-xs sm:text-sm font-bold text-[#212529] group-hover:text-[#1b4332] transition-colors truncate">
                           {deptName}
                         </h5>
-                        <p className="text-[10px] text-slate-500 mt-1 line-clamp-1">
-                          {deptHead}
+                        <p className="text-[11px] text-[#6c757d] mt-0.5 truncate">
+                          Lead: {deptHead}
                         </p>
                       </div>
                     );
@@ -1410,7 +1347,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div
           id="add-department-modal"
           onClick={(e) => { if (e.target === e.currentTarget) setAddDeptModalOpen(false); }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col">
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
@@ -1499,7 +1436,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget && !assignSubmitting) setIsAssignEmpModalOpen(false);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1536,7 +1473,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="block text-xs font-bold text-slate-800 mb-1.5">
                   Department <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <ThemedSelect
                   required
                   value={assignDeptId}
                   onChange={(e) => handleAssignDeptChange(e.target.value)}
@@ -1550,7 +1487,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {d.name} ({d.code})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               {/* Employee Selector */}
@@ -1563,7 +1500,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                     No registered employees found.
                   </p>
                 ) : (
-                  <select
+                  <ThemedSelect
                     required
                     value={assignEmployeeId}
                     onChange={(e) => handleAssignEmployeeChange(e.target.value)}
@@ -1581,7 +1518,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                         </option>
                       );
                     })}
-                  </select>
+                  </ThemedSelect>
                 )}
               </div>
 
@@ -1590,7 +1527,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="block text-xs font-bold text-slate-800 mb-1.5">
                   Role <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <ThemedSelect
                   value={assignRole}
                   onChange={(e) => setAssignRole(e.target.value as Role)}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:border-emerald-500 transition cursor-pointer"
@@ -1600,7 +1537,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {r.label} ({r.role})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               {/* Assignment Preview Card */}
@@ -1675,7 +1612,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsEditCompanyOpen(false);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1844,7 +1781,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setEditingDept(null)}
         >
           <div
@@ -1905,7 +1842,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setDeletingDept(null)}
         >
           <div
@@ -1946,7 +1883,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setIsAddTeamOpen(false)}
         >
           <div
@@ -1985,7 +1922,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="text-xs font-bold text-slate-700 block mb-1">
                   Department
                 </label>
-                <select
+                <ThemedSelect
                   value={teamDeptId}
                   onChange={(e) => setTeamDeptId(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
@@ -1996,7 +1933,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {d.name} ({d.code})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               <div>
@@ -2075,7 +2012,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setEditingTeam(null)}
         >
           <div
@@ -2113,7 +2050,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="text-xs font-bold text-slate-700 block mb-1">
                   Department
                 </label>
-                <select
+                <ThemedSelect
                   value={editTeamDeptId}
                   onChange={(e) => setEditTeamDeptId(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
@@ -2124,7 +2061,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {d.name} ({d.code})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -2155,7 +2092,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setDeletingTeam(null)}
         >
           <div
@@ -2196,7 +2133,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setSettingLeaderTeam(null)}
         >
           <div
@@ -2224,7 +2161,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <label className="text-xs font-bold text-slate-700 block mb-1">
                   Choose Leader <span className="text-rose-500">*</span>
                 </label>
-                <select
+                <ThemedSelect
                   required
                   value={selectedLeaderUserId}
                   onChange={(e) => setSelectedLeaderUserId(e.target.value)}
@@ -2236,7 +2173,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {emp.firstName} {emp.lastName} ({emp.departmentName || 'Staff'})
                     </option>
                   ))}
-                </select>
+                </ThemedSelect>
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -2267,7 +2204,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setViewingTeam(null)}
         >
           <div
@@ -2376,7 +2313,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setManagingMembersTeam(null)}
         >
           <div
@@ -2406,7 +2343,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   Add Employee to Team
                 </label>
                 <div className="flex items-center gap-2">
-                  <select
+                  <ThemedSelect
                     required
                     value={selectedAddMemberUserId}
                     onChange={(e) => setSelectedAddMemberUserId(e.target.value)}
@@ -2434,7 +2371,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                           {emp.firstName} {emp.lastName} ({emp.departmentName || emp.designation || 'Staff'})
                         </option>
                       ))}
-                  </select>
+                  </ThemedSelect>
                   <button
                     type="submit"
                     disabled={submittingMemberAction || !selectedAddMemberUserId}

@@ -34,6 +34,7 @@ import {
   validateName,
   checkDuplicateEmailOrPhone,
 } from '../../lib/validation';
+import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
 interface EmployeeDrawerProps {
   isOpen: boolean;
@@ -333,7 +334,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
 
   const drawer = (
     <div
-      className="fixed inset-0 z-[200] overflow-hidden bg-white/45 backdrop-blur-md animate-in fade-in flex justify-end"
+      className="fixed inset-0 z-[200] overflow-hidden bg-slate-900/15 backdrop-blur-xs animate-in fade-in flex justify-end"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
@@ -673,7 +674,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Gender
                   </label>
-                  <select
+                  <ThemedSelect
                     id="select-employee-gender"
                     value={formData.gender}
                     onChange={(e) => updateField('gender', e.target.value)}
@@ -682,7 +683,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
               </div>
 
@@ -691,9 +692,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Date of Birth (Birthday)
                 </label>
-                <input
+                <ThemedDateInput
                   id="input-employee-dob"
-                  type="date"
                   value={formData.dateOfBirth}
                   onChange={(e) => updateField('dateOfBirth', e.target.value)}
                   max={new Date().toISOString().slice(0, 10)}
@@ -706,7 +706,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   System Access Role
                 </label>
-                <select
+                <ThemedSelect
                   id="select-employee-role"
                   value={formData.role}
                   onChange={(e) => updateField('role', e.target.value as Role)}
@@ -716,7 +716,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                   <option value="MANAGER">Manager (Team Oversight &amp; Approvals)</option>
                   <option value="HR">HR (Human Resources)</option>
                   <option value="ADMIN">Admin (Workspace Administrator)</option>
-                </select>
+                </ThemedSelect>
                 <p className="text-[10px] text-slate-400 mt-1">
                   Determines modules, approval permissions, and system access level.
                 </p>
@@ -738,16 +738,6 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                 />
               </div>
 
-              {/* Informative Note regarding credentials */}
-              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-600 flex items-start gap-2.5">
-                <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-                <div className="space-y-0.5">
-                  <p className="font-semibold text-slate-800">Account Access &amp; Password</p>
-                  <p className="text-slate-500 leading-relaxed">
-                    Login credentials and an account setup invitation will be sent to the employee&apos;s registered email address upon onboarding.
-                  </p>
-                </div>
-              </div>
             </form>
           )}
 

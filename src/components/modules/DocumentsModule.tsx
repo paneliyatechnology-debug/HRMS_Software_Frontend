@@ -27,6 +27,7 @@ import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { EmployeeDocument, Employee } from '../../types/hrms';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface DocumentsModuleProps {
   portalMode?: 'employee' | 'admin';
@@ -609,7 +610,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsUploadOpen(false);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -647,7 +648,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                     <label className="block text-xs font-bold text-slate-700 mb-1.5">
                       Employee
                     </label>
-                    <select
+                    <ThemedSelect
                       value={selectedEmployeeId}
                       onChange={(e) => setSelectedEmployeeId(e.target.value)}
                       className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
@@ -660,7 +661,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                           </option>
                         );
                       })}
-                    </select>
+                    </ThemedSelect>
                   </div>
                 ) : null}
 
@@ -682,7 +683,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     Document Category
                   </label>
-                  <select
+                  <ThemedSelect
                     value={docCategory}
                     onChange={(e) => setDocCategory(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
@@ -693,7 +694,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                     <option value="Education">Degree &amp; Academic Certificates</option>
                     <option value="Medical">Medical Clearance &amp; Health Insurance</option>
                     <option value="Other">Other Miscellaneous Document</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
 
                 {/* File Dropzone */}

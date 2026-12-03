@@ -21,6 +21,7 @@ import {
 import { useModalOverlay } from '../../lib/useModalOverlay';
 import { CustomSelect } from '../common/CustomSelect';
 import { api } from '../../lib/api';
+import { ThemedDateInput } from '../common/ThemedControls';
 
 interface BookDemoModalProps {
   isOpen: boolean;
@@ -187,7 +188,7 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ isOpen, onClose })
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] bg-white/45 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto animate-in fade-in duration-200"
+      className="fixed inset-0 z-[100] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto animate-in fade-in duration-200"
     >
       <div className="relative w-full max-w-3xl bg-white rounded-2xl sm:rounded-3xl shadow-[0_28px_70px_-18px_rgba(27,67,50,0.28)] border border-[#95d5b2]/80 overflow-hidden my-auto animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
         {/* Forest-Emerald Top Header */}
@@ -384,8 +385,7 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ isOpen, onClose })
                   </label>
                   <div className="relative">
                     <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="date"
+                    <ThemedDateInput
                       required
                       min={new Date().toISOString().split('T')[0]}
                       value={preferredDate}

@@ -36,6 +36,7 @@ import {
 import { getAllEmployees } from '../../lib/employeeService';
 import { api } from '../../lib/api';
 import { SalarySlipDocument } from '../common/SalarySlipDocument';
+import { ThemedSelect } from '../common/ThemedControls';
 
 function amount(value: unknown) {
   const parsed = Number(value);
@@ -390,47 +391,13 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
 
   return (
     <div className="space-y-5 w-full animate-in fade-in select-none">
-      {/* Top Hero Header (matching reference wave + laptop payslip illustration) */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#f7fcf8] via-white to-[#e9f8ee] border border-emerald-100/80 px-5 sm:px-6 py-4 flex items-center justify-between gap-4">
-        {/* Subtle decorative background waves */}
-        <svg
-          className="pointer-events-none absolute right-0 top-0 h-full w-1/2 opacity-60"
-          viewBox="0 0 400 120"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path d="M120,120 C190,40 280,90 400,15 L400,120 Z" fill="#dcfce7" />
-          <path d="M210,120 C275,65 330,100 400,55 L400,120 Z" fill="#bbf7d0" opacity="0.65" />
-        </svg>
-
-        <div className="relative z-10 flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-[#dcfce7] border border-[#bbf7d0] text-[#15803d] flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">My Payslips</h1>
-              {salaryReleaseDate && (
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
-                  Release Date: {formatDisplayDate(salaryReleaseDate)}
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              View, download, and manage your monthly salary slips.
-            </p>
-          </div>
+      {salaryReleaseDate && (
+        <div className="flex justify-end">
+          <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
+            Release Date: {formatDisplayDate(salaryReleaseDate)}
+          </span>
         </div>
-
-        {/* Right Laptop PAYSLIP Illustration */}
-        <div className="relative z-10 hidden sm:flex items-center shrink-0 pr-1">
-          <img
-            src="/images/payslip-hero.jpg"
-            alt="Payslip illustration"
-            className="h-20 w-auto object-contain mix-blend-multiply select-none pointer-events-none"
-          />
-        </div>
-      </div>
+      )}
 
       {loadError && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">
@@ -605,7 +572,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
             </div>
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white focus-within:border-emerald-600">
               <Filter className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-              <select
+              <ThemedSelect
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
                 className="bg-transparent pr-1 text-xs font-semibold text-slate-700 focus:outline-hidden cursor-pointer"
@@ -615,7 +582,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                 <option value="Approved">Approved</option>
                 <option value="Pending">Pending</option>
                 <option value="Rejected">Rejected</option>
-              </select>
+              </ThemedSelect>
             </div>
             <button
               type="button"
@@ -924,7 +891,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedPayslip(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer overflow-y-auto"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer overflow-y-auto"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1024,7 +991,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
       {mounted && isBankModalOpen && createPortal(
         <div
           onClick={() => setIsBankModalOpen(false)}
-          className="fixed inset-0 z-[9999] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

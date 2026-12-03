@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Candidate, JobOpening } from '../../types/hrms';
+import { ThemedSelect } from '../common/ThemedControls';
 
 export interface BulkCandidateImportModalProps {
   isOpen: boolean;
@@ -498,7 +499,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
       onClick={(e) => {
         if (e.target === e.currentTarget && !isImporting) onClose();
       }}
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-white/45 backdrop-blur-md p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -673,7 +674,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                       <label className="block font-bold text-[#212529] mb-1">
                         Candidate Name <span className="text-rose-600">*</span>
                       </label>
-                      <select
+                      <ThemedSelect
                         value={columnMapping.fullName}
                         onChange={(e) => setColumnMapping({ ...columnMapping, fullName: e.target.value })}
                         className="w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] font-semibold text-[#212529] focus:bg-white focus:border-[#2d6a4f] focus:outline-hidden"
@@ -684,7 +685,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                             {h}
                           </option>
                         ))}
-                      </select>
+                      </ThemedSelect>
                       <span className="text-[10px] text-[#6c757d] mt-0.5 block">Full name of the candidate</span>
                     </div>
 
@@ -693,7 +694,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                       <label className="block font-bold text-[#212529] mb-1">
                         Email Address <span className="text-rose-600">*</span>
                       </label>
-                      <select
+                      <ThemedSelect
                         value={columnMapping.email}
                         onChange={(e) => setColumnMapping({ ...columnMapping, email: e.target.value })}
                         className="w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] font-semibold text-[#212529] focus:bg-white focus:border-[#2d6a4f] focus:outline-hidden"
@@ -704,7 +705,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                             {h}
                           </option>
                         ))}
-                      </select>
+                      </ThemedSelect>
                       <span className="text-[10px] text-[#6c757d] mt-0.5 block">Used for communication and duplicate checking</span>
                     </div>
 
@@ -713,7 +714,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                       <label className="block font-bold text-[#212529] mb-1">
                         Mobile Number <span className="text-rose-600">*</span>
                       </label>
-                      <select
+                      <ThemedSelect
                         value={columnMapping.phone}
                         onChange={(e) => setColumnMapping({ ...columnMapping, phone: e.target.value })}
                         className="w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] font-semibold text-[#212529] focus:bg-white focus:border-[#2d6a4f] focus:outline-hidden"
@@ -724,7 +725,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                             {h}
                           </option>
                         ))}
-                      </select>
+                      </ThemedSelect>
                       <span className="text-[10px] text-[#6c757d] mt-0.5 block">Direct candidate contact number</span>
                     </div>
 
@@ -733,7 +734,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                       <label className="block font-bold text-[#212529] mb-1">
                         Applied Position <span className="text-rose-600">*</span>
                       </label>
-                      <select
+                      <ThemedSelect
                         value={columnMapping.jobTitle}
                         onChange={(e) => setColumnMapping({ ...columnMapping, jobTitle: e.target.value })}
                         className="w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] font-semibold text-[#212529] focus:bg-white focus:border-[#2d6a4f] focus:outline-hidden"
@@ -744,7 +745,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                             {h}
                           </option>
                         ))}
-                      </select>
+                      </ThemedSelect>
                       <span className="text-[10px] text-[#6c757d] mt-0.5 block">Role/job opening applied for</span>
                     </div>
 
@@ -753,7 +754,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                       <label className="block font-bold text-[#495057] mb-1">
                         Experience in Years (Optional)
                       </label>
-                      <select
+                      <ThemedSelect
                         value={columnMapping.experienceYears}
                         onChange={(e) => setColumnMapping({ ...columnMapping, experienceYears: e.target.value })}
                         className="w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] font-semibold text-[#212529] focus:bg-white focus:border-[#2d6a4f] focus:outline-hidden"
@@ -764,7 +765,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                             {h}
                           </option>
                         ))}
-                      </select>
+                      </ThemedSelect>
                     </div>
 
                     {/* Current Company */}
@@ -772,7 +773,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                       <label className="block font-bold text-[#495057] mb-1">
                         Current Company (Optional)
                       </label>
-                      <select
+                      <ThemedSelect
                         value={columnMapping.currentCompany}
                         onChange={(e) => setColumnMapping({ ...columnMapping, currentCompany: e.target.value })}
                         className="w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] font-semibold text-[#212529] focus:bg-white focus:border-[#2d6a4f] focus:outline-hidden"
@@ -783,7 +784,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                             {h}
                           </option>
                         ))}
-                      </select>
+                      </ThemedSelect>
                     </div>
 
                     {/* Key Skills */}
@@ -791,7 +792,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                       <label className="block font-bold text-[#495057] mb-1">
                         Key Skills (Optional)
                       </label>
-                      <select
+                      <ThemedSelect
                         value={columnMapping.skills}
                         onChange={(e) => setColumnMapping({ ...columnMapping, skills: e.target.value })}
                         className="w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] font-semibold text-[#212529] focus:bg-white focus:border-[#2d6a4f] focus:outline-hidden"
@@ -802,7 +803,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                             {h}
                           </option>
                         ))}
-                      </select>
+                      </ThemedSelect>
                     </div>
 
                     {/* Source */}
@@ -810,7 +811,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                       <label className="block font-bold text-[#495057] mb-1">
                         Application Source (Optional)
                       </label>
-                      <select
+                      <ThemedSelect
                         value={columnMapping.source}
                         onChange={(e) => setColumnMapping({ ...columnMapping, source: e.target.value })}
                         className="w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] font-semibold text-[#212529] focus:bg-white focus:border-[#2d6a4f] focus:outline-hidden"
@@ -821,7 +822,7 @@ export const BulkCandidateImportModal: React.FC<BulkCandidateImportModalProps> =
                             {h}
                           </option>
                         ))}
-                      </select>
+                      </ThemedSelect>
                     </div>
                   </div>
                 </div>

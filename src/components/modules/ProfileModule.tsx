@@ -286,12 +286,12 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
           {/* Avatar & Main Info */}
           <div className="flex items-center gap-4 sm:gap-5 min-w-0">
             {/* Avatar */}
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-md shrink-0 tracking-wider">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-md shrink-0 tracking-wider overflow-hidden">
               {user?.avatarUrl ? (
                 <img
                   src={user.avatarUrl}
                   alt={fullName}
-                  className="w-full h-full object-cover rounded-2xl"
+                  className="w-full h-full object-cover rounded-full"
                 />
               ) : (
                 <span>{initials}</span>

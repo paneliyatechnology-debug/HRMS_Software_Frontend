@@ -223,7 +223,7 @@ export const UpgradePlanModal: React.FC<UpgradePlanModalProps> = ({
       onClick={(e) => {
         if (!mandatory && e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-5"
     >
       <div
         onClick={(e) => e.stopPropagation()}

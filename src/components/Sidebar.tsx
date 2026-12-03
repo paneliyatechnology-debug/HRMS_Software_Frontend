@@ -279,7 +279,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const handleNav = (moduleId: string, subTab?: string) => {
     setActiveModule(moduleId, subTab);
-    if (onSelectSubTab) {
+    if (onSelectSubTab && (moduleId === 'organization' || subTab)) {
       onSelectSubTab(subTab || '');
     }
     if (window.innerWidth < 1024) {
@@ -366,7 +366,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-white/45 backdrop-blur-md z-40 lg:hidden"
+          className="fixed inset-0 bg-slate-900/15 backdrop-blur-xs z-40 lg:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}

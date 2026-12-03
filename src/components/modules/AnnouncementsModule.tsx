@@ -27,6 +27,7 @@ import { Employee } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import { canManageNotices } from '../../lib/rolePermissions';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface AnnouncementsModuleProps {
   employees?: Employee[];
@@ -175,18 +176,17 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
     }
   };
 
-  // Handle Delete Board Notice
-  const handleDeleteNotice = async (id: string, e: React.MouseEvent) => {
+  const [confirmAction, setConfirmAction] = useState<
+    | { type: 'delete-notice'; id: string; title?: string }
+    | { type: 'clear-alerts' }
+    | null
+  >(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  // Handle Delete Board Notice (opens UI confirmation modal)
+  const handleDeleteNotice = (id: string, e: React.MouseEvent, title?: string) => {
     e.stopPropagation();
-    if (!window.confirm('Are you sure you want to delete this notice from the board?')) return;
-    try {
-      await api.deleteAnnouncement(id);
-      setSuccessToast('Notice removed from the board.');
-      setTimeout(() => setSuccessToast(null), 3000);
-      setBoardNotices((prev) => prev.filter((n) => n.id !== id));
-    } catch (err: any) {
-      alert(err?.message || 'Could not delete notice.');
-    }
+    setConfirmAction({ type: 'delete-notice', id, title });
   };
 
   // Handle Dismiss Personal Notice
@@ -196,20 +196,37 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
       await api.dismissNotice(id);
       setUserAlerts((prev) => prev.filter((a) => a.id !== id));
     } catch (err: any) {
-      alert(err?.message || 'Could not dismiss notice.');
+      setError(err?.message || 'Could not dismiss notice.');
     }
   };
 
-  // Handle Clear All Alerts
-  const handleClearAllAlerts = async () => {
-    if (!window.confirm('Clear all your system notices?')) return;
+  // Handle Clear All Alerts (opens UI confirmation modal)
+  const handleClearAllAlerts = () => {
+    setConfirmAction({ type: 'clear-alerts' });
+  };
+
+  const executeConfirmAction = async () => {
+    if (!confirmAction) return;
+    setConfirmBusy(true);
     try {
-      await api.clearNotices();
-      setUserAlerts([]);
-      setSuccessToast('All personal notices cleared.');
-      setTimeout(() => setSuccessToast(null), 3000);
+      if (confirmAction.type === 'delete-notice') {
+        const targetId = confirmAction.id;
+        await api.deleteAnnouncement(targetId);
+        setBoardNotices((prev) => prev.filter((n) => n.id !== targetId));
+        setSuccessToast('Notice removed from the board.');
+        setTimeout(() => setSuccessToast(null), 3000);
+      } else {
+        await api.clearNotices();
+        setUserAlerts([]);
+        setSuccessToast('All personal notices cleared.');
+        setTimeout(() => setSuccessToast(null), 3000);
+      }
+      setConfirmAction(null);
     } catch (err: any) {
-      alert(err?.message || 'Could not clear notices.');
+      setError(err?.message || 'Action failed. Please try again.');
+      setConfirmAction(null);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
@@ -279,27 +296,14 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         </div>
       )}
 
-      {/* Top Header Card (Fixed) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs shrink-0">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#52b788] to-[#2d6a4f] text-white flex items-center justify-center shadow-md shrink-0">
-              <Megaphone className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-slate-900 tracking-tight">Notice Board &amp; Announcements</h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  {boardNotices.length} Live {boardNotices.length === 1 ? 'Notice' : 'Notices'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Company circulars, administrative alerts, and workforce bulletins
-              </p>
-            </div>
-          </div>
+      {/* Top Action Bar (Fixed) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            {boardNotices.length} Live {boardNotices.length === 1 ? 'Notice' : 'Notices'}
+          </span>
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
               onClick={loadNotices}
@@ -354,8 +358,8 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
           </div>
 
           {activeTab === 'board' && (
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1 sm:w-60">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="relative flex-1 sm:flex-none sm:w-60 min-w-[150px]">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -366,17 +370,17 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 />
               </div>
 
-              <select
+              <ThemedSelect
                 value={selectedPriority}
                 onChange={(e) => setSelectedPriority(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
+                className="w-[140px] shrink-0 px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
               >
                 <option value="ALL">All Priorities</option>
                 <option value="URGENT">Urgent Only</option>
                 <option value="HIGH">High Priority</option>
                 <option value="NORMAL">Standard</option>
                 <option value="LOW">Low</option>
-              </select>
+              </ThemedSelect>
             </div>
           )}
 
@@ -439,54 +443,53 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs divide-y divide-slate-100 overflow-hidden">
             {filteredBoardNotices.map((notice) => (
               <div
                 key={notice.id}
-                className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs hover:border-slate-300 transition-all flex flex-col justify-between space-y-4"
+                className="px-4 py-3 sm:px-5 sm:py-3.5 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4"
               >
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      {getPriorityBadge(notice.priority)}
-                      {notice.targetAudience && notice.targetAudience !== 'ALL' && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                          {notice.targetAudience}
-                        </span>
-                      )}
-                    </div>
-
-                    {canPublish && (
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteNotice(notice.id, e)}
-                        className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                        title="Delete Notice"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900 leading-snug">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
                       {notice.title}
                     </h3>
-                    <p className="text-xs text-slate-600 mt-2 whitespace-pre-wrap leading-relaxed">
+                    {getPriorityBadge(notice.priority)}
+                    {notice.targetAudience && notice.targetAudience !== 'ALL' && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                        {notice.targetAudience}
+                      </span>
+                    )}
+                  </div>
+                  {notice.content && (
+                    <p className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed line-clamp-2">
                       {notice.content}
                     </p>
-                  </div>
+                  )}
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-400 font-medium">
-                  <span className="flex items-center gap-1">
-                    <Users className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{notice.authorName || 'Administration'}</span>
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                    <span>{formatDate(notice.createdAt)}</span>
-                  </span>
+                <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 text-[11px] text-slate-400 font-medium pt-1 sm:pt-0">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span className="truncate max-w-[140px]">{notice.authorName || 'Administration'}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span>{formatDate(notice.createdAt)}</span>
+                    </span>
+                  </div>
+
+                  {canPublish && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteNotice(notice.id, e, notice.title)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                      title="Delete Notice"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -552,7 +555,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
 
       {/* Publish Notice Modal */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
@@ -611,7 +614,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Priority Level</label>
-                  <select
+                  <ThemedSelect
                     value={noticePriority}
                     onChange={(e) => setNoticePriority(e.target.value as any)}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
@@ -620,12 +623,12 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                     <option value="HIGH">High Priority</option>
                     <option value="URGENT">Urgent Action Required</option>
                     <option value="LOW">Low / Information</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Audience</label>
-                  <select
+                  <ThemedSelect
                     value={targetAudience}
                     onChange={(e) => setTargetAudience(e.target.value as any)}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
@@ -633,7 +636,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                     <option value="ALL">All Company Staff</option>
                     <option value="DEPARTMENT">Specific Department</option>
                     <option value="SPECIFIC">Single Employee</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
               </div>
 
@@ -653,7 +656,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
               {targetAudience === 'SPECIFIC' && (
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Target Employee</label>
-                  <select
+                  <ThemedSelect
                     value={targetEmployeeId}
                     onChange={(e) => setTargetEmployeeId(e.target.value)}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
@@ -664,7 +667,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                         {emp.firstName} {emp.lastName} ({emp.employeeCode || emp.id})
                       </option>
                     ))}
-                  </select>
+                  </ThemedSelect>
                 </div>
               )}
 
@@ -697,6 +700,56 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Confirm Delete / Clear UI Modal */}
+      {confirmAction && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          onClick={() => !confirmBusy && setConfirmAction(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-sm p-6 space-y-4 animate-in zoom-in-95 duration-200"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-slate-900">
+                  {confirmAction.type === 'delete-notice' ? 'Delete Notice' : 'Clear All Alerts'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  {confirmAction.type === 'delete-notice'
+                    ? `Are you sure you want to delete${confirmAction.title ? ` "${confirmAction.title}"` : ' this notice'} from the board?`
+                    : 'Are you sure you want to clear all your personal notices?'}
+                </p>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmAction(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={executeConfirmAction}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+              >
+                {confirmBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{confirmAction.type === 'delete-notice' ? 'Delete' : 'Clear All'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

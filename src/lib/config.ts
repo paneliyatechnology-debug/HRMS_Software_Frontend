@@ -54,9 +54,8 @@ export function getApiBaseUrl(): string {
 }
 
 /**
- * Browser HTTP requests use Next.js's same-origin `/hrms-api` rewrite whenever the
- * backend URL is on a different origin (e.g. localhost:3000 -> 192.168.1.104:4000),
- * so httpOnly auth & refresh-token cookies are stored and sent reliably over HTTP.
+ * Always uses the backend API URL directly from `.env` (via `hrms-live-env` or `NEXT_PUBLIC_API_URL`)
+ * so browser requests go straight to the configured backend server instead of `localhost:3000`.
  */
 export function getHttpApiBaseUrl(): string {
   return getApiBaseUrl();

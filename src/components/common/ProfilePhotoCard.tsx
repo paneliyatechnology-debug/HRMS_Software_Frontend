@@ -7,7 +7,7 @@ import { useSocket } from '../../context/SocketContext';
 import { api } from '../../lib/api';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { validateImageFile } from '../../lib/imageUtils';
-import { FaceEnrollModal } from '../profile/FaceEnrollModal';
+import { AvatarCropModal } from './AvatarCropModal';
 
 const LIMITED = ['EMPLOYEE', 'HR', 'MANAGER'];
 
@@ -21,6 +21,25 @@ export function ProfilePhotoCard() {
   const [enrollOpen, setEnrollOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [requesting, setRequesting] = useState(false);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
+
+  const performUpload = async (file: File) => {
+    setUploading(true);
+    try {
+      const { assertFaceInPhoto } = await import('../../lib/faceMatch');
+      const faceDescriptor = await assertFaceInPhoto(file);
+      const saved = await api.uploadProfilePhoto(file, faceDescriptor);
+      if (!saved.avatarUrl) throw new Error('Profile photo was not saved.');
+      updateUserProfile({ avatarUrl: saved.avatarUrl, photoChangeAllowed: false });
+      setAccess({ canUpload: false, locked: true, requestStatus: 'Used' });
+      setPendingCropFile(null);
+      showToast({ type: 'success', title: 'Photo saved', message: 'This photo is now locked. Ask an admin to change it again.' });
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Upload failed', message: err.message || 'Photo could not be saved.' });
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const load = async () => {
     try {
@@ -71,7 +90,7 @@ export function ProfilePhotoCard() {
                   accept="image/*"
                   className="hidden"
                   disabled={uploading}
-                  onChange={async (event) => {
+                  onChange={(event) => {
                     const file = event.target.files?.[0];
                     event.target.value = '';
                     if (!file) return;
@@ -80,20 +99,7 @@ export function ProfilePhotoCard() {
                       showToast({ type: 'error', title: 'Invalid image', message: validation.error || 'Choose a photo.' });
                       return;
                     }
-                    setUploading(true);
-                    try {
-                      const { assertFaceInPhoto } = await import('../../lib/faceMatch');
-                      const faceDescriptor = await assertFaceInPhoto(file);
-                      const saved = await api.uploadProfilePhoto(file, faceDescriptor);
-                      if (!saved.avatarUrl) throw new Error('Profile photo was not saved.');
-                      updateUserProfile({ avatarUrl: saved.avatarUrl, photoChangeAllowed: false });
-                      setAccess({ canUpload: false, locked: true, requestStatus: 'Used' });
-                      showToast({ type: 'success', title: 'Photo saved', message: 'This photo is now locked. Ask an admin to change it again.' });
-                    } catch (err: any) {
-                      showToast({ type: 'error', title: 'Upload failed', message: err.message || 'Photo could not be saved.' });
-                    } finally {
-                      setUploading(false);
-                    }
+                    setPendingCropFile(file);
                   }}
                 />
               </label>
@@ -154,11 +160,11 @@ export function ProfilePhotoCard() {
           )}
         </div>
       </div>
-      <FaceEnrollModal
-        open={enrollOpen}
-        employeeName={`${user.firstName || ''} ${user.lastName || ''}`.trim()}
-        onClose={() => setEnrollOpen(false)}
-        onEnrolled={() => void load()}
+      <AvatarCropModal
+        file={pendingCropFile}
+        busy={uploading}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={performUpload}
       />
     </div>
   );

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { formatDisplayDate } from '../lib/dateUtils';
 import { getSharpAvatarUrl } from '../lib/imageUtils';
 import {
   Clock,
@@ -86,6 +87,7 @@ import {
   isModuleAllowedForUser,
 } from '../lib/rolePermissions';
 import { useWorkSession } from '../context/WorkSessionContext';
+import { ThemedSelect } from './common/ThemedControls';
 
 function formatDisplayName(first?: string, last?: string): string {
   const f = (first || '').trim();
@@ -1651,7 +1653,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   {leave.leaveType}
                                 </span>
                                 <span className="text-[11px] text-[#6c757d]">
-                                  {leave.startDate} {leave.endDate !== leave.startDate ? `to ${leave.endDate}` : ''} ({leave.daysCount}d)
+                                  {formatDisplayDate(leave.startDate)} {leave.endDate !== leave.startDate ? `to ${formatDisplayDate(leave.endDate)}` : ''} ({leave.daysCount}d)
                                 </span>
                                 <span className="text-[11px] font-semibold text-amber-700">
                                   Pending
@@ -2053,11 +2055,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <span className="text-[16px] sm:text-[17px] font-extrabold text-[#17251F] leading-tight">
                               {attendanceHeadline}
                             </span>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${
-                              currentStatus === 'working' || currentStatus === 'completed'
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${currentStatus === 'working' || currentStatus === 'completed'
                                 ? 'bg-[#E8F5EC] text-[#087A50] border-[#bde4cc]'
                                 : attendanceStatusPill.cls
-                            }`}>
+                              }`}>
                               {attendanceStatusPill.label}
                             </span>
                           </div>
@@ -2394,121 +2395,121 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </div>
                       </div>
                     ) : (
-                    <div className="py-2.5 sm:py-3 grid grid-cols-1 sm:grid-cols-12 gap-3.5 sm:gap-4 items-center flex-1">
-                      {/* Left Circular Ring & Current Status */}
-                      <div className="sm:col-span-5 flex flex-col items-center justify-center text-center min-w-0">
-                        <div className="relative w-[108px] h-[108px] flex items-center justify-center">
-                          <svg className="w-[108px] h-[108px] -rotate-90" viewBox="0 0 100 100">
-                            <circle
-                              cx="50"
-                              cy="50"
-                              r={ringRadius}
-                              fill="none"
-                              stroke="#e5ede8"
-                              strokeWidth="7.5"
-                            />
-                            <circle
-                              cx="50"
-                              cy="50"
-                              r={ringRadius}
-                              fill="none"
-                              stroke={
-                                currentStatus === 'on_break'
-                                  ? '#d97706'
-                                  : isCheckedIn
-                                    ? '#159653'
-                                    : '#cbd5e1'
-                              }
-                              strokeWidth="7.5"
-                              strokeLinecap="round"
-                              strokeDasharray={ringCirc}
-                              strokeDashoffset={isCheckedIn && progressPct === 0 ? ringCirc * 0.85 : ringOffset}
-                              className="transition-all duration-500"
-                            />
-                          </svg>
+                      <div className="py-2.5 sm:py-3 grid grid-cols-1 sm:grid-cols-12 gap-3.5 sm:gap-4 items-center flex-1">
+                        {/* Left Circular Ring & Current Status */}
+                        <div className="sm:col-span-5 flex flex-col items-center justify-center text-center min-w-0">
+                          <div className="relative w-[108px] h-[108px] flex items-center justify-center">
+                            <svg className="w-[108px] h-[108px] -rotate-90" viewBox="0 0 100 100">
+                              <circle
+                                cx="50"
+                                cy="50"
+                                r={ringRadius}
+                                fill="none"
+                                stroke="#e5ede8"
+                                strokeWidth="7.5"
+                              />
+                              <circle
+                                cx="50"
+                                cy="50"
+                                r={ringRadius}
+                                fill="none"
+                                stroke={
+                                  currentStatus === 'on_break'
+                                    ? '#d97706'
+                                    : isCheckedIn
+                                      ? '#159653'
+                                      : '#cbd5e1'
+                                }
+                                strokeWidth="7.5"
+                                strokeLinecap="round"
+                                strokeDasharray={ringCirc}
+                                strokeDashoffset={isCheckedIn && progressPct === 0 ? ringCirc * 0.85 : ringOffset}
+                                className="transition-all duration-500"
+                              />
+                            </svg>
+                            <div
+                              className={`absolute w-12 h-12 rounded-full flex items-center justify-center shadow-2xs ${currentStatus === 'on_break'
+                                ? 'bg-amber-600 text-white'
+                                : isCheckedIn
+                                  ? 'bg-[#087A4B] text-white'
+                                  : 'bg-[#f1f5f3] text-[#94a3b8]'
+                                }`}
+                            >
+                              {isCheckedIn ? (
+                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.7}>
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                                </svg>
+                              ) : (
+                                <Clock className="w-5 h-5" />
+                              )}
+                            </div>
+                          </div>
+
+                          <p className="text-[14px] font-bold text-[#17221D] mt-2 leading-tight">
+                            {statusHeading}
+                          </p>
+                          <p className="text-[11px] text-[#64736B] mt-0.5 leading-snug">{statusSubtext}</p>
+                        </div>
+
+                        {/* Right Vertical Timeline */}
+                        <div className="sm:col-span-7 relative pl-8 space-y-3.5 min-w-0">
                           <div
-                            className={`absolute w-12 h-12 rounded-full flex items-center justify-center shadow-2xs ${currentStatus === 'on_break'
-                              ? 'bg-amber-600 text-white'
-                              : isCheckedIn
-                                ? 'bg-[#087A4B] text-white'
-                                : 'bg-[#f1f5f3] text-[#94a3b8]'
-                              }`}
-                          >
-                            {isCheckedIn ? (
-                              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.7}>
+                            className="absolute left-[11px] top-3 bottom-4 w-[1.5px] bg-[#dde6df]"
+                            aria-hidden="true"
+                          />
+
+                          {/* Check In */}
+                          <div className="relative flex flex-col">
+                            <span
+                              className={`absolute -left-8 top-0 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white ${checkInStr ? 'bg-[#087A4B] text-white' : 'bg-[#eef3f0] text-[#64736B]'
+                                }`}
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.7}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                               </svg>
-                            ) : (
-                              <Clock className="w-5 h-5" />
-                            )}
+                            </span>
+                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Check In</span>
+                            <span className="text-[11.5px] text-[#64736B] mt-0.5 tabular-nums break-words">
+                              {checkInStr || 'Not clocked in yet'}
+                            </span>
+                          </div>
+
+                          {/* Break */}
+                          <div className="relative flex flex-col">
+                            <span
+                              className={`absolute -left-8 top-0 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white ${currentStatus === 'on_break'
+                                ? 'bg-amber-100 text-amber-700 border border-amber-300'
+                                : 'bg-[#eef3f0] text-[#4b5c53]'
+                                }`}
+                            >
+                              <Clock className="w-3.5 h-3.5" />
+                            </span>
+                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Break</span>
+                            <span className="text-[11.5px] text-[#64736B] mt-0.5 tabular-nums break-words">
+                              {breakDisplay}
+                            </span>
+                          </div>
+
+                          {/* Check Out */}
+                          <div className="relative flex flex-col">
+                            <span
+                              className={`absolute -left-8 top-0 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white ${currentStatus === 'completed'
+                                ? 'bg-[#087A4B] text-white'
+                                : 'bg-[#eef3f0] text-[#17221D]'
+                                }`}
+                            >
+                              <span className="w-2 h-2 rounded-full bg-current" />
+                            </span>
+                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Check Out</span>
+                            <span
+                              className={`text-[11.5px] mt-0.5 tabular-nums break-words ${checkOutStr === 'Pending' ? 'text-[#64736B] font-medium' : 'text-[#64736B]'
+                                }`}
+                            >
+                              {checkOutStr}
+                            </span>
                           </div>
                         </div>
-
-                        <p className="text-[14px] font-bold text-[#17221D] mt-2 leading-tight">
-                          {statusHeading}
-                        </p>
-                        <p className="text-[11px] text-[#64736B] mt-0.5 leading-snug">{statusSubtext}</p>
                       </div>
-
-                      {/* Right Vertical Timeline */}
-                      <div className="sm:col-span-7 relative pl-8 space-y-3.5 min-w-0">
-                        <div
-                          className="absolute left-[11px] top-3 bottom-4 w-[1.5px] bg-[#dde6df]"
-                          aria-hidden="true"
-                        />
-
-                        {/* Check In */}
-                        <div className="relative flex flex-col">
-                          <span
-                            className={`absolute -left-8 top-0 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white ${checkInStr ? 'bg-[#087A4B] text-white' : 'bg-[#eef3f0] text-[#64736B]'
-                              }`}
-                          >
-                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.7}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                            </svg>
-                          </span>
-                          <span className="text-[13px] font-bold text-[#17221D] leading-tight">Check In</span>
-                          <span className="text-[11.5px] text-[#64736B] mt-0.5 tabular-nums break-words">
-                            {checkInStr || 'Not clocked in yet'}
-                          </span>
-                        </div>
-
-                        {/* Break */}
-                        <div className="relative flex flex-col">
-                          <span
-                            className={`absolute -left-8 top-0 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white ${currentStatus === 'on_break'
-                              ? 'bg-amber-100 text-amber-700 border border-amber-300'
-                              : 'bg-[#eef3f0] text-[#4b5c53]'
-                              }`}
-                          >
-                            <Clock className="w-3.5 h-3.5" />
-                          </span>
-                          <span className="text-[13px] font-bold text-[#17221D] leading-tight">Break</span>
-                          <span className="text-[11.5px] text-[#64736B] mt-0.5 tabular-nums break-words">
-                            {breakDisplay}
-                          </span>
-                        </div>
-
-                        {/* Check Out */}
-                        <div className="relative flex flex-col">
-                          <span
-                            className={`absolute -left-8 top-0 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-white ${currentStatus === 'completed'
-                              ? 'bg-[#087A4B] text-white'
-                              : 'bg-[#eef3f0] text-[#17221D]'
-                              }`}
-                          >
-                            <span className="w-2 h-2 rounded-full bg-current" />
-                          </span>
-                          <span className="text-[13px] font-bold text-[#17221D] leading-tight">Check Out</span>
-                          <span
-                            className={`text-[11.5px] mt-0.5 tabular-nums break-words ${checkOutStr === 'Pending' ? 'text-[#64736B] font-medium' : 'text-[#64736B]'
-                              }`}
-                          >
-                            {checkOutStr}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
                     )}
 
                     {/* Subtle quick punch footer when user has punch permission */}
@@ -2520,9 +2521,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <span className="inline-flex items-center gap-2 text-[#5c6b63] font-medium tabular-nums">
                             {isActiveShift && (
                               <span
-                                className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${
-                                  isOnBreak ? 'bg-amber-500' : 'bg-[#159653]'
-                                }`}
+                                className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${isOnBreak ? 'bg-amber-500' : 'bg-[#159653]'
+                                  }`}
                               />
                             )}
                             <span>
@@ -2546,11 +2546,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     void handleTakeBreakAction();
                                   }
                                 }}
-                                className={`px-3.5 py-1.5 rounded-full border text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${
-                                  isOnBreak
+                                className={`px-3.5 py-1.5 rounded-full border text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${isOnBreak
                                     ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
                                     : 'bg-white hover:bg-[#f4f9f6] text-[#17221D] border-[#d6e2da] hover:border-[#b7dec7] shadow-2xs'
-                                }`}
+                                  }`}
                                 title={
                                   isOnBreak
                                     ? 'End break and resume work timer'
@@ -3030,7 +3029,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setCheckOutModalOpen(false);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3089,7 +3088,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setApproveModalData(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3188,7 +3187,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRejectModalData(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3259,7 +3258,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRemovingEmpDashboard(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3318,7 +3317,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setNoticeTargetEmpDashboard(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3371,7 +3370,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <label className="text-xs font-semibold text-slate-700 block mb-1.5">
                   Urgency / Priority Level
                 </label>
-                <select
+                <ThemedSelect
                   id="select-dash-notice-priority"
                   value={dashNoticePriority}
                   onChange={(e) => setDashNoticePriority(e.target.value as any)}
@@ -3381,7 +3380,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <option value="Medium">Medium Priority (Standard Notice)</option>
                   <option value="High">High Priority (Action Required)</option>
                   <option value="Urgent">Urgent Notice (Immediate Attention)</option>
-                </select>
+                </ThemedSelect>
               </div>
 
               <div>

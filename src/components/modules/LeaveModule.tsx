@@ -129,20 +129,14 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const { user } = useAuth();
   const { showToast, emitLeaveStatusUpdated } = useSocket();
 
-  // Real-time socket sync: refresh immediately on leave events
-  useEffect(() => {
-    const handleUpdate = () => {
-      onRefresh();
-    };
-    window.addEventListener('hrms_leaves_updated', handleUpdate);
-    return () => window.removeEventListener('hrms_leaves_updated', handleUpdate);
-  }, [onRefresh]);
   const [duration, setDuration] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'>('All');
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
+  const [fetchedLeaves, setFetchedLeaves] = useState<LeaveRequest[] | null>(null);
+  const [leavesListLoading, setLeavesListLoading] = useState<boolean>(false);
   const [avatarByEmployee, setAvatarByEmployee] = useState<Record<string, string>>({});
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -150,19 +144,24 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [serverTotal, setServerTotal] = useState<number | null>(null);
   const [serverTotalPages, setServerTotalPages] = useState<number | null>(null);
 
-  useEffect(() => {
-    if (search.trim()) return;
-    let active = true;
-    api
-      .listLeavesPaginated({
-        page: currentPage,
-        limit: itemsPerPage,
-        status: statusFilter !== 'All' ? statusFilter : undefined,
-      })
-      .then((res) => {
-        if (!active) return;
-        if (res.leaves.length <= itemsPerPage && (res.total > res.leaves.length || res.totalPages > 1)) {
-          setServerPageLeaves(res.leaves);
+  const loadLeavesFromApi = React.useCallback(async () => {
+    setLeavesListLoading(true);
+    try {
+      if (search.trim()) {
+        const list = await api.listLeaves();
+        setFetchedLeaves(Array.isArray(list) ? list : []);
+        setServerPageLeaves(null);
+        setServerTotal(null);
+        setServerTotalPages(null);
+      } else {
+        const res = await api.listLeavesPaginated({
+          page: currentPage,
+          limit: itemsPerPage,
+          status: statusFilter !== 'All' ? statusFilter : undefined,
+        });
+        const rows = Array.isArray(res.leaves) ? res.leaves : [];
+        if (rows.length <= itemsPerPage && (res.total > rows.length || res.totalPages > 1)) {
+          setServerPageLeaves(rows);
           setServerTotal(res.total);
           setServerTotalPages(res.totalPages);
         } else {
@@ -170,23 +169,38 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           setServerTotal(null);
           setServerTotalPages(null);
         }
-      })
-      .catch(() => {
-        if (!active) return;
-        setServerPageLeaves(null);
-      });
-    return () => {
-      active = false;
-    };
+        setFetchedLeaves(rows);
+      }
+    } catch {
+      setServerPageLeaves(null);
+    } finally {
+      setLeavesListLoading(false);
+    }
   }, [currentPage, statusFilter, search]);
 
   useEffect(() => {
-    if (!viewingLeave) return;
-    const updated = leaves.find((l) => l.id === viewingLeave.id);
-    if (updated) setViewingLeave(updated);
-  }, [leaves, viewingLeave]);
+    void loadLeavesFromApi();
+  }, [loadLeavesFromApi]);
+
+  // Real-time socket sync: refresh immediately on leave events
+  useEffect(() => {
+    const handleUpdate = () => {
+      void loadLeavesFromApi();
+      onRefresh();
+    };
+    window.addEventListener('hrms_leaves_updated', handleUpdate);
+    return () => window.removeEventListener('hrms_leaves_updated', handleUpdate);
+  }, [loadLeavesFromApi, onRefresh]);
 
   useEffect(() => {
+    if (!viewingLeave) return;
+    const source = fetchedLeaves ?? leaves;
+    const updated = source.find((l) => l.id === viewingLeave.id);
+    if (updated) setViewingLeave(updated);
+  }, [fetchedLeaves, leaves, viewingLeave]);
+
+  useEffect(() => {
+    if (portalMode !== 'admin') return;
     let active = true;
     api
       .getEmployees()
@@ -468,16 +482,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     };
   }, [portalMode, loadQuotaData]);
 
+  const sourceLeaves = fetchedLeaves ?? leaves;
   const relevantLeaves =
     portalMode === 'employee'
-      ? leaves.filter((l) => {
+      ? sourceLeaves.filter((l) => {
         if (myId && l.employeeId === myId) return true;
         if (myEmail && (l as any).employeeEmail?.toLowerCase() === myEmail) return true;
         if (myCode && (l as any).employeeCode?.toLowerCase() === myCode) return true;
         if (myName && l.employeeName?.toLowerCase() === myName) return true;
         return false;
       })
-      : leaves;
+      : sourceLeaves;
 
   const pendingLeaves = relevantLeaves.filter((l) => l.status === 'Pending');
   const approvedLeaves = relevantLeaves.filter((l) => l.status === 'Approved');

@@ -43,6 +43,9 @@ import {
   resolveLeaveQuotaSummary,
   ResolvedLeaveQuotaSummary,
 } from '../../lib/leaveQuotaUtils';
+import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
+import { formatDisplayDate } from '../../lib/dateUtils';
+import { AvatarCropModal } from '../common/AvatarCropModal';
 
 interface EmployeeProfileModalProps {
   employee: Employee | null;
@@ -275,7 +278,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
   }, [isOpen, isPageMode, canManageOwnBank]);
 
   useEffect(() => {
-    if (!isOpen || !isOwnProfile) return;
+    if ((!isOpen && !isPageMode) || !isOwnProfile) return;
     let active = true;
     api.getPhotoAccess()
       .then((access) => { if (active) setPhotoAccess(access); })
@@ -403,8 +406,11 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     };
   }, [isOpen, isPageMode, currentEmp, user]);
 
-  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (e.target) e.target.value = '';
     if (!file || !currentEmp) return;
     setPhotoError(null);
     setPhotoSuccess(null);
@@ -413,7 +419,11 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       setPhotoError(validation.error || 'Invalid image file.');
       return;
     }
+    setPendingCropFile(file);
+  };
 
+  const performCroppedAvatarUpload = async (file: File) => {
+    if (!currentEmp) return;
     setUploadingPhoto(true);
     try {
       const role = String(user?.role || '').toUpperCase();
@@ -424,6 +434,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       if (!newAvatarUrl) throw new Error('Profile photo was not saved.');
       setCurrentEmp((prev) => (prev ? { ...prev, avatarUrl: newAvatarUrl } : null));
       setPhotoAccess({ canUpload: false, locked: true, requestStatus: 'Used' });
+      setPendingCropFile(null);
 
       // If logged in user is this employee (or updating their own profile)
       const isSelf =
@@ -443,7 +454,6 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       setPhotoError(err.message || 'Failed to update profile picture.');
     } finally {
       setUploadingPhoto(false);
-      if (e.target) e.target.value = '';
     }
   };
 
@@ -534,10 +544,17 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       className={
         isPageMode
           ? 'bg-white rounded-2xl w-full shadow-sm flex flex-col border border-slate-200 overflow-hidden cursor-default'
-          : 'bg-white rounded-2xl sm:rounded-3xl w-full max-w-[min(896px,calc(100vw-24px))] sm:max-w-[min(896px,calc(100vw-48px))] max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-48px)] shadow-2xl flex flex-col border border-slate-200/80 overflow-hidden cursor-default my-auto animate-modal-zoom'
+          : 'bg-white rounded-2xl sm:rounded-3xl w-full max-w-[min(960px,calc(100vw-24px))] sm:max-w-[min(960px,calc(100vw-48px))] max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-48px)] shadow-2xl flex flex-col border border-slate-200/80 overflow-hidden cursor-default my-auto animate-modal-zoom'
       }
     >
       {/* â•â•â• CLEAN HEADER: AVATAR, IDENTITY & CONTACT ROW â•â•â• */}
+      <AvatarCropModal
+        file={pendingCropFile}
+        busy={uploadingPhoto}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={performCroppedAvatarUpload}
+      />
+
       <div className="p-4 sm:p-6 bg-white border-b border-slate-100 shrink-0">
         {/* Status Message Banners */}
         {photoSuccess && (
@@ -575,7 +592,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           <div className="flex items-center gap-4 min-w-0">
             {/* Avatar with Camera Overlay */}
             <div className="relative group/avatar shrink-0">
-              <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-[#1b4332] text-white font-bold text-2xl sm:text-3xl flex items-center justify-center shadow-md overflow-hidden tracking-wider select-none">
+              <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#1b4332] text-white font-bold text-2xl sm:text-3xl flex items-center justify-center shadow-md overflow-hidden tracking-wider select-none">
                 {currentEmp.avatarUrl ? (
                   <img
                     src={currentEmp.avatarUrl}
@@ -589,35 +606,12 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
 
               {/* Status Indicator */}
               <span
-                className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full ring-2 ring-white shadow-xs ${(currentEmp.status || 'Active').toLowerCase() === 'active'
+                className={`absolute bottom-0 right-0 w-4 h-4 rounded-full ring-2 ring-white shadow-xs ${(currentEmp.status || 'Active').toLowerCase() === 'active'
                     ? 'bg-emerald-500'
                     : 'bg-rose-500'
                   }`}
                 title={`Status: ${currentEmp.status || 'Active'}`}
               />
-
-              {/* Camera Upload Overlay */}
-              <label
-                className={`absolute inset-0 rounded-2xl bg-black/60 text-white flex flex-col items-center justify-center transition-opacity backdrop-blur-2xs ${uploadingPhoto ? 'opacity-100 pointer-events-none' : 'opacity-0 group-hover/avatar:opacity-100 cursor-pointer'
-                  }`}
-                title="Change profile picture"
-              >
-                {uploadingPhoto ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-white" />
-                ) : (
-                  <>
-                    <Camera className="w-4 h-4 stroke-[2.2]" />
-                    <span className="text-[9px] font-bold mt-0.5 uppercase tracking-wide">Upload</span>
-                  </>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingPhoto}
-                  onChange={handleAvatarUpload}
-                  className="hidden"
-                />
-              </label>
             </div>
 
             {/* Identity Info */}
@@ -779,8 +773,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             </div>
             <div>
               <label className="block font-semibold text-slate-600 mb-1">Date of Birth (Birthday)</label>
-              <input
-                type="date"
+              <ThemedDateInput
                 value={editForm.dateOfBirth}
                 max={new Date().toISOString().slice(0, 10)}
                 onChange={(e) => setEditForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
@@ -789,7 +782,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             </div>
             <div>
               <label className="block font-semibold text-slate-600 mb-1">Gender</label>
-              <select
+              <ThemedSelect
                 value={editForm.gender}
                 onChange={(e) => setEditForm((f) => ({ ...f, gender: e.target.value }))}
                 className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white"
@@ -797,11 +790,11 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
                 <option value="Other">Other</option>
-              </select>
+              </ThemedSelect>
             </div>
             <div>
               <label className="block font-semibold text-slate-600 mb-1">Role</label>
-              <select
+              <ThemedSelect
                 value={editForm.role}
                 onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
                 className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white"
@@ -810,18 +803,18 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 <option value="MANAGER">Manager</option>
                 <option value="HR">HR</option>
                 <option value="ADMIN">Admin</option>
-              </select>
+              </ThemedSelect>
             </div>
             <div>
               <label className="block font-semibold text-slate-600 mb-1">Status</label>
-              <select
+              <ThemedSelect
                 value={editForm.status}
                 onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value }))}
                 className="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white"
               >
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
-              </select>
+              </ThemedSelect>
             </div>
             <div>
               <label className="block font-semibold text-slate-600 mb-1">Address</label>
@@ -853,56 +846,429 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       </div>
 
       {/* â•â•â• CLEAN HORIZONTAL NAVIGATION TABS â•â•â• */}
-      <div className="relative border-b border-slate-100 bg-[#f8fafc] shrink-0 flex items-center px-2 sm:px-3">
-        <button
-          type="button"
-          onClick={() => scrollTabs('left')}
-          className="hidden sm:flex items-center justify-center w-7 h-7 mx-0.5 text-slate-400 hover:text-slate-700 hover:bg-white rounded-lg transition-colors shrink-0 shadow-2xs border border-transparent hover:border-slate-200 cursor-pointer"
-          title="Scroll left"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
+      {isPageMode ? (
+        <div className="p-4 sm:p-6 bg-[#f8fafc]/60 space-y-5 text-xs text-slate-700">
+          {isOwnProfile && ['EMPLOYEE', 'HR', 'MANAGER'].includes(String(user?.role || '').toUpperCase()) && (
+            <ProfilePhotoCard />
+          )}
 
-        <div
-          ref={tabsRef}
-          className="flex-1 overflow-x-auto scroll-smooth py-2 px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-        >
-          <div className="flex items-center gap-1 min-w-max">
-            {tabs.map((tab) => {
-              const isActive = effectiveTab === tab.id;
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={(e) => {
-                    setActiveTab(tab.id);
-                    e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
-                  }}
-                  className={`flex items-center gap-1.5 py-1.5 px-3 text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${isActive
-                      ? 'bg-[#1b4332] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200'
-                    }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+            {/* 1. Personal Information */}
+            <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-4">
+              <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                <UserCheck className="w-4 h-4 text-[#1b4332]" />
+                <h4 className="font-bold text-slate-900 text-sm">Personal Details</h4>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { label: 'Full Name', value: `${currentEmp.firstName || ''} ${currentEmp.lastName || ''}`.trim() },
+                  { label: 'Email Address', value: currentEmp.email },
+                  { label: 'Phone Number', value: currentEmp.phone },
+                  { label: 'Gender', value: currentEmp.gender },
+                  { label: 'Date of Birth', value: formatDisplayDate(currentEmp.dateOfBirth, '') },
+                  {
+                    label: 'Emergency Contact',
+                    value: currentEmp?.emergencyContact?.name
+                      ? `${currentEmp.emergencyContact.name}${currentEmp.emergencyContact.relationship ? ` (${currentEmp.emergencyContact.relationship})` : ''}${currentEmp.emergencyContact.phone ? ` — ${currentEmp.emergencyContact.phone}` : ''}`
+                      : currentEmp?.emergencyContact?.phone || '',
+                  },
+                  { label: 'Residential Address', value: currentEmp.address, fullSpan: true },
+                ].map((field) => (
+                  <div
+                    key={field.label}
+                    className={`${field.fullSpan ? 'sm:col-span-2' : ''} p-3 rounded-xl bg-slate-50/70 border border-slate-100 min-w-0`}
+                  >
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">{field.label}</span>
+                    <span className="font-semibold text-slate-800 text-xs sm:text-sm break-words block">
+                      {field.value && String(field.value).trim() ? field.value : '—'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. Employment & Organization */}
+            <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div className="flex items-center gap-2">
+                  <Briefcase className="w-4 h-4 text-[#1b4332]" />
+                  <h4 className="font-bold text-slate-900 text-sm">Employment &amp; Organization</h4>
+                </div>
+                <span className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border ${roleDef.badgeClass}`}>
+                  {roleDef.label}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[
+                  { label: 'Employee ID', value: currentEmp.employeeCode },
+                  { label: 'Company', value: currentEmp.companyName },
+                  { label: 'Department', value: currentEmp.departmentName },
+                  { label: 'Designation', value: currentEmp.designationTitle },
+                  { label: 'Employment Type', value: currentEmp.employmentType },
+                  { label: 'Joining Date', value: formatDisplayDate(currentEmp.joiningDate, '') },
+                  { label: 'Assigned Shift', value: currentEmp.shift },
+                  { label: 'Work Location', value: currentEmp.workLocationName },
+                  { label: 'Reporting Manager', value: currentEmp.reportingManagerName },
+                  { label: 'Status', value: currentEmp.status },
+                ].map((field) => (
+                  <div
+                    key={field.label}
+                    className="p-3 rounded-xl bg-slate-50/70 border border-slate-100 min-w-0"
+                  >
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">{field.label}</span>
+                    <span className="font-semibold text-slate-800 text-xs sm:text-sm break-words block">
+                      {field.value && String(field.value).trim() ? field.value : '—'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Bank, Tax & Salary */}
+          {(canManageOwnBank || hasSalaryData || currentEmp.bankDetails?.bankName || currentEmp.bankDetails?.accountNumber || currentEmp.taxInformation?.panOrSsn || currentEmp.taxInformation?.taxId) && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+              {/* Bank & Tax Details */}
+              <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-4">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-[#1b4332]" />
+                    <h4 className="font-bold text-slate-900 text-sm">Bank &amp; Tax Details</h4>
+                  </div>
+                  {(bankDetails || currentEmp.bankDetails?.accountNumber) && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Saved
+                    </span>
+                  )}
+                </div>
+
+                {canManageOwnBank ? (
+                  <div className="space-y-3">
+                    {bankSuccess && (
+                      <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span className="font-semibold">{bankSuccess}</span>
+                      </div>
+                    )}
+                    {bankError && (
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                        <span className="font-semibold">{bankError}</span>
+                      </div>
+                    )}
+                    {bankLoading ? (
+                      <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center gap-2 text-xs text-slate-500">
+                        <Loader2 className="w-4 h-4 animate-spin text-[#2d6a4f]" />
+                        <span>Loading bank details...</span>
+                      </div>
+                    ) : bankDetails ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Bank Name</span>
+                          <span className="font-semibold text-slate-800 text-sm">{bankDetails.bankName || '—'}</span>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Account Holder</span>
+                          <span className="font-semibold text-slate-800 text-sm">{bankDetails.accountHolderName || '—'}</span>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Account Number</span>
+                          <span className="font-mono font-semibold text-slate-800 text-sm">{bankDetails.accountNumber || '—'}</span>
+                        </div>
+                        <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">IFSC Code</span>
+                          <span className="font-mono font-semibold text-slate-800 text-sm">{bankDetails.ifsc || '—'}</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          setBankSaving(true);
+                          setBankError(null);
+                          setBankSuccess(null);
+                          try {
+                            const res = await api.saveBankDetails(bankForm);
+                            setBankDetails(res?.bank || { ...bankForm });
+                            setBankSuccess('Bank details saved successfully.');
+                          } catch (err: any) {
+                            setBankError(err?.message || 'Could not save bank details.');
+                          } finally {
+                            setBankSaving(false);
+                          }
+                        }}
+                        className="space-y-3"
+                      >
+                        <p className="text-[11px] text-slate-500">One bank account only. Once saved, it cannot be added again.</p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <input
+                            type="text"
+                            required
+                            value={bankForm.bankName}
+                            onChange={(e) => setBankForm((p) => ({ ...p, bankName: e.target.value }))}
+                            placeholder="Bank Name *"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white"
+                          />
+                          <input
+                            type="text"
+                            required
+                            value={bankForm.accountHolderName}
+                            onChange={(e) => setBankForm((p) => ({ ...p, accountHolderName: e.target.value }))}
+                            placeholder="Account Holder Name *"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white"
+                          />
+                          <input
+                            type="text"
+                            required
+                            inputMode="numeric"
+                            value={bankForm.accountNumber}
+                            onChange={(e) => setBankForm((p) => ({ ...p, accountNumber: e.target.value }))}
+                            placeholder="Account Number *"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white"
+                          />
+                          <input
+                            type="text"
+                            required
+                            value={bankForm.ifsc}
+                            onChange={(e) => setBankForm((p) => ({ ...p, ifsc: e.target.value.toUpperCase() }))}
+                            placeholder="IFSC Code *"
+                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-semibold uppercase focus:outline-hidden focus:border-emerald-600 focus:bg-white"
+                          />
+                        </div>
+                        <div className="flex justify-end">
+                          <button
+                            type="submit"
+                            disabled={bankSaving}
+                            className="px-4 py-2 rounded-xl bg-[#1b4332] hover:bg-[#2d6a4f] text-white font-bold text-xs cursor-pointer disabled:opacity-60"
+                          >
+                            {bankSaving ? 'Saving...' : 'Save Bank Details'}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Bank Name</span>
+                      <span className="font-semibold text-slate-800 text-sm">{currentEmp.bankDetails?.bankName || '—'}</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Account Number</span>
+                      <span className="font-mono font-semibold text-slate-800 text-sm">{currentEmp.bankDetails?.accountNumber || '—'}</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">IFSC / Routing</span>
+                      <span className="font-mono font-semibold text-slate-800 text-sm">{currentEmp.bankDetails?.ifscOrRouting || '—'}</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">PAN / Tax ID</span>
+                      <span className="font-mono font-semibold text-slate-800 text-sm">{currentEmp.taxInformation?.panOrSsn || currentEmp.taxInformation?.taxId || '—'}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Salary Breakdown */}
+              {hasSalaryData && (
+                <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-[#1b4332]" />
+                      <h4 className="font-bold text-slate-900 text-sm">Salary Breakdown</h4>
+                    </div>
+                    <span className="font-extrabold text-emerald-700 text-sm">
+                      Net: ₹{(currentEmp?.salary?.net ?? 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {[
+                      { label: 'Basic Salary', value: `₹${(currentEmp?.salary?.basic ?? 0).toLocaleString()}` },
+                      { label: 'HRA Allowance', value: `₹${(currentEmp?.salary?.hra ?? 0).toLocaleString()}` },
+                      { label: 'Allowances', value: `₹${(currentEmp?.salary?.allowances ?? 0).toLocaleString()}` },
+                      { label: 'Gross Salary', value: `₹${(currentEmp?.salary?.gross ?? 0).toLocaleString()}` },
+                      { label: 'PF Deduction', value: `-₹${(currentEmp?.salary?.pf ?? 0).toLocaleString()}` },
+                      { label: 'Net Take-Home', value: `₹${(currentEmp?.salary?.net ?? 0).toLocaleString()}` },
+                    ].map((item) => (
+                      <div key={item.label} className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">{item.label}</span>
+                        <span className="font-bold text-slate-800 text-sm">{item.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 4. Skills, Education & Experience (when present) */}
+          {((currentEmp?.skills || []).length > 0 || (currentEmp?.education || []).length > 0 || (currentEmp?.previousExperience || []).length > 0) && (
+            <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-4">
+              <h4 className="font-bold text-slate-900 text-sm pb-2 border-b border-slate-100">Skills &amp; Background</h4>
+              {(currentEmp?.skills || []).length > 0 && (
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block mb-2">Skills</span>
+                  <div className="flex flex-wrap gap-2">
+                    {currentEmp.skills.map((skill) => (
+                      <span key={skill} className="px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-xs">
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {(currentEmp?.education || []).length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {currentEmp.education.map((edu, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <p className="font-bold text-slate-800">{edu.degree}</p>
+                      <p className="text-[11px] text-slate-500">{edu.institution} • {edu.year}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {(currentEmp?.previousExperience || []).length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {currentEmp.previousExperience.map((exp, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                      <p className="font-bold text-slate-800">{exp.role} at {exp.company}</p>
+                      <p className="text-[11px] text-slate-500">{exp.years} {exp.years === 1 ? 'year' : 'years'}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 5. Attendance & Leave Summary */}
+          <div className={`grid grid-cols-1 ${showLeave ? 'lg:grid-cols-2' : ''} gap-5 items-start`}>
+            {/* Attendance Card */}
+            <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-4">
+              <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                <CalendarCheck className="w-4 h-4 text-[#1b4332]" />
+                <h4 className="font-bold text-slate-900 text-sm">Today&apos;s Attendance</h4>
+              </div>
+              {(() => {
+                const todayRec = liveTodayRec || getTodayRecordForEmployee(currentEmp.id);
+                if (empAttendanceLoading && !todayRec) {
+                  return (
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center gap-2 text-slate-500">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#2d6a4f]" />
+                      <span>Loading attendance...</span>
+                    </div>
+                  );
+                }
+                if (!todayRec) {
+                  return (
+                    <div className="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-slate-500">
+                      No clock-in recorded for today yet.
+                    </div>
+                  );
+                }
+                return (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-3 gap-2.5">
+                      <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">Clock In</span>
+                        <span className="font-mono font-bold text-slate-900 text-sm">{todayRec.checkIn || '—'}</span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                        <span className="text-[10px] font-bold uppercase text-slate-400 block">Clock Out</span>
+                        <span className="font-mono font-bold text-slate-900 text-sm">{todayRec.checkOut || 'Pending'}</span>
+                      </div>
+                      <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200/70">
+                        <span className="text-[10px] font-bold uppercase text-emerald-700 block">Worked</span>
+                        <span className="font-mono font-bold text-emerald-800 text-sm">{formatWorkedDuration(todayRec)}</span>
+                      </div>
+                    </div>
+                    {empAttendanceRecords.length > 0 && (
+                      <div className="rounded-xl border border-slate-100 divide-y divide-slate-100">
+                        {empAttendanceRecords.slice(0, 4).map((rec) => (
+                          <div key={rec.id || rec.date} className="px-3 py-2 flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-700">{formatDisplayDate(rec.date)}</span>
+                            <span className="text-slate-500">{rec.checkIn || '—'} – {rec.checkOut || (rec.isCompleted ? '—' : 'Working')}</span>
+                            <span className="font-mono font-semibold text-slate-800">{formatWorkedDuration(rec)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Leave Balance Card */}
+            {showLeave && (
+              <div className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-4">
+                <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
+                  <CalendarOff className="w-4 h-4 text-[#1b4332]" />
+                  <h4 className="font-bold text-slate-900 text-sm">Leave Balance</h4>
+                </div>
+                {empLeaveLoading ? (
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center gap-2 text-slate-500">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#2d6a4f]" />
+                    <span>Loading leave balance...</span>
+                  </div>
+                ) : empDynamicLeave?.hasConfiguredTypes && empDynamicLeave.cards.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {empDynamicLeave.cards.map((card) => (
+                      <div key={card.id} className="p-3 rounded-xl bg-emerald-50/50 border border-emerald-100 text-center">
+                        <span className="text-[10px] font-bold uppercase text-slate-500 block">{card.name}</span>
+                        <span className="text-base font-extrabold text-[#1b4332] block mt-0.5">{card.available} Left</span>
+                        <span className="text-[11px] text-slate-500">{card.taken}/{card.quota} Used</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-100 text-center">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 block">Casual</span>
+                      <span className="text-base font-extrabold text-blue-700 block mt-0.5">{empLeaveSummary ? empLeaveSummary.casual.available : 0} Left</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 text-center">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 block">Sick</span>
+                      <span className="text-base font-extrabold text-emerald-700 block mt-0.5">{empLeaveSummary ? empLeaveSummary.sick.available : 0} Left</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-purple-50/60 border border-purple-100 text-center">
+                      <span className="text-[10px] font-bold uppercase text-slate-500 block">Paid</span>
+                      <span className="text-base font-extrabold text-purple-700 block mt-0.5">{empLeaveSummary ? empLeaveSummary.paid.available : 0} Left</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => scrollTabs('right')}
-          className="hidden sm:flex items-center justify-center w-7 h-7 mx-0.5 text-slate-400 hover:text-slate-700 hover:bg-white rounded-lg transition-colors shrink-0 shadow-2xs border border-transparent hover:border-slate-200 cursor-pointer"
-          title="Scroll right"
+      ) : (
+      <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden">
+        <nav
+          ref={tabsRef as any}
+          aria-label="Employee profile sections"
+          className="w-full md:w-52 shrink-0 bg-[#f8f9fa] border-b md:border-b-0 md:border-r border-[#dee2e6] p-2.5 sm:p-3 flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto [scrollbar-width:none]"
         >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
+          {tabs.map((tab) => {
+            const isActive = effectiveTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 text-left ${
+                  isActive
+                    ? 'bg-[#2d6a4f] text-white shadow-xs'
+                    : 'text-slate-600 hover:text-[#1b4332] hover:bg-white'
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
       {/* â•â•â• TAB CONTENT BODY â•â•â• */}
-      <div className={`${isPageMode ? 'p-4 sm:p-6' : 'flex-1 overflow-y-auto p-4 sm:p-6'} text-xs text-slate-700 space-y-5 bg-white`}>
+      <div className={`${isPageMode ? 'p-4 sm:p-6' : 'flex-1 overflow-y-auto p-4 sm:p-6'} flex-1 min-w-0 text-xs text-slate-700 space-y-5 bg-white [scrollbar-width:thin]`}>
         {/* ── 1. Overview (Only real, non-empty employee data) ── */}
         {effectiveTab === 'overview' && (() => {
           const overviewFields = [
@@ -910,12 +1276,12 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             { label: 'Department', value: currentEmp.departmentName },
             { label: 'Designation', value: currentEmp.designationTitle },
             { label: 'Employment Type', value: currentEmp.employmentType },
-            { label: 'Joining Date', value: currentEmp.joiningDate },
+            { label: 'Joining Date', value: formatDisplayDate(currentEmp.joiningDate, '') },
             { label: 'Assigned Shift', value: currentEmp.shift },
             { label: 'Work Location', value: currentEmp.workLocationName },
             { label: 'Reporting Manager', value: currentEmp.reportingManagerName },
             { label: 'Gender', value: currentEmp.gender },
-            { label: 'Date of Birth', value: currentEmp.dateOfBirth },
+            { label: 'Date of Birth', value: formatDisplayDate(currentEmp.dateOfBirth, '') },
             { label: 'Address', value: currentEmp.address },
           ].filter((item) => item.value && String(item.value).trim() !== '' && item.value !== '—');
 
@@ -986,7 +1352,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             { label: 'Full Name', value: `${currentEmp.firstName || ''} ${currentEmp.lastName || ''}`.trim() },
             { label: 'Email', value: currentEmp.email },
             { label: 'Phone', value: currentEmp.phone },
-            { label: 'Date of Birth', value: currentEmp.dateOfBirth },
+            { label: 'Date of Birth', value: formatDisplayDate(currentEmp.dateOfBirth, '') },
             { label: 'Gender', value: currentEmp.gender },
             { label: 'Residential Address', value: currentEmp.address, fullSpan: true },
             {
@@ -1131,7 +1497,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             { label: 'Reporting Manager', value: currentEmp.reportingManagerName },
             { label: 'Assigned Shift', value: currentEmp.shift },
             { label: 'Employment Type', value: currentEmp.employmentType },
-            { label: 'Joining Date', value: currentEmp.joiningDate },
+            { label: 'Joining Date', value: formatDisplayDate(currentEmp.joiningDate, '') },
             { label: 'Work Location', value: currentEmp.workLocationName },
           ].filter((f) => f.value && String(f.value).trim() !== '');
 
@@ -1181,7 +1547,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <span className="font-bold text-slate-900 text-xs">
-                        {todayRec.date} • {(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '—')) ? 'Shift Completed' : todayRec.isOnBreak ? 'On Break' : 'Active Working'}
+                        {formatDisplayDate(todayRec.date)} • {(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '—')) ? 'Shift Completed' : todayRec.isOnBreak ? 'On Break' : 'Active Working'}
                       </span>
                       <span className="font-mono font-bold text-emerald-700 text-xs bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                         {formatWorkedDuration(todayRec)} Worked
@@ -1260,7 +1626,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     {empAttendanceRecords.slice(0, 5).map((rec) => (
                       <div key={rec.id || rec.date} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
                         <div>
-                          <p className="font-semibold text-slate-800">{rec.date}</p>
+                          <p className="font-semibold text-slate-800">{formatDisplayDate(rec.date)}</p>
                           <p className="text-[11px] text-slate-500">
                             {rec.checkIn || '—'} – {rec.checkOut || (rec.isCompleted ? '—' : 'Working')}
                           </p>
@@ -1356,7 +1722,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-800 truncate">{lv.leaveType}</p>
                         <p className="text-[11px] text-slate-500">
-                          {lv.startDate}{lv.endDate && lv.endDate !== lv.startDate ? ` – ${lv.endDate}` : ''} ({lv.daysCount || 1}d)
+                          {formatDisplayDate(lv.startDate)}{lv.endDate && lv.endDate !== lv.startDate ? ` – ${formatDisplayDate(lv.endDate)}` : ''} ({lv.daysCount || 1}d)
                         </p>
                       </div>
                       <span
@@ -1541,7 +1907,9 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             )}
           </div>
         )}
+        </div>
       </div>
+      )}
     </div>
   );
 
@@ -1558,7 +1926,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-[9999] overflow-y-auto bg-slate-900/25 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 cursor-pointer animate-in fade-in"
+      className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 cursor-pointer animate-in fade-in"
     >
       {profileCardContent}
     </div>

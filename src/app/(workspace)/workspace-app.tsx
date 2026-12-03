@@ -523,6 +523,7 @@ export function WorkspaceApp() {
       {/* Left Sidebar (Full height from top to bottom) */}
       <Sidebar
         activeModule={activeModule}
+        activeSubTab={subTab}
         setActiveModule={navigateToModule}
         isOpen={sidebarOpen}
         setIsOpen={setSidebarOpen}
@@ -592,6 +593,7 @@ export function WorkspaceApp() {
           onSelectEmployee={setSelectedEmployee}
           employees={employees}
           portalMode={portalMode}
+          activeModule={activeModule}
           pendingLeavesCount={pendingLeavesCount}
           unreadChatCount={unreadChatCount}
         />

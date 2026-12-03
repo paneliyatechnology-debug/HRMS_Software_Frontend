@@ -20,6 +20,7 @@ import { CompanyAsset, Employee } from '../../types/hrms';
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
+import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
 export const AssetsModule: React.FC = () => {
   const { user } = useAuth();
@@ -329,7 +330,7 @@ export const AssetsModule: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsRegisterOpen(false);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -373,7 +374,7 @@ export const AssetsModule: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Category</label>
-                  <select
+                  <ThemedSelect
                     value={category}
                     onChange={(e) => setCategory(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-medium"
@@ -384,7 +385,7 @@ export const AssetsModule: React.FC = () => {
                     <option value="Access Card">Access Card</option>
                     <option value="Vehicle">Vehicle</option>
                     <option value="Other">Other Equipment</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Asset Code *</label>
@@ -413,7 +414,7 @@ export const AssetsModule: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Physical Condition</label>
-                  <select
+                  <ThemedSelect
                     value={condition}
                     onChange={(e) => setCondition(e.target.value as any)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-medium"
@@ -422,14 +423,13 @@ export const AssetsModule: React.FC = () => {
                     <option value="Good">Good</option>
                     <option value="Fair">Fair</option>
                     <option value="Damaged">Needs Repair / Damaged</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
               </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Purchase Date</label>
-                <input
-                  type="date"
+                <ThemedDateInput
                   value={purchaseDate}
                   onChange={(e) => setPurchaseDate(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-medium"
@@ -462,7 +462,7 @@ export const AssetsModule: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setAssignModalAsset(null);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -501,7 +501,7 @@ export const AssetsModule: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">Select Employee</label>
-                  <select
+                  <ThemedSelect
                     value={assignEmployeeId}
                     onChange={(e) => setAssignEmployeeId(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -511,7 +511,7 @@ export const AssetsModule: React.FC = () => {
                         {emp.firstName} {emp.lastName} ({emp.employeeCode} - {emp.departmentName})
                       </option>
                     ))}
-                  </select>
+                  </ThemedSelect>
                 </div>
               </div>
 
@@ -541,7 +541,7 @@ export const AssetsModule: React.FC = () => {
           onClick={(e) => {
             if (e.target === e.currentTarget) setReturnModalAsset(null);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -580,7 +580,7 @@ export const AssetsModule: React.FC = () => {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">Return Inspection Condition</label>
-                  <select
+                  <ThemedSelect
                     value={returnCondition}
                     onChange={(e) => setReturnCondition(e.target.value as any)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-800 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -589,7 +589,7 @@ export const AssetsModule: React.FC = () => {
                     <option value="Good">Good (Normal wear)</option>
                     <option value="Fair">Fair (Scratching / usable)</option>
                     <option value="Damaged">Damaged (Requires IT servicing)</option>
-                  </select>
+                  </ThemedSelect>
                 </div>
               </div>
 

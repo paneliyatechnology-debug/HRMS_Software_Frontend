@@ -19,7 +19,7 @@ import {
   Volume2,
   VolumeX,
   Crown,
-  SlidersHorizontal,
+  Settings,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -989,7 +989,7 @@ export default function FaceClockPage() {
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -1006,49 +1006,64 @@ export default function FaceClockPage() {
                   window.speechSynthesis.cancel();
                 }
               }}
-              title={soundOn ? 'Mute Voice' : 'Enable Voice'}
-              className="min-h-[36px] inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur cursor-pointer"
+              aria-label={soundOn ? 'Voice' : 'Muted'}
+              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 backdrop-blur transition cursor-pointer"
             >
-              {soundOn ? <Volume2 className="w-3.5 h-3.5 text-emerald-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
-              <span className="hidden sm:inline">{soundOn ? 'Voice' : 'Muted'}</span>
+              {soundOn ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
+              <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
+                {soundOn ? 'Voice' : 'Muted'}
+              </span>
             </button>
+
             <button
               type="button"
               onClick={() => {
                 unlockKioskSpeech();
                 setShowVoiceModal(true);
               }}
-              title="Voice Language & Gender"
-              className="min-h-[36px] inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur cursor-pointer"
+              aria-label="Settings"
+              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 backdrop-blur transition cursor-pointer"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="hidden md:inline">Lang</span>
+              <Settings className="w-4 h-4 text-emerald-400" />
+              <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
+                Settings
+              </span>
             </button>
+
             <button
               type="button"
               onClick={() => setFacingMode((m) => (m === 'user' ? 'environment' : 'user'))}
-              title="Switch Camera"
-              className="min-h-[36px] inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur cursor-pointer"
+              aria-label="Flip"
+              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 backdrop-blur transition cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Flip</span>
+              <RefreshCw className="w-4 h-4" />
+              <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
+                Flip
+              </span>
             </button>
+
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
-              title="Fullscreen"
-              className="min-h-[36px] inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur cursor-pointer"
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 backdrop-blur transition cursor-pointer"
             >
-              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
+                {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              </span>
             </button>
+
             <button
               type="button"
               onClick={() => logout()}
-              title="Sign Out Kiosk"
-              className="min-h-[36px] inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-black/60 hover:bg-rose-600/80 backdrop-blur cursor-pointer"
+              aria-label="Logout"
+              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-rose-600/85 backdrop-blur transition cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Logout</span>
+              <LogOut className="w-4 h-4" />
+              <span className="pointer-events-none absolute top-full right-0 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
+                Logout
+              </span>
             </button>
           </div>
         </div>
@@ -1060,33 +1075,37 @@ export default function FaceClockPage() {
         </div>
       </div>
 
-      {/* Tap-to-Start Overlay for Mobile Autoplay / Permission Retry */}
+      {/* Tap-to-Start / Opening Camera Overlay */}
       {!needsHttps && !cameraReady && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
           <div className="pointer-events-auto flex flex-col items-center gap-3 bg-black/70 backdrop-blur-md border border-white/15 rounded-3xl px-6 py-5 shadow-2xl max-w-xs w-full">
-            <ScanFace className="w-9 h-9 text-emerald-400" />
-            <p className="text-xs text-slate-200 font-medium">{status}</p>
-            <button
-              type="button"
-              onClick={async () => {
-                unlockKioskSpeech();
-                if (needsTapToPlay && videoRef.current) {
-                  try {
-                    await videoRef.current.play();
-                    setNeedsTapToPlay(false);
-                    setCameraReady(true);
-                    setStatus('Look at the camera. Your face clocks you in or out.');
-                    return;
-                  } catch {
-                    // fall through to re-request stream
+            <ScanFace className="w-9 h-9 text-emerald-400 animate-pulse" />
+            <p className="text-xs text-slate-200 font-medium">
+              {needsTapToPlay ? status : 'Opening camera...'}
+            </p>
+            {needsTapToPlay && (
+              <button
+                type="button"
+                onClick={async () => {
+                  unlockKioskSpeech();
+                  if (videoRef.current) {
+                    try {
+                      await videoRef.current.play();
+                      setNeedsTapToPlay(false);
+                      setCameraReady(true);
+                      setStatus('Look at the camera. Your face clocks you in or out.');
+                      return;
+                    } catch {
+                      // fall through to re-request stream
+                    }
                   }
-                }
-                setCameraRetryTick((n) => n + 1);
-              }}
-              className="w-full py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-sm transition cursor-pointer"
-            >
-              {needsTapToPlay ? 'Start Live Camera' : 'Retry Camera'}
-            </button>
+                  setCameraRetryTick((n) => n + 1);
+                }}
+                className="w-full py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-sm transition cursor-pointer"
+              >
+                Start Live Camera
+              </button>
+            )}
           </div>
         </div>
       )}

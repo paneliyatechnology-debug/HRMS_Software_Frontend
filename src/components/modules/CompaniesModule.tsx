@@ -124,19 +124,7 @@ export const CompaniesModule: React.FC = () => {
 
   return (
     <div className="space-y-5 w-full animate-in fade-in">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <Building2 className="w-5 h-5" />
-            </span>
-            All Companies
-          </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Review registered companies and approve or reject company access requests.
-          </p>
-        </div>
-
+      <div className="flex justify-end">
         <button
           type="button"
           onClick={() => void loadCompanies()}
@@ -358,7 +346,7 @@ export const CompaniesModule: React.FC = () => {
 
       {/* View Company Details Modal */}
       {viewingCompany && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -426,7 +414,7 @@ export const CompaniesModule: React.FC = () => {
       )}
 
       {deletingCompany && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>

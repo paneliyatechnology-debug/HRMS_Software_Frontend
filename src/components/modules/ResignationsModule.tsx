@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface ResignationsModuleProps {
   portalMode?: 'employee' | 'admin';
@@ -136,6 +137,31 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
     loadResignations();
   }, [loadResignations]);
   useCompanyLive(['resignations', 'employees'], loadResignations);
+
+  const buildDefaultResignationMail = useCallback(() => {
+    const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() || 'Employee';
+    const company = user?.companyName || 'the organization';
+    const roleOrCode = [(user as any)?.designationTitle, (user as any)?.employeeCode].filter(Boolean).join(' • ');
+    return [
+      'Subject: Formal Resignation Letter',
+      '',
+      'Dear HR / Manager,',
+      '',
+      `I am writing to formally notify you of my resignation from my position at ${company}.`,
+      '',
+      'I am grateful for the opportunities, support, and experience I have gained during my time with the team. Please let me know the next steps for the notice period and handover process so I can ensure a smooth transition.',
+      '',
+      'Sincerely,',
+      fullName,
+      ...(roleOrCode ? [roleOrCode] : []),
+    ].join('\n');
+  }, [user]);
+
+  const openFileModal = () => {
+    setActionError(null);
+    setFileReason(buildDefaultResignationMail());
+    setIsFileModalOpen(true);
+  };
 
   // File Resignation Submit
   const handleFileResignation = async (e: React.FormEvent) => {
@@ -379,26 +405,13 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
       )}
 
       {/* Top Header Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-500 to-rose-700 text-white flex items-center justify-center shadow-md shrink-0">
-              <LogOut className="w-6 h-6" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-slate-900 tracking-tight">Resignations &amp; Clearance</h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                  {resignations.length} {resignations.length === 1 ? 'Record' : 'Records'}
-                    </span>
-                  </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Staff separation workflows, notice period management, clearance checklist, and relieving letters
-                  </p>
-                </div>
-                </div>
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+            {resignations.length} {resignations.length === 1 ? 'Record' : 'Records'}
+          </span>
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+          <div className="flex items-center gap-2.5 ml-auto">
             <button
               type="button"
               onClick={loadResignations}
@@ -411,7 +424,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
                   <button
               type="button"
-              onClick={() => setIsFileModalOpen(true)}
+              onClick={openFileModal}
               className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-300 shadow-2xs transition-all inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
             >
               <Plus className="w-4 h-4" />
@@ -491,7 +504,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
               </div>
 
             <div className="flex items-center gap-2">
-                  <select
+                  <ThemedSelect
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
@@ -501,7 +514,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                 <option value="NOTICE PERIOD">Serving Notice</option>
                 <option value="CLEARANCE">Clearance In Progress</option>
                 <option value="APPROVED">Approved / Relieved</option>
-                  </select>
+                  </ThemedSelect>
                   </div>
                 </div>
 
@@ -836,7 +849,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                         </div>
                           <button
                             type="button"
-                onClick={() => setIsFileModalOpen(true)}
+                onClick={openFileModal}
                 className="px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-300 shadow-2xs transition-all inline-flex items-center gap-2 cursor-pointer active:scale-95"
                           >
                 <Plus className="w-4 h-4" />
@@ -849,7 +862,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* MODAL 1: File Resignation Modal */}
       {isFileModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
@@ -885,15 +898,24 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                 Notice period is not chosen here. HR or Admin will assign it after this request is filed.
               </p>
 
-                    <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Reason for Resignation *</label>
+                      <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-bold text-slate-700">Resignation Mail / Reason *</label>
+                  <button
+                    type="button"
+                    onClick={() => setFileReason(buildDefaultResignationMail())}
+                    className="text-[11px] font-semibold text-rose-700 hover:text-rose-800 cursor-pointer"
+                  >
+                    Reset Template
+                  </button>
+                </div>
                 <textarea
-                  rows={4}
+                  rows={9}
                   required
                   placeholder="State your formal reason for leaving, career transition, or personal reasons..."
                   value={fileReason}
                   onChange={(e) => setFileReason(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-rose-600 focus:ring-1 focus:ring-rose-600"
+                  className="w-full px-3 py-2 text-xs leading-relaxed rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-rose-600 focus:ring-1 focus:ring-rose-600"
                 />
                       </div>
 
@@ -932,7 +954,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* MODAL 2: Assign Notice Period (Admin & HR) */}
       {isNoticeModalOpen && selectedRecord && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
@@ -994,7 +1016,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* MODAL 3: Departmental Clearance Checklist (Admin & HR) */}
       {isClearanceModalOpen && selectedRecord && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
@@ -1099,7 +1121,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
       {/* Approve Resignation Confirmation Popup */}
       {approveConfirmRecord && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => !isSubmitting && setApproveConfirmRecord(null)}
         >
           <div

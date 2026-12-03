@@ -382,7 +382,16 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           return false;
         });
 
-        const leaveTypesList = Array.isArray(rawLeaveTypes) ? rawLeaveTypes : [];
+        // listLeaveTypes() returns usedDays/remainingDays for the logged-in actor, not the selected employee.
+        // Strip those per-actor fields so balances are computed from this employee's own leave requests.
+        const leaveTypesList = (Array.isArray(rawLeaveTypes) ? rawLeaveTypes : []).map((lt: any) => ({
+          ...lt,
+          usedDays: undefined,
+          used: undefined,
+          remainingDays: undefined,
+          remaining: undefined,
+          available: undefined,
+        }));
         setEmpLeaveRequests(empLeaves);
         setEmpLeaveSummary(
           resolveLeaveQuotaSummary(quotaPayload.settings, quotaPayload.balances, empLeaves, leaveTypesList)
@@ -1926,7 +1935,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-[100] overflow-y-auto bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 cursor-pointer animate-in fade-in"
+      className="fixed inset-0 z-[200] overflow-y-auto bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 cursor-pointer animate-in fade-in"
     >
       {profileCardContent}
     </div>

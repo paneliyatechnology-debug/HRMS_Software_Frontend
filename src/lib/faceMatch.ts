@@ -1,5 +1,5 @@
 const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model';
-const MATCH_DISTANCE = 0.48;
+const MATCH_DISTANCE = 0.55;
 
 type FaceApi = typeof import('@vladmandic/face-api');
 
@@ -365,7 +365,7 @@ export async function scanKioskFace(video: HTMLVideoElement, withDescriptor = tr
   const height = video.videoHeight;
   if (!width || !height) return null;
   const faceapi = await faceApi();
-  const max = withDescriptor ? 256 : 192;
+  const max = withDescriptor ? 320 : 192;
   const scale = Math.min(1, max / Math.max(width, height));
   const canvas = scanCanvas || document.createElement('canvas');
   scanCanvas = canvas;
@@ -374,9 +374,9 @@ export async function scanKioskFace(video: HTMLVideoElement, withDescriptor = tr
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return null;
   ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-  const minScore = withDescriptor ? 0.48 : 0.35;
+  const minScore = withDescriptor ? 0.45 : 0.35;
   const options = new faceapi.TinyFaceDetectorOptions({
-    inputSize: withDescriptor ? 256 : 160,
+    inputSize: withDescriptor ? 320 : 160,
     scoreThreshold: minScore,
   });
   // Fast Tiny landmarks for tracking/liveness frames; Full 68-point landmarks for descriptor generation (matches enrollment!).
@@ -516,24 +516,28 @@ export async function matchLiveFace(video: HTMLVideoElement) {
   canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return { aligned: false, descriptor: null as number[] | null, eye: null as number | null, box: null as { x: number; y: number; width: number; height: number } | null, frameCanvas: null as HTMLCanvasElement | null };
-  const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.52 });
+  const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.38 });
   ctx.drawImage(video, 0, 0, width, height);
   const faces = await faceapi.detectAllFaces(canvas, options).withFaceLandmarks().withFaceDescriptors();
-  const clear = faces.filter((face) => face.detection.score >= 0.52);
-  if (clear.length !== 1) return { aligned: false, descriptor: null as number[] | null, eye: null as number | null, box: null as { x: number; y: number; width: number; height: number } | null, frameCanvas: null as HTMLCanvasElement | null };
-  const found = clear[0];
+  const clear = faces.filter((face) => face.detection.score >= 0.38);
+  if (!clear.length) return { aligned: false, descriptor: null as number[] | null, eye: null as number | null, box: null as { x: number; y: number; width: number; height: number } | null, frameCanvas: null as HTMLCanvasElement | null };
+  const found = clear.reduce((best, face) => {
+    const area = face.detection.box.width * face.detection.box.height;
+    const bestArea = best.detection.box.width * best.detection.box.height;
+    return area > bestArea ? face : best;
+  });
   const yaw = headYaw(found.landmarks.positions);
-  if (yaw != null && Math.abs(yaw) > 0.28) {
+  if (yaw != null && Math.abs(yaw) > 0.38) {
     return { aligned: false, descriptor: null as number[] | null, eye: null as number | null, box: null as { x: number; y: number; width: number; height: number } | null, frameCanvas: null as HTMLCanvasElement | null };
   }
   const view = visibleFrame(video);
   const box = found.detection.box;
   const centerX = box.x + box.width / 2;
   const centerY = box.y + box.height / 2;
-  const aligned = Math.abs(centerX - (view.x + view.width / 2)) < view.width * 0.34
-    && Math.abs(centerY - (view.y + view.height / 2)) < view.height * 0.36
-    && box.width > view.width * 0.12
-    && box.width < view.width * 0.9;
+  const aligned = Math.abs(centerX - (view.x + view.width / 2)) < view.width * 0.38
+    && Math.abs(centerY - (view.y + view.height / 2)) < view.height * 0.4
+    && box.width > view.width * 0.09
+    && box.width < view.width * 0.92;
   return {
     aligned,
     descriptor: Array.from(found.descriptor),

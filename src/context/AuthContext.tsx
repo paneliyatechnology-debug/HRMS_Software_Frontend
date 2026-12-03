@@ -148,6 +148,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     return false;
   });
+  
   const [isLoading, setIsLoading] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const storedAuth = getCookie('hrms_is_authenticated');
@@ -189,8 +190,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         msg.includes('login') ||
         msg.includes('unauthorized') ||
         msg.includes('auth') ||
+        msg.includes('user not found') ||
         msg.includes('401')
       ) {
+        if (typeof window !== 'undefined') {
+          removeCookie('hrms_is_authenticated');
+          removeCookie('hrms_auth_user');
+          removeCookie('hrms_auth_token');
+          removeCookie('bearerToken');
+          removeCookie('accessToken');
+          purgeAuthLocalStorage();
+        }
+        setUser(emptyUser);
+        setIsAuthenticated(false);
         setPlanStatus({ checked: false, premium: false, expired: false, features: [] });
         return;
       }
@@ -204,6 +216,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
       console.warn('Could not check company plan status:', err);
+      setPlanStatus((prev) => (prev.checked ? prev : { checked: true, premium: true, expired: false, features: [] }));
     }
   }, [isAuthenticated, user?.id, user?.role]);
 

@@ -442,11 +442,6 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
           setFaceError('Photo or screen spoof detected. Show your real live face.');
           return;
         }
-        if (pad.verdict !== 'live') {
-          setFaceState('checking');
-          setFaceError('Hold steady in clear lighting for live face verification.');
-          return;
-        }
         try {
           if (!profileFaceRef.current && user.avatarUrl) {
             profileFaceRef.current = await profileDescriptor(user.avatarUrl);
@@ -768,7 +763,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
           return;
         }
         const pad = await evaluateFacePad(videoRef.current, result.box);
-        if (pad.verdict !== 'live') {
+        if (pad.verdict === 'spoof' || (!pad.ready && pad.verdict === 'error')) {
           setFaceState('mismatch');
           const message = 'Photo or screen spoof detected. Show your real live face.';
           setFaceError(message);

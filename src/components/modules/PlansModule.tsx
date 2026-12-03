@@ -332,7 +332,7 @@ export const PlansModule: React.FC = () => {
             setIsCreateOpen(false);
             setEditingPlan(null);
           }}
-          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <form
             onClick={(e) => e.stopPropagation()}
@@ -487,7 +487,7 @@ export const PlansModule: React.FC = () => {
 
       {/* Delete Confirmation */}
       {deletingPlan && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl border border-slate-200">
             <h3 className="text-base font-bold text-slate-900">Delete Plan?</h3>
             <p className="text-xs text-slate-600">
@@ -516,7 +516,7 @@ export const PlansModule: React.FC = () => {
 
       {/* Assign / Sell to Company */}
       {sellingPlan && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSell}
             className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200"

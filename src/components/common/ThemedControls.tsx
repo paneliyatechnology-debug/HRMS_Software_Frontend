@@ -144,8 +144,8 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
       onChange({
         target: { value: val, name: name || '' },
         currentTarget: { value: val, name: name || '' },
-        preventDefault: () => {},
-        stopPropagation: () => {},
+        preventDefault: () => { },
+        stopPropagation: () => { },
       });
     }
   };
@@ -164,7 +164,7 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
         onClick={() => {
           if (!disabled) setOpen((prev) => !prev);
         }}
-        className={`w-full px-3 py-2 text-xs font-semibold rounded-xl border bg-white text-left flex items-center justify-between gap-2 transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`${/\b(?:[a-z]+:)?w-(?:\d+|\[|auto|fit|min|max|px|full)/.test(className) ? '' : 'w-full '}px-3 py-2 text-xs font-semibold rounded-xl border bg-white text-left flex items-center justify-between gap-2 transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
           open
             ? 'border-[#2d6a4f] ring-2 ring-[#2d6a4f]/15 text-[#1b4332] shadow-xs'
             : 'border-[#dee2e6] text-[#212529] hover:border-[#2d6a4f]/60'
@@ -172,9 +172,8 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
       >
         <span className="truncate">{selectedOption.label}</span>
         <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform duration-150 ${
-            open ? 'rotate-180 text-[#2d6a4f]' : ''
-          }`}
+          className={`w-3.5 h-3.5 text-slate-500 shrink-0 transition-transform duration-150 ${open ? 'rotate-180 text-[#2d6a4f]' : ''
+            }`}
         />
       </button>
 
@@ -207,11 +206,10 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
                     aria-selected={isSelected}
                     disabled={opt.disabled}
                     onClick={() => handleSelect(opt.value)}
-                    className={`w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center justify-between gap-2 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                      isSelected
-                        ? 'bg-[#d8f3dc] text-[#1b4332] font-semibold'
-                        : 'text-slate-700 hover:bg-[#f8f9fa] hover:text-[#1b4332]'
-                    }`}
+                    className={`w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center justify-between gap-2 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${isSelected
+                      ? 'bg-[#d8f3dc] text-[#1b4332] font-semibold'
+                      : 'text-slate-700 hover:bg-[#f8f9fa] hover:text-[#1b4332]'
+                      }`}
                   >
                     <span className="truncate">{opt.label}</span>
                     {isSelected && <Check className="w-3.5 h-3.5 text-[#2d6a4f] shrink-0" />}
@@ -337,8 +335,8 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
       onChange({
         target: { value: nextVal, name: name || '' },
         currentTarget: { value: nextVal, name: name || '' },
-        preventDefault: () => {},
-        stopPropagation: () => {},
+        preventDefault: () => { },
+        stopPropagation: () => { },
       });
     }
   };
@@ -358,7 +356,7 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
         onClick={() => {
           if (!disabled) setOpen((prev) => !prev);
         }}
-        className={`w-full px-3 py-2 text-xs font-medium rounded-xl border bg-white text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`${/\b(?:[a-z]+:)?w-(?:\d+|\[|auto|fit|min|max|px|full)/.test(className) ? '' : 'w-full '}px-3 py-2 text-xs font-medium rounded-xl border bg-white text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
           open
             ? 'border-[#2d6a4f] ring-2 ring-[#2d6a4f]/15 text-[#1b4332] shadow-xs'
             : 'border-[#dee2e6] text-[#212529] hover:border-[#2d6a4f]/60'
@@ -426,15 +424,14 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
                     type="button"
                     disabled={isDisabled}
                     onClick={() => emitChange(cell.dateStr)}
-                    className={`h-7 w-full rounded-lg text-[11px] font-semibold flex items-center justify-center transition ${
-                      isDisabled
-                        ? 'text-slate-300 cursor-not-allowed'
-                        : isSelected
-                          ? 'bg-[#2d6a4f] text-white font-bold shadow-2xs cursor-pointer'
-                          : isToday
-                            ? 'bg-[#d8f3dc]/70 text-[#1b4332] ring-1 ring-[#95d5b2] font-bold hover:bg-[#2d6a4f] hover:text-white cursor-pointer'
-                            : 'text-slate-700 hover:bg-[#d8f3dc]/70 hover:text-[#1b4332] cursor-pointer'
-                    }`}
+                    className={`h-7 w-full rounded-lg text-[11px] font-semibold flex items-center justify-center transition ${isDisabled
+                      ? 'text-slate-300 cursor-not-allowed'
+                      : isSelected
+                        ? 'bg-[#2d6a4f] text-white font-bold shadow-2xs cursor-pointer'
+                        : isToday
+                          ? 'bg-[#d8f3dc]/70 text-[#1b4332] ring-1 ring-[#95d5b2] font-bold hover:bg-[#2d6a4f] hover:text-white cursor-pointer'
+                          : 'text-slate-700 hover:bg-[#d8f3dc]/70 hover:text-[#1b4332] cursor-pointer'
+                      }`}
                   >
                     {cell.day}
                   </button>

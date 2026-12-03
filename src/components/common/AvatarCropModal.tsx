@@ -145,7 +145,7 @@ export const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy && !saving) onCancel();
       }}
-      className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-150"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-150"
     >
       <div
         onClick={(e) => e.stopPropagation()}

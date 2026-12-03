@@ -238,7 +238,7 @@ export const PerformanceModule: React.FC<PerformanceModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRatingModalReview(null);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}

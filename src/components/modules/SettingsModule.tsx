@@ -803,7 +803,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
               >
                 <option value="English">English</option>
                 <option value="Hindi">Hindi (हिंदी)</option>
-                <option value="Gujarati">Gujarati (àª—à«àªœàª°àª¾àª¤à«€)</option>
+                <option value="Gujarati">Gujarati (ગુજરાતી)</option>
               </ThemedSelect>
             </div>
           </div>
@@ -1995,7 +1995,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => {
             setIsCreatePlanOpen(false);
             setEditingPlan(null);
@@ -2097,7 +2097,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setDeletingPlan(null)}
         >
           <div
@@ -2138,7 +2138,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setSellingPlan(null)}
         >
           <div
@@ -2197,7 +2197,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setEditingOrder(null)}
         >
           <div
@@ -2253,7 +2253,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setViewingSupport(null)}
         >
           <div

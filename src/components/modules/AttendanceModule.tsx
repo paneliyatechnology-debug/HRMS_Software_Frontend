@@ -45,6 +45,7 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
+import { formatDisplayDate } from '../../lib/dateUtils';
 
 const BiometricHubModal = dynamic(
   () => import('../modals/BiometricHubModal').then((m) => m.BiometricHubModal),
@@ -1903,7 +1904,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               <button
                 type="button"
                 onClick={() => { window.location.href = '/face-clock'; }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1b4332] text-white text-xs font-semibold shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1b4332] text-white text-xs font-semibold shadow-2xs cursor-pointer shrink-0"
               >
                 <ScanFace className="w-3.5 h-3.5" />
                 Face clock
@@ -1931,7 +1932,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               </div>
             )}
             {resolvedTab === 'today' && (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
                 <span className="text-[11px] font-bold text-slate-500">From:</span>
                 <ThemedDateInput
                   value={startDate}
@@ -1946,7 +1947,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       setSelectedDate(nextStart);
                     }
                   }}
-                  className="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
                   title="Start date"
                 />
                 <span className="text-[11px] font-bold text-slate-400">to</span>
@@ -1962,7 +1963,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     }
                     setSelectedDate(nextEnd);
                   }}
-                  className="py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
                   title="End date"
                 />
                 {(startDate !== getTodayDateString() || endDate !== getTodayDateString()) && (
@@ -1993,7 +1994,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               <ThemedSelect
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="py-1.5 px-2.5 rounded-xl bg-white border border-slate-200 font-semibold text-slate-800 shadow-2xs"
+                className="w-[155px] shrink-0 py-1.5 px-2.5 rounded-xl bg-white border border-slate-200 font-semibold text-slate-800 shadow-2xs"
               >
                 <option value="October">October 2026</option>
                 <option value="November">November 2026</option>
@@ -2713,7 +2714,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     </td>
                                     {isDateRangeMode && (
                                       <td className="py-4 px-4 text-[12.5px] font-semibold text-slate-700 tabular-nums whitespace-nowrap">
-                                        {rec?.date || '—'}
+                                        {formatDisplayDate(rec?.date)}
                                       </td>
                                     )}
                                     <td className="py-4 px-4 text-[13px] font-medium text-slate-700 tabular-nums whitespace-nowrap">
@@ -4132,7 +4133,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsRegModalOpen(false);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}

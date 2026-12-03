@@ -843,7 +843,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* MODAL 1: File Resignation Modal */}
       {isFileModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
@@ -935,7 +935,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* MODAL 2: Assign Notice Period (Admin & HR) */}
       {isNoticeModalOpen && selectedRecord && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
@@ -997,7 +997,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* MODAL 3: Departmental Clearance Checklist (Admin & HR) */}
       {isClearanceModalOpen && selectedRecord && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
@@ -1102,7 +1102,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
       {/* Approve Resignation Confirmation Popup */}
       {approveConfirmRecord && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => !isSubmitting && setApproveConfirmRecord(null)}
         >
           <div

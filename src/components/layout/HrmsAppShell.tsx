@@ -664,39 +664,6 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           setLiveAttendanceRecords(updated);
           return updated;
         });
-      } else if (targetModule === 'leaves') {
-        const needEmployees = employeesRef.current.length === 0;
-        const [leavesData, employeesData, leaveTypesData] = await Promise.all([
-          api.getLeaves().catch(() => []),
-          needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
-          api.listLeaveTypes(activeCompanyId ? { companyId: activeCompanyId } : undefined).catch(() => []),
-        ]);
-        const scopedEmps = needEmployees && Array.isArray(employeesData) ? scopeEmployees(employeesData) : employeesRef.current;
-        if (needEmployees) {
-          setEmployees(scopedEmps);
-          setLiveEmployees(scopedEmps);
-        }
-        const scopedLvs = scopeLeaves(leavesData, scopedEmps);
-        setLeaves(scopedLvs);
-        setLiveLeaves(scopedLvs);
-        setLeaveTypes(Array.isArray(leaveTypesData) ? leaveTypesData : []);
-      } else if (targetModule === 'payroll' || targetModule === 'payslips') {
-        const needEmployees = employeesRef.current.length === 0;
-        const [payrollData, employeesData] = await Promise.all([
-          api.getPayroll().catch(() => []),
-          needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
-        ]);
-        const scopedEmps = needEmployees && Array.isArray(employeesData) ? scopeEmployees(employeesData) : employeesRef.current;
-        if (needEmployees) {
-          setEmployees(scopedEmps);
-          setLiveEmployees(scopedEmps);
-        }
-        const scopedEmpIds = new Set(scopedEmps.map((e) => e.id));
-        const rawPayroll = Array.isArray(payrollData) ? payrollData : Array.isArray((payrollData as any)?.data) ? (payrollData as any).data : [];
-        const scopedPayroll = rawPayroll.filter(
-          (p: any) => scopedEmpIds.has(p.employeeId) || ((p as any).companyId && (p as any).companyId === activeCompanyId)
-        );
-        setPayroll(scopedPayroll);
       } else if (targetModule === 'recruitment') {
         const [jobsData, candidatesData, departmentsData] = await Promise.all([
           api.getJobs().catch(() => []),
@@ -750,8 +717,8 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         setEmployees(scopedEmps);
         setLiveEmployees(scopedEmps);
       }
-      // Note: training, performance, documents, assets, resignations, audit-logs, settings
-      // self-fetch their own module data on mount, so no redundant shell fetch is required.
+      // Note: leaves, payroll, payslips, training, performance, documents, assets, resignations, audit-logs, settings
+      // self-fetch ONLY their own module APIs on mount, so no redundant shell fetch is required.
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
       if (!/login again|login required|refresh token/i.test(message)) {
@@ -881,6 +848,9 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           }
         }
 
+        if (activeModuleRef.current !== 'dashboard' && activeModuleRef.current !== 'calendar') {
+          return;
+        }
         const freshLeaves = await api.getLeaves();
         if (Array.isArray(freshLeaves)) {
           const scoped = scopeLeaves(freshLeaves, employeesRef.current);
@@ -894,6 +864,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
 
     const handleLeaveTypesUpdate = () => {
       if (String(user?.role || '').toUpperCase() === 'SUPER_ADMIN') return;
+      if (activeModuleRef.current !== 'dashboard') return;
       api.listLeaveTypes().then((types) => {
         if (Array.isArray(types)) setLeaveTypes(types);
       }).catch(() => {});
@@ -1128,7 +1099,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
                   navigateToModule('chat');
                 }}
                 portalMode={portalMode}
-                loading={Boolean(moduleLoading['employees'] || employees.length === 0)}
+                loading={Boolean(moduleLoading['employees'] && employees.length === 0)}
               />
             )}
 

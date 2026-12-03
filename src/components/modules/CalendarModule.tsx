@@ -983,7 +983,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
             : isLate
               ? 'bg-amber-50 text-amber-800 border-amber-200'
               : 'bg-[#d8f3dc] text-[#1b4332] border-[#95d5b2]',
-          dotColor: isAbsent ? 'bg-[#ef4444]' : 'bg-[#16a34a]',
+          dotColor: isAbsent ? 'bg-[#ef4444]' : isLate ? 'bg-amber-500' : 'bg-[#16a34a]',
           sortDate: att.date,
         });
       });
@@ -1277,6 +1277,14 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           const hasHoliday = Boolean(item.holiday);
           const hasLeave = Array.isArray(item.leaves) && item.leaves.length > 0;
           const hasAttendance = Boolean(item.attendance) || (item.staffCount ?? 0) > 0;
+          const attStatus = String(item.attendance?.status || '').toLowerCase();
+          const attendanceDotColor = attStatus.includes('absent')
+            ? 'bg-[#ef4444]'
+            : attStatus.includes('half') || attStatus.includes('late')
+              ? 'bg-amber-500'
+              : attStatus.includes('leave')
+                ? 'bg-[#0ea5e9]'
+                : 'bg-[#16a34a]';
           const hasBirthday = Array.isArray(item.events) && item.events.some((ev: any) => ev.source === 'birthday');
           const hasEvent = Array.isArray(item.events) && item.events.some((ev: any) => ev.source !== 'birthday');
           const cellStyle = !item.isCurrentMonth
@@ -1336,9 +1344,9 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                   {hasHoliday && <span className="w-1.5 h-1.5 rounded-full bg-[#f97316]" />}
                   {hasBirthday && <span className="w-1.5 h-1.5 rounded-full bg-pink-500" />}
                   {hasEvent && <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />}
-                  {hasLeave && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
+                  {hasLeave && <span className="w-1.5 h-1.5 rounded-full bg-[#0ea5e9]" />}
                   {hasAttendance && !hasHoliday && !item.isWeekend && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#2d6a4f]" />
+                    <span className={`w-1.5 h-1.5 rounded-full ${attendanceDotColor}`} />
                   )}
                   {item.isWeekend && !hasHoliday && !hasAttendance && !hasBirthday && !hasEvent && (
                     <span className="w-1 h-1 rounded-full bg-[#adb5bd]" />
@@ -1348,6 +1356,18 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
             </button>
           );
         })}
+      </div>
+
+      {/* Color-coded Dot Legend */}
+      <div className="mt-4 pt-3 border-t border-[#e9ecef] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] font-medium text-[#6c757d]">
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#16a34a]" />Present</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#ef4444]" />Absent</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />Half/Late</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#0ea5e9]" />Leave</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#f97316]" />Holiday</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-pink-500" />Birthday</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-violet-500" />Event</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#adb5bd]" />Weekend</span>
       </div>
     </div>
 

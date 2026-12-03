@@ -44,6 +44,7 @@ import {
   ResolvedLeaveQuotaSummary,
 } from '../../lib/leaveQuotaUtils';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
+import { formatDisplayDate } from '../../lib/dateUtils';
 import { AvatarCropModal } from '../common/AvatarCropModal';
 
 interface EmployeeProfileModalProps {
@@ -864,7 +865,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   { label: 'Email Address', value: currentEmp.email },
                   { label: 'Phone Number', value: currentEmp.phone },
                   { label: 'Gender', value: currentEmp.gender },
-                  { label: 'Date of Birth', value: currentEmp.dateOfBirth },
+                  { label: 'Date of Birth', value: formatDisplayDate(currentEmp.dateOfBirth, '') },
                   {
                     label: 'Emergency Contact',
                     value: currentEmp?.emergencyContact?.name
@@ -904,7 +905,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   { label: 'Department', value: currentEmp.departmentName },
                   { label: 'Designation', value: currentEmp.designationTitle },
                   { label: 'Employment Type', value: currentEmp.employmentType },
-                  { label: 'Joining Date', value: currentEmp.joiningDate },
+                  { label: 'Joining Date', value: formatDisplayDate(currentEmp.joiningDate, '') },
                   { label: 'Assigned Shift', value: currentEmp.shift },
                   { label: 'Work Location', value: currentEmp.workLocationName },
                   { label: 'Reporting Manager', value: currentEmp.reportingManagerName },
@@ -1184,7 +1185,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       <div className="rounded-xl border border-slate-100 divide-y divide-slate-100">
                         {empAttendanceRecords.slice(0, 4).map((rec) => (
                           <div key={rec.id || rec.date} className="px-3 py-2 flex items-center justify-between text-xs">
-                            <span className="font-semibold text-slate-700">{rec.date}</span>
+                            <span className="font-semibold text-slate-700">{formatDisplayDate(rec.date)}</span>
                             <span className="text-slate-500">{rec.checkIn || '—'} – {rec.checkOut || (rec.isCompleted ? '—' : 'Working')}</span>
                             <span className="font-mono font-semibold text-slate-800">{formatWorkedDuration(rec)}</span>
                           </div>
@@ -1275,12 +1276,12 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             { label: 'Department', value: currentEmp.departmentName },
             { label: 'Designation', value: currentEmp.designationTitle },
             { label: 'Employment Type', value: currentEmp.employmentType },
-            { label: 'Joining Date', value: currentEmp.joiningDate },
+            { label: 'Joining Date', value: formatDisplayDate(currentEmp.joiningDate, '') },
             { label: 'Assigned Shift', value: currentEmp.shift },
             { label: 'Work Location', value: currentEmp.workLocationName },
             { label: 'Reporting Manager', value: currentEmp.reportingManagerName },
             { label: 'Gender', value: currentEmp.gender },
-            { label: 'Date of Birth', value: currentEmp.dateOfBirth },
+            { label: 'Date of Birth', value: formatDisplayDate(currentEmp.dateOfBirth, '') },
             { label: 'Address', value: currentEmp.address },
           ].filter((item) => item.value && String(item.value).trim() !== '' && item.value !== '—');
 
@@ -1351,7 +1352,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             { label: 'Full Name', value: `${currentEmp.firstName || ''} ${currentEmp.lastName || ''}`.trim() },
             { label: 'Email', value: currentEmp.email },
             { label: 'Phone', value: currentEmp.phone },
-            { label: 'Date of Birth', value: currentEmp.dateOfBirth },
+            { label: 'Date of Birth', value: formatDisplayDate(currentEmp.dateOfBirth, '') },
             { label: 'Gender', value: currentEmp.gender },
             { label: 'Residential Address', value: currentEmp.address, fullSpan: true },
             {
@@ -1496,7 +1497,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             { label: 'Reporting Manager', value: currentEmp.reportingManagerName },
             { label: 'Assigned Shift', value: currentEmp.shift },
             { label: 'Employment Type', value: currentEmp.employmentType },
-            { label: 'Joining Date', value: currentEmp.joiningDate },
+            { label: 'Joining Date', value: formatDisplayDate(currentEmp.joiningDate, '') },
             { label: 'Work Location', value: currentEmp.workLocationName },
           ].filter((f) => f.value && String(f.value).trim() !== '');
 
@@ -1546,7 +1547,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <span className="font-bold text-slate-900 text-xs">
-                        {todayRec.date} • {(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '—')) ? 'Shift Completed' : todayRec.isOnBreak ? 'On Break' : 'Active Working'}
+                        {formatDisplayDate(todayRec.date)} • {(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '—')) ? 'Shift Completed' : todayRec.isOnBreak ? 'On Break' : 'Active Working'}
                       </span>
                       <span className="font-mono font-bold text-emerald-700 text-xs bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                         {formatWorkedDuration(todayRec)} Worked
@@ -1625,7 +1626,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     {empAttendanceRecords.slice(0, 5).map((rec) => (
                       <div key={rec.id || rec.date} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
                         <div>
-                          <p className="font-semibold text-slate-800">{rec.date}</p>
+                          <p className="font-semibold text-slate-800">{formatDisplayDate(rec.date)}</p>
                           <p className="text-[11px] text-slate-500">
                             {rec.checkIn || '—'} – {rec.checkOut || (rec.isCompleted ? '—' : 'Working')}
                           </p>
@@ -1721,7 +1722,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-800 truncate">{lv.leaveType}</p>
                         <p className="text-[11px] text-slate-500">
-                          {lv.startDate}{lv.endDate && lv.endDate !== lv.startDate ? ` – ${lv.endDate}` : ''} ({lv.daysCount || 1}d)
+                          {formatDisplayDate(lv.startDate)}{lv.endDate && lv.endDate !== lv.startDate ? ` – ${formatDisplayDate(lv.endDate)}` : ''} ({lv.daysCount || 1}d)
                         </p>
                       </div>
                       <span

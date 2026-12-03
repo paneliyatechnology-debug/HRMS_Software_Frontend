@@ -523,6 +523,7 @@ export function WorkspaceApp() {
       {/* Left Sidebar (Full height from top to bottom) */}
       <Sidebar
         activeModule={activeModule}
+        activeSubTab={subTab}
         setActiveModule={navigateToModule}
         isOpen={sidebarOpen}
         setIsOpen={setSidebarOpen}

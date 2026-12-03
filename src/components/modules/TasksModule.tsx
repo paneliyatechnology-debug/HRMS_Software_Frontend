@@ -251,7 +251,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
       showToast?.({
         type: 'warning',
         title: 'Team Leader Required',
-        message: 'આ ટીમમાં àª¹àªœà« Team Leader સેટ નથી. કૃપા કરીને પહેલા Organization > Teams માં જઈને લીડર અસાઇન કરો.',
+        message: 'No Team Leader is assigned to this team. Please assign a Team Leader in Organization > Teams first.',
       });
       return;
     }
@@ -297,7 +297,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
       showToast?.({
         type: 'warning',
         title: 'Team Leader Required',
-        message: 'આ ટીમમાં àª¹àªœà« Team Leader સેટ નથી. કૃપા કરીને પહેલા Organization > Teams માં જઈને લીડર અસાઇન કરો.',
+        message: 'No Team Leader is assigned to this team. Please assign a Team Leader in Organization > Teams first.',
       });
       return;
     }
@@ -822,7 +822,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => {
             setCreateModalOpen(false);
             setEditTaskData(null);
@@ -969,9 +969,9 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div className="space-y-0.5 min-w-0">
-                      <p className="font-bold text-amber-900">આ ટીમમાં àª¹àªœà« Team Leader સેટ નથી</p>
+                      <p className="font-bold text-amber-900">Team Leader Not Assigned</p>
                       <p className="text-[11px] text-amber-800 leading-relaxed">
-                        âš ï¸ કૃપા કરીને પહેલા <span className="font-semibold underline">Organization &gt; Teams</span> માં જઈને લીડર અસાઇન કરો, àª…àª¨à«àª¯àª¥àª¾ àªŸàª¾àª¸à«àª• સબમિટ કરવા પર 400 Bad Request આવશે.
+                        Please assign a Team Leader in <span className="font-semibold underline">Organization &gt; Teams</span> first before saving a task for this team.
                       </p>
                     </div>
                   </div>
@@ -1017,7 +1017,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                 <button
                   type="submit"
                   disabled={submitting || Boolean(selectedFormTeam && !teamHasLeader)}
-                  title={selectedFormTeam && !teamHasLeader ? 'આ ટીમમાં Team Leader સેટ નથી' : undefined}
+                  title={selectedFormTeam && !teamHasLeader ? 'No Team Leader assigned to this team' : undefined}
                   className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
@@ -1037,7 +1037,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setViewTaskData(null)}
         >
           <div
@@ -1127,7 +1127,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-white/45 backdrop-blur-md animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
           onClick={() => setDeletingTaskId(null)}
         >
           <div

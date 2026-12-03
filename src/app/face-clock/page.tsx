@@ -636,7 +636,13 @@ export default function FaceClockPage() {
       if (!matchDescriptor) {
         try {
           const finalScan = await scanKioskFace(video, true);
-          matchDescriptor = finalScan?.descriptor ?? null;
+          if (
+            finalScan?.descriptor &&
+            finalScan.score >= 0.52 &&
+            (finalScan.yaw == null || Math.abs(finalScan.yaw) <= 0.22)
+          ) {
+            matchDescriptor = finalScan.descriptor;
+          }
         } catch {
           matchDescriptor = null;
         }

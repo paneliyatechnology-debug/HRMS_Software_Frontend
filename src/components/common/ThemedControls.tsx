@@ -241,13 +241,42 @@ export interface ThemedDateInputProps
   align?: 'left' | 'right';
 }
 
+const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function parseTypedDateToYMD(raw: string): string | null {
+  const s = raw.trim();
+  if (!s) return '';
+  let y = 0;
+  let m = 0;
+  let d = 0;
+  const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  const ymd = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (dmy) {
+    d = Number(dmy[1]);
+    m = Number(dmy[2]);
+    y = Number(dmy[3]);
+  } else if (ymd) {
+    y = Number(ymd[1]);
+    m = Number(ymd[2]);
+    d = Number(ymd[3]);
+  } else {
+    return null;
+  }
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const check = new Date(Date.UTC(y, m - 1, d));
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) {
+    return null;
+  }
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
 export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
   value,
   defaultValue,
   onChange,
   min,
   max,
-  placeholder = 'Select date',
+  placeholder = 'DD-MM-YYYY',
   className = '',
   disabled = false,
   required = false,
@@ -262,11 +291,19 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
     defaultValue !== undefined ? String(defaultValue) : ''
   );
   const [coords, setCoords] = useState<{ top: number; left: number; minWidth: number; openUp: boolean } | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
 
   const todayStr = getTodayYMD();
   const currentValue = value !== undefined ? String(value) : internalVal;
+  const [isFocused, setIsFocused] = useState(false);
+  const [textDraft, setTextDraft] = useState(() => (currentValue ? formatYMDDisplay(currentValue) : ''));
+
+  useEffect(() => {
+    if (!isFocused) {
+      setTextDraft(currentValue ? formatYMDDisplay(currentValue) : '');
+    }
+  }, [currentValue, isFocused]);
 
   const initialDate = useMemo(() => {
     const [y, m] = (currentValue || todayStr).split('-').map(Number);
@@ -280,7 +317,7 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
   }, [open, initialDate]);
 
   const updateCoords = () => {
-    setCoords(computeFixedPosition(triggerRef.current, 264, 310, align));
+    setCoords(computeFixedPosition(triggerRef.current, 276, 320, align));
   };
 
   useEffect(() => {
@@ -317,7 +354,14 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
   const month = viewDate.getMonth();
   const firstDayOfWeek = new Date(year, month, 1).getDay();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const monthLabel = viewDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+
+  const yearOptions = useMemo(() => {
+    const maxY = Math.max(new Date().getFullYear() + 10, year);
+    const minY = Math.min(1940, year);
+    const list: number[] = [];
+    for (let y = maxY; y >= minY; y--) list.push(y);
+    return list;
+  }, [year]);
 
   const cells: Array<{ day: number; dateStr: string } | null> = [];
   for (let i = 0; i < firstDayOfWeek; i++) cells.push(null);
@@ -328,9 +372,12 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
     });
   }
 
-  const emitChange = (nextVal: string) => {
+  const minStr = min ? String(min).slice(0, 10) : '';
+  const maxStr = max ? String(max).slice(0, 10) : '';
+
+  const emitChange = (nextVal: string, closePopover = true) => {
     if (value === undefined) setInternalVal(nextVal);
-    setOpen(false);
+    if (closePopover) setOpen(false);
     if (onChange) {
       onChange({
         target: { value: nextVal, name: name || '' },
@@ -341,32 +388,89 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
     }
   };
 
-  const minStr = min ? String(min).slice(0, 10) : '';
-  const maxStr = max ? String(max).slice(0, 10) : '';
+  const handleTextChange = (raw: string) => {
+    setTextDraft(raw);
+    if (!raw.trim()) {
+      if (!required) emitChange('', false);
+      return;
+    }
+    const parsed = parseTypedDateToYMD(raw);
+    if (parsed && (!minStr || parsed >= minStr) && (!maxStr || parsed <= maxStr)) {
+      const [py, pm] = parsed.split('-').map(Number);
+      setViewDate(new Date(py, pm - 1, 1));
+      emitChange(parsed, false);
+    }
+  };
+
+  const handleTextBlur = () => {
+    setIsFocused(false);
+    const trimmed = textDraft.trim();
+    if (!trimmed) {
+      if (!required && currentValue) emitChange('', false);
+      setTextDraft(required && currentValue ? formatYMDDisplay(currentValue) : '');
+      return;
+    }
+    const parsed = parseTypedDateToYMD(trimmed);
+    if (parsed && (!minStr || parsed >= minStr) && (!maxStr || parsed <= maxStr)) {
+      emitChange(parsed, false);
+      setTextDraft(formatYMDDisplay(parsed));
+    } else {
+      setTextDraft(currentValue ? formatYMDDisplay(currentValue) : '');
+    }
+  };
 
   return (
     <>
-      <button
+      <div
         ref={triggerRef}
-        id={id}
-        type="button"
-        disabled={disabled}
-        title={title}
-        aria-label={ariaLabel}
-        onClick={() => {
-          if (!disabled) setOpen((prev) => !prev);
-        }}
-        className={`${/\b(?:[a-z]+:)?w-(?:\d+|\[|auto|fit|min|max|px|full)/.test(className) ? '' : 'w-full '}px-3 py-2 text-xs font-medium rounded-xl border bg-white text-left flex items-center justify-between gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-          open
+        className={`${/\b(?:[a-z]+:)?w-(?:\d+|\[|auto|fit|min|max|px|full)/.test(className) ? '' : 'w-full '}px-3 py-2 text-xs font-medium rounded-xl border bg-white flex items-center justify-between gap-2 transition-all ${
+          disabled ? 'opacity-50 cursor-not-allowed' : ''
+        } ${
+          open || isFocused
             ? 'border-[#2d6a4f] ring-2 ring-[#2d6a4f]/15 text-[#1b4332] shadow-xs'
             : 'border-[#dee2e6] text-[#212529] hover:border-[#2d6a4f]/60'
         } ${className}`}
       >
-        <span className={`truncate ${!currentValue ? 'text-slate-400' : ''}`}>
-          {currentValue ? formatYMDDisplay(currentValue) : placeholder}
-        </span>
-        <Calendar className={`w-3.5 h-3.5 shrink-0 ${open ? 'text-[#2d6a4f]' : 'text-slate-500'}`} />
-      </button>
+        <input
+          id={id}
+          name={name}
+          type="text"
+          disabled={disabled}
+          required={required}
+          title={title || 'Type DD-MM-YYYY or click calendar'}
+          aria-label={ariaLabel}
+          placeholder={placeholder === 'Select date' ? 'DD-MM-YYYY' : placeholder}
+          value={isFocused ? textDraft : (currentValue ? formatYMDDisplay(currentValue) : '')}
+          onFocus={() => {
+            setIsFocused(true);
+            setTextDraft(currentValue ? formatYMDDisplay(currentValue) : '');
+          }}
+          onChange={(e) => handleTextChange(e.target.value)}
+          onBlur={handleTextBlur}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              handleTextBlur();
+              setOpen(false);
+            } else if (e.key === 'ArrowDown' && !open) {
+              setOpen(true);
+            }
+          }}
+          className="w-full min-w-0 bg-transparent text-xs font-medium text-[#212529] placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed"
+        />
+        <button
+          type="button"
+          disabled={disabled}
+          tabIndex={-1}
+          aria-label="Open calendar"
+          onClick={() => {
+            if (!disabled) setOpen((prev) => !prev);
+          }}
+          className="p-0.5 rounded text-slate-500 hover:text-[#2d6a4f] transition cursor-pointer shrink-0 disabled:cursor-not-allowed"
+        >
+          <Calendar className={`w-3.5 h-3.5 ${open ? 'text-[#2d6a4f]' : ''}`} />
+        </button>
+      </div>
 
       {open &&
         coords &&
@@ -378,24 +482,49 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
               position: 'fixed',
               top: `${coords.top}px`,
               left: `${coords.left}px`,
-              width: '264px',
+              width: '276px',
             }}
             className="z-[9999] rounded-2xl border border-[#dee2e6] bg-white shadow-[0_18px_40px_-12px_rgba(15,23,42,0.22)] p-3 animate-in fade-in zoom-in-95 duration-150"
           >
-            <div className="flex items-center justify-between mb-2.5">
+            <div className="flex items-center justify-between gap-1.5 mb-2.5">
               <button
                 type="button"
                 onClick={() => setViewDate(new Date(year, month - 1, 1))}
-                className="p-1.5 rounded-lg text-slate-600 hover:bg-[#d8f3dc]/60 hover:text-[#1b4332] transition cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-600 hover:bg-[#d8f3dc]/60 hover:text-[#1b4332] transition cursor-pointer shrink-0"
                 aria-label="Previous month"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="text-xs font-bold text-[#1b4332]">{monthLabel}</span>
+              <div className="flex items-center gap-1 flex-1 justify-center min-w-0">
+                <select
+                  aria-label="Select month"
+                  value={month}
+                  onChange={(e) => setViewDate(new Date(year, Number(e.target.value), 1))}
+                  className="px-1.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white text-xs font-bold text-[#1b4332] focus:outline-none focus:border-[#2d6a4f] cursor-pointer"
+                >
+                  {MONTH_SHORT_NAMES.map((mName, idx) => (
+                    <option key={mName} value={idx}>
+                      {mName}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Select year"
+                  value={year}
+                  onChange={(e) => setViewDate(new Date(Number(e.target.value), month, 1))}
+                  className="px-1.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-white text-xs font-bold text-[#1b4332] focus:outline-none focus:border-[#2d6a4f] cursor-pointer"
+                >
+                  {yearOptions.map((yOpt) => (
+                    <option key={yOpt} value={yOpt}>
+                      {yOpt}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <button
                 type="button"
                 onClick={() => setViewDate(new Date(year, month + 1, 1))}
-                className="p-1.5 rounded-lg text-slate-600 hover:bg-[#d8f3dc]/60 hover:text-[#1b4332] transition cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-600 hover:bg-[#d8f3dc]/60 hover:text-[#1b4332] transition cursor-pointer shrink-0"
                 aria-label="Next month"
               >
                 <ChevronRight className="w-4 h-4" />

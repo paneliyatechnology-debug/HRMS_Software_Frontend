@@ -235,6 +235,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [selectedDate, setSelectedDate] = useState(() => getTodayDateString());
   const [startDate, setStartDate] = useState(() => getTodayDateString());
   const [endDate, setEndDate] = useState(() => getTodayDateString());
+  const [empStartDate, setEmpStartDate] = useState('');
+  const [empEndDate, setEmpEndDate] = useState('');
   const isDateRangeMode = Boolean(startDate && endDate && startDate !== endDate);
   const [dateRecords, setDateRecords] = useState<AttendanceRecord[]>([]);
   const [dateLoading, setDateLoading] = useState(false);
@@ -294,8 +296,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   }, [startDate, endDate, fetchDateRangeRecords]);
 
   useEffect(() => {
+    if (!isEmployeeView) return;
+    if (!empStartDate && !empEndDate) return;
+    void fetchDateRangeRecords(empStartDate || empEndDate, empEndDate || empStartDate);
+  }, [isEmployeeView, empStartDate, empEndDate, fetchDateRangeRecords]);
+
+  useEffect(() => {
     setAttendancePage(1);
-  }, [attendanceSearch, selectedDept, selectedEmp, selectedDesig, selectedDate, startDate, endDate, isEmployeeView, attendancePageSize]);
+  }, [attendanceSearch, selectedDept, selectedEmp, selectedDesig, selectedDate, startDate, endDate, empStartDate, empEndDate, isEmployeeView, attendancePageSize]);
 
   const renderPaginationBar = (totalItems: number) => {
     if (totalItems <= 0) return null;
@@ -1258,6 +1266,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     });
   }, [records, liveRecords, historySessions, dateRecords, startDate, endDate, selfEmployee, isMyAttendanceRecord, myEmpId, nowTick, todaySummary, workStatusData, activeSession, lastCompletedSession, liveWorkedHMS, sessionWorkedHMS, sessionBreakWords, sessionBreakHMS, totalWorkedHMS, totalBreakHMS, sessionPunches, sessionAttendanceLogic]);
 
+  const filteredEmployeeDailyRecords = React.useMemo(() => {
+    if (!empStartDate && !empEndDate) return employeeDailyRecords;
+    return employeeDailyRecords.filter((rec) => {
+      const d = String(rec.date || '').slice(0, 10);
+      if (!d) return false;
+      if (empStartDate && d < empStartDate) return false;
+      if (empEndDate && d > empEndDate) return false;
+      return true;
+    });
+  }, [employeeDailyRecords, empStartDate, empEndDate]);
+
   // Helper to reliably extract and format break time for any attendance record
   const secondsFromPunches = (rec: AttendanceRecord) => {
     const at = (punch: any) => parsePunchTimestamp(punch);
@@ -1725,7 +1744,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       fileName = `My_Attendance_Records_${todayDateStr}.csv`;
       csvContent += 'Date,Employee ID,Employee Name,Clock In,Clock Out,Break Time,Worked Duration,Status\n';
 
-      let list = employeeDailyRecords.length > 0 ? [...employeeDailyRecords] : records.filter(isMyAttendanceRecord);
+      let list = filteredEmployeeDailyRecords.length > 0 ? [...filteredEmployeeDailyRecords] : (empStartDate || empEndDate ? [] : records.filter(isMyAttendanceRecord));
 
       // If list is empty, synthesize today's record from live work session or today's record fallback
       if (list.length === 0) {
@@ -1896,7 +1915,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       )}
 
       {/* Top Action / Filter Bar */}
-      {(!isEmployeeView || (resolvedTab as string) === 'summary') && (
+      {(resolvedTab === 'today' || (resolvedTab as string) === 'summary') && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {/* Quick Attendance Employee Search */}
@@ -1931,7 +1950,55 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 )}
               </div>
             )}
-            {resolvedTab === 'today' && (
+            {resolvedTab === 'today' && isEmployeeView && (
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+                <span className="text-[11px] font-bold text-slate-500">From:</span>
+                <ThemedDateInput
+                  value={empStartDate}
+                  max={empEndDate || getTodayDateString()}
+                  onChange={(e) => {
+                    const nextStart = e.target.value || '';
+                    setEmpStartDate(nextStart);
+                    if (nextStart && empEndDate && nextStart > empEndDate) {
+                      setEmpEndDate(nextStart);
+                    }
+                  }}
+                  className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  title="Start date"
+                />
+                <span className="text-[11px] font-bold text-slate-400">to</span>
+                <ThemedDateInput
+                  value={empEndDate}
+                  min={empStartDate || undefined}
+                  max={getTodayDateString()}
+                  onChange={(e) => {
+                    const nextEnd = e.target.value || '';
+                    setEmpEndDate(nextEnd);
+                    if (nextEnd && empStartDate && nextEnd < empStartDate) {
+                      setEmpStartDate(nextEnd);
+                    }
+                  }}
+                  className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  title="End date"
+                />
+                {(empStartDate || empEndDate) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmpStartDate('');
+                      setEmpEndDate('');
+                    }}
+                    className="py-1.5 px-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
+                  >
+                    All Days
+                  </button>
+                )}
+                {dateLoading && (
+                  <span className="text-[11px] font-medium text-slate-400">Loading...</span>
+                )}
+              </div>
+            )}
+            {resolvedTab === 'today' && !isEmployeeView && (
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
                 <span className="text-[11px] font-bold text-slate-500">From:</span>
                 <ThemedDateInput
@@ -2145,7 +2212,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           Loading...
                         </span>
                       ) : isEmployeeView ? (
-                        `${employeeDailyRecords.length} ${employeeDailyRecords.length === 1 ? 'Day Logged' : 'Days Logged'}`
+                        `${filteredEmployeeDailyRecords.length} ${filteredEmployeeDailyRecords.length === 1 ? 'Day Logged' : 'Days Logged'}`
                       ) : isDateRangeMode ? (
                         `${rangeFilteredRecords.length} ${rangeFilteredRecords.length === 1 ? 'Record' : 'Records'}`
                       ) : (
@@ -2195,23 +2262,27 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       <h4 className="text-sm font-bold text-rose-700">Attendance history could not be loaded</h4>
                       <p className="text-xs text-slate-500 mt-1">{historyError}</p>
                     </div>
-                  ) : historyLoading && employeeDailyRecords.length === 0 ? (
+                  ) : historyLoading && filteredEmployeeDailyRecords.length === 0 ? (
                     <div className="py-14 px-4 text-center text-xs text-slate-500">Loading attendance log history...</div>
-                  ) : employeeDailyRecords.length === 0 ? (
+                  ) : filteredEmployeeDailyRecords.length === 0 ? (
                     <div className="py-14 px-4 text-center">
                       <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 border border-emerald-200">
                         <Clock className="w-6 h-6" />
                       </div>
-                      <h4 className="text-sm font-bold text-slate-800">No Daily Attendance Records Yet</h4>
+                      <h4 className="text-sm font-bold text-slate-800">
+                        {empStartDate || empEndDate ? 'No Attendance Found for Selected Dates' : 'No Daily Attendance Records Yet'}
+                      </h4>
                       <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                        Your daily attendance entries will automatically appear here once you punch in.
+                        {empStartDate || empEndDate
+                          ? 'Try choosing a different date range or clear the filter to view all days.'
+                          : 'Your daily attendance entries will automatically appear here once you punch in.'}
                       </p>
                     </div>
                   ) : (
                     <>
                       {/* Mobile Cards View (Visible on < md) */}
                       <div className="md:hidden divide-y divide-slate-100">
-                        {employeeDailyRecords
+                        {filteredEmployeeDailyRecords
                           .slice((attendancePage - 1) * attendancePageSize, attendancePage * attendancePageSize)
                           .map((rec, recIdx) => {
                             const dateInfo = formatDailyDate(rec.date);
@@ -2341,7 +2412,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#f0f6f2]">
-                            {employeeDailyRecords.map((rec, recIdx) => {
+                            {filteredEmployeeDailyRecords
+                              .slice((attendancePage - 1) * attendancePageSize, attendancePage * attendancePageSize)
+                              .map((rec, recIdx) => {
                               const dateInfo = formatDailyDate(rec.date);
                               const isToday = dateInfo.isToday;
                               const isWorking = isToday && !rec.isCompleted && !rec.isOnBreak && !rec.checkOut && Boolean(rec.checkIn && rec.checkIn !== '—');
@@ -2408,7 +2481,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           </tbody>
                         </table>
                       </div>
-                      {renderPaginationBar(employeeDailyRecords.length)}
+                      {renderPaginationBar(filteredEmployeeDailyRecords.length)}
                     </>
                   )}
                 </>

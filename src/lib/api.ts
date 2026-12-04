@@ -138,7 +138,13 @@ function endExpiredSession() {
 
 // Interceptor: handle transient backend restart errors (GET auto-retry) & 401 token refresh
 http.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = String(response?.config?.method || 'get').toLowerCase();
+    if (method === 'post' || method === 'put' || method === 'patch' || method === 'delete') {
+      clearApiCache();
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error?.config;
     const method = String(originalRequest?.method || 'get').toLowerCase();

@@ -78,6 +78,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   }, [canReviewPhotos]);
   useCompanyLive(['employees'], () => {
     void loadPhotoRequests();
+    setServerRefreshTick((n) => n + 1);
   });
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All');

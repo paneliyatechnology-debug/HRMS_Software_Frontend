@@ -59,7 +59,7 @@ import { useAuth, isUserAdminRole } from '../../context/AuthContext';
 import { isModuleAllowedForUser } from '../../lib/rolePermissions';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { useSocket } from '../../context/SocketContext';
-import { api } from '../../lib/api';
+import { api, clearApiCache } from '../../lib/api';
 import {
   Employee,
   Department,
@@ -371,6 +371,7 @@ export function WorkspaceApp() {
         const now = Date.now();
         if (now - lastResumeAt < 3000) return;
         lastResumeAt = now;
+        clearApiCache();
         void loadData(activeModuleRef.current);
         window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
       };

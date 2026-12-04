@@ -303,7 +303,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
     if (activeTab === 'reports') fetchReports();
   }, [activeTab]);
 
-  useCompanyLive(['payroll', 'attendance', 'leave', 'users'], () => {
+  useCompanyLive(['payroll', 'attendance', 'leaves', 'employees'], () => {
     loadRunsAndDashboard();
     if (activeTab === 'salaries') fetchSalaries();
     if (activeTab === 'advances') fetchAdvances();

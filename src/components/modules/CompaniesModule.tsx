@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { useCompanyLive } from '../../lib/useCompanyLive';
 import { useSocket } from '../../context/SocketContext';
 
 type CompanyStatus = 'Active' | 'Inactive' | 'Pending' | 'Rejected';
@@ -74,6 +75,10 @@ export const CompaniesModule: React.FC = () => {
     }, 200);
     return () => clearTimeout(timer);
   }, [loadCompanies]);
+
+  useCompanyLive(['settings', 'all'], () => {
+    void loadCompanies();
+  });
 
   const handleStatusChange = async (company: CompanyItem, nextStatus: CompanyStatus) => {
     setBusyId(company.id);

@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { useCompanyLive } from '../../lib/useCompanyLive';
 import { useSocket } from '../../context/SocketContext';
 import { useModalOverlay } from '../../lib/useModalOverlay';
 
@@ -72,6 +73,10 @@ export const SupportModule: React.FC = () => {
     }, 200);
     return () => clearTimeout(t);
   }, [loadRequests]);
+
+  useCompanyLive(['settings', 'all'], () => {
+    void loadRequests();
+  });
 
   useModalOverlay({
     isOpen: Boolean(selected),

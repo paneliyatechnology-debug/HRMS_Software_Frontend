@@ -1904,6 +1904,18 @@ async function deleteChatGroup(groupId: string) {
   }
 }
 
+async function clearGroupChat(groupId: string) {
+  try {
+    const res = await http.delete(`/chat/groups/${groupId}/messages`);
+    clearApiCache(`/chat/groups/${groupId}/messages`);
+    clearApiCache('/chat/groups');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear group chat.');
+  }
+}
+
 async function listGroupChat(groupId: string) {
   try {
     const res = await http.get(`/chat/groups/${groupId}/messages`);
@@ -2116,6 +2128,30 @@ async function sendDirectChat(userId: string, payload: { text?: string; attachme
   } catch (error) {
     const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to send message.');
+  }
+}
+
+async function clearDirectChat(userId: string) {
+  try {
+    const res = await http.delete(`/chat/direct/${userId}`);
+    clearApiCache(`/chat/direct/${userId}`);
+    clearApiCache('/chat/direct');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear chat.');
+  }
+}
+
+async function clearAllDirectChats() {
+  try {
+    const res = await http.delete('/chat/direct');
+    clearApiCache('/chat/direct');
+    clearApiCache('/chat/groups');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear all chats.');
   }
 }
 
@@ -3777,9 +3813,11 @@ export const api = new Proxy({
   removeChatGroupMember,
   leaveChatGroup,
   deleteChatGroup,
+  clearGroupChat,
   listGroupChat,
   sendGroupChat,
   listDirectChats,
+  clearAllDirectChats,
   getResignations,
   submitResignation,
   assignResignationNotice,
@@ -3797,6 +3835,7 @@ export const api = new Proxy({
   removeFcmToken,
   listDirectChat,
   sendDirectChat,
+  clearDirectChat,
   listStaffThreads,
   listStaffChat,
   sendStaffChat,

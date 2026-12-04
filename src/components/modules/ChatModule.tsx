@@ -450,6 +450,12 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                   ? { ...conv, lastMessage: preview, lastMessageTimestamp: last.timestamp, lastSenderId: last.senderId }
                   : conv
               )));
+            } else {
+              setConversations((prev) => prev.map((conv) => (
+                conv.id === activeConversationId
+                  ? { ...conv, lastMessage: '', lastMessageTimestamp: undefined, lastSenderId: undefined }
+                  : conv
+              )));
             }
           })
           .catch(() => undefined);
@@ -1005,21 +1011,36 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 
   const handleClearActiveConversation = () => {
     if (!activeConversation) return;
+    const convId = activeConversation.id;
+    const directId = staffEmployeeId(convId);
+    const groupId = groupIdOf(convId);
     setCustomConfirmAction({
       title: 'Clear Conversation?',
       message: 'Are you sure you want to clear all messages in this conversation?',
-      onConfirm: () => {
-        clearConversationMessages(activeConversation.id);
-        setMessages([]);
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === activeConversation.id
-              ? { ...c, lastMessage: '', lastMessageTimestamp: undefined }
-              : c,
-          ),
-        );
-        loadConversations();
-        setCustomConfirmAction(null);
+      onConfirm: async () => {
+        try {
+          if (groupId) {
+            await api.clearGroupChat(groupId);
+          } else if (directId) {
+            await api.clearDirectChat(directId);
+          }
+          clearConversationMessages(convId);
+          clearChatUnread(convId);
+          setMessages([]);
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === convId
+                ? { ...c, lastMessage: '', lastMessageTimestamp: undefined, lastSenderId: undefined }
+                : c,
+            ),
+          );
+          loadConversations();
+          showToast({ title: 'Chat', message: 'Chat cleared.', type: 'success', module: 'chat' });
+        } catch (err: any) {
+          showToast({ title: 'Chat', message: err?.message || 'Could not clear chat.', type: 'error', module: 'chat' });
+        } finally {
+          setCustomConfirmAction(null);
+        }
       },
     });
   };
@@ -1029,11 +1050,26 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     setCustomConfirmAction({
       title: 'Delete All Chat History?',
       message: 'Are you sure you want to delete all chat history across all conversations? This action cannot be undone.',
-      onConfirm: () => {
-        clearAllChats();
-        setMessages([]);
-        loadConversations();
-        setCustomConfirmAction(null);
+      onConfirm: async () => {
+        try {
+          await api.clearAllDirectChats();
+          clearAllChats();
+          setMessages([]);
+          setConversations((prev) =>
+            prev.map((c) => ({
+              ...c,
+              lastMessage: '',
+              lastMessageTimestamp: undefined,
+              lastSenderId: undefined,
+            })),
+          );
+          loadConversations();
+          showToast({ title: 'Chat', message: 'All chats cleared.', type: 'success', module: 'chat' });
+        } catch (err: any) {
+          showToast({ title: 'Chat', message: err?.message || 'Could not clear all chats.', type: 'error', module: 'chat' });
+        } finally {
+          setCustomConfirmAction(null);
+        }
       },
     });
   };

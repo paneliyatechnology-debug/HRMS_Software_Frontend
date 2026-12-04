@@ -5,7 +5,7 @@ import { io, Socket } from 'socket.io-client';
 import { Bell, CheckCircle2, AlertCircle, Info, X, MessageSquare } from 'lucide-react';
 import { getSocketBaseUrl } from '../lib/config';
 import { clearApiCache, api } from '../lib/api';
-import { getCookie } from '../lib/cookies';
+import { getCookie, removeCookie } from '../lib/cookies';
 import { useAuth } from './AuthContext';
 import {
   clearFcmToken,
@@ -733,6 +733,21 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     s.on('direct_chat_read', (payload: any) => {
       window.dispatchEvent(new CustomEvent('hrms_direct_chat_read', { detail: payload }));
+    });
+
+    s.on('force_logout', (payload: { userId?: string; reason?: string }) => {
+      if (payload?.userId && user?.id && payload.userId !== user.id) return;
+      ['hrms_is_authenticated', 'hrms_auth_user', 'hrms_auth_token', 'bearerToken', 'accessToken', 'token'].forEach((k) =>
+        removeCookie(k),
+      );
+      if (typeof localStorage !== 'undefined') {
+        ['hrms_auth_token', 'bearerToken', 'accessToken', 'hrms_refresh_token'].forEach((k) =>
+          localStorage.removeItem(k),
+        );
+      }
+      clearApiCache();
+      s.disconnect();
+      window.dispatchEvent(new CustomEvent('hrms_session_expired', { detail: payload }));
     });
 
     s.on('staff_chat_read', (payload: any) => {

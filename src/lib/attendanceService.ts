@@ -252,6 +252,8 @@ export function computeShiftClock(
   }
   if (!startMs || Number.isNaN(startMs)) return null;
 
+  if (nowMs - startMs > 18 * 60 * 60 * 1000) return null;
+
   const completedWork = Number(clock.completedWorkSeconds) || 0;
   const completedBreak = Number(clock.completedBreakSeconds) || 0;
   const sessionClosedBreak = Number(clock.sessionClosedBreakSeconds) || 0;
@@ -273,6 +275,36 @@ export function computeShiftClock(
     worked: completedWork + Math.max(0, Math.floor((nowMs - startMs) / 1000) - sessionClosedBreak),
     breakSeconds: completedBreak,
   };
+}
+
+export function isActiveOvernightSession(rec: AttendanceRecord | any, nowMs: number = serverNow()): boolean {
+  if (!rec) return false;
+  const isCompleted = Boolean(
+    rec.isCompleted ||
+    (rec.checkOut && String(rec.checkOut).trim() !== '' && rec.checkOut !== '—') ||
+    rec.status === 'Completed' ||
+    rec.status === 'Absent' ||
+    rec.status === 'Leave',
+  );
+  if (isCompleted) return false;
+  const today = getTodayDateString();
+  if (!rec.date || rec.date >= today) return false;
+
+  const punches = Array.isArray(rec.punches) ? rec.punches : [];
+  let inTs = 0;
+  if (punches.length > 0) {
+    const firstIn = punches.find((p: any) => String(p.type || '').toUpperCase() === 'IN' || String(p.type || '').toUpperCase() === 'CLOCK_IN');
+    if (firstIn?.punchedAt) inTs = new Date(firstIn.punchedAt).getTime();
+  }
+  if (!inTs && rec.checkIn && rec.checkIn !== '—') {
+    inTs = parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt);
+  }
+  if (!inTs && rec.lastActiveTimestamp) {
+    inTs = Number(rec.lastActiveTimestamp);
+  }
+  if (!inTs || Number.isNaN(inTs)) return false;
+  const elapsed = nowMs - inTs;
+  return elapsed >= 0 && elapsed <= 18 * 60 * 60 * 1000;
 }
 
 /**
@@ -354,12 +386,15 @@ export function calculateBreakAndWorkedSecondsFromPunches(rec: AttendanceRecord 
     rec.status === 'Completed'
   );
 
-  // If session is still active (not checked out), accumulate open segments up to now
-  if (!isCompleted) {
-    if (workOpenTs) {
+  const isPastDate = Boolean(rec.date && rec.date < getTodayDateString());
+  const canTickOpen = !isCompleted && (!isPastDate || isActiveOvernightSession(rec, now));
+
+  // If session is still active (within 18h overnight window or today), accumulate open segments up to now
+  if (canTickOpen) {
+    if (workOpenTs && now - workOpenTs <= 18 * 60 * 60 * 1000) {
       workMs += Math.max(0, now - workOpenTs);
     }
-    if (breakOpenTs) {
+    if (breakOpenTs && now - breakOpenTs <= 18 * 60 * 60 * 1000) {
       breakMs += Math.max(0, now - breakOpenTs);
     }
   }
@@ -392,7 +427,8 @@ export function calculateBreakAndWorkedSecondsFromPunches(rec: AttendanceRecord 
 export function getLiveActiveSeconds(record: AttendanceRecord): number {
   if (!record) return 0;
   const isPastDate = Boolean(record.date && record.date < getTodayDateString());
-  const sharedClock = !isPastDate ? computeShiftClock(record) : null;
+  const allowOvernightTick = isPastDate && isActiveOvernightSession(record);
+  const sharedClock = !isPastDate || allowOvernightTick ? computeShiftClock(record) : null;
   if (sharedClock && sharedClock.worked > 0) return sharedClock.worked;
 
   const isCheckedOut = Boolean(
@@ -463,10 +499,12 @@ export function getLiveActiveSeconds(record: AttendanceRecord): number {
     return 0;
   }
 
-  if (record.checkIn && record.checkIn !== '—') {
+  if ((!isPastDate || allowOvernightTick) && record.checkIn && record.checkIn !== '—') {
     const inTs = parseTimeStringToTimestamp(record.checkIn, record.date, record.createdAt);
     if (inTs > 0) {
-      const totalElapsed = Math.max(0, Math.floor((Date.now() - inTs) / 1000));
+      const elapsedMs = Date.now() - inTs;
+      if (elapsedMs > 18 * 60 * 60 * 1000) return 0;
+      const totalElapsed = Math.max(0, Math.floor(elapsedMs / 1000));
       return Math.max(0, totalElapsed - breakSecs);
     }
     if (!record.lastActiveTimestamp) {
@@ -596,14 +634,20 @@ export function getTodayRecordForEmployee(
 ): AttendanceRecord | null {
   if (!employeeId) return null;
   const today = getTodayDateString();
+  const list = Array.isArray(records) && records.length > 0 ? records : getAllAttendanceRecords();
+  const foundToday = list.find((r) => r && r.date === today && isMatchEmployee(r, employeeId));
+  if (foundToday) return foundToday;
+  const overnight = list.find((r) => r && isMatchEmployee(r, employeeId) && isActiveOvernightSession(r));
+  if (overnight) return overnight;
   if (Array.isArray(records) && records.length > 0) {
-    const found = records.find((r) => r && r.date === today && isMatchEmployee(r, employeeId));
-    if (found) return found;
+    const fallbackAll = getAllAttendanceRecords();
+    return (
+      fallbackAll.find((r) => r && r.date === today && isMatchEmployee(r, employeeId)) ||
+      fallbackAll.find((r) => r && isMatchEmployee(r, employeeId) && isActiveOvernightSession(r)) ||
+      null
+    );
   }
-  const all = getAllAttendanceRecords();
-  return (
-    all.find((r) => r && r.date === today && isMatchEmployee(r, employeeId)) || null
-  );
+  return null;
 }
 
 /**

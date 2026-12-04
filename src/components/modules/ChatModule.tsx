@@ -253,20 +253,23 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const groupIdOf = (conversationId: string) => (
     conversationId.startsWith('group-') ? conversationId.slice('group-'.length) : ''
   );
-  const toGroupConversation = (group: { id: string; name: string; avatarUrl?: string; createdBy?: string; memberCount?: number; lastMessage?: string; lastMessageAt?: string }): ChatConversation => ({
-    id: `group-${group.id}`,
-    type: 'direct',
-    title: group.name,
-    createdBy: group.createdBy || '',
-    participantIds: [`group-${group.id}`],
-    participantNames: { [`group-${group.id}`]: group.name },
-    participantAvatars: group.avatarUrl ? { [`group-${group.id}`]: group.avatarUrl } : undefined,
-    participantDesignations: { [`group-${group.id}`]: `Group · ${group.memberCount || 0} members` },
-    lastMessage: group.lastMessage?.startsWith('system:') ? group.lastMessage.slice(7) : (group.lastMessage || ''),
-    lastMessageTimestamp: group.lastMessageAt || undefined,
-    unreadCount: {},
-    updatedAt: group.lastMessageAt || new Date().toISOString(),
-  });
+  const toGroupConversation = (group: { id: string; name: string; avatarUrl?: string; avatar?: string; photoUrl?: string; image?: string; createdBy?: string; memberCount?: number; lastMessage?: string; lastMessageAt?: string }): ChatConversation => {
+    const rawAvatar = group.avatarUrl || group.avatar || group.photoUrl || group.image || '';
+    return {
+      id: `group-${group.id}`,
+      type: 'direct',
+      title: group.name,
+      createdBy: group.createdBy || '',
+      participantIds: [`group-${group.id}`],
+      participantNames: { [`group-${group.id}`]: group.name },
+      participantAvatars: rawAvatar ? { [`group-${group.id}`]: rawAvatar } : undefined,
+      participantDesignations: { [`group-${group.id}`]: `Group · ${group.memberCount || 0} members` },
+      lastMessage: group.lastMessage?.startsWith('system:') ? group.lastMessage.slice(7) : (group.lastMessage || ''),
+      lastMessageTimestamp: group.lastMessageAt || undefined,
+      unreadCount: {},
+      updatedAt: group.lastMessageAt || new Date().toISOString(),
+    };
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -1009,21 +1012,38 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 
   const handleClearActiveConversation = () => {
     if (!activeConversation) return;
+    const convId = activeConversation.id;
+    const directId = staffEmployeeId(convId);
+    const groupId = groupIdOf(convId);
     setCustomConfirmAction({
       title: 'Clear Conversation?',
       message: 'Are you sure you want to clear all messages in this conversation?',
-      onConfirm: () => {
-        clearConversationMessages(activeConversation.id);
-        setMessages([]);
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === activeConversation.id
-              ? { ...c, lastMessage: '', lastMessageTimestamp: undefined }
-              : c,
-          ),
-        );
-        loadConversations();
-        setCustomConfirmAction(null);
+      onConfirm: async () => {
+        try {
+          if (groupId) {
+            await api.clearChatGroupMessages(groupId);
+          } else if (directId) {
+            await api.deleteDirectChat(directId);
+          }
+          clearConversationMessages(convId);
+          setMessages([]);
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === convId
+                ? { ...c, lastMessage: '', lastMessageTimestamp: undefined }
+                : c,
+            ),
+          );
+          setCustomConfirmAction(null);
+        } catch (err: any) {
+          setCustomConfirmAction(null);
+          showToast({
+            title: 'Chat',
+            message: err?.message || 'Could not clear the conversation.',
+            type: 'error',
+            module: 'chat',
+          });
+        }
       },
     });
   };
@@ -1033,11 +1053,28 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     setCustomConfirmAction({
       title: 'Delete All Chat History?',
       message: 'Are you sure you want to delete all chat history across all conversations? This action cannot be undone.',
-      onConfirm: () => {
-        clearAllChats();
-        setMessages([]);
-        loadConversations();
-        setCustomConfirmAction(null);
+      onConfirm: async () => {
+        try {
+          await api.deleteAllDirectChats();
+          clearAllChats();
+          setMessages([]);
+          setConversations((prev) =>
+            prev.map((c) => ({
+              ...c,
+              lastMessage: '',
+              lastMessageTimestamp: undefined,
+            })),
+          );
+          setCustomConfirmAction(null);
+        } catch (err: any) {
+          setCustomConfirmAction(null);
+          showToast({
+            title: 'Chat',
+            message: err?.message || 'Could not delete all chats.',
+            type: 'error',
+            module: 'chat',
+          });
+        }
       },
     });
   };
@@ -1107,8 +1144,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     const canShowPhoto =
       Boolean(info.avatarUrl) &&
       !brokenAvatarUrls[info.avatarUrl!] &&
-      conv.type !== 'broadcast' &&
-      !conv.id.startsWith('group-');
+      conv.type !== 'broadcast';
 
     return (
       <div className="relative shrink-0">

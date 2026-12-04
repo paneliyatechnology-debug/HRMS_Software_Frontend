@@ -487,7 +487,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           </svg>
           <div className="relative z-10 flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#68766F]">Total Tasks</span>
-            <div className="w-8 h-8 rounded-xl bg-slate-100 text-[#68766F] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl border border-slate-200 text-[#68766F] flex items-center justify-center shrink-0">
               <ClipboardList className="w-4 h-4" />
             </div>
           </div>
@@ -505,7 +505,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           </svg>
           <div className="relative z-10 flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#087C35]">In Progress</span>
-            <div className="w-8 h-8 rounded-xl bg-[#d9f3e4] text-[#087C35] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl border border-[#cdebd9] text-[#087C35] flex items-center justify-center shrink-0">
               <RefreshCw className="w-4 h-4" />
             </div>
           </div>
@@ -523,7 +523,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           </svg>
           <div className="relative z-10 flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#C28A08]">Pending Review</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-100 text-[#C28A08] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl border border-[#f5e3aa] text-[#C28A08] flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </div>
           </div>
@@ -541,7 +541,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           </svg>
           <div className="relative z-10 flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#065D35]">Completed</span>
-            <div className="w-8 h-8 rounded-xl bg-[#d9f3e4] text-[#087C35] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl border border-[#cdebd9] text-[#087C35] flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
@@ -574,7 +574,6 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             <option value="ALL">All Statuses</option>
             <option value="TODO">To Do</option>
             <option value="IN_PROGRESS">In Progress</option>
-            <option value="IN_REVIEW">In Review</option>
             <option value="COMPLETED">Completed</option>
           </ThemedSelect>
 
@@ -715,7 +714,6 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     >
                       <option value="TODO">To Do</option>
                       <option value="IN_PROGRESS">In Progress</option>
-                      <option value="IN_REVIEW">In Review</option>
                       <option value="COMPLETED">Completed</option>
                     </ThemedSelect>
                   </div>
@@ -808,7 +806,6 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                         >
                           <option value="TODO">To Do</option>
                           <option value="IN_PROGRESS">In Progress</option>
-                          <option value="IN_REVIEW">In Review</option>
                           <option value="COMPLETED">Completed</option>
                         </ThemedSelect>
                       </td>
@@ -993,7 +990,6 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     >
                       <option value="TODO">To Do</option>
                       <option value="IN_PROGRESS">In Progress</option>
-                      <option value="IN_REVIEW">In Review</option>
                       <option value="COMPLETED">Completed</option>
                     </ThemedSelect>
                   </div>
@@ -1281,7 +1277,6 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   >
                     <option value="TODO">To Do</option>
                     <option value="IN_PROGRESS">In Progress</option>
-                    <option value="IN_REVIEW">In Review</option>
                     <option value="COMPLETED">Completed</option>
                   </ThemedSelect>
                 </div>

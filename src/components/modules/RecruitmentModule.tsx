@@ -701,7 +701,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
               >
                 <div className="flex items-center justify-between mb-3">
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${cfg.bgLight} ${cfg.borderClass} ${cfg.textColor}`}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${cfg.borderClass} ${cfg.textColor}`}
                   >
                     <Icon className="w-4 h-4" strokeWidth={2} />
                   </div>
@@ -766,11 +766,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   {displayedCandidates.length === 1 ? 'Applicant' : 'Applicants'}
                 </span>
               </div>
-              <p className="text-xs text-[#68766F] mt-0.5">
-                {selectedStage === 'ALL'
-                  ? 'Complete list of all candidate records across all stages.'
-                  : `Showing candidates currently in the ${selectedStage} stage. Click any stage card above to change.`}
-              </p>
+              
             </div>
           </div>
 

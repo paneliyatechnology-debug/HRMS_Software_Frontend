@@ -2044,42 +2044,42 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     )}
                     <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Total registered</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                     <Users className="w-4 h-4" />
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-50/60 via-white to-white border border-emerald-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-start justify-between gap-2">
+                <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Working Now</span>
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Working Now</span>
                     {isDataLoading ? (
                       <div className="h-7 w-12 bg-slate-200/80 animate-pulse rounded-md mt-1.5" />
                     ) : (
-                      <p className="text-2xl font-extrabold tracking-tight text-emerald-700 mt-1 flex items-center gap-2">
+                      <p className="text-2xl font-extrabold tracking-tight text-slate-900 mt-1 flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
                         {workingCount}
                       </p>
                     )}
-                    <p className="text-[11px] text-emerald-600/80 mt-0.5 font-medium">Active timers</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Active timers</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                     <Clock className="w-4 h-4" />
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-50/60 via-white to-white border border-amber-200/80 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-start justify-between gap-2">
+                <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider">On Break</span>
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">On Break</span>
                     {isDataLoading ? (
                       <div className="h-7 w-12 bg-slate-200/80 animate-pulse rounded-md mt-1.5" />
                     ) : (
-                      <p className="text-2xl font-extrabold tracking-tight text-amber-600 mt-1 flex items-center gap-1.5">
+                      <p className="text-2xl font-extrabold tracking-tight text-slate-900 mt-1 flex items-center gap-1.5">
                         {onBreakCount}
                       </p>
                     )}
-                    <p className="text-[11px] text-amber-600/80 mt-0.5 font-medium">Timer paused</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Timer paused</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                     <Pause className="w-4 h-4" />
                   </div>
                 </div>
@@ -2096,7 +2096,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     )}
                     <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Clocked out</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/70 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
                     <Check className="w-4 h-4" />
                   </div>
                 </div>
@@ -2138,7 +2138,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             ? `Attendance Log (${startDate})`
                             : "Today's log"}
                     </h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E8F5EC] text-[#087A50] border border-[#bde4cc]">
+                    <span className="text-xs font-semibold text-[#087A50]">
                       {isDataLoading || dateLoading ? (
                         <span className="inline-flex items-center gap-1.5 text-slate-500 font-medium">
                           <span className="w-1.5 h-1.5 rounded-full bg-[#087A50] animate-ping" />
@@ -2244,22 +2244,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                                   <div>
                                     {isWorking ? (
-                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                      <span className="text-[11px] font-semibold text-emerald-700">
                                         Working
                                       </span>
                                     ) : isOnBreak ? (
-                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
-                                        <Pause className="w-3 h-3 text-amber-600" />
+                                      <span className="text-[11px] font-semibold text-[#b45309]">
                                         On Break
                                       </span>
                                     ) : isDone ? (
-                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1">
-                                        <Check className="w-3 h-3 text-slate-600" />
+                                      <span className="text-[11px] font-semibold text-slate-600">
                                         Completed
                                       </span>
                                     ) : (
-                                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-50 text-slate-600 border border-slate-200">
+                                      <span className="text-[11px] font-semibold text-slate-600">
                                         {rec.status || 'Present'}
                                       </span>
                                     )}
@@ -2357,34 +2354,33 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     }`}
                                 >
                                   {!isEmployeeView && (
-                                    <td className="py-3.5 px-4 font-semibold text-slate-900">
+                                    <td className="py-3.5 px-4 font-normal text-slate-900">
                                       {rec.employeeName || rec.employeeId}
                                     </td>
                                   )}
-                                  <td className="py-3.5 px-4 font-bold text-xs text-[#17251F]">
+                                  <td className="py-3.5 px-4 font-normal text-xs text-[#17251F]">
                                     {dateInfo.formatted}, {dateInfo.dayName}
                                   </td>
 
                                   <td className="py-3.5 px-4">
-                                    <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E8F5EC] text-[#087A50] border border-[#bde4cc] inline-flex items-center gap-1.5 w-fit">
-                                      <span className={`w-1.5 h-1.5 rounded-full ${isWorking ? 'bg-[#087A50] animate-pulse' : 'bg-[#087A50]'}`} />
+                                    <span className="text-xs font-normal text-[#087A50]">
                                       {isWorking ? 'Present' : isOnBreak ? 'On Break' : rec.status || 'Present'}
                                     </span>
                                   </td>
 
-                                  <td className="py-3.5 px-4 font-mono font-bold text-xs text-[#17251F]">
+                                  <td className="py-3.5 px-4 font-mono font-normal text-xs text-[#17251F]">
                                     {rec.checkIn && rec.checkIn !== '—' ? rec.checkIn : '—'}
                                   </td>
 
-                                  <td className="py-3.5 px-4 font-mono text-xs text-slate-700">
+                                  <td className="py-3.5 px-4 font-mono font-normal text-xs text-slate-700">
                                     {rec.checkOut && rec.checkOut !== '—' ? rec.checkOut : '-'}
                                   </td>
 
-                                  <td className="py-3.5 px-4 font-mono text-xs text-slate-700">
+                                  <td className="py-3.5 px-4 font-mono font-normal text-xs text-slate-700">
                                     {getRecordBreakHhMm(rec)}
                                   </td>
 
-                                  <td className="py-3.5 px-4 font-mono font-bold text-xs text-[#087A50]">
+                                  <td className="py-3.5 px-4 font-mono font-normal text-xs text-[#087A50]">
                                     {getRecordWorkedHhMm(rec)}
                                   </td>
 
@@ -2525,38 +2521,32 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     {emp.firstName?.[0] || 'E'}
                                   </div>
                                   <div className="min-w-0">
-                                    <p className="font-bold text-xs text-slate-900 truncate flex items-center gap-1.5">
+                                    <p className="font-normal text-xs text-slate-900 truncate flex items-center gap-1.5">
                                       <span className="truncate">{emp.firstName} {emp.lastName}</span>
                                       {(emp.id === user?.employeeId || emp.id === user?.id || (Boolean(emp.email) && emp.email === user?.email)) && (
-                                        <span className="shrink-0 text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        <span className="shrink-0 text-[9px] font-normal px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
                                           You
                                         </span>
                                       )}
-                                    </p>
-                                    <p className="text-[10px] text-slate-400 font-mono">
-                                      {emp.employeeCode} • {emp.departmentName || 'General'}
                                     </p>
                                   </div>
                                 </div>
 
                                 <div className="shrink-0 flex items-center gap-2">
                                   {isWorking ? (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
-                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                    <span className="text-[11px] font-semibold text-emerald-700">
                                       Working
                                     </span>
                                   ) : isOnBreak ? (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 flex items-center gap-1">
-                                      <Pause className="w-3 h-3 text-amber-600" />
+                                    <span className="text-[11px] font-semibold text-[#b45309]">
                                       On Break
                                     </span>
                                   ) : isDone ? (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1">
-                                      <Check className="w-3 h-3 text-slate-600" />
+                                    <span className="text-[11px] font-semibold text-slate-600">
                                       Completed
                                     </span>
                                   ) : (
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-50 text-slate-400 border border-slate-100">
+                                    <span className="text-[11px] font-medium text-slate-400">
                                       Not Punched
                                     </span>
                                   )}
@@ -2698,26 +2688,23 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                           </div>
                                         )}
                                         <div className="min-w-0">
-                                          <p className="font-semibold text-[13.5px] text-slate-900 leading-tight flex items-center gap-1.5 truncate">
+                                          <p className="font-normal text-[13.5px] text-slate-900 leading-tight flex items-center gap-1.5 truncate">
                                             <span className="truncate">{emp.firstName} {emp.lastName}</span>
                                             {(emp.id === user?.employeeId || emp.id === user?.id || (Boolean(emp.email) && emp.email === user?.email)) && (
-                                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                              <span className="text-[10px] font-normal px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
                                                 You
                                               </span>
                                             )}
-                                          </p>
-                                          <p className="text-[11.5px] text-slate-500 mt-0.5 truncate">
-                                            {emp.departmentName || 'General'} · <span className="font-mono text-slate-400">{emp.employeeCode}</span>
                                           </p>
                                         </div>
                                       </div>
                                     </td>
                                     {isDateRangeMode && (
-                                      <td className="py-4 px-4 text-[12.5px] font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+                                      <td className="py-4 px-4 text-[12.5px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
                                         {formatDisplayDate(rec?.date)}
                                       </td>
                                     )}
-                                    <td className="py-4 px-4 text-[13px] font-medium text-slate-700 tabular-nums whitespace-nowrap">
+                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
                                       {rec?.checkIn ? (
                                         <span>
                                           {rec.checkIn}
@@ -2725,7 +2712,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                           {rec.checkOut ? (
                                             <span>{rec.checkOut}</span>
                                           ) : isWorking ? (
-                                            <span className="text-emerald-600 font-semibold">Working</span>
+                                            <span className="text-emerald-600 font-normal">Working</span>
                                           ) : (
                                             <span className="text-slate-400">—</span>
                                           )}
@@ -2734,7 +2721,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         <span className="text-slate-400">—</span>
                                       )}
                                     </td>
-                                    <td className="py-4 px-4 text-[13px] font-semibold text-slate-800 tabular-nums whitespace-nowrap">
+                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-800 tabular-nums whitespace-nowrap">
                                       {rec ? (
                                         <span className={isWorking ? 'text-emerald-700' : 'text-slate-800'}>
                                           {getRecordActiveWorkedDisplay(rec)}
@@ -2743,40 +2730,37 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         <span className="text-slate-400">—</span>
                                       )}
                                     </td>
-                                    <td className="py-4 px-4 text-[13px] text-slate-600 tabular-nums whitespace-nowrap">
-                                      <span className={isOnBreak ? 'text-amber-700 font-semibold' : ''}>
+                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-600 tabular-nums whitespace-nowrap">
+                                      <span className={isOnBreak ? 'text-amber-700 font-normal' : ''}>
                                         {rec ? getRecordBreakDisplay(rec) : '0s'}
                                       </span>
                                     </td>
-                                    <td className="py-4 px-4 text-[13px] font-medium text-slate-700 whitespace-nowrap">
+                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-700 whitespace-nowrap">
                                       {isWfhActive ? (
                                         <span className="text-purple-700">Remote</span>
                                       ) : (
                                         <span>Office</span>
                                       )}
                                     </td>
-                                    <td className="py-4 px-4 whitespace-nowrap">
+                                    <td className="py-4 px-4 whitespace-nowrap font-normal">
                                       {isWorking ? (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-300">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                        <span className="text-xs font-normal text-emerald-700">
                                           Working
                                         </span>
                                       ) : isOnBreak ? (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold bg-amber-50 text-amber-700 border border-amber-300">
-                                          <Pause className="w-3 h-3 text-amber-600" />
+                                        <span className="text-xs font-normal text-[#b45309]">
                                           On Break
                                         </span>
                                       ) : isDone ? (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold bg-emerald-50/70 text-emerald-700 border border-emerald-200">
-                                          <Check className="w-3 h-3 text-emerald-600" />
+                                        <span className="text-xs font-normal text-emerald-700">
                                           Completed
                                         </span>
                                       ) : isMissingOut ? (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                        <span className="text-xs font-normal text-[#b45309]">
                                           Missing Out
                                         </span>
                                       ) : (
-                                        <span className="inline-flex items-center px-3 py-1 rounded-full text-[11.5px] font-medium bg-rose-50/60 text-rose-600 border border-rose-200">
+                                        <span className="text-xs font-normal text-rose-600">
                                           Not Punched
                                         </span>
                                       )}
@@ -2972,7 +2956,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         <h4 className="text-[15px] font-bold text-[#17251F]">Punch Logs</h4>
                       </div>
                       {punchListItems.length > 0 && (
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#E8F5EC] text-[#087A50] border border-[#bde4cc]">
+                        <span className="text-xs font-semibold text-[#087A50]">
                           {punchListItems.length} {punchListItems.length === 1 ? 'Log' : 'Logs'}
                         </span>
                       )}
@@ -2998,15 +2982,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           ) : (
                             displayedPunchItems.map((punch, idx) => (
                               <tr key={punch.id || idx} className="hover:bg-slate-50/60 transition-colors">
-                                <td className="py-3 px-4 font-semibold text-slate-800">{idx + 1}</td>
-                                <td className="py-3 px-4 font-mono font-semibold text-slate-800">{punch.timeFormatted}</td>
+                                <td className="py-3 px-4 font-normal text-slate-800">{idx + 1}</td>
+                                <td className="py-3 px-4 font-mono font-normal text-slate-800">{punch.timeFormatted}</td>
                                 <td className="py-3 px-4">
-                                  <span className={`inline-flex items-center gap-1.5 font-semibold ${punch.typeColor}`}>
+                                  <span className={`inline-flex items-center gap-1.5 font-normal ${punch.typeColor}`}>
                                     {punch.icon}
                                     {punch.typeLabel}
                                   </span>
                                 </td>
-                                <td className="py-3 px-4 text-slate-600">{punch.note || '—'}</td>
+                                <td className="py-3 px-4 font-normal text-slate-600">{punch.note || '—'}</td>
                               </tr>
                             ))
                           )}
@@ -3972,13 +3956,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                               return (
                                 <tr key={rec.id || rec.date} className="hover:bg-slate-50/70 transition-colors">
-                                  <td className="py-2.5 px-3 font-semibold text-slate-900">
+                                  <td className="py-2.5 px-3 font-normal text-slate-900">
                                     <div>{formattedDate}</div>
                                     <div className="text-[10px] text-slate-400 font-normal">{dayLabel}</div>
                                   </td>
                                   <td className="py-2.5 px-3">
                                     <span
-                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${rec.isOnBreak || st === 'on_break'
+                                      className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-normal ${rec.isOnBreak || st === 'on_break'
                                         ? 'bg-amber-100 text-amber-900 border border-amber-300'
                                         : st === 'late'
                                           ? 'bg-amber-50 text-amber-700 border border-amber-200'
@@ -3992,17 +3976,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       {rec.isOnBreak || st === 'on_break' ? <span className="inline-flex items-center gap-1"><Coffee className="w-3 h-3" /> On Break</span> : (rec.status || 'Present')}
                                     </span>
                                   </td>
-                                  <td className="py-2.5 px-3 font-mono font-medium text-slate-800">
+                                  <td className="py-2.5 px-3 font-mono font-normal text-slate-800">
                                     {rec.checkIn || '—'}
                                   </td>
-                                  <td className="py-2.5 px-3 font-mono font-medium text-slate-800">
+                                  <td className="py-2.5 px-3 font-mono font-normal text-slate-800">
                                     {rec.isOnBreak ? (
-                                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 animate-pulse">
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-normal text-amber-700 animate-pulse">
                                         <Pause className="w-2.5 h-2.5" />
                                         Break Active
                                       </span>
                                     ) : isWorkingNow ? (
-                                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 animate-pulse">
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-normal text-emerald-700 animate-pulse">
                                         <span className="w-2 h-2 rounded-full bg-emerald-500" />
                                         In Progress
                                       </span>
@@ -4013,12 +3997,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   <td className="py-2.5 px-3 text-slate-600 font-mono">
                                     {(rec as any).formattedTotalBreak || (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0m')}
                                   </td>
-                                  <td className="py-2.5 px-3 font-mono font-bold text-slate-900">
+                                  <td className="py-2.5 px-3 font-mono font-normal text-slate-900">
                                     {(rec as any).durationFormatted || (rec.workingHours ? `${rec.workingHours} hrs` : (isWorkingNow ? 'Active' : '—'))}
                                   </td>
                                   <td className="py-2.5 px-3 text-right">
                                     <div className="inline-flex flex-col items-end gap-0.5">
-                                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-700">
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-normal bg-slate-100 text-slate-700">
                                         {(rec as any).officeLocationName || (rec as any).deviceInfo || rec.checkInDevice?.deviceType || (rec.isWFH ? 'Remote / WFH' : 'Web Punch')}
                                       </span>
                                       {(rec as any).ipAddress && (

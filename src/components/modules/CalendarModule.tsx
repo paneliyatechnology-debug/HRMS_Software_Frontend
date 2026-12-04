@@ -1026,7 +1026,9 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
         kind: isBirthday ? 'birthday' : 'event',
         title: ev.title || (isBirthday ? 'Employee Birthday' : 'Company Event'),
         subtitle: `${formatDisplayDate(evDate)} · ${isBirthday ? 'Birthday' : ev.category || 'Event'}`,
-        meta: ev.description || undefined,
+        meta: ev.description
+          ? String(ev.description).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3-$2-$1')
+          : undefined,
         badge: isBirthday ? 'Birthday' : ev.category || 'Event',
         badgeTone: isBirthday
           ? 'bg-pink-50 text-pink-700 border-pink-200'
@@ -1388,7 +1390,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                   {selectedDayInfo.day} {monthNames[month]} {year}
                 </h3>
                 <p className="text-xs text-[#6c757d] font-medium">
-                  {selectedDayInfo.dateStr} &bull; {new Date(year, month, selectedDayInfo.day).toLocaleDateString('en-US', { weekday: 'long' })}
+                  {String(selectedDayInfo.dateStr || '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3-$2-$1')} &bull; {new Date(year, month, selectedDayInfo.day).toLocaleDateString('en-US', { weekday: 'long' })}
                 </p>
               </div>
             </div>

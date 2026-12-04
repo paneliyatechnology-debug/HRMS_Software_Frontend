@@ -999,7 +999,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           )}
                           {pendingPct > 0 && (
                             <div
-                              className="bg-amber-400 h-1.5 transition-all duration-500"
+                              className="bg-[#eab308] h-1.5 transition-all duration-500"
                               style={{ width: `${pendingPct}%` }}
                             />
                           )}
@@ -1007,7 +1007,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       );
                     })()}
                     {card.pending > 0 && (
-                      <p className="text-[10px] font-semibold text-amber-600 mt-1 flex items-center gap-1">
+                      <p className="text-[10px] font-semibold text-[#b45309] mt-1 flex items-center gap-1">
                         <Clock className="w-3 h-3 shrink-0" />
                         <span>{card.pending} {card.pending === 1 ? 'day' : 'days'} pending</span>
                       </p>

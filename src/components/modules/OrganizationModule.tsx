@@ -248,6 +248,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   const [isAddTeamOpen, setIsAddTeamOpen] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [teamDeptId, setTeamDeptId] = useState('');
+  const [teamLeaderUserId, setTeamLeaderUserId] = useState('');
   const [selectedTeamMemberIds, setSelectedTeamMemberIds] = useState<string[]>([]);
   const [submittingTeam, setSubmittingTeam] = useState(false);
 
@@ -259,6 +260,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   const [editingTeam, setEditingTeam] = useState<any | null>(null);
   const [editTeamName, setEditTeamName] = useState('');
   const [editTeamDeptId, setEditTeamDeptId] = useState('');
+  const [editTeamLeaderUserId, setEditTeamLeaderUserId] = useState('');
   const [submittingEditTeam, setSubmittingEditTeam] = useState(false);
 
   const [deletingTeam, setDeletingTeam] = useState<any | null>(null);
@@ -592,9 +594,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         departmentId: teamDeptId || departments[0]?.id || undefined,
       });
       const createdTeamId = created?.id || created?.team?.id || created?.data?.id;
-      if (createdTeamId && selectedTeamMemberIds.length > 0) {
+      const memberIdsToAdd = teamLeaderUserId && !selectedTeamMemberIds.includes(teamLeaderUserId)
+        ? [...selectedTeamMemberIds, teamLeaderUserId]
+        : selectedTeamMemberIds;
+      if (createdTeamId && memberIdsToAdd.length > 0) {
         const results = await Promise.allSettled(
-          selectedTeamMemberIds.map((userId) => api.addTeamMember(createdTeamId, { userId }))
+          memberIdsToAdd.map((userId) => api.addTeamMember(createdTeamId, { userId }))
         );
         const failedCount = results.filter((r) => r.status === 'rejected').length;
         if (failedCount > 0) {
@@ -605,6 +610,17 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           });
         }
       }
+      if (createdTeamId && teamLeaderUserId) {
+        try {
+          await api.setTeamLeader(createdTeamId, { userId: teamLeaderUserId });
+        } catch (leaderErr: any) {
+          showToast?.({
+            type: 'warning',
+            title: 'Leader Assignment Failed',
+            message: leaderErr?.message || `${teamName} created, but team leader could not be assigned.`,
+          });
+        }
+      }
       showToast?.({
         type: 'success',
         title: 'Team Created',
@@ -612,6 +628,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
       });
       setIsAddTeamOpen(false);
       setTeamName('');
+      setTeamLeaderUserId('');
       setSelectedTeamMemberIds([]);
       loadTeams();
     } catch (err: any) {
@@ -693,6 +710,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
     setEditingTeam(team);
     setEditTeamName(team.name || '');
     setEditTeamDeptId(team.departmentId || (team.department as any)?.id || '');
+    const currentLeaderId =
+      team.leader?.userId ||
+      team.leader?.id ||
+      team.leaderId ||
+      team.leaderUserId ||
+      team.teamLeaderId ||
+      '';
+    setEditTeamLeaderUserId(currentLeaderId);
   };
 
   const handleSaveEditTeam = async (e: React.FormEvent) => {
@@ -704,6 +729,23 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         name: editTeamName.trim(),
         departmentId: editTeamDeptId || undefined,
       });
+      const prevLeaderId =
+        editingTeam.leader?.userId ||
+        editingTeam.leader?.id ||
+        editingTeam.leaderId ||
+        editingTeam.leaderUserId ||
+        editingTeam.teamLeaderId ||
+        '';
+      if (editTeamLeaderUserId && editTeamLeaderUserId !== prevLeaderId) {
+        const memberList = Array.isArray(editingTeam.members) ? editingTeam.members : [];
+        const isAlreadyMember = memberList.some(
+          (m: any) => String(m.userId || m.id) === String(editTeamLeaderUserId)
+        );
+        if (!isAlreadyMember) {
+          await api.addTeamMember(editingTeam.id, { userId: editTeamLeaderUserId }).catch(() => undefined);
+        }
+        await api.setTeamLeader(editingTeam.id, { userId: editTeamLeaderUserId });
+      }
       showToast?.({
         type: 'success',
         title: 'Team Updated',
@@ -1937,6 +1979,27 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               </div>
 
               <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Team Leader (Optional)
+                </label>
+                <ThemedSelect
+                  value={teamLeaderUserId}
+                  onChange={(e) => setTeamLeaderUserId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                >
+                  <option value="">Select Team Leader</option>
+                  {employees.map((emp) => {
+                    const empUserId = (emp as any).userId || emp.id;
+                    return (
+                      <option key={emp.id} value={empUserId}>
+                        {emp.firstName} {emp.lastName} ({emp.departmentName || emp.designation || 'Staff'})
+                      </option>
+                    );
+                  })}
+                </ThemedSelect>
+              </div>
+
+              <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-bold text-slate-700">
                     Add Employees (Optional)
@@ -2061,6 +2124,27 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {d.name} ({d.code})
                     </option>
                   ))}
+                </ThemedSelect>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Team Leader
+                </label>
+                <ThemedSelect
+                  value={editTeamLeaderUserId}
+                  onChange={(e) => setEditTeamLeaderUserId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                >
+                  <option value="">Select Team Leader</option>
+                  {employees.map((emp) => {
+                    const empUserId = (emp as any).userId || emp.id;
+                    return (
+                      <option key={emp.id} value={empUserId}>
+                        {emp.firstName} {emp.lastName} ({emp.departmentName || emp.designation || 'Staff'})
+                      </option>
+                    );
+                  })}
                 </ThemedSelect>
               </div>
 

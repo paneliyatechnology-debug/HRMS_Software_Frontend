@@ -127,7 +127,7 @@ import { useAuth, isUserAdminRole } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { api } from '../../lib/api';
 import { getRouteForModule, parseRoutePath } from '../../lib/routes';
-import { isModuleAllowedForUser } from '../../lib/rolePermissions';
+import { canManagePayroll, isModuleAllowedForUser } from '../../lib/rolePermissions';
 import {
   Employee,
   Department,
@@ -1133,7 +1133,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
             )}
 
             {(activeModule === 'payroll' || activeModule === 'payslips') && (
-              portalMode === 'employee' ? (
+              (!canManagePayroll(user) || activeModule === 'payslips') ? (
                 <EmployeePayslipsModule employees={employees} onRefresh={loadData} />
               ) : (
                 <PayrollModule

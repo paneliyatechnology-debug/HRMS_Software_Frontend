@@ -17,6 +17,7 @@ import {
   Shield,
   RotateCcw,
   Pencil,
+  KeyRound,
 } from 'lucide-react';
 import { Employee, Department } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
@@ -25,8 +26,9 @@ import { api, clearApiCache } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { getRoleDefinition } from '../../lib/roleConfig';
-import { canDeleteUser } from '../../lib/rolePermissions';
+import { canDeleteUser, pickPrimaryRole } from '../../lib/rolePermissions';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
+import { CustomAccessModal } from '../modals/CustomAccessModal';
 
 interface EmployeesModuleProps {
   employees: Employee[];
@@ -78,15 +80,18 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   }, [canReviewPhotos]);
   useCompanyLive(['employees'], () => {
     void loadPhotoRequests();
+    setServerRefreshTick((n) => n + 1);
   });
   const [search, setSearch] = useState('');
   const [selectedStatus, setSelectedStatus] = useState('All');
   const [selectedRole, setSelectedRole] = useState('All');
   const [selectedJoining, setSelectedJoining] = useState('Any');
   const [statusLoadingId, setStatusLoadingId] = useState<string | null>(null);
+  const [serverRefreshTick, setServerRefreshTick] = useState(0);
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoRequestBusy, setPhotoRequestBusy] = useState<string | null>(null);
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
+  const [accessEmp, setAccessEmp] = useState<Employee | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editForm, setEditForm] = useState({
     firstName: '',
@@ -97,12 +102,16 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     dateOfBirth: '',
     address: '',
     role: 'EMPLOYEE',
+    roles: ['EMPLOYEE'] as string[],
     status: 'Active',
   });
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const handleOpenEditModal = (emp: Employee) => {
     setEditingEmp(emp);
+    const empRoles = Array.isArray(emp.roles) && emp.roles.length
+      ? emp.roles.map((r) => String(r).toUpperCase())
+      : [String(emp.role || 'EMPLOYEE').toUpperCase()];
     setEditForm({
       firstName: emp.firstName || '',
       lastName: emp.lastName || '',
@@ -112,6 +121,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
       dateOfBirth: emp.dateOfBirth ? String(emp.dateOfBirth).slice(0, 10) : '',
       address: emp.address || '',
       role: String(emp.role || 'EMPLOYEE').toUpperCase(),
+      roles: empRoles,
       status: emp.status || 'Active',
     });
   };
@@ -120,6 +130,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     e.preventDefault();
     if (!editingEmp) return;
     setEditSaving(true);
+    const nextPrimaryRole = pickPrimaryRole(editForm.roles);
     try {
       await api.updateEmployee(editingEmp.id, {
         firstName: editForm.firstName.trim(),
@@ -129,7 +140,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
         gender: editForm.gender,
         dateOfBirth: editForm.dateOfBirth || null,
         address: editForm.address.trim() || null,
-        role: editForm.role,
+        role: nextPrimaryRole,
+        roles: editForm.roles,
         status: editForm.status,
       });
       clearApiCache('/attendance/events');
@@ -145,12 +157,35 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               gender: editForm.gender as any,
               dateOfBirth: editForm.dateOfBirth || '',
               address: editForm.address.trim(),
-              role: editForm.role as any,
+              role: nextPrimaryRole as any,
+              roles: editForm.roles as any,
               status: editForm.status as any,
             }
             : item,
         ),
       );
+      setServerPageEmployees((prev) =>
+        prev
+          ? prev.map((item) =>
+              item.id === editingEmp.id
+                ? {
+                    ...item,
+                    firstName: editForm.firstName.trim(),
+                    lastName: editForm.lastName.trim(),
+                    email: editForm.email.trim().toLowerCase(),
+                    phone: editForm.phone.trim(),
+                    gender: editForm.gender as any,
+                    dateOfBirth: editForm.dateOfBirth || '',
+                    address: editForm.address.trim(),
+                    role: nextPrimaryRole as any,
+                    roles: editForm.roles as any,
+                    status: editForm.status as any,
+                  }
+                : item,
+            )
+          : prev,
+      );
+      setServerRefreshTick((n) => n + 1);
       showToast({ type: 'success', title: 'Employee Updated', message: `${editForm.firstName} ${editForm.lastName} updated.` });
       setEditingEmp(null);
       window.dispatchEvent(new CustomEvent('hrms_employees_updated'));
@@ -270,7 +305,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     return () => {
       active = false;
     };
-  }, [currentPage, search, selectedStatus, portalMode, user?.companyId]);
+  }, [currentPage, search, selectedStatus, portalMode, user?.companyId, serverRefreshTick]);
 
   const isBackendPaginated =
     portalMode === 'admin' &&
@@ -411,6 +446,10 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
       setLocalEmployees((prev) =>
         prev.map((e) => (e.id === empId ? { ...e, status: targetStatus } : e))
       );
+      setServerPageEmployees((prev) =>
+        prev ? prev.map((e) => (e.id === empId ? { ...e, status: targetStatus } : e)) : prev
+      );
+      setServerRefreshTick((n) => n + 1);
 
       await loadLiveEmployees();
       if (onRefresh) onRefresh();
@@ -948,15 +987,35 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       </td>
                       <td className="py-3 px-4">
                         {(() => {
-                          const roleDef = getRoleDefinition(emp.role || 'EMPLOYEE');
+                          const roleList = Array.isArray(emp.roles) && emp.roles.length
+                            ? emp.roles
+                            : [emp.role || 'EMPLOYEE'];
+                          const hasCustomAccess = Array.isArray(emp.customModules) || Array.isArray(emp.customPermissions);
                           return (
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${roleDef.badgeClass}`}
-                              title={roleDef.description}
-                            >
-                              <Shield className="w-3 h-3 shrink-0" />
-                              <span>{roleDef.label}</span>
-                            </span>
+                            <div className="inline-flex items-center gap-1.5 flex-wrap">
+                              {roleList.map((r) => {
+                                const roleDef = getRoleDefinition(r);
+                                return (
+                                  <span
+                                    key={r}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${roleDef.badgeClass}`}
+                                    title={roleDef.description}
+                                  >
+                                    <Shield className="w-3 h-3 shrink-0" />
+                                    <span>{roleDef.label}</span>
+                                  </span>
+                                );
+                              })}
+                              {hasCustomAccess && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
+                                  title="Admin configured custom access for this user"
+                                >
+                                  <KeyRound className="w-2.5 h-2.5 shrink-0" />
+                                  <span>Custom</span>
+                                </span>
+                              )}
+                            </div>
                           );
                         })()}
                       </td>
@@ -1049,6 +1108,22 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                                 <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
                               </span>
                             </button>
+
+                            {!isCurrentUser && String(emp.role || '').toUpperCase() !== 'ADMIN' && (String(user.role || '').toUpperCase() === 'ADMIN' || String(user.role || '').toUpperCase() === 'SUPER_ADMIN') && (
+                              <button
+                                type="button"
+                                id={`btn-access-${emp.id}`}
+                                onClick={() => setAccessEmp(emp)}
+                                aria-label="Custom Access"
+                                className="group relative inline-flex items-center justify-center rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 hover:border-amber-300 text-xs font-semibold text-amber-700 hover:text-amber-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
+                              >
+                                <KeyRound className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                                <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
+                                  Custom Access
+                                  <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
+                                </span>
+                              </button>
+                            )}
 
                             {canDeleteUser(user) && !isCurrentUser && (
                               <button
@@ -1151,7 +1226,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRemovingEmp(null);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1213,7 +1288,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setNoticeTargetEmp(null);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1247,7 +1322,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               </button>
             </div>
 
-            <div className="mt-4 space-y-4 text-xs">
+            <div className="p-4 sm:p-5 space-y-4 text-xs overflow-y-auto flex-1">
               <div>
                 <label className="font-bold text-slate-700 block mb-1.5 text-xs">
                   Notice Subject / Title *
@@ -1409,18 +1484,50 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   <option value="Other">Other</option>
                 </ThemedSelect>
               </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Role</label>
-                <ThemedSelect
-                  value={editForm.role}
-                  onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                >
-                  <option value="EMPLOYEE">Employee</option>
-                  <option value="MANAGER">Manager</option>
-                  <option value="HR">HR</option>
-                  <option value="ADMIN">Admin</option>
-                </ThemedSelect>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 mb-1.5">Roles (Select one or more)</label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { value: 'EMPLOYEE', label: 'Employee' },
+                    { value: 'MANAGER', label: 'Manager' },
+                    { value: 'HR', label: 'HR' },
+                    { value: 'ADMIN', label: 'Admin' },
+                  ].map((opt) => {
+                    const active = editForm.roles.includes(opt.value);
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setEditForm((f) => {
+                            const exists = f.roles.includes(opt.value);
+                            if (exists && f.roles.length === 1) return f;
+                            const nextRoles = exists
+                              ? f.roles.filter((r) => r !== opt.value)
+                              : [...f.roles, opt.value];
+                            return { ...f, roles: nextRoles, role: pickPrimaryRole(nextRoles) };
+                          });
+                        }}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span
+                          className={`w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 border ${
+                            active
+                              ? 'bg-[#2d6a4f] border-[#2d6a4f] text-white'
+                              : 'bg-white border-slate-300'
+                          }`}
+                        >
+                          {active && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
+                        </span>
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Status</label>
@@ -1462,6 +1569,30 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           </div>
         </div>,
         document.body
+      )}
+      {typeof document !== 'undefined' && accessEmp && createPortal(
+        <CustomAccessModal
+          employee={accessEmp}
+          isOpen={Boolean(accessEmp)}
+          onClose={() => setAccessEmp(null)}
+          onSaved={({ id, customModules, customPermissions }) => {
+            setLocalEmployees((prev) =>
+              prev.map((item) =>
+                item.id === id ? { ...item, customModules, customPermissions } : item,
+              ),
+            );
+            setServerPageEmployees((prev) =>
+              prev
+                ? prev.map((item) =>
+                    item.id === id ? { ...item, customModules, customPermissions } : item,
+                  )
+                : prev,
+            );
+            onRefresh?.();
+          }}
+          onToast={(toast) => showToast({ ...toast, module: 'employees' })}
+        />,
+        document.body,
       )}
     </div>
   );

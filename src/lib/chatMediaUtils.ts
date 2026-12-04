@@ -259,7 +259,10 @@ export async function prepareChatAttachmentFromFile(
   const isAudio =
     file.type.startsWith('audio/') ||
     ['mp3', 'wav', 'ogg', 'webm', 'm4a', 'aac', 'flac', 'opus'].includes(getFileExtension(file.name));
-  const isPdf = file.type === 'application/pdf' || getFileExtension(file.name) === 'pdf';
+
+  if (!isImage && !isAudio) {
+    throw new Error('Only image and voice attachments are allowed in chat.');
+  }
 
   if (isImage) {
     if (file.size > MAX_CHAT_IMAGE_INPUT_BYTES) {
@@ -287,9 +290,9 @@ export async function prepareChatAttachmentFromFile(
     id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: file.name,
     size: formatFileSize(file.size),
-    type: isAudio ? 'audio' : isPdf ? 'pdf' : 'document',
+    type: 'audio',
     url: dataUrl,
-    mimeType: file.type || (isPdf ? 'application/pdf' : isAudio ? 'audio/webm' : 'application/octet-stream'),
+    mimeType: file.type || 'audio/webm',
     ...(duration !== undefined ? { duration } : {}),
   };
 }

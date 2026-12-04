@@ -162,7 +162,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     fetchTeams();
     fetchTasks();
   }, [fetchTasks, user]);
-  useCompanyLive(['tasks', 'organization'], () => {
+  useCompanyLive(['tasks', 'organization', 'employees'], () => {
     fetchTasks();
   });
 

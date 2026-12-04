@@ -138,7 +138,13 @@ function endExpiredSession() {
 
 // Interceptor: handle transient backend restart errors (GET auto-retry) & 401 token refresh
 http.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = String(response?.config?.method || 'get').toLowerCase();
+    if (method === 'post' || method === 'put' || method === 'patch' || method === 'delete') {
+      clearApiCache();
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error?.config;
     const method = String(originalRequest?.method || 'get').toLowerCase();
@@ -255,6 +261,7 @@ export interface CreateUserInput {
   photo?: File | null;
   faceDescriptor?: string;
   role?: string;
+  roles?: string[];
   status?: string;
   companyId?: string;
   password?: string;
@@ -283,6 +290,7 @@ async function createUser(data: CreateUserInput) {
       photo: data.photo || undefined,
       faceDescriptor: data.faceDescriptor || undefined,
       role: data.role || undefined,
+      roles: data.roles?.length ? JSON.stringify(data.roles) : undefined,
       status: data.status || undefined,
       companyId: data.companyId || undefined,
     };
@@ -423,8 +431,25 @@ async function refreshToken() {
   }
 }
 
+function hasCookiePermission(key: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const userCookie = getCookie('hrms_auth_user');
+    if (!userCookie) return false;
+    const parsed = JSON.parse(userCookie);
+    if (Array.isArray(parsed?.customPermissions)) {
+      return parsed.customPermissions.includes(key);
+    }
+    if (Array.isArray(parsed?.permissions)) {
+      return parsed.permissions.some((p: any) => (typeof p === 'string' ? p === key : p?.key === key));
+    }
+  } catch { }
+  return false;
+}
+
 function isEmployeeSession(): boolean {
   if (typeof window === 'undefined') return false;
+  if (hasCookiePermission('users.manage')) return false;
   try {
     const portalMode = getCookie('hrms_portal_mode');
     if (portalMode === 'employee') return true;
@@ -2110,6 +2135,18 @@ async function deleteChatGroup(groupId: string) {
   }
 }
 
+async function clearGroupChat(groupId: string) {
+  try {
+    const res = await http.delete(`/chat/groups/${groupId}/messages`);
+    clearApiCache(`/chat/groups/${groupId}/messages`);
+    clearApiCache('/chat/groups');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear group chat.');
+  }
+}
+
 async function listGroupChat(groupId: string) {
   try {
     const res = await http.get(`/chat/groups/${groupId}/messages`);
@@ -2124,7 +2161,7 @@ async function listGroupChat(groupId: string) {
   }
 }
 
-async function sendGroupChat(groupId: string, payload: { text: string }) {
+async function sendGroupChat(groupId: string, payload: { text?: string; attachment?: any }) {
   try {
     const res = await http.post(`/chat/groups/${groupId}/messages`, payload, { headers: { 'Content-Type': 'application/json' } });
     return res.data;
@@ -2380,7 +2417,7 @@ async function listDirectChat(userId: string) {
   }
 }
 
-async function sendDirectChat(userId: string, payload: { text: string }) {
+async function sendDirectChat(userId: string, payload: { text?: string; attachment?: any }) {
   try {
     const res = await http.post(`/chat/direct/${userId}`, payload, {
       headers: { 'Content-Type': 'application/json' },
@@ -3696,6 +3733,7 @@ function userToEmployee(u: any): any {
     companyId: u.companyId || '',
     companyName: u.companyName || '',
     role: u.role || 'EMPLOYEE',
+    roles: Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role || 'EMPLOYEE'],
     firstName: u.firstName || '',
     lastName: u.lastName || '',
     email: u.email || '',
@@ -3707,10 +3745,13 @@ function userToEmployee(u: any): any {
     departmentName: u.departmentName || 'General',
     designationId: u.designationId || '',
     designationTitle: u.designationTitle || u.role || 'Staff',
+    customModules: Array.isArray(u.customModules) ? u.customModules : null,
+    customPermissions: Array.isArray(u.customPermissions) ? u.customPermissions : null,
   };
 }
 
 function canListUsers() {
+  if (hasCookiePermission('users.manage')) return true;
   const role = String(getCookie('hrms_current_role') || '').toUpperCase();
   return ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
 }
@@ -3851,9 +3892,6 @@ async function listAttendancePaginated(params?: {
 async function getEmployees() {
   if (!canListUsers()) return [];
   try {
-    if (isEmployeeSession()) {
-      return [];
-    }
     const res = await listUsers({ limit: 100 });
     const users = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : Array.isArray(res) ? res : [];
     return users.map(userToEmployee);
@@ -3933,6 +3971,7 @@ async function createEmployee(data: any) {
     dateOfBirth: data.dateOfBirth || undefined,
     address: data.address || undefined,
     role: data.role || 'EMPLOYEE',
+    roles: Array.isArray(data.roles) ? data.roles : undefined,
     status: data.status || 'Active',
     photo: data.photo || undefined,
     faceDescriptor: data.faceDescriptor || undefined,
@@ -3961,7 +4000,7 @@ const deleteUser = deleteEmployee;
 
 async function updateEmployee(id: string, data: Record<string, unknown>) {
   const payload: Record<string, unknown> = {};
-  for (const key of ['firstName', 'lastName', 'email', 'phone', 'gender', 'dateOfBirth', 'address', 'role', 'status']) {
+  for (const key of ['firstName', 'lastName', 'email', 'phone', 'gender', 'dateOfBirth', 'address', 'role', 'roles', 'status']) {
     if (data[key] !== undefined) payload[key] = data[key];
   }
   if (!Object.keys(payload).length) {
@@ -3981,7 +4020,10 @@ async function updateEmployee(id: string, data: Record<string, unknown>) {
   }
 }
 
-async function deactivateEmployee(id: string) {
+async function updateEmployeeAccess(
+  id: string,
+  payload: { customModules: string[] | null; customPermissions: string[] | null },
+) {
   try {
     const response = await http.patch(`/users/${id}`, { status: 'Inactive' });
     clearApiCache('/users');
@@ -3998,7 +4040,11 @@ async function deactivateEmployee(id: string) {
 
 async function activateEmployee(id: string) {
   try {
-    const response = await http.patch(`/users/${id}`, { status: 'Active' });
+    const response = await http.patch(
+      `/users/${id}`,
+      { status: 'Active' },
+      { headers: { 'Content-Type': 'application/json' } },
+    );
     clearApiCache('/users');
     return response.data;
   } catch (error) {
@@ -4304,6 +4350,7 @@ export const api = new Proxy({
   getDashboard,
   createEmployee,
   updateEmployee,
+  updateEmployeeAccess,
   deleteEmployee,
   deleteUser,
   deactivateEmployee,
@@ -4428,10 +4475,12 @@ export const api = new Proxy({
   removeChatGroupMember,
   leaveChatGroup,
   deleteChatGroup,
+  clearGroupChat,
   listGroupChat,
   sendGroupChat,
   clearChatGroupMessages,
   listDirectChats,
+  clearAllDirectChats,
   getResignations,
   submitResignation,
   assignResignationNotice,

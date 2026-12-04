@@ -73,6 +73,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'leaves',
     'employees',
     'payroll',
+    'payslips',
     'recruitment',
     'resignations',
     'announcements',
@@ -88,6 +89,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'leaves',
     'employees',
     'payroll',
+    'payslips',
     'recruitment',
     'resignations',
     'announcements',
@@ -193,27 +195,125 @@ function industryAllowsModule(moduleId: string, keys: string[]) {
  * 2. If the user object returned by /users/profile contains explicit allowedModules / modules,
  *    it also validates that the module is included in that dynamic list.
  */
+export const CUSTOMIZABLE_MODULES: { id: HrmsModuleId; label: string; description: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', description: 'Main overview & quick stats' },
+  { id: 'attendance', label: 'Attendance', description: 'Clock in/out & attendance logs' },
+  { id: 'leaves', label: 'Leaves (My Leave & Approvals)', description: 'Personal apply leave + team approvals' },
+  { id: 'employees', label: 'Employees', description: 'Staff directory & profiles' },
+  { id: 'organization', label: 'Organization', description: 'Departments & teams' },
+  { id: 'tasks', label: 'Tasks (My Tasks & Board)', description: 'Own assigned tasks + task management' },
+  { id: 'payroll', label: 'Payroll (Company Management)', description: 'Run payroll & manage salaries' },
+  { id: 'payslips', label: 'My Payslips (Self-Service)', description: 'View own salary & payslips' },
+  { id: 'recruitment', label: 'Recruitment', description: 'Job openings & candidates' },
+  { id: 'resignations', label: 'Resignations', description: 'Resignation & exit tracking' },
+  { id: 'team-directory', label: 'Team Directory', description: 'View team members' },
+  { id: 'announcements', label: 'Announcements', description: 'Notices & circulars' },
+  { id: 'documents', label: 'Documents', description: 'Company & personal files' },
+  { id: 'chat', label: 'Chat', description: 'Direct & group messaging' },
+  { id: 'calendar', label: 'Calendar', description: 'Holidays & events' },
+  { id: 'reports', label: 'Reports', description: 'Analytics & exports' },
+  { id: 'profile', label: 'Profile', description: 'Own profile & account' },
+];
+
+export const CUSTOMIZABLE_PERMISSIONS: { key: string; label: string; category: string }[] = [
+  { key: 'users.manage', label: 'Add & Manage Employees', category: 'Workforce' },
+  { key: 'attendance.manage', label: 'Manage Company Attendance', category: 'Attendance' },
+  { key: 'attendance.own', label: 'Mark & View Own Attendance', category: 'Attendance' },
+  { key: 'leave.manage', label: 'Approve / Reject Leaves', category: 'Leaves' },
+  { key: 'leave.type.manage', label: 'Manage Leave Types', category: 'Leaves' },
+  { key: 'leave.apply', label: 'Apply Own Leave', category: 'Leaves' },
+  { key: 'leave.apply.other', label: 'Apply Leave for Others', category: 'Leaves' },
+  { key: 'payroll.manage', label: 'Manage Salaries & Payroll', category: 'Payroll' },
+  { key: 'payroll.own', label: 'View Own Payslips', category: 'Payroll' },
+  { key: 'task.manage', label: 'Assign & Manage Tasks', category: 'Tasks' },
+  { key: 'task.own', label: 'Update Own Assigned Tasks', category: 'Tasks' },
+  { key: 'department.manage', label: 'Manage Departments', category: 'Organization' },
+  { key: 'team.manage', label: 'Manage Teams & Group Chats', category: 'Organization' },
+  { key: 'recruitment.manage', label: 'Manage Jobs & Candidates', category: 'Recruitment' },
+  { key: 'profile.view', label: 'View Own Profile', category: 'Account' },
+];
+
+export const ROLE_PERMISSION_DEFAULTS: Record<string, string[]> = {
+  ADMIN: [
+    'platform.manage', 'company.manage', 'users.manage', 'workspace.admin', 'workspace.hr', 'workspace.employee',
+    'profile.view', 'leave.apply.other', 'leave.manage', 'leave.type.manage', 'payroll.manage',
+    'task.manage', 'department.manage', 'team.manage', 'recruitment.manage', 'premium.manage',
+  ],
+  HR: [
+    'users.manage', 'workspace.hr', 'workspace.employee', 'profile.view', 'attendance.manage', 'attendance.own',
+    'leave.apply', 'leave.manage', 'leave.type.manage', 'payroll.manage', 'payroll.own', 'task.own', 'recruitment.manage', 'premium.manage',
+  ],
+  MANAGER: [
+    'users.manage', 'workspace.employee', 'profile.view', 'leave.apply', 'attendance.own', 'payroll.own',
+    'task.manage', 'task.own', 'department.manage', 'team.manage',
+  ],
+  SUPERVISOR: [
+    'workspace.employee', 'profile.view', 'leave.apply', 'leave.manage', 'attendance.own', 'attendance.manage', 'team.manage',
+  ],
+  EMPLOYEE: ['workspace.employee', 'profile.view', 'leave.apply', 'attendance.own', 'payroll.own', 'task.own'],
+};
+
+export function getEffectiveRoles(user?: User | null): string[] {
+  if (!user) return ['EMPLOYEE'];
+  const rawList = Array.isArray((user as User & { roles?: string[] }).roles)
+    ? (user as User & { roles?: string[] }).roles!
+    : [];
+  const normalized = rawList.map((r) => normalizeRoleKey(r)).filter(Boolean);
+  if (normalized.length > 0) return Array.from(new Set(normalized));
+  return [normalizeRoleKey(user.role)];
+}
+
+export function pickPrimaryRole(roles: string[]): Role {
+  const normalized = roles.map((r) => normalizeRoleKey(r));
+  for (const r of ['SUPER_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'SUPERVISOR', 'EMPLOYEE']) {
+    if (normalized.includes(r)) return r as Role;
+  }
+  return 'EMPLOYEE';
+}
+
 export function isModuleAllowedForUser(moduleId: string, user?: User | null): boolean {
   if (!user) return false;
   if (moduleId === 'notifications') return true;
 
+  const effectiveRoles = getEffectiveRoles(user);
   const normalizedRole = normalizeRoleKey(user.role);
-  const allowedList = ROLE_MODULE_PERMISSIONS[normalizedRole] || ROLE_MODULE_PERMISSIONS.EMPLOYEE;
-
-  // 1. Strict base check by role
-  if (!allowedList.includes(moduleId as HrmsModuleId)) {
-    return false;
-  }
 
   // Admin & Super Admin always have full access to their role's modules
-  if (normalizedRole === 'ADMIN' || normalizedRole === 'SUPER_ADMIN') {
-    return true;
+  if (effectiveRoles.includes('ADMIN') || effectiveRoles.includes('SUPER_ADMIN')) {
+    const allowedList = ROLE_MODULE_PERMISSIONS[normalizedRole] || ROLE_MODULE_PERMISSIONS.EMPLOYEE;
+    return allowedList.includes(moduleId as HrmsModuleId);
   }
 
   const industryKeys = Array.isArray((user as User & { industryModules?: string[] }).industryModules)
     ? (user as User & { industryModules?: string[] }).industryModules!.map((key) => String(key).toLowerCase())
     : [];
   if (industryKeys.length > 0 && !industryAllowsModule(moduleId, industryKeys)) {
+    return false;
+  }
+
+  // If Admin configured customModules for this user, use that exact list (allows both granting & restricting)
+  // Self-service pages remain accessible whenever the user still has the matching personal permission.
+  const customModules = (user as User & { customModules?: string[] | null }).customModules;
+  if (Array.isArray(customModules)) {
+    const normalized = customModules.map((m) => String(m).toLowerCase().trim());
+    if (normalized.includes(moduleId.toLowerCase())) return true;
+    if (moduleId === 'leaves' && userHasPermissionKey(user, 'leave.apply') === true) return true;
+    if (moduleId === 'attendance' && userHasPermissionKey(user, 'attendance.own') === true) return true;
+    if (moduleId === 'payslips' && userHasPermissionKey(user, 'payroll.own') === true) return true;
+    if (moduleId === 'tasks' && userHasPermissionKey(user, 'task.own') === true) return true;
+    return false;
+  }
+
+  const unionSet = new Set<HrmsModuleId>();
+  for (const r of effectiveRoles) {
+    for (const m of ROLE_MODULE_PERMISSIONS[r] || ROLE_MODULE_PERMISSIONS.EMPLOYEE) {
+      unionSet.add(m);
+    }
+  }
+  const allowedList = Array.from(unionSet);
+
+  // 1. Strict base check by role
+  if (!allowedList.includes(moduleId as HrmsModuleId)) {
     return false;
   }
 
@@ -253,6 +353,21 @@ export function isModuleAllowedForUser(moduleId: string, user?: User | null): bo
   return true;
 }
 
+function userHasPermissionKey(user: User | null | undefined, ...keys: string[]): boolean | null {
+  if (!user) return false;
+  const role = normalizeRoleKey(user.role);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return true;
+  const custom = (user as User & { customPermissions?: string[] | null }).customPermissions;
+  if (Array.isArray(custom)) {
+    return keys.some((k) => custom.includes(k));
+  }
+  if (Array.isArray(user.permissions) && user.permissions.length > 0) {
+    const set = new Set(user.permissions.map((p) => (typeof p === 'string' ? p : p.key)));
+    return keys.some((k) => set.has(k));
+  }
+  return null;
+}
+
 /**
  * Returns whether user is permitted to punch in/out (Clock or break: Employee, HR, Manager).
  * Admin and Super Admin cannot punch as per backend API collection.
@@ -260,7 +375,19 @@ export function isModuleAllowedForUser(moduleId: string, user?: User | null): bo
 export function canUserPunch(user?: User | null): boolean {
   if (!user) return false;
   const role = normalizeRoleKey(user.role);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return false;
+  const perm = userHasPermissionKey(user, 'attendance.own');
+  if (perm !== null) return perm;
   return role === 'EMPLOYEE' || role === 'HR' || role === 'MANAGER';
+}
+
+export function canApplyOwnLeave(user?: User | null): boolean {
+  if (!user) return false;
+  const role = normalizeRoleKey(user.role);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return false;
+  const perm = userHasPermissionKey(user, 'leave.apply');
+  if (perm !== null) return perm;
+  return true;
 }
 
 /**
@@ -268,6 +395,8 @@ export function canUserPunch(user?: User | null): boolean {
  */
 export function canCreateUser(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'users.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR' || role === 'MANAGER';
 }
@@ -277,6 +406,8 @@ export function canCreateUser(user?: User | null): boolean {
  */
 export function canDeleteUser(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'users.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR';
 }
@@ -286,6 +417,8 @@ export function canDeleteUser(user?: User | null): boolean {
  */
 export function canApproveRejectLeave(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'leave.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR';
 }
@@ -295,6 +428,8 @@ export function canApproveRejectLeave(user?: User | null): boolean {
  */
 export function canManageResignations(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'users.manage', 'leave.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR';
 }
@@ -304,6 +439,8 @@ export function canManageResignations(user?: User | null): boolean {
  */
 export function canManageLeaveTypes(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'leave.type.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR';
 }
@@ -314,6 +451,8 @@ export function canManageLeaveTypes(user?: User | null): boolean {
  */
 export function canManageNotices(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'users.manage', 'team.manage', 'company.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR' || role === 'MANAGER';
 }
@@ -324,6 +463,8 @@ export function canManageNotices(user?: User | null): boolean {
  */
 export function canManageTasks(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'task.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'MANAGER';
 }
@@ -333,6 +474,8 @@ export function canManageTasks(user?: User | null): boolean {
  */
 export function canManageOrganization(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'department.manage', 'team.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'MANAGER';
 }
@@ -342,6 +485,8 @@ export function canManageOrganization(user?: User | null): boolean {
  */
 export function canManageRecruitment(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'recruitment.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR';
 }
@@ -352,6 +497,8 @@ export function canManageRecruitment(user?: User | null): boolean {
  */
 export function canManagePayroll(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'payroll.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR';
 }
@@ -361,6 +508,8 @@ export function canManagePayroll(user?: User | null): boolean {
  */
 export function canManageAttendanceSettings(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'attendance.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR';
 }
@@ -370,6 +519,8 @@ export function canManageAttendanceSettings(user?: User | null): boolean {
  */
 export function canManageChatGroups(user?: User | null): boolean {
   if (!user) return false;
+  const perm = userHasPermissionKey(user, 'team.manage', 'users.manage');
+  if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
   return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR' || role === 'MANAGER';
 }
@@ -379,7 +530,17 @@ export function canManageChatGroups(user?: User | null): boolean {
  */
 export function getAllowedModulesForUser(user?: User | null): HrmsModuleId[] {
   if (!user) return [];
-  const normalizedRole = normalizeRoleKey(user.role);
-  const baseList = ROLE_MODULE_PERMISSIONS[normalizedRole] || ROLE_MODULE_PERMISSIONS.EMPLOYEE;
-  return baseList.filter((m) => isModuleAllowedForUser(m, user));
+  const effectiveRoles = getEffectiveRoles(user);
+  const customModules = (user as User & { customModules?: string[] | null }).customModules;
+  if (Array.isArray(customModules) && !effectiveRoles.includes('ADMIN') && !effectiveRoles.includes('SUPER_ADMIN')) {
+    const allIds = CUSTOMIZABLE_MODULES.map((m) => m.id);
+    return allIds.filter((m) => isModuleAllowedForUser(m, user));
+  }
+  const unionSet = new Set<HrmsModuleId>();
+  for (const r of effectiveRoles) {
+    for (const m of ROLE_MODULE_PERMISSIONS[r] || ROLE_MODULE_PERMISSIONS.EMPLOYEE) {
+      unionSet.add(m);
+    }
+  }
+  return Array.from(unionSet).filter((m) => isModuleAllowedForUser(m, user));
 }

@@ -35,6 +35,7 @@ import {
 } from '../../lib/payrollService';
 import { getAllEmployees } from '../../lib/employeeService';
 import { api } from '../../lib/api';
+import { useCompanyLive } from '../../lib/useCompanyLive';
 import { SalarySlipDocument } from '../common/SalarySlipDocument';
 import { ThemedSelect } from '../common/ThemedControls';
 
@@ -217,6 +218,10 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
   // Load payslips on mount and on storage events
   const reloadTokenRef = React.useRef(0);
   const [reloadTick, setReloadTick] = useState(0);
+
+  useCompanyLive(['payroll', 'attendance', 'leaves', 'employees'], () => {
+    setReloadTick((t) => t + 1);
+  });
 
   useEffect(() => {
     const closeMenu = () => setOpenActionId(null);

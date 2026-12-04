@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Send,
   Search,
-  Paperclip,
   CheckCheck,
   Check,
   MessageSquare,
@@ -171,7 +170,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const serverTeamIdsRef = useRef<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [fileInputAccept, setFileInputAccept] = useState<string>('*/*');
+  const [fileInputAccept, setFileInputAccept] = useState<string>('image/*');
 
   // Load and sync conversations
   const loadConversations = () => {
@@ -202,7 +201,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     setConversations(withPreview);
   };
 
-  const toTeamMessage = (row: { id: string; userId: string; userName: string; text: string; createdAt: string; readAt?: string | null }, teamId: string): ChatMessage => ({
+  const toTeamMessage = (row: { id: string; userId: string; userName: string; text: string; attachment?: ChatAttachment | null; createdAt: string; readAt?: string | null }, teamId: string): ChatMessage => ({
     id: row.id,
     conversationId: teamId,
     senderId: row.userId,
@@ -210,7 +209,8 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     senderRole: 'employee',
     recipientId: teamId,
     recipientName: '',
-    content: row.text,
+    content: row.text || '',
+    attachments: row.attachment ? [row.attachment] : undefined,
     timestamp: row.createdAt,
     status: row.readAt ? 'read' : 'delivered',
   });
@@ -453,6 +453,12 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                   ? { ...conv, lastMessage: preview, lastMessageTimestamp: last.timestamp, lastSenderId: last.senderId }
                   : conv
               )));
+            } else {
+              setConversations((prev) => prev.map((conv) => (
+                conv.id === activeConversationId
+                  ? { ...conv, lastMessage: '', lastMessageTimestamp: undefined, lastSenderId: undefined }
+                  : conv
+              )));
             }
           })
           .catch(() => undefined);
@@ -492,13 +498,14 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   // Listen to message updates
   useEffect(() => {
     const onMessage = (event: Event) => {
-      const row = (event as CustomEvent).detail as { id: string; senderId: string; recipientId: string; userId: string; userName: string; text: string; createdAt: string; readAt?: string | null };
+      const row = (event as CustomEvent).detail as { id: string; senderId: string; recipientId: string; userId: string; userName: string; text: string; attachment?: ChatAttachment | null; createdAt: string; readAt?: string | null };
       if (!row?.id || !row.senderId || !row.recipientId) return;
       const otherId = row.senderId === myStaffId ? row.recipientId : row.senderId;
       const conversationId = `direct-${otherId}`;
+      const preview = row.text || getAttachmentPreviewText(row.attachment ? [row.attachment] : undefined);
       setConversations((prev) => prev.map((conv) => (
         conv.id === conversationId
-          ? { ...conv, lastMessage: row.text, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
+          ? { ...conv, lastMessage: preview, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
           : conv
       )));
       if (conversationId !== activeConversationId) return;
@@ -517,10 +524,11 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     };
     window.addEventListener('hrms_direct_chat_read', onRead);
     const onGroup = (event: Event) => {
-      const row = (event as CustomEvent).detail as { id: string; groupId: string; userId: string; userName: string; text: string; createdAt: string; readAt?: string | null };
+      const row = (event as CustomEvent).detail as { id: string; groupId: string; userId: string; userName: string; text: string; attachment?: ChatAttachment | null; createdAt: string; readAt?: string | null };
       if (!row?.groupId || !row.id) return;
       const conversationId = `group-${row.groupId}`;
-      const preview = row.text.startsWith('system:') ? row.text.slice(7) : row.text;
+      const rawText = row.text || getAttachmentPreviewText(row.attachment ? [row.attachment] : undefined);
+      const preview = rawText.startsWith('system:') ? rawText.slice(7) : rawText;
       setConversations((prev) => prev.map((conv) => (
         conv.id === conversationId
           ? { ...conv, lastMessage: preview, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
@@ -725,21 +733,23 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     return { id: targetId || conv.id, name, role, code, email, designation, initials, avatarUrl };
   };
 
-  const sendTeamText = async (text: string) => {
+  const sendTeamText = async (text: string, attachment: ChatAttachment | null = null) => {
     const clean = text.trim();
     const directId = activeConversation ? staffEmployeeId(activeConversation.id) : '';
     const groupId = activeConversation ? groupIdOf(activeConversation.id) : '';
-    if (!clean || !activeConversation || (!directId && !groupId)) return;
+    if ((!clean && !attachment) || !activeConversation || (!directId && !groupId)) return;
     try {
+      const payload = attachment ? { text: clean, attachment } : { text: clean };
       const res = groupId
-        ? await api.sendGroupChat(groupId, { text: clean })
-        : await api.sendDirectChat(directId, { text: clean });
+        ? await api.sendGroupChat(groupId, payload)
+        : await api.sendDirectChat(directId, payload);
       const row = res?.chat;
       if (row?.id) {
+        const preview = row.text || getAttachmentPreviewText(row.attachment ? [row.attachment] : undefined);
         setMessages((prev) => (prev.some((item) => item.id === row.id) ? prev : [...prev, toTeamMessage(row, activeConversation.id)]));
         setConversations((prev) => prev.map((conv) => (
           conv.id === activeConversation.id
-            ? { ...conv, lastMessage: row.text, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
+            ? { ...conv, lastMessage: preview, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
             : conv
         )));
       }
@@ -755,15 +765,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 
   const dispatchChatMessage = (text: string, attachment: ChatAttachment | null) => {
     if (activeConversation && (staffEmployeeId(activeConversation.id) || groupIdOf(activeConversation.id))) {
-      if (attachment) {
-        showToast({
-          title: 'Text only',
-          message: 'Team chat saves text messages.',
-          type: 'warning',
-          module: 'chat',
-        });
-      }
-      void sendTeamText(text);
+      void sendTeamText(text, attachment);
       return;
     }
     if (!text.trim() && !attachment) return;
@@ -1021,28 +1023,26 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       onConfirm: async () => {
         try {
           if (groupId) {
-            await api.clearChatGroupMessages(groupId);
+            await api.clearGroupChat(groupId);
           } else if (directId) {
-            await api.deleteDirectChat(directId);
+            await api.clearDirectChat(directId);
           }
           clearConversationMessages(convId);
+          clearChatUnread(convId);
           setMessages([]);
           setConversations((prev) =>
             prev.map((c) =>
               c.id === convId
-                ? { ...c, lastMessage: '', lastMessageTimestamp: undefined }
+                ? { ...c, lastMessage: '', lastMessageTimestamp: undefined, lastSenderId: undefined }
                 : c,
             ),
           );
-          setCustomConfirmAction(null);
+          loadConversations();
+          showToast({ title: 'Chat', message: 'Chat cleared.', type: 'success', module: 'chat' });
         } catch (err: any) {
+          showToast({ title: 'Chat', message: err?.message || 'Could not clear chat.', type: 'error', module: 'chat' });
+        } finally {
           setCustomConfirmAction(null);
-          showToast({
-            title: 'Chat',
-            message: err?.message || 'Could not clear the conversation.',
-            type: 'error',
-            module: 'chat',
-          });
         }
       },
     });
@@ -1055,7 +1055,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       message: 'Are you sure you want to delete all chat history across all conversations? This action cannot be undone.',
       onConfirm: async () => {
         try {
-          await api.deleteAllDirectChats();
+          await api.clearAllDirectChats();
           clearAllChats();
           setMessages([]);
           setConversations((prev) =>
@@ -1063,17 +1063,15 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               ...c,
               lastMessage: '',
               lastMessageTimestamp: undefined,
+              lastSenderId: undefined,
             })),
           );
-          setCustomConfirmAction(null);
+          loadConversations();
+          showToast({ title: 'Chat', message: 'All chats cleared.', type: 'success', module: 'chat' });
         } catch (err: any) {
+          showToast({ title: 'Chat', message: err?.message || 'Could not clear all chats.', type: 'error', module: 'chat' });
+        } finally {
           setCustomConfirmAction(null);
-          showToast({
-            title: 'Chat',
-            message: err?.message || 'Could not delete all chats.',
-            type: 'error',
-            module: 'chat',
-          });
         }
       },
     });
@@ -2029,21 +2027,8 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 </div>
               ) : (
                 <>
-                  {/* Attachment Actions */}
+                  {/* Attachment Actions (Image & Voice only) */}
                   <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleOpenAttachFile(
-                          '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.json,.zip,audio/*'
-                        )
-                      }
-                      disabled={isPreparingAttachment}
-                      className="p-2 rounded-full text-[#6c757d] hover:text-[#2d6a4f] hover:bg-[#d8f3dc] transition-colors cursor-pointer disabled:opacity-40"
-                      title="Attach Document, PDF, or Audio"
-                    >
-                      <Paperclip className="w-4 h-4" />
-                    </button>
                     <button
                       type="button"
                       onClick={() => handleOpenAttachFile('image/*')}

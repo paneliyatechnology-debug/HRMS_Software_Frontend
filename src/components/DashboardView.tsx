@@ -197,7 +197,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   useCompanyLive(['employees'], () => {
     void loadPhotoRequests();
   });
-  useCompanyLive(['all', 'employees', 'attendance', 'leaves', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
+  useCompanyLive(['all', 'employees', 'attendance', 'leaves', 'announcements', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
     setLiveTick((t) => t + 1);
     onRefreshData?.();
   });

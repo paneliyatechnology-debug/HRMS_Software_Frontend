@@ -204,16 +204,45 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       return;
     }
     const key = `hrms_fcm_enabled_${user.id}`;
-    const wasEnabled = typeof window !== 'undefined' && localStorage.getItem(key) === 'true';
-    if (wasEnabled && getNotificationPermissionState() === 'granted' && hasFirebaseWebConfig()) {
-      void requestFcmToken().then(async (res) => {
+    const disabledByUser = typeof window !== 'undefined' && localStorage.getItem(key) === 'false';
+    const perm = getNotificationPermissionState();
+    if (disabledByUser || !hasFirebaseWebConfig() || perm === 'denied' || perm === 'unsupported') {
+      return;
+    }
+
+    let cancelled = false;
+    let gestureAttached = false;
+    const tryAutoEnable = async () => {
+      try {
+        const res = await requestFcmToken();
+        if (cancelled) return;
+        setFcmPermission(res.permission);
         if (res.token) {
           await api.saveFcmToken(res.token).catch(() => {});
+          if (cancelled) return;
+          if (typeof window !== 'undefined') localStorage.setItem(key, 'true');
           setFcmToken(res.token);
           setFcmEnabled(true);
+          setFcmError(null);
+          return;
         }
-      });
-    }
+        if (res.permission === 'default' && typeof window !== 'undefined' && !gestureAttached) {
+          gestureAttached = true;
+          const onFirstGesture = () => {
+            window.removeEventListener('pointerdown', onFirstGesture);
+            void tryAutoEnable();
+          };
+          window.addEventListener('pointerdown', onFirstGesture, { once: true });
+        }
+      } catch {
+        // ignore silent auto-enable errors
+      }
+    };
+
+    void tryAutoEnable();
+    return () => {
+      cancelled = true;
+    };
   }, [isAuthenticated, user?.id]);
 
   const enablePushNotifications = async (): Promise<boolean> => {
@@ -257,7 +286,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         await api.removeFcmToken(fcmToken).catch(() => {});
       }
       if (typeof window !== 'undefined' && user?.id) {
-        localStorage.removeItem(`hrms_fcm_enabled_${user.id}`);
+        localStorage.setItem(`hrms_fcm_enabled_${user.id}`, 'false');
       }
       await clearFcmToken();
       setFcmToken(null);

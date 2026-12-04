@@ -84,6 +84,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   const [selectedRole, setSelectedRole] = useState('All');
   const [selectedJoining, setSelectedJoining] = useState('Any');
   const [statusLoadingId, setStatusLoadingId] = useState<string | null>(null);
+  const [serverRefreshTick, setServerRefreshTick] = useState(0);
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoRequestBusy, setPhotoRequestBusy] = useState<string | null>(null);
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
@@ -151,6 +152,27 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             : item,
         ),
       );
+      setServerPageEmployees((prev) =>
+        prev
+          ? prev.map((item) =>
+              item.id === editingEmp.id
+                ? {
+                    ...item,
+                    firstName: editForm.firstName.trim(),
+                    lastName: editForm.lastName.trim(),
+                    email: editForm.email.trim().toLowerCase(),
+                    phone: editForm.phone.trim(),
+                    gender: editForm.gender as any,
+                    dateOfBirth: editForm.dateOfBirth || '',
+                    address: editForm.address.trim(),
+                    role: editForm.role as any,
+                    status: editForm.status as any,
+                  }
+                : item,
+            )
+          : prev,
+      );
+      setServerRefreshTick((n) => n + 1);
       showToast({ type: 'success', title: 'Employee Updated', message: `${editForm.firstName} ${editForm.lastName} updated.` });
       setEditingEmp(null);
       window.dispatchEvent(new CustomEvent('hrms_employees_updated'));
@@ -270,7 +292,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     return () => {
       active = false;
     };
-  }, [currentPage, search, selectedStatus, portalMode, user?.companyId]);
+  }, [currentPage, search, selectedStatus, portalMode, user?.companyId, serverRefreshTick]);
 
   const isBackendPaginated =
     portalMode === 'admin' &&
@@ -411,6 +433,10 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
       setLocalEmployees((prev) =>
         prev.map((e) => (e.id === empId ? { ...e, status: targetStatus } : e))
       );
+      setServerPageEmployees((prev) =>
+        prev ? prev.map((e) => (e.id === empId ? { ...e, status: targetStatus } : e)) : prev
+      );
+      setServerRefreshTick((n) => n + 1);
 
       await loadLiveEmployees();
       if (onRefresh) onRefresh();

@@ -3386,7 +3386,11 @@ async function updateEmployee(id: string, data: Record<string, unknown>) {
 
 async function deactivateEmployee(id: string) {
   try {
-    const response = await http.patch(`/users/${id}`, { status: 'Inactive' });
+    const response = await http.patch(
+      `/users/${id}`,
+      { status: 'Inactive' },
+      { headers: { 'Content-Type': 'application/json' } },
+    );
     clearApiCache('/users');
     return response.data;
   } catch (error) {
@@ -3397,7 +3401,11 @@ async function deactivateEmployee(id: string) {
 
 async function activateEmployee(id: string) {
   try {
-    const response = await http.patch(`/users/${id}`, { status: 'Active' });
+    const response = await http.patch(
+      `/users/${id}`,
+      { status: 'Active' },
+      { headers: { 'Content-Type': 'application/json' } },
+    );
     clearApiCache('/users');
     return response.data;
   } catch (error) {

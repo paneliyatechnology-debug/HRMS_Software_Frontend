@@ -4025,7 +4025,28 @@ async function updateEmployeeAccess(
   payload: { customModules: string[] | null; customPermissions: string[] | null },
 ) {
   try {
-    const response = await http.patch(`/users/${id}`, { status: 'Inactive' });
+    const response = await http.patch(`/users/${id}/access`, payload, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/users');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Employee access could not be updated.');
+  }
+}
+
+async function deactivateEmployee(id: string) {
+  try {
+    const response = await http.patch(
+      `/users/${id}`,
+      { status: 'Inactive' },
+      { headers: { 'Content-Type': 'application/json' } },
+    );
     clearApiCache('/users');
     return response.data;
   } catch (error) {
@@ -4480,7 +4501,7 @@ export const api = new Proxy({
   sendGroupChat,
   clearChatGroupMessages,
   listDirectChats,
-  clearAllDirectChats,
+  clearAllDirectChats: deleteAllDirectChats,
   getResignations,
   submitResignation,
   assignResignationNotice,

@@ -1914,7 +1914,7 @@ async function listGroupChat(groupId: string) {
   }
 }
 
-async function sendGroupChat(groupId: string, payload: { text: string }) {
+async function sendGroupChat(groupId: string, payload: { text?: string; attachment?: any }) {
   try {
     const res = await http.post(`/chat/groups/${groupId}/messages`, payload, { headers: { 'Content-Type': 'application/json' } });
     return res.data;
@@ -2107,7 +2107,7 @@ async function listDirectChat(userId: string) {
   }
 }
 
-async function sendDirectChat(userId: string, payload: { text: string }) {
+async function sendDirectChat(userId: string, payload: { text?: string; attachment?: any }) {
   try {
     const res = await http.post(`/chat/direct/${userId}`, payload, {
       headers: { 'Content-Type': 'application/json' },

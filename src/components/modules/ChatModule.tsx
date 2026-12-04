@@ -201,7 +201,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     setConversations(withPreview);
   };
 
-  const toTeamMessage = (row: { id: string; userId: string; userName: string; text: string; createdAt: string; readAt?: string | null }, teamId: string): ChatMessage => ({
+  const toTeamMessage = (row: { id: string; userId: string; userName: string; text: string; attachment?: ChatAttachment | null; createdAt: string; readAt?: string | null }, teamId: string): ChatMessage => ({
     id: row.id,
     conversationId: teamId,
     senderId: row.userId,
@@ -209,7 +209,8 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     senderRole: 'employee',
     recipientId: teamId,
     recipientName: '',
-    content: row.text,
+    content: row.text || '',
+    attachments: row.attachment ? [row.attachment] : undefined,
     timestamp: row.createdAt,
     status: row.readAt ? 'read' : 'delivered',
   });
@@ -488,13 +489,14 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   // Listen to message updates
   useEffect(() => {
     const onMessage = (event: Event) => {
-      const row = (event as CustomEvent).detail as { id: string; senderId: string; recipientId: string; userId: string; userName: string; text: string; createdAt: string; readAt?: string | null };
+      const row = (event as CustomEvent).detail as { id: string; senderId: string; recipientId: string; userId: string; userName: string; text: string; attachment?: ChatAttachment | null; createdAt: string; readAt?: string | null };
       if (!row?.id || !row.senderId || !row.recipientId) return;
       const otherId = row.senderId === myStaffId ? row.recipientId : row.senderId;
       const conversationId = `direct-${otherId}`;
+      const preview = row.text || getAttachmentPreviewText(row.attachment ? [row.attachment] : undefined);
       setConversations((prev) => prev.map((conv) => (
         conv.id === conversationId
-          ? { ...conv, lastMessage: row.text, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
+          ? { ...conv, lastMessage: preview, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
           : conv
       )));
       if (conversationId !== activeConversationId) return;
@@ -513,10 +515,11 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     };
     window.addEventListener('hrms_direct_chat_read', onRead);
     const onGroup = (event: Event) => {
-      const row = (event as CustomEvent).detail as { id: string; groupId: string; userId: string; userName: string; text: string; createdAt: string; readAt?: string | null };
+      const row = (event as CustomEvent).detail as { id: string; groupId: string; userId: string; userName: string; text: string; attachment?: ChatAttachment | null; createdAt: string; readAt?: string | null };
       if (!row?.groupId || !row.id) return;
       const conversationId = `group-${row.groupId}`;
-      const preview = row.text.startsWith('system:') ? row.text.slice(7) : row.text;
+      const rawText = row.text || getAttachmentPreviewText(row.attachment ? [row.attachment] : undefined);
+      const preview = rawText.startsWith('system:') ? rawText.slice(7) : rawText;
       setConversations((prev) => prev.map((conv) => (
         conv.id === conversationId
           ? { ...conv, lastMessage: preview, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
@@ -721,21 +724,23 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     return { id: targetId || conv.id, name, role, code, email, designation, initials, avatarUrl };
   };
 
-  const sendTeamText = async (text: string) => {
+  const sendTeamText = async (text: string, attachment: ChatAttachment | null = null) => {
     const clean = text.trim();
     const directId = activeConversation ? staffEmployeeId(activeConversation.id) : '';
     const groupId = activeConversation ? groupIdOf(activeConversation.id) : '';
-    if (!clean || !activeConversation || (!directId && !groupId)) return;
+    if ((!clean && !attachment) || !activeConversation || (!directId && !groupId)) return;
     try {
+      const payload = attachment ? { text: clean, attachment } : { text: clean };
       const res = groupId
-        ? await api.sendGroupChat(groupId, { text: clean })
-        : await api.sendDirectChat(directId, { text: clean });
+        ? await api.sendGroupChat(groupId, payload)
+        : await api.sendDirectChat(directId, payload);
       const row = res?.chat;
       if (row?.id) {
+        const preview = row.text || getAttachmentPreviewText(row.attachment ? [row.attachment] : undefined);
         setMessages((prev) => (prev.some((item) => item.id === row.id) ? prev : [...prev, toTeamMessage(row, activeConversation.id)]));
         setConversations((prev) => prev.map((conv) => (
           conv.id === activeConversation.id
-            ? { ...conv, lastMessage: row.text, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
+            ? { ...conv, lastMessage: preview, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
             : conv
         )));
       }
@@ -751,15 +756,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 
   const dispatchChatMessage = (text: string, attachment: ChatAttachment | null) => {
     if (activeConversation && (staffEmployeeId(activeConversation.id) || groupIdOf(activeConversation.id))) {
-      if (attachment) {
-        showToast({
-          title: 'Text only',
-          message: 'Team chat saves text messages.',
-          type: 'warning',
-          module: 'chat',
-        });
-      }
-      void sendTeamText(text);
+      void sendTeamText(text, attachment);
       return;
     }
     if (!text.trim() && !attachment) return;

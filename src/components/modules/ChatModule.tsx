@@ -1107,8 +1107,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     const canShowPhoto =
       Boolean(info.avatarUrl) &&
       !brokenAvatarUrls[info.avatarUrl!] &&
-      conv.type !== 'broadcast' &&
-      !conv.id.startsWith('group-');
+      conv.type !== 'broadcast';
 
     return (
       <div className="relative shrink-0">

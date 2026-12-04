@@ -389,42 +389,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 id="btn-sidebar-logo-expand"
                 onClick={toggleCollapse}
-                className={`w-[38px] h-[38px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800 text-xl shadow-xs hover:scale-105 active:scale-95 transition-transform cursor-pointer overflow-hidden ${companyLogo ? '' : 'p-1'}`}
-                title={`Expand sidebar — ${displayCompanyName}`}
+                className="w-[38px] h-[38px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs hover:scale-105 active:scale-95 transition-transform cursor-pointer overflow-hidden p-1"
+                title="Expand sidebar — MyOwn HRMS"
               >
-                {companyLogo ? (
-                  <img
-                    src={companyLogo}
-                    alt={displayCompanyName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <span className="text-sm font-bold text-slate-700">{companyInitial}</span>
-                )}
+                <img
+                  src="/logo.png"
+                  alt="MyOwn HRMS"
+                  className="w-full h-full object-contain"
+                />
               </button>
             </div>
           ) : (
             <>
               <div className="flex items-center gap-2.5 min-w-0 pr-1">
-                <div className={`w-[38px] h-[38px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800 text-xl shadow-xs shrink-0 overflow-hidden ${companyLogo ? '' : 'p-1'}`}>
-                  {companyLogo ? (
-                    <img
-                      src={companyLogo}
-                      alt={displayCompanyName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span className="text-sm font-bold text-slate-700">{companyInitial}</span>
-                  )}
+                <div className="w-[38px] h-[38px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs shrink-0 overflow-hidden p-1">
+                  <img
+                    src="/logo.png"
+                    alt="MyOwn HRMS"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
                 <div className="min-w-0 flex-1">
-                  {!displayCompanyName || /^(my\s*own\s*hrms|my\s*organization)$/i.test(displayCompanyName.trim()) ? (
-                    <img src="/brand-name.png" alt="myown hrms" className="h-5 w-auto object-contain" />
-                  ) : (
-                    <b className="text-[14px] sm:text-[15px] tracking-[0.2px] text-[#212529] block leading-tight font-semibold truncate" title={displayCompanyName}>
-                      {displayCompanyName}
-                    </b>
-                  )}
+                  <img src="/brand-name.png" alt="MyOwn HRMS" className="h-5 w-auto object-contain" />
                 </div>
               </div>
 

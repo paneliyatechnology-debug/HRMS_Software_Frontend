@@ -4,7 +4,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   Send,
   Search,
-  Paperclip,
   CheckCheck,
   Check,
   MessageSquare,
@@ -171,7 +170,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const serverTeamIdsRef = useRef<Set<string>>(new Set());
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [fileInputAccept, setFileInputAccept] = useState<string>('*/*');
+  const [fileInputAccept, setFileInputAccept] = useState<string>('image/*');
 
   // Load and sync conversations
   const loadConversations = () => {
@@ -1992,21 +1991,8 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 </div>
               ) : (
                 <>
-                  {/* Attachment Actions */}
+                  {/* Attachment Actions (Image & Voice only) */}
                   <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleOpenAttachFile(
-                          '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.json,.zip,audio/*'
-                        )
-                      }
-                      disabled={isPreparingAttachment}
-                      className="p-2 rounded-full text-[#6c757d] hover:text-[#2d6a4f] hover:bg-[#d8f3dc] transition-colors cursor-pointer disabled:opacity-40"
-                      title="Attach Document, PDF, or Audio"
-                    >
-                      <Paperclip className="w-4 h-4" />
-                    </button>
                     <button
                       type="button"
                       onClick={() => handleOpenAttachFile('image/*')}

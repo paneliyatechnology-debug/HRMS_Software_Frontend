@@ -488,7 +488,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     const s = io(socketUrl, {
       withCredentials: true,
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       auth: {
         token: socketToken,
         userId: currentUserId,

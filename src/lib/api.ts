@@ -409,8 +409,25 @@ async function refreshToken() {
   }
 }
 
+function hasCookiePermission(key: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const userCookie = getCookie('hrms_auth_user');
+    if (!userCookie) return false;
+    const parsed = JSON.parse(userCookie);
+    if (Array.isArray(parsed?.customPermissions)) {
+      return parsed.customPermissions.includes(key);
+    }
+    if (Array.isArray(parsed?.permissions)) {
+      return parsed.permissions.some((p: any) => (typeof p === 'string' ? p === key : p?.key === key));
+    }
+  } catch { }
+  return false;
+}
+
 function isEmployeeSession(): boolean {
   if (typeof window === 'undefined') return false;
+  if (hasCookiePermission('users.manage')) return false;
   try {
     const portalMode = getCookie('hrms_portal_mode');
     if (portalMode === 'employee') return true;
@@ -3164,10 +3181,13 @@ function userToEmployee(u: any): any {
     departmentName: u.departmentName || 'General',
     designationId: u.designationId || '',
     designationTitle: u.designationTitle || u.role || 'Staff',
+    customModules: Array.isArray(u.customModules) ? u.customModules : null,
+    customPermissions: Array.isArray(u.customPermissions) ? u.customPermissions : null,
   };
 }
 
 function canListUsers() {
+  if (hasCookiePermission('users.manage')) return true;
   const role = String(getCookie('hrms_current_role') || '').toUpperCase();
   return ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
 }
@@ -3304,9 +3324,6 @@ async function listAttendancePaginated(params?: {
 async function getEmployees() {
   if (!canListUsers()) return [];
   try {
-    if (isEmployeeSession()) {
-      return [];
-    }
     const res = await listUsers({ limit: 100 });
     const users = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : Array.isArray(res) ? res : [];
     return users.map(userToEmployee);
@@ -3423,6 +3440,22 @@ async function updateEmployee(id: string, data: Record<string, unknown>) {
   } catch (error) {
     const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'User could not be updated.');
+  }
+}
+
+async function updateEmployeeAccess(
+  id: string,
+  payload: { customModules: string[] | null; customPermissions: string[] | null },
+) {
+  try {
+    const response = await http.patch(`/users/${id}/access`, payload, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/users');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Employee access could not be updated.');
   }
 }
 
@@ -3689,6 +3722,7 @@ export const api = new Proxy({
   getDashboard,
   createEmployee,
   updateEmployee,
+  updateEmployeeAccess,
   deleteEmployee,
   deleteUser,
   deactivateEmployee,

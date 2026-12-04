@@ -56,7 +56,7 @@ import { WavyBackground } from '../../components/common/WavyBackground';
 import { BouncingDotsLoader } from '../../components/common/BouncingDotsLoader';
 import { checkEmployeePunchEligibility } from '../../lib/attendanceService';
 import { useAuth, isUserAdminRole } from '../../context/AuthContext';
-import { isModuleAllowedForUser } from '../../lib/rolePermissions';
+import { canManagePayroll, isModuleAllowedForUser } from '../../lib/rolePermissions';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { useSocket } from '../../context/SocketContext';
 import { api, clearApiCache } from '../../lib/api';
@@ -672,7 +672,7 @@ export function WorkspaceApp() {
                   <h3 className="text-base font-bold text-slate-900">Payroll &amp; Payslips Not Included</h3>
                   <p className="text-xs text-slate-500">Your current plan does not include Payroll &amp; Payslips. Upgrade your plan in Settings to unlock it.</p>
                 </div>
-              ) : portalMode === 'employee' ? (
+              ) : (!canManagePayroll(user) || activeModule === 'payslips') ? (
                 <EmployeePayslipsModule employees={employees} onRefresh={loadData} />
               ) : (
                 <PayrollModule

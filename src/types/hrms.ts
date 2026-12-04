@@ -88,6 +88,8 @@ export interface User {
   resigned?: boolean;
   workStatus?: string;
   permissions?: { key: string; label: string }[];
+  customModules?: string[] | null;
+  customPermissions?: string[] | null;
   industryModules?: string[];
   companyProfile?: {
     id: string;
@@ -172,6 +174,8 @@ export interface Employee {
   joiningDate: string;
   employmentType: 'Full-time' | 'Remote' | 'Part-time' | 'Contractual' | 'Hourly';
   status: EmployeeStatus;
+  customModules?: string[] | null;
+  customPermissions?: string[] | null;
   isWFH?: boolean;
   workStatus?: string;
   departmentId: string;

@@ -41,7 +41,8 @@ import {
 } from '../../lib/leaveQuotaUtils';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
-import { canApproveRejectLeave, canManageLeaveTypes } from '../../lib/rolePermissions';
+import { canApplyOwnLeave, canApproveRejectLeave, canManageLeaveTypes } from '../../lib/rolePermissions';
+import { useCompanyLive } from '../../lib/useCompanyLive';
 
 interface LeaveModuleProps {
   leaves: LeaveRequest[];
@@ -144,6 +145,12 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [serverTotal, setServerTotal] = useState<number | null>(null);
   const [serverTotalPages, setServerTotalPages] = useState<number | null>(null);
 
+  // Role permissions check (Admin & HR / custom-granted users)
+  const isAdminOrHr = canManageLeaveTypes(user);
+  const canManageLeaves = canApproveRejectLeave(user);
+  const canApplyLeave = canApplyOwnLeave(user);
+  const adminHasNoLeave = ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(String(user?.role || '').toUpperCase());
+
   const loadLeavesFromApi = React.useCallback(async () => {
     setLeavesListLoading(true);
     try {
@@ -176,13 +183,13 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     } finally {
       setLeavesListLoading(false);
     }
-  }, [currentPage, statusFilter, search]);
+  }, [currentPage, statusFilter, search, canManageLeaves]);
 
   useEffect(() => {
     void loadLeavesFromApi();
   }, [loadLeavesFromApi]);
 
-  // Real-time socket sync: refresh immediately on leave events
+  // Real-time socket sync: refresh immediately on leave or user access events
   useEffect(() => {
     const handleUpdate = () => {
       void loadLeavesFromApi();
@@ -191,6 +198,11 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     window.addEventListener('hrms_leaves_updated', handleUpdate);
     return () => window.removeEventListener('hrms_leaves_updated', handleUpdate);
   }, [loadLeavesFromApi, onRefresh]);
+
+  useCompanyLive(['employees', 'leaves'], () => {
+    void loadLeavesFromApi();
+    onRefresh();
+  });
 
   useEffect(() => {
     if (!viewingLeave) return;
@@ -258,10 +270,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [rejectionReason, setRejectionReason] = useState('');
   const [cancellingLeave, setCancellingLeave] = useState<LeaveRequest | null>(null);
   const [cancelReason, setCancelReason] = useState('');
-
-  // Role permissions check (Admin & HR only)
-  const isAdminOrHr = canManageLeaveTypes(user);
-  const adminHasNoLeave = ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(String(user?.role || '').toUpperCase());
 
   // Leave Types Modal State (Admin, HR, Employee, Manager)
   const [isLeaveTypesModalOpen, setIsLeaveTypesModalOpen] = useState(false);
@@ -442,11 +450,11 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   // Live backend leave quotas configured by Admin (Settings -> Leave Quotas) & employee balances
   const [quotaData, setQuotaData] = useState<RawLeaveQuotaPayload | null>(null);
-  const [quotaLoading, setQuotaLoading] = useState<boolean>(portalMode === 'employee');
+  const [quotaLoading, setQuotaLoading] = useState<boolean>(portalMode === 'employee' || canApplyLeave);
   const [quotaError, setQuotaError] = useState<string | null>(null);
 
   const loadQuotaData = React.useCallback(async () => {
-    if (portalMode !== 'employee') return;
+    if (!canApplyLeave && portalMode !== 'employee') return;
     setQuotaLoading(true);
     setQuotaError(null);
     try {
@@ -457,10 +465,10 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     } finally {
       setQuotaLoading(false);
     }
-  }, [portalMode, myId]);
+  }, [portalMode, canApplyLeave, myId]);
 
   useEffect(() => {
-    if (portalMode !== 'employee') return;
+    if (!canApplyLeave && portalMode !== 'employee') return;
     loadQuotaData();
 
     const handleSettingsOrLeaveSync = () => {
@@ -484,7 +492,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   const sourceLeaves = fetchedLeaves ?? leaves;
   const relevantLeaves =
-    portalMode === 'employee'
+    !canManageLeaves || portalMode === 'employee'
       ? sourceLeaves.filter((l) => {
         if (myId && l.employeeId === myId) return true;
         if (myEmail && (l as any).employeeEmail?.toLowerCase() === myEmail) return true;
@@ -758,7 +766,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {portalMode === 'employee' &&
+                    {(portalMode === 'employee' || (myId && viewingLeave.employeeId === myId)) &&
                       (viewingLeave.status === 'Pending' || viewingLeave.status === 'Approved') &&
                       viewingLeave.endDate >= todayKey && (
                         <button
@@ -894,7 +902,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       {/* ========================================================================= */}
       {/* EMPLOYEE PORTAL VIEW: PERSONAL LEAVE BALANCES */}
       {/* ========================================================================= */}
-      {portalMode === 'employee' && (
+      {(!canManageLeaves || portalMode === 'employee') && (
         <div className="space-y-4 shrink-0">
           {/* Error State */}
           {quotaError && (
@@ -1067,7 +1075,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
         {/* Search & Actions */}
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          {portalMode === 'admin' && (
+          {isAdminOrHr && (
             <button
               onClick={() => {
                 setIsLeaveTypesModalOpen(true);
@@ -1108,7 +1116,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
             <span className="hidden sm:inline">Export</span>
           </button>
 
-          {(portalMode === 'employee' || (portalMode === 'admin' && !adminHasNoLeave)) && (
+          {canApplyLeave && !adminHasNoLeave && (
             <button
               onClick={onOpenApplyModal}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs shadow-xs transition-all active:scale-95 cursor-pointer whitespace-nowrap"
@@ -1126,11 +1134,11 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden md:flex-1 md:min-h-0 md:flex md:flex-col">
         <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium shrink-0">
           <span>
-            {portalMode === 'admin' ? 'All Employee Leave Records' : 'My Leave Applications'} (
+            {canManageLeaves ? 'All Employee Leave Records' : 'My Leave Applications'} (
             {displayedLeaves.length})
           </span>
           <span className="text-[11px] text-slate-400">
-            {portalMode === 'admin' ? 'Admin controls enabled' : 'Personal records'}
+            {canManageLeaves ? 'Admin controls enabled' : 'Personal records'}
           </span>
         </div>
 
@@ -1261,7 +1269,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       <Eye className="w-3.5 h-3.5 text-[#2d6a4f]" />
                       <span>View</span>
                     </button>
-                    {portalMode === 'employee' && (leave.status === 'Pending' || leave.status === 'Approved') && leave.endDate >= todayKey && (
+                    {(portalMode === 'employee' || (myId && leave.employeeId === myId)) && (leave.status === 'Pending' || leave.status === 'Approved') && leave.endDate >= todayKey && (
                       <button
                         onClick={() => {
                           setCancellingLeave(leave);
@@ -1312,7 +1320,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 <th className="py-3 px-4 font-bold">TYPE</th>
                 <th className="py-3 px-4 font-bold">STATUS</th>
                 <th className="py-3 px-4 font-bold text-right">
-                  {portalMode === 'admin' ? 'ADMIN ACTION' : 'ACTION'}
+                  {canManageLeaves ? 'ADMIN ACTION' : 'ACTION'}
                 </th>
               </tr>
             </thead>
@@ -1452,7 +1460,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                               <span className={`absolute left-1/2 -translate-x-1/2 border-4 border-transparent ${arrowPos}`} />
                             </span>
                           </button>
-                          {portalMode === 'employee' && (leave.status === 'Pending' || leave.status === 'Approved') && leave.endDate >= todayKey && (
+                          {(portalMode === 'employee' || (myId && leave.employeeId === myId)) && (leave.status === 'Pending' || leave.status === 'Approved') && leave.endDate >= todayKey && (
                             <button
                               type="button"
                               onClick={() => {

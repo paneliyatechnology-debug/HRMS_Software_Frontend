@@ -85,7 +85,7 @@ import { TrackedHoursChart } from '../attendance/TrackedHoursChart';
 import { ModernDigitClock } from '../common/ModernDigitClock';
 import { DailyShiftConsole } from '../common/DailyShiftConsole';
 import { isDateWeekend, getWorkScheduleConfig } from '../../lib/shiftScheduleService';
-import { canUserPunch } from '../../lib/rolePermissions';
+import { canManageAttendanceSettings, canUserPunch } from '../../lib/rolePermissions';
 
 interface AttendanceModuleProps {
   records: AttendanceRecord[];
@@ -126,17 +126,20 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     attendanceLogic: sessionAttendanceLogic,
     refresh: refreshWorkSession,
   } = useWorkSession();
-  // Strict role check: If role is not an admin, user MUST be in employee self-service view
+  // Permission-aware check: Admin always sees company attendance; HR/others see company attendance only if attendance.manage is enabled
   const rawRole = (user?.role || '').trim().toUpperCase();
+  const hasAttendanceManage = canManageAttendanceSettings(user);
   const userIsAdminRole =
     rawRole === 'ADMIN' ||
-    rawRole === 'HR_ADMIN' ||
+    rawRole === 'SUPER_ADMIN' ||
     rawRole === 'COMPANY_ADMIN' ||
     rawRole === 'ORG_ADMIN' ||
-    rawRole === 'FINANCE_ADMIN' ||
-    isUserAdminRole(rawRole);
+    hasAttendanceManage;
 
-  const isEmployeeView = portalMode === 'employee' || !userIsAdminRole;
+  const isEmployeeView =
+    rawRole === 'ADMIN' || rawRole === 'SUPER_ADMIN' || rawRole === 'COMPANY_ADMIN' || rawRole === 'ORG_ADMIN'
+      ? false
+      : !hasAttendanceManage;
   const isAdminUser = !isEmployeeView && userIsAdminRole;
 
   const myEmpId = String(user?.employeeId || user?.id || '').trim();
@@ -708,6 +711,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       setHistoryLoading(false);
     }
   }, [isEmployeeView]);
+
+  useEffect(() => {
+    void loadWorkHistory();
+  }, [loadWorkHistory]);
 
   useCompanyLive(['all', 'attendance', 'leaves', 'employees', 'settings'], () => {
     void fetchAttendanceSummaryAndCalendar();

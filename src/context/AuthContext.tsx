@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, Role } from '../types/hrms';
-import { api } from '../lib/api';
+import { api, clearApiCache } from '../lib/api';
 import { findOrganizationByEmail } from '../lib/companyService';
 import { purgeLocalBusinessData } from '../lib/storageCleanup';
 import { getCookie, setCookie, removeCookie, purgeAuthLocalStorage } from '../lib/cookies';
@@ -339,19 +339,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               const permissions = profile.permissions || [];
               const portal = portalFromPermissions(permissions) || 'employee';
               const companyProfile = profile.company || null;
-              const dynamicModules =
-                profile.allowedModules ||
-                profile.user?.allowedModules ||
-                profile.modules ||
-                profile.user?.modules ||
-                cachedUser.allowedModules;
+              const customMods = profile.user?.customModules;
+              const dynamicModules = Array.isArray(customMods)
+                ? customMods
+                : profile.allowedModules ||
+                  profile.user?.allowedModules ||
+                  profile.modules ||
+                  profile.user?.modules ||
+                  undefined;
               const next = {
                 ...cachedUser,
                 ...profile.user,
+                customModules: customMods ?? null,
+                customPermissions: profile.user?.customPermissions ?? null,
                 industryModules: industryModuleKeys(profile.industry),
                 allowedModules: dynamicModules,
-                modules: profile.modules || profile.user?.modules || cachedUser.modules,
-                permissions: permissions.length ? permissions : cachedUser.permissions || [],
+                modules: profile.modules || profile.user?.modules || undefined,
+                permissions: permissions.length ? permissions : [],
                 companyProfile,
                 companyName: companyProfile?.name || profile.user?.companyName || cachedUser.companyName || '',
               };
@@ -391,6 +395,43 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     window.addEventListener('hrms_session_expired', onSessionExpired);
     return () => window.removeEventListener('hrms_session_expired', onSessionExpired);
   }, []);
+
+  useEffect(() => {
+    const onCompanyData = (event: Event) => {
+      if (!isAuthenticated) return;
+      const scope = String((event as CustomEvent).detail?.scope || '');
+      if (scope !== 'all' && scope !== 'employees') return;
+      clearApiCache('/users/profile');
+      api.getProfile()
+        .then((profile) => {
+          if (!profile?.user) return;
+          const permissions = profile.permissions || [];
+          const nextPortal = portalFromPermissions(permissions) || 'employee';
+          const customMods = profile.user?.customModules;
+          const dynamicModules = Array.isArray(customMods)
+            ? customMods
+            : profile.allowedModules || profile.user?.allowedModules || undefined;
+          setPortalModeState(nextPortal);
+          setCookie('hrms_portal_mode', nextPortal);
+          setUser((prev) => {
+            const next = {
+              ...prev,
+              ...profile.user,
+              customModules: customMods ?? null,
+              customPermissions: profile.user?.customPermissions ?? null,
+              industryModules: industryModuleKeys(profile.industry),
+              allowedModules: dynamicModules,
+              permissions,
+            };
+            setCookie('hrms_auth_user', JSON.stringify(next));
+            return next;
+          });
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('hrms_company_data', onCompanyData);
+    return () => window.removeEventListener('hrms_company_data', onCompanyData);
+  }, [isAuthenticated]);
 
   const setPortalMode = (mode: PortalMode) => {
     const allowed = portalFromPermissions(user?.permissions) || 'employee';
@@ -710,7 +751,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const hasPermission = (action: string): boolean => {
     if (!user || !user.role) return false;
     const role = String(user.role).trim().toUpperCase();
-    if (['SUPER_ADMIN', 'ADMIN', 'HR', 'HR_ADMIN', 'COMPANY_ADMIN'].includes(role)) return true;
+    if (['SUPER_ADMIN', 'ADMIN', 'COMPANY_ADMIN'].includes(role)) return true;
+
+    const customPerms = Array.isArray((user as any).customPermissions)
+      ? ((user as any).customPermissions as string[])
+      : null;
+    const permKeys = customPerms
+      ? new Set(customPerms)
+      : Array.isArray(user.permissions) && user.permissions.length > 0
+        ? new Set(user.permissions.map((p: any) => (typeof p === 'string' ? p : p.key)))
+        : null;
+
+    if (permKeys) {
+      if (permKeys.has(action)) return true;
+      const actionMap: Record<string, string[]> = {
+        MANAGE_EMPLOYEES: ['users.manage'],
+        PROCESS_PAYROLL: ['payroll.manage'],
+        APPROVE_LEAVES: ['leave.manage'],
+        MANAGE_RECRUITMENT: ['recruitment.manage'],
+        MANAGE_TASKS: ['task.manage'],
+        VIEW_TEAM_REPORTS: ['attendance.manage', 'payroll.manage', 'leave.manage', 'users.manage'],
+        VIEW_ALL_REPORTS: ['attendance.manage', 'payroll.manage', 'leave.manage', 'users.manage'],
+        MANAGE_ASSETS: ['company.manage'],
+        VIEW_AUDIT_LOGS: ['company.manage'],
+      };
+      if (action in actionMap) {
+        return actionMap[action].some((k) => permKeys.has(k));
+      }
+      if (action.includes('.')) return permKeys.has(action);
+      return true;
+    }
+
+    if (['HR', 'HR_ADMIN'].includes(role)) return true;
 
     if (role === 'MANAGER') {
       if (action === 'APPROVE_LEAVES') return true;

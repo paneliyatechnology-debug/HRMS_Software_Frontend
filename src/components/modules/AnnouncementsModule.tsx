@@ -133,7 +133,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
   useEffect(() => {
     loadNotices();
   }, [loadNotices]);
-  useCompanyLive(['announcements'], loadNotices);
+  useCompanyLive(['announcements', 'employees'], loadNotices);
 
   // Handle Create Notice Submit
   const handleCreateNotice = async (e: React.FormEvent) => {

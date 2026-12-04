@@ -36,7 +36,7 @@ import { useAuth, isUserAdminRole } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { getAllCompanies, resolveCompanyBrandAvatar } from '../lib/companyService';
 import { api } from '../lib/api';
-import { isModuleAllowedForUser, canManageResignations } from '../lib/rolePermissions';
+import { isModuleAllowedForUser, canManageResignations, canManagePayroll } from '../lib/rolePermissions';
 
 interface SidebarProps {
   activeModule: string;
@@ -520,7 +520,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   ) : undefined
                 )}
                 {navItem('tasks', 'Tasks & Projects', <CheckSquare className="w-4 h-4" />)}
-                {navItem('payslips', 'My Payslips', <Receipt className="w-4 h-4" />)}
+                {!canManagePayroll(user) && navItem('payslips', 'My Payslips', <Receipt className="w-4 h-4" />)}
                 {(user?.role === 'EMPLOYEE' || user?.role === 'MANAGER') && (
                   navItem('resignations', 'My Resignation', <LogOut className="w-4 h-4" />)
                 )}

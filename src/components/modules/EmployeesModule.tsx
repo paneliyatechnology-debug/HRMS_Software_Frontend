@@ -17,6 +17,7 @@ import {
   Shield,
   RotateCcw,
   Pencil,
+  KeyRound,
 } from 'lucide-react';
 import { Employee, Department } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
@@ -27,6 +28,7 @@ import { useCompanyLive } from '../../lib/useCompanyLive';
 import { getRoleDefinition } from '../../lib/roleConfig';
 import { canDeleteUser } from '../../lib/rolePermissions';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
+import { CustomAccessModal } from '../modals/CustomAccessModal';
 
 interface EmployeesModuleProps {
   employees: Employee[];
@@ -89,6 +91,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoRequestBusy, setPhotoRequestBusy] = useState<string | null>(null);
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
+  const [accessEmp, setAccessEmp] = useState<Employee | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [editForm, setEditForm] = useState({
     firstName: '',
@@ -976,14 +979,26 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       <td className="py-3 px-4">
                         {(() => {
                           const roleDef = getRoleDefinition(emp.role || 'EMPLOYEE');
+                          const hasCustomAccess = Array.isArray(emp.customModules) || Array.isArray(emp.customPermissions);
                           return (
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${roleDef.badgeClass}`}
-                              title={roleDef.description}
-                            >
-                              <Shield className="w-3 h-3 shrink-0" />
-                              <span>{roleDef.label}</span>
-                            </span>
+                            <div className="inline-flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${roleDef.badgeClass}`}
+                                title={roleDef.description}
+                              >
+                                <Shield className="w-3 h-3 shrink-0" />
+                                <span>{roleDef.label}</span>
+                              </span>
+                              {hasCustomAccess && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
+                                  title="Admin configured custom access for this user"
+                                >
+                                  <KeyRound className="w-2.5 h-2.5 shrink-0" />
+                                  <span>Custom</span>
+                                </span>
+                              )}
+                            </div>
                           );
                         })()}
                       </td>
@@ -1076,6 +1091,22 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                                 <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
                               </span>
                             </button>
+
+                            {!isCurrentUser && String(emp.role || '').toUpperCase() !== 'ADMIN' && (String(user.role || '').toUpperCase() === 'ADMIN' || String(user.role || '').toUpperCase() === 'SUPER_ADMIN') && (
+                              <button
+                                type="button"
+                                id={`btn-access-${emp.id}`}
+                                onClick={() => setAccessEmp(emp)}
+                                aria-label="Custom Access"
+                                className="group relative inline-flex items-center justify-center rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 hover:border-amber-300 text-xs font-semibold text-amber-700 hover:text-amber-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
+                              >
+                                <KeyRound className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                                <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
+                                  Custom Access
+                                  <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
+                                </span>
+                              </button>
+                            )}
 
                             {canDeleteUser(user) && !isCurrentUser && (
                               <button
@@ -1489,6 +1520,30 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           </div>
         </div>,
         document.body
+      )}
+      {typeof document !== 'undefined' && accessEmp && createPortal(
+        <CustomAccessModal
+          employee={accessEmp}
+          isOpen={Boolean(accessEmp)}
+          onClose={() => setAccessEmp(null)}
+          onSaved={({ id, customModules, customPermissions }) => {
+            setLocalEmployees((prev) =>
+              prev.map((item) =>
+                item.id === id ? { ...item, customModules, customPermissions } : item,
+              ),
+            );
+            setServerPageEmployees((prev) =>
+              prev
+                ? prev.map((item) =>
+                    item.id === id ? { ...item, customModules, customPermissions } : item,
+                  )
+                : prev,
+            );
+            onRefresh?.();
+          }}
+          onToast={(toast) => showToast({ ...toast, module: 'employees' })}
+        />,
+        document.body,
       )}
     </div>
   );

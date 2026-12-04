@@ -27,6 +27,8 @@ import {
   Eye,
   MoreVertical,
   Camera,
+  Phone,
+  Video,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -1385,7 +1387,55 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 </div>
               </div>
 
-              <div className="relative shrink-0">
+              <div className="relative shrink-0 flex items-center gap-1">
+                {!activeConversation.id.startsWith('group-') && Boolean(staffEmployeeId(activeConversation.id)) && (
+                  <>
+                    <button
+                      type="button"
+                      id="btn-voice-call"
+                      onClick={() => {
+                        const peerId = staffEmployeeId(activeConversation.id);
+                        if (!peerId) return;
+                        window.dispatchEvent(
+                          new CustomEvent('hrms_start_call', {
+                            detail: {
+                              toUserId: peerId,
+                              toName: activeOtherInfo.name,
+                              toAvatarUrl: activeOtherInfo.avatarUrl,
+                              callType: 'audio',
+                            },
+                          }),
+                        );
+                      }}
+                      className="p-2 rounded-full text-[#2d6a4f] hover:bg-emerald-50 cursor-pointer transition"
+                      title="Voice Call"
+                    >
+                      <Phone className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      id="btn-video-call"
+                      onClick={() => {
+                        const peerId = staffEmployeeId(activeConversation.id);
+                        if (!peerId) return;
+                        window.dispatchEvent(
+                          new CustomEvent('hrms_start_call', {
+                            detail: {
+                              toUserId: peerId,
+                              toName: activeOtherInfo.name,
+                              toAvatarUrl: activeOtherInfo.avatarUrl,
+                              callType: 'video',
+                            },
+                          }),
+                        );
+                      }}
+                      className="p-2 rounded-full text-[#2d6a4f] hover:bg-emerald-50 cursor-pointer transition"
+                      title="Video Call"
+                    >
+                      <Video className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={(event) => {

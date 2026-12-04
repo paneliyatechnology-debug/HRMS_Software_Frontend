@@ -20,6 +20,7 @@ import {
   receiveIncomingSocketDelete,
   applyReadReceipt,
 } from '../lib/chatService';
+import { ChatCallOverlay } from '../components/chat/ChatCallOverlay';
 
 export interface AppNotice {
   id: string;
@@ -133,24 +134,24 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
   const markNoticeRead = (id: string) => {
     setReadNoticeIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    api.markNoticeRead(id).catch(() => {});
+    api.markNoticeRead(id).catch(() => { });
   };
 
   const markAllNoticesRead = () => {
     setReadNoticeIds(notices.map((n) => n.id));
-    api.markAllNoticesRead().catch(() => {});
+    api.markAllNoticesRead().catch(() => { });
   };
 
   const dismissNotice = (id: string) => {
     setNotices((prev) => prev.filter((item) => item.id !== id));
     setReadNoticeIds((prev) => prev.filter((rid) => rid !== id));
-    api.dismissNotice(id).catch(() => {});
+    api.dismissNotice(id).catch(() => { });
   };
 
   const clearNotices = () => {
     setNotices([]);
     setReadNoticeIds([]);
-    api.clearNotices().catch(() => {});
+    api.clearNotices().catch(() => { });
   };
 
   const refreshNotices = async () => {
@@ -218,7 +219,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         if (cancelled) return;
         setFcmPermission(res.permission);
         if (res.token) {
-          await api.saveFcmToken(res.token).catch(() => {});
+          await api.saveFcmToken(res.token).catch(() => { });
           if (cancelled) return;
           if (typeof window !== 'undefined') localStorage.setItem(key, 'true');
           setFcmToken(res.token);
@@ -283,7 +284,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     setFcmBusy(true);
     try {
       if (fcmToken) {
-        await api.removeFcmToken(fcmToken).catch(() => {});
+        await api.removeFcmToken(fcmToken).catch(() => { });
       }
       if (typeof window !== 'undefined' && user?.id) {
         localStorage.setItem(`hrms_fcm_enabled_${user.id}`, 'false');
@@ -478,10 +479,18 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     const currentUserId = user.id;
     const currentRole = user.role || role || '';
 
+    const socketToken =
+      getCookie('hrms_auth_token') ||
+      getCookie('bearerToken') ||
+      getCookie('accessToken') ||
+      (typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_auth_token') || localStorage.getItem('bearerToken') : null) ||
+      undefined;
+
     const s = io(socketUrl, {
       withCredentials: true,
       transports: ['websocket', 'polling'],
       auth: {
+        token: socketToken,
         userId: currentUserId,
         employeeId: user.employeeId || currentUserId,
         role: currentRole,
@@ -741,6 +750,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       if (scope === 'tasks' || scope === 'all') fire('hrms_tasks_updated');
     });
 
+    for (const callEvent of ['call_offer', 'call_answer', 'call_ice', 'call_reject', 'call_end'] as const) {
+      s.on(callEvent, (payload: Record<string, unknown>) => {
+        window.dispatchEvent(new CustomEvent('hrms_call_event', { detail: { type: callEvent, ...payload } }));
+      });
+    }
+
     s.on('app_notification', (payload: AppNotice) => {
       clearApiCache();
       pushNotice(payload);
@@ -961,6 +976,10 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
           );
         })}
       </div>
+      <ChatCallOverlay
+        socket={socket}
+        onToast={(t) => showToast({ ...t, module: 'chat' })}
+      />
     </SocketContext.Provider>
   );
 };

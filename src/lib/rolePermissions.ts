@@ -253,14 +253,33 @@ export const ROLE_PERMISSION_DEFAULTS: Record<string, string[]> = {
   EMPLOYEE: ['workspace.employee', 'profile.view', 'leave.apply', 'attendance.own', 'payroll.own', 'task.own'],
 };
 
+export function getEffectiveRoles(user?: User | null): string[] {
+  if (!user) return ['EMPLOYEE'];
+  const rawList = Array.isArray((user as User & { roles?: string[] }).roles)
+    ? (user as User & { roles?: string[] }).roles!
+    : [];
+  const normalized = rawList.map((r) => normalizeRoleKey(r)).filter(Boolean);
+  if (normalized.length > 0) return Array.from(new Set(normalized));
+  return [normalizeRoleKey(user.role)];
+}
+
+export function pickPrimaryRole(roles: string[]): Role {
+  const normalized = roles.map((r) => normalizeRoleKey(r));
+  for (const r of ['SUPER_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'SUPERVISOR', 'EMPLOYEE']) {
+    if (normalized.includes(r)) return r as Role;
+  }
+  return 'EMPLOYEE';
+}
+
 export function isModuleAllowedForUser(moduleId: string, user?: User | null): boolean {
   if (!user) return false;
   if (moduleId === 'notifications') return true;
 
+  const effectiveRoles = getEffectiveRoles(user);
   const normalizedRole = normalizeRoleKey(user.role);
 
   // Admin & Super Admin always have full access to their role's modules
-  if (normalizedRole === 'ADMIN' || normalizedRole === 'SUPER_ADMIN') {
+  if (effectiveRoles.includes('ADMIN') || effectiveRoles.includes('SUPER_ADMIN')) {
     const allowedList = ROLE_MODULE_PERMISSIONS[normalizedRole] || ROLE_MODULE_PERMISSIONS.EMPLOYEE;
     return allowedList.includes(moduleId as HrmsModuleId);
   }
@@ -285,7 +304,13 @@ export function isModuleAllowedForUser(moduleId: string, user?: User | null): bo
     return false;
   }
 
-  const allowedList = ROLE_MODULE_PERMISSIONS[normalizedRole] || ROLE_MODULE_PERMISSIONS.EMPLOYEE;
+  const unionSet = new Set<HrmsModuleId>();
+  for (const r of effectiveRoles) {
+    for (const m of ROLE_MODULE_PERMISSIONS[r] || ROLE_MODULE_PERMISSIONS.EMPLOYEE) {
+      unionSet.add(m);
+    }
+  }
+  const allowedList = Array.from(unionSet);
 
   // 1. Strict base check by role
   if (!allowedList.includes(moduleId as HrmsModuleId)) {
@@ -505,12 +530,17 @@ export function canManageChatGroups(user?: User | null): boolean {
  */
 export function getAllowedModulesForUser(user?: User | null): HrmsModuleId[] {
   if (!user) return [];
-  const normalizedRole = normalizeRoleKey(user.role);
+  const effectiveRoles = getEffectiveRoles(user);
   const customModules = (user as User & { customModules?: string[] | null }).customModules;
-  if (Array.isArray(customModules) && normalizedRole !== 'ADMIN' && normalizedRole !== 'SUPER_ADMIN') {
+  if (Array.isArray(customModules) && !effectiveRoles.includes('ADMIN') && !effectiveRoles.includes('SUPER_ADMIN')) {
     const allIds = CUSTOMIZABLE_MODULES.map((m) => m.id);
     return allIds.filter((m) => isModuleAllowedForUser(m, user));
   }
-  const baseList = ROLE_MODULE_PERMISSIONS[normalizedRole] || ROLE_MODULE_PERMISSIONS.EMPLOYEE;
-  return baseList.filter((m) => isModuleAllowedForUser(m, user));
+  const unionSet = new Set<HrmsModuleId>();
+  for (const r of effectiveRoles) {
+    for (const m of ROLE_MODULE_PERMISSIONS[r] || ROLE_MODULE_PERMISSIONS.EMPLOYEE) {
+      unionSet.add(m);
+    }
+  }
+  return Array.from(unionSet).filter((m) => isModuleAllowedForUser(m, user));
 }

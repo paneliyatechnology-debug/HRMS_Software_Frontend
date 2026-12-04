@@ -26,7 +26,7 @@ import { api, clearApiCache } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { getRoleDefinition } from '../../lib/roleConfig';
-import { canDeleteUser } from '../../lib/rolePermissions';
+import { canDeleteUser, pickPrimaryRole } from '../../lib/rolePermissions';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 import { CustomAccessModal } from '../modals/CustomAccessModal';
 
@@ -102,12 +102,16 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     dateOfBirth: '',
     address: '',
     role: 'EMPLOYEE',
+    roles: ['EMPLOYEE'] as string[],
     status: 'Active',
   });
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const handleOpenEditModal = (emp: Employee) => {
     setEditingEmp(emp);
+    const empRoles = Array.isArray(emp.roles) && emp.roles.length
+      ? emp.roles.map((r) => String(r).toUpperCase())
+      : [String(emp.role || 'EMPLOYEE').toUpperCase()];
     setEditForm({
       firstName: emp.firstName || '',
       lastName: emp.lastName || '',
@@ -117,6 +121,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
       dateOfBirth: emp.dateOfBirth ? String(emp.dateOfBirth).slice(0, 10) : '',
       address: emp.address || '',
       role: String(emp.role || 'EMPLOYEE').toUpperCase(),
+      roles: empRoles,
       status: emp.status || 'Active',
     });
   };
@@ -125,6 +130,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     e.preventDefault();
     if (!editingEmp) return;
     setEditSaving(true);
+    const nextPrimaryRole = pickPrimaryRole(editForm.roles);
     try {
       await api.updateEmployee(editingEmp.id, {
         firstName: editForm.firstName.trim(),
@@ -134,7 +140,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
         gender: editForm.gender,
         dateOfBirth: editForm.dateOfBirth || null,
         address: editForm.address.trim() || null,
-        role: editForm.role,
+        role: nextPrimaryRole,
+        roles: editForm.roles,
         status: editForm.status,
       });
       clearApiCache('/attendance/events');
@@ -150,7 +157,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               gender: editForm.gender as any,
               dateOfBirth: editForm.dateOfBirth || '',
               address: editForm.address.trim(),
-              role: editForm.role as any,
+              role: nextPrimaryRole as any,
+              roles: editForm.roles as any,
               status: editForm.status as any,
             }
             : item,
@@ -169,7 +177,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                     gender: editForm.gender as any,
                     dateOfBirth: editForm.dateOfBirth || '',
                     address: editForm.address.trim(),
-                    role: editForm.role as any,
+                    role: nextPrimaryRole as any,
+                    roles: editForm.roles as any,
                     status: editForm.status as any,
                   }
                 : item,
@@ -978,17 +987,25 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       </td>
                       <td className="py-3 px-4">
                         {(() => {
-                          const roleDef = getRoleDefinition(emp.role || 'EMPLOYEE');
+                          const roleList = Array.isArray(emp.roles) && emp.roles.length
+                            ? emp.roles
+                            : [emp.role || 'EMPLOYEE'];
                           const hasCustomAccess = Array.isArray(emp.customModules) || Array.isArray(emp.customPermissions);
                           return (
                             <div className="inline-flex items-center gap-1.5 flex-wrap">
-                              <span
-                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${roleDef.badgeClass}`}
-                                title={roleDef.description}
-                              >
-                                <Shield className="w-3 h-3 shrink-0" />
-                                <span>{roleDef.label}</span>
-                              </span>
+                              {roleList.map((r) => {
+                                const roleDef = getRoleDefinition(r);
+                                return (
+                                  <span
+                                    key={r}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${roleDef.badgeClass}`}
+                                    title={roleDef.description}
+                                  >
+                                    <Shield className="w-3 h-3 shrink-0" />
+                                    <span>{roleDef.label}</span>
+                                  </span>
+                                );
+                              })}
                               {hasCustomAccess && (
                                 <span
                                   className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
@@ -1467,18 +1484,50 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   <option value="Other">Other</option>
                 </ThemedSelect>
               </div>
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">Role</label>
-                <ThemedSelect
-                  value={editForm.role}
-                  onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                >
-                  <option value="EMPLOYEE">Employee</option>
-                  <option value="MANAGER">Manager</option>
-                  <option value="HR">HR</option>
-                  <option value="ADMIN">Admin</option>
-                </ThemedSelect>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-700 mb-1.5">Roles (Select one or more)</label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[
+                    { value: 'EMPLOYEE', label: 'Employee' },
+                    { value: 'MANAGER', label: 'Manager' },
+                    { value: 'HR', label: 'HR' },
+                    { value: 'ADMIN', label: 'Admin' },
+                  ].map((opt) => {
+                    const active = editForm.roles.includes(opt.value);
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setEditForm((f) => {
+                            const exists = f.roles.includes(opt.value);
+                            if (exists && f.roles.length === 1) return f;
+                            const nextRoles = exists
+                              ? f.roles.filter((r) => r !== opt.value)
+                              : [...f.roles, opt.value];
+                            return { ...f, roles: nextRoles, role: pickPrimaryRole(nextRoles) };
+                          });
+                        }}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span
+                          className={`w-3.5 h-3.5 rounded flex items-center justify-center shrink-0 border ${
+                            active
+                              ? 'bg-[#2d6a4f] border-[#2d6a4f] text-white'
+                              : 'bg-white border-slate-300'
+                          }`}
+                        >
+                          {active && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
+                        </span>
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Status</label>

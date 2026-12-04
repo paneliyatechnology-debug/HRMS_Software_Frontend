@@ -257,6 +257,7 @@ export interface CreateUserInput {
   photo?: File | null;
   faceDescriptor?: string;
   role?: string;
+  roles?: string[];
   status?: string;
   companyId?: string;
   password?: string;
@@ -285,6 +286,7 @@ async function createUser(data: CreateUserInput) {
       photo: data.photo || undefined,
       faceDescriptor: data.faceDescriptor || undefined,
       role: data.role || undefined,
+      roles: data.roles?.length ? JSON.stringify(data.roles) : undefined,
       status: data.status || undefined,
       companyId: data.companyId || undefined,
     };
@@ -3170,6 +3172,7 @@ function userToEmployee(u: any): any {
     companyId: u.companyId || '',
     companyName: u.companyName || '',
     role: u.role || 'EMPLOYEE',
+    roles: Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role || 'EMPLOYEE'],
     firstName: u.firstName || '',
     lastName: u.lastName || '',
     email: u.email || '',
@@ -3403,6 +3406,7 @@ async function createEmployee(data: any) {
     dateOfBirth: data.dateOfBirth || undefined,
     address: data.address || undefined,
     role: data.role || 'EMPLOYEE',
+    roles: Array.isArray(data.roles) ? data.roles : undefined,
     status: data.status || 'Active',
     photo: data.photo || undefined,
     faceDescriptor: data.faceDescriptor || undefined,
@@ -3427,7 +3431,7 @@ const deleteUser = deleteEmployee;
 
 async function updateEmployee(id: string, data: Record<string, unknown>) {
   const payload: Record<string, unknown> = {};
-  for (const key of ['firstName', 'lastName', 'email', 'phone', 'gender', 'dateOfBirth', 'address', 'role', 'status']) {
+  for (const key of ['firstName', 'lastName', 'email', 'phone', 'gender', 'dateOfBirth', 'address', 'role', 'roles', 'status']) {
     if (data[key] !== undefined) payload[key] = data[key];
   }
   if (!Object.keys(payload).length) {

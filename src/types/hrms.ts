@@ -73,6 +73,7 @@ export interface User {
   firstName: string;
   lastName: string;
   role: Role;
+  roles?: Role[];
   employeeId?: string;
   employeeCode?: string;
   phone?: string;
@@ -158,6 +159,7 @@ export interface Employee {
   userId?: string;
   password?: string;
   role?: Role;
+  roles?: Role[];
   firstName: string;
   lastName: string;
   email: string;

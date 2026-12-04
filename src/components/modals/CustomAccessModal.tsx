@@ -33,15 +33,21 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
 
   useEffect(() => {
     if (!employee || !isOpen) return;
-    const roleKey = normalizeRoleKey(employee.role || 'EMPLOYEE');
-    const defaultMods = ROLE_MODULE_PERMISSIONS[roleKey] || ROLE_MODULE_PERMISSIONS.EMPLOYEE;
-    const defaultPerms = ROLE_PERMISSION_DEFAULTS[roleKey] || ROLE_PERMISSION_DEFAULTS.EMPLOYEE;
+    const empRoles = Array.isArray(employee.roles) && employee.roles.length
+      ? employee.roles.map((r) => normalizeRoleKey(r))
+      : [normalizeRoleKey(employee.role || 'EMPLOYEE')];
+    const defaultMods = Array.from(
+      new Set(empRoles.flatMap((r) => ROLE_MODULE_PERMISSIONS[r] || ROLE_MODULE_PERMISSIONS.EMPLOYEE)),
+    );
+    const defaultPerms = Array.from(
+      new Set(empRoles.flatMap((r) => ROLE_PERMISSION_DEFAULTS[r] || ROLE_PERMISSION_DEFAULTS.EMPLOYEE)),
+    );
 
     setSelectedModules(
-      Array.isArray(employee.customModules) ? [...employee.customModules] : [...defaultMods],
+      Array.isArray(employee.customModules) ? [...employee.customModules] : defaultMods,
     );
     setSelectedPermissions(
-      Array.isArray(employee.customPermissions) ? [...employee.customPermissions] : [...defaultPerms],
+      Array.isArray(employee.customPermissions) ? [...employee.customPermissions] : defaultPerms,
     );
   }, [employee, isOpen]);
 

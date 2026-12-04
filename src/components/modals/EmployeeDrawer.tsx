@@ -22,6 +22,7 @@ import {
   Percent,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { pickPrimaryRole } from '../../lib/rolePermissions';
 import { Employee, Department, Designation, Role } from '../../types/hrms';
 import { useModalOverlay } from '../../lib/useModalOverlay';
 import { useAuth } from '../../context/AuthContext';
@@ -83,6 +84,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
     gender: 'Male' as const,
     dateOfBirth: '',
     role: 'EMPLOYEE' as Role,
+    roles: ['EMPLOYEE'] as Role[],
     address: '',
     avatarUrl: '',
   });
@@ -266,7 +268,8 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
         phone: formData.phone.trim(),
         gender: formData.gender,
         dateOfBirth: formData.dateOfBirth || undefined,
-        role: formData.role || 'EMPLOYEE',
+        role: pickPrimaryRole(Array.isArray(formData.roles) && formData.roles.length ? formData.roles : [formData.role || 'EMPLOYEE']),
+        roles: Array.isArray(formData.roles) && formData.roles.length ? formData.roles : [formData.role || 'EMPLOYEE'],
         address: formData.address.trim(),
         ...(photoFile ? { photo: photoFile, faceDescriptor: photoFace ? JSON.stringify(photoFace) : '' } : {}),
         salary: {
@@ -701,24 +704,64 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                 />
               </div>
 
-              {/* System Access Role */}
+              {/* System Access Roles (Multi-Role) */}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  System Access Role
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  System Access Roles (Select one or more)
                 </label>
-                <ThemedSelect
-                  id="select-employee-role"
-                  value={formData.role}
-                  onChange={(e) => updateField('role', e.target.value as Role)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white"
-                >
-                  <option value="EMPLOYEE">Employee (Standard Staff)</option>
-                  <option value="MANAGER">Manager (Team Oversight &amp; Approvals)</option>
-                  <option value="HR">HR (Human Resources)</option>
-                  <option value="ADMIN">Admin (Workspace Administrator)</option>
-                </ThemedSelect>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { value: 'EMPLOYEE' as Role, label: 'Employee', desc: 'Standard Staff' },
+                    { value: 'MANAGER' as Role, label: 'Manager', desc: 'Teams & Tasks' },
+                    { value: 'HR' as Role, label: 'HR', desc: 'People & Payroll' },
+                    { value: 'ADMIN' as Role, label: 'Admin', desc: 'Full Admin' },
+                  ].map((opt) => {
+                    const safeRoles = Array.isArray(formData.roles) && formData.roles.length
+                      ? formData.roles
+                      : [formData.role || ('EMPLOYEE' as Role)];
+                    const active = safeRoles.includes(opt.value);
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setFormData((prev) => {
+                            const prevRoles = Array.isArray(prev.roles) && prev.roles.length
+                              ? prev.roles
+                              : [prev.role || ('EMPLOYEE' as Role)];
+                            const exists = prevRoles.includes(opt.value);
+                            if (exists && prevRoles.length === 1) return prev;
+                            const nextRoles = exists
+                              ? prevRoles.filter((r) => r !== opt.value)
+                              : [...prevRoles, opt.value];
+                            return { ...prev, roles: nextRoles, role: pickPrimaryRole(nextRoles) };
+                          });
+                        }}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition cursor-pointer ${
+                          active
+                            ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                            : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span
+                          className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                            active
+                              ? 'bg-[#2d6a4f] border-[#2d6a4f] text-white'
+                              : 'bg-white border-slate-300'
+                          }`}
+                        >
+                          {active && <Check className="w-3 h-3" strokeWidth={3} />}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold leading-tight">{opt.label}</div>
+                          <div className="text-[10px] text-slate-500 leading-tight">{opt.desc}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
                 <p className="text-[10px] text-slate-400 mt-1">
-                  Determines modules, approval permissions, and system access level.
+                  Combined access: e.g. select both HR + Manager if one person handles both.
                 </p>
               </div>
 

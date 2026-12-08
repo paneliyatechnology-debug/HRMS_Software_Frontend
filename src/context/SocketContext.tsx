@@ -21,6 +21,7 @@ import {
   applyReadReceipt,
 } from '../lib/chatService';
 import { ChatCallOverlay } from '../components/chat/ChatCallOverlay';
+import { MeetingOverlay } from '../components/chat/MeetingOverlay';
 
 export interface AppNotice {
   id: string;
@@ -479,12 +480,23 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     const currentUserId = user.id;
     const currentRole = user.role || role || '';
 
-    const socketToken =
+    const rawToken =
       getCookie('hrms_auth_token') ||
       getCookie('bearerToken') ||
       getCookie('accessToken') ||
       (typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_auth_token') || localStorage.getItem('bearerToken') : null) ||
-      undefined;
+      '';
+    let socketToken: string | undefined;
+    if (rawToken && rawToken.includes('.')) {
+      try {
+        const payload = JSON.parse(atob(rawToken.split('.')[1]));
+        if (!payload?.exp || payload.exp * 1000 > Date.now()) {
+          socketToken = rawToken;
+        }
+      } catch {
+        socketToken = rawToken;
+      }
+    }
 
     const s = io(socketUrl, {
       withCredentials: true,
@@ -756,6 +768,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       });
     }
 
+    for (const meetingEvent of ['meeting_peer_joined', 'meeting_signal', 'meeting_peer_left'] as const) {
+      s.on(meetingEvent, (payload: Record<string, unknown>) => {
+        window.dispatchEvent(new CustomEvent('hrms_meeting_event', { detail: { type: meetingEvent, ...payload } }));
+      });
+    }
+
     s.on('app_notification', (payload: AppNotice) => {
       clearApiCache();
       pushNotice(payload);
@@ -978,6 +996,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       </div>
       <ChatCallOverlay
         socket={socket}
+        onToast={(t) => showToast({ ...t, module: 'chat' })}
+      />
+      <MeetingOverlay
+        socket={socket}
+        currentUserName={`${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Me'}
+        currentUserAvatar={user?.avatarUrl || undefined}
         onToast={(t) => showToast({ ...t, module: 'chat' })}
       />
     </SocketContext.Provider>

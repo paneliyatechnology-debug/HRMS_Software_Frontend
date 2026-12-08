@@ -411,20 +411,24 @@ async function refreshToken() {
   }
 }
 
-function hasCookiePermission(key: string): boolean {
-  if (typeof window === 'undefined') return false;
+function cookiePermissionState(key: string): boolean | null {
+  if (typeof window === 'undefined') return null;
   try {
     const userCookie = getCookie('hrms_auth_user');
-    if (!userCookie) return false;
+    if (!userCookie) return null;
     const parsed = JSON.parse(userCookie);
     if (Array.isArray(parsed?.customPermissions)) {
       return parsed.customPermissions.includes(key);
     }
-    if (Array.isArray(parsed?.permissions)) {
+    if (Array.isArray(parsed?.permissions) && parsed.permissions.length > 0) {
       return parsed.permissions.some((p: any) => (typeof p === 'string' ? p === key : p?.key === key));
     }
   } catch { }
-  return false;
+  return null;
+}
+
+function hasCookiePermission(key: string): boolean {
+  return cookiePermissionState(key) === true;
 }
 
 function isEmployeeSession(): boolean {
@@ -455,7 +459,7 @@ function isEmployeeSession(): boolean {
 // 8. GET /users (List users - Admin)
 async function listUsers(params?: { page?: number; limit?: number; search?: string; status?: string; companyId?: string }) {
   try {
-    if (isEmployeeSession()) {
+    if (!canListUsers()) {
       return { data: [], users: [], total: 0 };
     }
     return await deduplicatedGet('/users', { params });
@@ -3190,7 +3194,8 @@ function userToEmployee(u: any): any {
 }
 
 function canListUsers() {
-  if (hasCookiePermission('users.manage')) return true;
+  const perm = cookiePermissionState('users.manage');
+  if (perm !== null) return perm;
   const role = String(getCookie('hrms_current_role') || '').toUpperCase();
   return ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
 }
@@ -3257,7 +3262,7 @@ async function listUsersPaginated(params?: {
   const page = params?.page || 1;
   const limit = params?.limit || 10;
   try {
-    if (isEmployeeSession()) {
+    if (!canListUsers()) {
       return { employees: [], total: 0, page: 1, totalPages: 1 };
     }
     const res = await listUsers({ ...params, page, limit });

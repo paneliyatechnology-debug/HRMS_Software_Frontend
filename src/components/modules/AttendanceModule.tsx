@@ -240,7 +240,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [endDate, setEndDate] = useState(() => getTodayDateString());
   const [empStartDate, setEmpStartDate] = useState('');
   const [empEndDate, setEmpEndDate] = useState('');
-  const isDateRangeMode = Boolean(startDate && endDate && startDate !== endDate);
+  const isDateRangeMode = Boolean(
+    startDate && endDate && (startDate !== endDate || startDate !== getTodayDateString()),
+  );
   const [dateRecords, setDateRecords] = useState<AttendanceRecord[]>([]);
   const [dateLoading, setDateLoading] = useState(false);
   const [attendancePage, setAttendancePage] = useState(1);
@@ -284,9 +286,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
     setDateLoading(true);
     try {
-      const res: any = await api.getAttendance({ startDate: from, endDate: to, limit: 500 });
-      const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-      setDateRecords(list);
+      const collected: AttendanceRecord[] = [];
+      let pageNum = 1;
+      while (pageNum <= 20) {
+        const res: any = await api.getAttendance({ startDate: from, endDate: to, page: pageNum, limit: 50 });
+        const list: AttendanceRecord[] = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+        collected.push(...list);
+        if (list.length < 50) break;
+        pageNum += 1;
+      }
+      setDateRecords(collected);
     } catch {
       setDateRecords([]);
     } finally {
@@ -1085,6 +1094,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         durationFormatted: session.durationFormatted || formatSecondsToHMS(workSeconds),
         createdAt: session.startTime,
       } as unknown as AttendanceRecord));
+    });
+
+    (dateRecords || []).forEach((r) => {
+      if (r && isMyAttendanceRecord(r)) {
+        const cleanDate = cleanRecordDate(r);
+        if (cleanDate && !map.has(cleanDate)) {
+          map.set(cleanDate, { ...r, date: cleanDate });
+        }
+      }
     });
 
     // 3. Ensure today's live record is present with most current ticking/punch state

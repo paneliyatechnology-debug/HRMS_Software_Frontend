@@ -68,10 +68,38 @@ const RemoteVideoTile: React.FC<{
   compact?: boolean;
 }> = ({ peer, isPinned, onTogglePin, compact = false }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [, setTrackTick] = useState(0);
+
   useEffect(() => {
-    if (videoRef.current && peer.stream) {
-      videoRef.current.srcObject = peer.stream;
+    const stream = peer.stream;
+    if (!stream) return;
+    if (videoRef.current) {
+      if (videoRef.current.srcObject !== stream) {
+        videoRef.current.srcObject = stream;
+      }
+      videoRef.current.play().catch(() => {});
     }
+    if (audioRef.current) {
+      if (audioRef.current.srcObject !== stream) {
+        audioRef.current.srcObject = stream;
+      }
+      audioRef.current.play().catch(() => {});
+    }
+    const bump = () => setTrackTick((t) => t + 1);
+    const tracks = stream.getVideoTracks();
+    tracks.forEach((t) => {
+      t.addEventListener('unmute', bump);
+      t.addEventListener('mute', bump);
+      t.addEventListener('ended', bump);
+    });
+    return () => {
+      tracks.forEach((t) => {
+        t.removeEventListener('unmute', bump);
+        t.removeEventListener('mute', bump);
+        t.removeEventListener('ended', bump);
+      });
+    };
   }, [peer.stream]);
 
   const hasVideo =
@@ -85,12 +113,16 @@ const RemoteVideoTile: React.FC<{
       } ${compact ? 'min-h-[120px] h-32' : 'min-h-[210px]'}`}
     >
       {peer.stream && (
-        <video
-          ref={videoRef}
-          autoPlay
-          playsInline
-          className={`w-full h-full object-cover ${hasVideo ? '' : 'hidden'}`}
-        />
+        <>
+          <audio ref={audioRef} autoPlay playsInline />
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            className={`w-full h-full object-cover ${hasVideo ? '' : 'hidden'}`}
+          />
+        </>
       )}
       {!hasVideo && (
         <div className="flex flex-col items-center justify-center p-4">
@@ -260,6 +292,12 @@ export const MeetingOverlay: React.FC<{
         localStreamRef.current.getTracks().forEach((track) => {
           pc.addTrack(track, localStreamRef.current!);
         });
+        if (localStreamRef.current.getVideoTracks().length === 0) {
+          pc.addTransceiver('video', { direction: 'recvonly' });
+        }
+      } else {
+        pc.addTransceiver('audio', { direction: 'recvonly' });
+        pc.addTransceiver('video', { direction: 'recvonly' });
       }
 
       pc.onicecandidate = (event) => {
@@ -280,11 +318,12 @@ export const MeetingOverlay: React.FC<{
             remoteStream.addTrack(t);
           }
         });
+        const updatedStream = new MediaStream(remoteStream.getTracks());
         setPeers((prev) => {
           const idx = prev.findIndex((p) => p.socketId === targetSocketId);
           if (idx >= 0) {
             const copy = [...prev];
-            copy[idx] = { ...copy[idx], stream: remoteStream };
+            copy[idx] = { ...copy[idx], stream: updatedStream };
             return copy;
           }
           return [
@@ -294,7 +333,7 @@ export const MeetingOverlay: React.FC<{
               userId: meta?.userId || '',
               name: meta?.name || 'Participant',
               avatarUrl: meta?.avatarUrl,
-              stream: remoteStream,
+              stream: updatedStream,
             },
           ];
         });

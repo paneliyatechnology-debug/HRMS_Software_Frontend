@@ -54,6 +54,7 @@ export const ChatCallOverlay: React.FC<{
   const [camOff, setCamOff] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [remoteStreamState, setRemoteStreamState] = useState<MediaStream | null>(null);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -80,6 +81,7 @@ export const ChatCallOverlay: React.FC<{
       localStreamRef.current = null;
     }
     remoteStreamRef.current = null;
+    setRemoteStreamState(null);
     pendingIceRef.current = [];
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
@@ -104,16 +106,30 @@ export const ChatCallOverlay: React.FC<{
     return () => window.clearInterval(timer);
   }, [call?.status]);
 
-  // Attach streams to video/audio elements whenever refs or call state change
+  // Attach streams to video/audio elements whenever refs, remoteStreamState, or call state change
   useEffect(() => {
     if (localVideoRef.current && localStreamRef.current) {
-      localVideoRef.current.srcObject = localStreamRef.current;
+      if (localVideoRef.current.srcObject !== localStreamRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+      localVideoRef.current.play().catch(() => {});
     }
-    if (remoteStreamRef.current) {
-      if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStreamRef.current;
-      if (remoteAudioRef.current) remoteAudioRef.current.srcObject = remoteStreamRef.current;
+    const activeRemote = remoteStreamState || remoteStreamRef.current;
+    if (activeRemote) {
+      if (remoteVideoRef.current) {
+        if (remoteVideoRef.current.srcObject !== activeRemote) {
+          remoteVideoRef.current.srcObject = activeRemote;
+        }
+        remoteVideoRef.current.play().catch(() => {});
+      }
+      if (remoteAudioRef.current) {
+        if (remoteAudioRef.current.srcObject !== activeRemote) {
+          remoteAudioRef.current.srcObject = activeRemote;
+        }
+        remoteAudioRef.current.play().catch(() => {});
+      }
     }
-  }, [call?.status, call?.callType, minimized]);
+  }, [call?.status, call?.callType, minimized, remoteStreamState]);
 
   const createPeerConnection = useCallback(
     (peerId: string, callId: string) => {
@@ -138,8 +154,19 @@ export const ChatCallOverlay: React.FC<{
             remoteStream.addTrack(track);
           }
         });
-        if (remoteVideoRef.current) remoteVideoRef.current.srcObject = remoteStream;
-        if (remoteAudioRef.current) remoteAudioRef.current.srcObject = remoteStream;
+        // Create a fresh MediaStream snapshot so React & <video>.srcObject always detect newly added tracks
+        const updatedStream = new MediaStream(remoteStream.getTracks());
+        remoteStreamRef.current = updatedStream;
+        setRemoteStreamState(updatedStream);
+
+        if (remoteVideoRef.current) {
+          remoteVideoRef.current.srcObject = updatedStream;
+          remoteVideoRef.current.play().catch(() => {});
+        }
+        if (remoteAudioRef.current) {
+          remoteAudioRef.current.srcObject = updatedStream;
+          remoteAudioRef.current.play().catch(() => {});
+        }
         setCall((prev) => (prev ? { ...prev, status: 'connected' } : prev));
       };
 
@@ -224,6 +251,9 @@ export const ChatCallOverlay: React.FC<{
 
       const pc = createPeerConnection(active.peerId, active.callId);
       stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+      if (active.callType === 'video' && stream.getVideoTracks().length === 0) {
+        pc.addTransceiver('video', { direction: 'recvonly' });
+      }
       await pc.setRemoteDescription(new RTCSessionDescription(active.offer));
       await flushIce(pc);
 
@@ -272,6 +302,9 @@ export const ChatCallOverlay: React.FC<{
 
         const pc = createPeerConnection(detail.toUserId, callId);
         stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+        if (detail.callType === 'video' && stream.getVideoTracks().length === 0) {
+          pc.addTransceiver('video', { direction: 'recvonly' });
+        }
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
 
@@ -513,6 +546,7 @@ export const ChatCallOverlay: React.FC<{
               <video
                 ref={remoteVideoRef}
                 autoPlay
+                muted
                 playsInline
                 className="w-full h-full object-cover"
               />

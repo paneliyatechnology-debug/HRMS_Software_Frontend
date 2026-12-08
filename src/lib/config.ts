@@ -76,6 +76,12 @@ export function getSocketBaseUrl(): string {
     return cleanEnv;
   }
 
+  // 3. Fallback to API base URL without /api suffix (important if only NEXT_PUBLIC_API_URL is set in Vercel)
+  const apiBase = getApiBaseUrl();
+  if (apiBase) {
+    return apiBase.replace(/\/api$/, '');
+  }
+
   return '';
 }
 

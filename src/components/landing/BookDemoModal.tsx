@@ -470,10 +470,7 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ isOpen, onClose })
                   )}
                 </button>
 
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 font-medium">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#2d6a4f]" />
-                  <span>No credit card required &bull; Instant confirmation &bull; Free 1-on-1 consultation</span>
-                </div>
+                
               </div>
             </form>
           )}

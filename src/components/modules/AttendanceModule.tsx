@@ -238,8 +238,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [selectedDate, setSelectedDate] = useState(() => getTodayDateString());
   const [startDate, setStartDate] = useState(() => getTodayDateString());
   const [endDate, setEndDate] = useState(() => getTodayDateString());
+  const [endDateOpenSignal, setEndDateOpenSignal] = useState(0);
   const [empStartDate, setEmpStartDate] = useState('');
   const [empEndDate, setEmpEndDate] = useState('');
+  const [empEndDateOpenSignal, setEmpEndDateOpenSignal] = useState(0);
   const isDateRangeMode = Boolean(
     startDate && endDate && (startDate !== endDate || startDate !== getTodayDateString()),
   );
@@ -1987,6 +1989,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     if (nextStart && empEndDate && nextStart > empEndDate) {
                       setEmpEndDate(nextStart);
                     }
+                    if (e?.fromPicker && nextStart) {
+                      setTimeout(() => setEmpEndDateOpenSignal((n) => n + 1), 60);
+                    }
                   }}
                   className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
                   title="Start date"
@@ -1996,6 +2001,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   value={empEndDate}
                   min={empStartDate || undefined}
                   max={getTodayDateString()}
+                  openSignal={empEndDateOpenSignal}
                   onChange={(e) => {
                     const nextEnd = e.target.value || '';
                     setEmpEndDate(nextEnd);
@@ -2006,18 +2012,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
                   title="End date"
                 />
-                {(empStartDate || empEndDate) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmpStartDate('');
-                      setEmpEndDate('');
-                    }}
-                    className="py-1.5 px-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
-                  >
-                    All Days
-                  </button>
-                )}
                 {dateLoading && (
                   <span className="text-[11px] font-medium text-slate-400">Loading...</span>
                 )}
@@ -2038,6 +2032,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     } else if (nextStart === endDate) {
                       setSelectedDate(nextStart);
                     }
+                    if (e?.fromPicker && nextStart) {
+                      setTimeout(() => setEndDateOpenSignal((n) => n + 1), 60);
+                    }
                   }}
                   className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
                   title="Start date"
@@ -2047,6 +2044,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   value={endDate}
                   min={startDate}
                   max={getTodayDateString()}
+                  openSignal={endDateOpenSignal}
                   onChange={(e) => {
                     const nextEnd = e.target.value || getTodayDateString();
                     setEndDate(nextEnd);

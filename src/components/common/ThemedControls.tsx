@@ -239,6 +239,7 @@ export interface ThemedDateInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'type'> {
   onChange?: (e: any) => void;
   align?: 'left' | 'right';
+  openSignal?: number;
 }
 
 const MONTH_SHORT_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -285,6 +286,7 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
   'aria-label': ariaLabel,
   title,
   align = 'left',
+  openSignal,
 }) => {
   const [open, setOpen] = useState(false);
   const [internalVal, setInternalVal] = useState(
@@ -315,6 +317,12 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
   useEffect(() => {
     if (open) setViewDate(initialDate);
   }, [open, initialDate]);
+
+  useEffect(() => {
+    if (openSignal && openSignal > 0 && !disabled) {
+      setOpen(true);
+    }
+  }, [openSignal, disabled]);
 
   const updateCoords = () => {
     setCoords(computeFixedPosition(triggerRef.current, 276, 320, align));
@@ -382,6 +390,7 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
       onChange({
         target: { value: nextVal, name: name || '' },
         currentTarget: { value: nextVal, name: name || '' },
+        fromPicker: closePopover,
         preventDefault: () => { },
         stopPropagation: () => { },
       });

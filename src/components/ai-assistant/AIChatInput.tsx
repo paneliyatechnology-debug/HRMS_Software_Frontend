@@ -19,8 +19,8 @@ export const AIChatInput: React.FC<{
   };
 
   return (
-    <div className="p-3 bg-white border-t border-[#E1E8E4] shrink-0">
-      <div className="flex items-end gap-2 rounded-2xl border border-[#D6ECE0] bg-[#F8FBF9] px-3 py-2 focus-within:border-[#087C35] focus-within:bg-white transition">
+    <div className="p-3 bg-white/55 backdrop-blur-md border-t border-white/60 shrink-0">
+      <div className="flex items-end gap-2 rounded-2xl border border-white/75 ring-1 ring-emerald-950/10 bg-white/70 backdrop-blur-sm px-3 py-2 focus-within:border-[#087C35]/60 focus-within:bg-white/90 shadow-xs transition">
         <textarea
           rows={1}
           value={value}

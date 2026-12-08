@@ -1,20 +1,20 @@
 'use client';
 
 import React, { useEffect, useRef } from 'react';
-import { Bot, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import type { AiMessage, AiSuggestion } from '../../services/ai.service';
 import { AIMessageBubble } from './AIMessageBubble';
-import { AISuggestedQuestions } from './AISuggestedQuestions';
+import { AIRobotMascot } from './AIRobotMascot';
 import { AITypingIndicator } from './AITypingIndicator';
 
 export const AIChatMessages: React.FC<{
   messages: AiMessage[];
-  suggestions: AiSuggestion[];
+  suggestions?: AiSuggestion[];
   loadingHistory: boolean;
   isStreaming: boolean;
-  onSelectSuggestion: (prompt: string) => void;
+  onSelectSuggestion?: (prompt: string) => void;
   onRetry: () => void;
-}> = ({ messages, suggestions, loadingHistory, isStreaming, onSelectSuggestion, onRetry }) => {
+}> = ({ messages, loadingHistory, isStreaming, onRetry }) => {
   const bottomRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -31,23 +31,18 @@ export const AIChatMessages: React.FC<{
   }
 
   return (
-    <div className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 space-y-4 bg-[#F7FAF8] [scrollbar-width:thin]">
+    <div className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 space-y-4 bg-gradient-to-b from-white/40 to-[#EFF7F2]/50 backdrop-blur-sm [scrollbar-width:thin]">
       {messages.length === 0 ? (
-        <div className="space-y-5 pt-4">
+        <div className="flex flex-col items-center justify-center min-h-full py-8">
           <div className="text-center space-y-2">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#087C35] to-[#065D35] text-white flex items-center justify-center mx-auto shadow-sm">
-              <Bot className="w-6 h-6" />
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#087C35] to-[#065D35] text-white flex items-center justify-center mx-auto shadow-sm overflow-hidden">
+              <AIRobotMascot mood="happy" eyeOffset={{ x: 0, y: 0 }} isReady className="w-10 h-10" />
             </div>
             <h4 className="text-sm font-extrabold text-[#182820]">HRMS AI Assistant</h4>
             <p className="text-xs text-[#68766F] max-w-xs mx-auto leading-relaxed">
               Ask about attendance, salary slips, PF, leave balance, or generate Excel/PDF reports in English, Hindi, or Gujarati.
             </p>
           </div>
-          <AISuggestedQuestions
-            suggestions={suggestions}
-            onSelect={onSelectSuggestion}
-            disabled={isStreaming}
-          />
         </div>
       ) : (
         <>
@@ -63,15 +58,6 @@ export const AIChatMessages: React.FC<{
               />
             );
           })}
-          {!isStreaming && messages.length <= 2 && suggestions.length > 0 && (
-            <div className="pt-2">
-              <AISuggestedQuestions
-                suggestions={suggestions}
-                onSelect={onSelectSuggestion}
-                disabled={isStreaming}
-              />
-            </div>
-          )}
         </>
       )}
       <div ref={bottomRef} />

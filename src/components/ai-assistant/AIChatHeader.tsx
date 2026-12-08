@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, Check, History, MoreVertical, Plus, X } from 'lucide-react';
+import { Check, History, MoreVertical, Plus, X } from 'lucide-react';
 import type { AiHealth } from '../../services/ai.service';
+import { AIRobotMascot } from './AIRobotMascot';
 
 export const AIChatHeader: React.FC<{
   health: AiHealth | null;
@@ -35,17 +36,17 @@ export const AIChatHeader: React.FC<{
   }, [menuOpen]);
 
   return (
-    <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#087C35] to-[#065D35] text-white flex items-center justify-between gap-2 shrink-0 relative z-20">
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="w-8 h-8 rounded-full bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-          <Bot className="w-4 h-4 text-white" />
+    <div className="px-3.5 py-2.5 bg-white/60 backdrop-blur-xl border-b border-white/60 text-[#182820] flex items-center justify-between gap-2 shrink-0 relative z-20">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="w-8 h-8 rounded-full bg-[#087C35]/10 border border-[#087C35]/20 flex items-center justify-center shrink-0 overflow-hidden">
+          <AIRobotMascot mood="awake" eyeOffset={{ x: 0, y: 0 }} isReady={isOnline} className="w-7 h-7" />
         </div>
         <div className="min-w-0">
-          <h3 className="text-xs sm:text-sm font-extrabold tracking-tight truncate">HRMS AI Assistant</h3>
-          <div className="flex items-center gap-1.5 text-[10px] text-emerald-100">
+          <h3 className="text-xs sm:text-sm font-extrabold tracking-tight text-[#182820] truncate">HRMS AI Assistant</h3>
+          <div className="flex items-center gap-1.5 text-[10px] text-[#52665B]">
             <span
               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                isOnline ? 'bg-emerald-300 shadow-[0_0_6px_rgba(110,231,183,0.9)]' : 'bg-rose-400'
+                isOnline ? 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)]' : 'bg-rose-500'
               }`}
             />
             <span className="truncate">
@@ -57,13 +58,13 @@ export const AIChatHeader: React.FC<{
         </div>
       </div>
 
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         <div ref={menuRef} className="relative">
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className={`w-6 h-6 rounded-lg flex items-center justify-center transition cursor-pointer ${
-              menuOpen ? 'bg-white/25' : 'bg-white/10 hover:bg-white/20'
+            className={`w-7 h-7 rounded-xl border border-slate-200/70 flex items-center justify-center transition cursor-pointer text-[#182820] ${
+              menuOpen ? 'bg-white shadow-xs' : 'bg-white/60 hover:bg-white'
             }`}
             title="More options"
             aria-haspopup="menu"
@@ -75,7 +76,7 @@ export const AIChatHeader: React.FC<{
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-full mt-1.5 w-40 rounded-xl bg-white border border-slate-200 shadow-xl py-1 z-50 text-slate-800 animate-in fade-in zoom-in-95 duration-150"
+              className="absolute right-0 top-full mt-1.5 w-40 rounded-xl bg-white/85 backdrop-blur-xl border border-white/70 shadow-xl py-1 z-50 text-slate-800 animate-in fade-in zoom-in-95 duration-150"
             >
               <button
                 type="button"
@@ -115,7 +116,7 @@ export const AIChatHeader: React.FC<{
         <button
           type="button"
           onClick={onClose}
-          className="w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition cursor-pointer"
+          className="w-7 h-7 rounded-xl bg-white/60 hover:bg-white border border-slate-200/70 text-[#182820] flex items-center justify-center transition cursor-pointer"
           title="Close"
         >
           <X className="w-3.5 h-3.5" />

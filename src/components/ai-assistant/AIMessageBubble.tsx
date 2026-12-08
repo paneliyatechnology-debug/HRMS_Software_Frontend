@@ -3,9 +3,15 @@
 import React, { useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Bot, Check, CheckCheck, Copy, RotateCcw, User } from 'lucide-react';
+import { Check, CheckCheck, Copy, RotateCcw, User } from 'lucide-react';
 import type { AiMessage } from '../../services/ai.service';
 import { AIReportAttachmentCard } from './AIReportAttachment';
+import { AIRobotMascot } from './AIRobotMascot';
+
+function formatAiDatesToDMY(text: string): string {
+  if (!text) return text;
+  return text.replace(/(?<![\/?&=a-zA-Z0-9-])(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?![T\d-])/g, '$3/$2/$1');
+}
 
 export const AIMessageBubble: React.FC<{
   message: AiMessage;
@@ -35,7 +41,7 @@ export const AIMessageBubble: React.FC<{
   if (isUser) {
     return (
       <div className="flex items-end justify-end gap-2">
-        <div className="max-w-[82%] bg-[#E8F5EC] border border-[#CDE7D6] text-[#182820] px-3.5 py-2.5 rounded-2xl rounded-br-sm shadow-2xs">
+        <div className="max-w-[82%] bg-[#E8F5EC]/80 backdrop-blur-md border border-[#CDE7D6]/80 text-[#182820] px-3.5 py-2.5 rounded-2xl rounded-br-sm shadow-xs">
           <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">{message.content}</p>
           <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#68766F]">
             <span>{timeLabel}</span>
@@ -51,14 +57,14 @@ export const AIMessageBubble: React.FC<{
 
   return (
     <div className="flex items-start gap-2.5 min-w-0">
-      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#087C35] to-[#065D35] text-white flex items-center justify-center shrink-0 shadow-2xs mt-0.5">
-        <Bot className="w-4 h-4" />
+      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-[#087C35] to-[#065D35] text-white flex items-center justify-center shrink-0 shadow-2xs mt-0.5 overflow-hidden">
+        <AIRobotMascot mood="awake" eyeOffset={{ x: 0, y: 0 }} isReady className="w-6 h-6" />
       </div>
       <div
         className={`min-w-0 max-w-[85%] overflow-hidden px-3.5 py-2.5 rounded-2xl rounded-tl-sm border shadow-2xs ${
           message.status === 'error'
-            ? 'bg-rose-50/70 border-rose-200 text-rose-900'
-            : 'bg-white border-[#E1E8E4] text-[#182820]'
+            ? 'bg-rose-50/80 backdrop-blur-md border-rose-200/80 text-rose-900'
+            : 'bg-white/80 backdrop-blur-md border-white/70 ring-1 ring-emerald-950/5 text-[#182820]'
         }`}
       >
         <div className="prose prose-xs max-w-none text-xs leading-relaxed break-words [&_th]:bg-[#F2F8F5] [&_th]:border-b [&_th]:border-r [&_th]:border-[#D6ECE0] [&_th:last-child]:border-r-0 [&_th]:px-2 [&_th]:py-1.5 [&_th]:text-left [&_th]:font-bold [&_td]:border-t [&_td]:border-r [&_td]:border-[#E1E8E4] [&_td:last-child]:border-r-0 [&_td]:px-2 [&_td]:py-1.5 [&_ul]:list-disc [&_ul]:pl-4 [&_ol]:list-decimal [&_ol]:pl-4 [&_p]:my-1 [&_strong]:text-[#065D35]">
@@ -73,7 +79,7 @@ export const AIMessageBubble: React.FC<{
               ),
             }}
           >
-            {message.content}
+            {formatAiDatesToDMY(message.content)}
           </ReactMarkdown>
         </div>
 

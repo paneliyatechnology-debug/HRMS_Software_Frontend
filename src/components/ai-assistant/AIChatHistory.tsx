@@ -40,7 +40,7 @@ export const AIChatHistory: React.FC<{
   }, [conversations, query]);
 
   return (
-    <div className="w-full sm:w-56 border-b sm:border-b-0 sm:border-r border-[#E1E8E4] bg-[#F8FBF9] flex flex-col shrink-0 max-h-56 sm:max-h-none">
+    <div className="w-full sm:w-56 border-b sm:border-b-0 sm:border-r border-white/60 bg-white/45 backdrop-blur-md flex flex-col shrink-0 max-h-56 sm:max-h-none">
       <div className="p-2.5 border-b border-[#E1E8E4]">
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-[#68766F] absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -78,10 +78,15 @@ export const AIChatHistory: React.FC<{
                       <div className="min-w-0">
                         <p className="text-[11px] font-semibold truncate">{c.title}</p>
                         <p className="text-[9.5px] text-[#68766F]">
-                          {new Date(c.updatedAt || c.createdAt).toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
+                          {(() => {
+                            const dt = new Date(c.updatedAt || c.createdAt);
+                            if (Number.isNaN(dt.getTime())) return '';
+                            const dd = String(dt.getDate()).padStart(2, '0');
+                            const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                            const yyyy = dt.getFullYear();
+                            const time = dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                            return `${dd}/${mm}/${yyyy} • ${time}`;
+                          })()}
                         </p>
                       </div>
                     </div>

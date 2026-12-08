@@ -136,7 +136,7 @@ export const SupportModule: React.FC = () => {
       {/* Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl border border-slate-200 text-slate-700 flex items-center justify-center">
             <Headphones className="w-5 h-5" />
           </div>
           <div>
@@ -145,7 +145,7 @@ export const SupportModule: React.FC = () => {
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl border border-amber-200 text-amber-600 flex items-center justify-center">
             <Clock className="w-5 h-5" />
           </div>
           <div>
@@ -154,7 +154,7 @@ export const SupportModule: React.FC = () => {
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl border border-blue-200 text-blue-600 flex items-center justify-center">
             <Eye className="w-5 h-5" />
           </div>
           <div>
@@ -163,7 +163,7 @@ export const SupportModule: React.FC = () => {
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl border border-emerald-200 text-emerald-700 flex items-center justify-center">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>

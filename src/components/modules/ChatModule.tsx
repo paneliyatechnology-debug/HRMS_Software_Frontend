@@ -259,20 +259,23 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const groupIdOf = (conversationId: string) => (
     conversationId.startsWith('group-') ? conversationId.slice('group-'.length) : ''
   );
-  const toGroupConversation = (group: { id: string; name: string; avatarUrl?: string; createdBy?: string; memberCount?: number; lastMessage?: string; lastMessageAt?: string }): ChatConversation => ({
-    id: `group-${group.id}`,
-    type: 'direct',
-    title: group.name,
-    createdBy: group.createdBy || '',
-    participantIds: [`group-${group.id}`],
-    participantNames: { [`group-${group.id}`]: group.name },
-    participantAvatars: group.avatarUrl ? { [`group-${group.id}`]: group.avatarUrl } : undefined,
-    participantDesignations: { [`group-${group.id}`]: `Group · ${group.memberCount || 0} members` },
-    lastMessage: group.lastMessage?.startsWith('system:') ? group.lastMessage.slice(7) : (group.lastMessage || ''),
-    lastMessageTimestamp: group.lastMessageAt || undefined,
-    unreadCount: {},
-    updatedAt: group.lastMessageAt || new Date().toISOString(),
-  });
+  const toGroupConversation = (group: { id: string; name: string; avatarUrl?: string; avatar?: string; photoUrl?: string; image?: string; createdBy?: string; memberCount?: number; lastMessage?: string; lastMessageAt?: string }): ChatConversation => {
+    const rawAvatar = group.avatarUrl || group.avatar || group.photoUrl || group.image || '';
+    return {
+      id: `group-${group.id}`,
+      type: 'direct',
+      title: group.name,
+      createdBy: group.createdBy || '',
+      participantIds: [`group-${group.id}`],
+      participantNames: { [`group-${group.id}`]: group.name },
+      participantAvatars: rawAvatar ? { [`group-${group.id}`]: rawAvatar } : undefined,
+      participantDesignations: { [`group-${group.id}`]: `Group · ${group.memberCount || 0} members` },
+      lastMessage: group.lastMessage?.startsWith('system:') ? group.lastMessage.slice(7) : (group.lastMessage || ''),
+      lastMessageTimestamp: group.lastMessageAt || undefined,
+      unreadCount: {},
+      updatedAt: group.lastMessageAt || new Date().toISOString(),
+    };
+  };
 
   useEffect(() => {
     let cancelled = false;

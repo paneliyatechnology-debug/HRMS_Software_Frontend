@@ -797,7 +797,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                               );
                             })()}
                             <div>
-                              <div className="font-bold text-slate-900">{rec.userName || 'Employee'}</div>
+                              <div className="font-normal text-slate-900">{rec.userName || 'Employee'}</div>
                               <div className="text-[11px] text-slate-500">{rec.departmentName || 'General'}</div>
                             </div>
                           </div>
@@ -808,16 +808,16 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                             {rec.presentDays ?? 0}d • PL {rec.paidLeaveDays} • UL {rec.unpaidLeaveDays}
                           </div>
                         </td>
-                        <td className="py-3 px-3 font-semibold text-slate-800 tabular-nums">{inr(rec.grossSalary)}</td>
+                        <td className="py-3 px-3 font-normal text-slate-800 tabular-nums">{inr(rec.grossSalary)}</td>
                         <td className="py-3 px-3 tabular-nums">
                           <div>{inr(rec.employeePfAmount)}</div>
                           <div className="text-[11px] text-slate-400">Er: {inr(rec.employerPfAmount)}</div>
                         </td>
-                        <td className="py-3 px-3 tabular-nums text-amber-700 font-semibold">{inr(rec.advanceSalaryDeduction)}</td>
-                        <td className="py-3 px-3 font-black text-emerald-800 tabular-nums">{inr(rec.netSalary)}</td>
+                        <td className="py-3 px-3 tabular-nums text-amber-700 font-normal">{inr(rec.advanceSalaryDeduction)}</td>
+                        <td className="py-3 px-3 font-normal text-emerald-800 tabular-nums">{inr(rec.netSalary)}</td>
                         <td className="py-3 px-3">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${rec.status === 'Paid'
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-normal border ${rec.status === 'Paid'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : rec.status === 'Approved'
                                 ? 'bg-blue-50 text-blue-700 border-blue-200'
@@ -883,7 +883,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                               <button
                                 type="button"
                                 onClick={() => openPayModal(rec)}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-normal cursor-pointer"
                               >
                                 Pay
                               </button>

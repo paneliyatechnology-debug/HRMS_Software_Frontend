@@ -180,41 +180,30 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
 
   return (
     <div className="space-y-4 w-full animate-in fade-in select-none">
-      {/* Push Notification Settings Bar */}
-      <div className="bg-white rounded-2xl border border-[#dee2e6] p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${fcmEnabled && fcmPermission === 'granted' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-            <Bell className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-slate-900">
-              Browser Push Notifications ({fcmEnabled && fcmPermission === 'granted' ? 'Enabled' : fcmPermission === 'denied' ? 'Blocked in Browser' : fcmPermission === 'unsupported' ? 'Unsupported' : 'Disabled'})
-            </p>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              {fcmError
-                ? fcmError
-                : !fcmConfigured
-                  ? 'Firebase Web credentials are not configured in .env.local yet.'
-                  : fcmPermission === 'denied'
-                    ? 'Notifications are blocked in your browser site settings.'
-                    : fcmEnabled && fcmPermission === 'granted'
-                      ? 'You will receive real-time push alerts even when this tab is in the background.'
+      {/* Push Notification Settings Bar (hidden once enabled) */}
+      {!(fcmEnabled && fcmPermission === 'granted') && (
+        <div className="bg-white rounded-2xl border border-[#dee2e6] p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+              <Bell className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-900">
+                Browser Push Notifications ({fcmPermission === 'denied' ? 'Blocked in Browser' : fcmPermission === 'unsupported' ? 'Unsupported' : 'Disabled'})
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {fcmError
+                  ? fcmError
+                  : !fcmConfigured
+                    ? 'Firebase Web credentials are not configured in .env.local yet.'
+                    : fcmPermission === 'denied'
+                      ? 'Notifications are blocked in your browser site settings.'
                       : 'Click Enable Notifications to receive push alerts on this device.'}
-            </p>
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {fcmEnabled && fcmPermission === 'granted' ? (
-            <button
-              type="button"
-              disabled={fcmBusy}
-              onClick={() => void disablePushNotifications()}
-              className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-xs cursor-pointer disabled:opacity-50"
-            >
-              {fcmBusy ? 'Updating...' : 'Disable Notifications'}
-            </button>
-          ) : (
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               disabled={fcmBusy || fcmPermission === 'unsupported' || fcmPermission === 'denied' || !fcmConfigured}
@@ -223,9 +212,9 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
             >
               {fcmBusy ? 'Enabling...' : 'Enable Notifications'}
             </button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Top Right: Mark all Read */}
       <div className="flex flex-wrap items-center justify-between gap-3">

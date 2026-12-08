@@ -148,261 +148,141 @@ export const SalarySlipDocument: React.FC<SalarySlipDocumentProps> = ({
   return (
     <div
       id={id}
-      className="bg-white rounded-2xl border border-[#E1E8E4] shadow-sm overflow-hidden text-xs text-[#182820] print:shadow-none print:border-slate-300"
+      className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-xs text-slate-800 print:shadow-none print:border-slate-300"
     >
-      {/* 1. HEADER WITH COMPANY LOGO & DECORATIVE GREEN WAVE */}
-      <div className="relative flex flex-col sm:flex-row sm:items-stretch justify-between border-b border-[#E1E8E4] bg-white overflow-hidden">
-        <div className="flex items-center gap-3.5 px-5 py-4 sm:py-5 z-10">
+      {/* 1. CLEAN CORPORATE LETTERHEAD */}
+      <div className="px-6 py-5 border-b-2 border-[#1b4332] flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white">
+        <div className="flex items-center gap-3.5 min-w-0">
           {company?.logoUrl ? (
             <img
               src={company.logoUrl}
               alt={companyName}
-              className="w-11 h-11 rounded-xl object-contain border border-[#E1E8E4] bg-white p-1 shrink-0"
+              className="w-12 h-12 rounded-xl object-cover border border-slate-200 bg-white shrink-0"
             />
           ) : (
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[#087C35] to-[#065D35] text-white font-black text-xl flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-[#1b4332] text-white font-bold text-xl flex items-center justify-center shrink-0">
               {companyInitial}
             </div>
           )}
           <div className="min-w-0">
-            <h2 className="text-base sm:text-lg font-extrabold text-[#182820] tracking-tight truncate">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">
               {companyName}
             </h2>
-            <p className="text-[11px] font-medium text-[#68766F] truncate">
+            <p className="text-[11px] text-slate-500 truncate mt-0.5">
               {companyAddress}
             </p>
           </div>
         </div>
 
-        {/* Right Green Wave Banner */}
-        <div className="relative bg-gradient-to-r from-[#087C35] to-[#065D35] text-white px-6 py-4 sm:py-5 sm:min-w-[290px] flex flex-col justify-center sm:items-end overflow-hidden">
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 120 100"
-            preserveAspectRatio="none"
-            className="hidden sm:block absolute left-0 top-0 h-full w-14 -translate-x-1/2 text-white pointer-events-none"
-          >
-            <path d="M60,0 C20,30 90,70 40,100 L0,100 L0,0 Z" fill="currentColor" opacity="0.18" />
-            <path d="M40,0 C10,35 70,65 20,100 L0,100 L0,0 Z" fill="currentColor" opacity="0.95" />
-          </svg>
-          <div className="relative z-10 sm:text-right">
-            <h3 className="text-xl sm:text-2xl font-black tracking-tight leading-none">
-              Salary Slip
-            </h3>
-            <p className="text-[11px] text-emerald-100 font-medium mt-1.5">
-              Pay Period: <span className="font-bold text-white">{payPeriodText}</span>
-            </p>
-          </div>
+        <div className="sm:text-right shrink-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#1b4332]">
+            Payslip • Confidential
+          </p>
+          <h3 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
+            {payPeriodText}
+          </h3>
         </div>
       </div>
 
-      <div className="p-4 sm:p-6 space-y-5">
-        {/* 2. EMPLOYEE INFORMATION CARD */}
-        <div className="rounded-2xl bg-[#F2F8F5] border border-[#D6ECE0] p-4 flex flex-col lg:flex-row lg:items-center gap-4 break-inside-avoid">
-          {/* Avatar + Name */}
-          <div className="flex items-center gap-3.5 lg:w-[235px] shrink-0 lg:border-r lg:border-[#D6ECE0] lg:pr-4">
-            {slip.avatarUrl ? (
-              <img
-                src={slip.avatarUrl}
-                alt={slip.employeeName || 'Employee'}
-                className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-xs shrink-0"
-              />
-            ) : (
-              <div className="w-14 h-14 rounded-full bg-white border border-[#D6ECE0] text-[#065D35] flex items-center justify-center shadow-xs shrink-0">
-                <UserRound className="w-7 h-7" />
-              </div>
-            )}
-            <div className="min-w-0">
-              <h4 className="text-sm sm:text-base font-extrabold text-[#182820] truncate">
-                {slip.employeeName || 'Employee'}
-              </h4>
-              <p className="text-[11.5px] font-medium text-[#68766F] truncate">
-                {slip.designation || 'Staff'}
-              </p>
-              <p className="text-[11px] font-bold text-[#065D35] font-mono mt-0.5">
-                {slip.employeeCode || 'EMP'}
-              </p>
-            </div>
-          </div>
-
-          {/* 3-Column Metadata Grid */}
-          <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-[11.5px]">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[#68766F]">
-                  <CalendarDays className="w-3.5 h-3.5 text-[#087C35] shrink-0" />
-                  <span>Employee ID</span>
+      <div className="p-5 sm:p-6 space-y-5">
+        {/* 2. EMPLOYEE SUMMARY GRID */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 break-inside-avoid">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-3">
+            {[
+              { label: 'Employee Name', value: slip.employeeName || 'Employee' },
+              { label: 'Employee ID', value: slip.employeeCode || '—', mono: true },
+              { label: 'Department', value: slip.departmentName || 'General' },
+              { label: 'Designation', value: slip.designation || 'Staff' },
+              { label: 'Joining Date', value: fmtShortDate(slip.joiningDate) },
+              { label: 'Pay Date', value: slip.paymentDate ? fmtShortDate(slip.paymentDate) : 'Pending' },
+              { label: 'Working / Present', value: `${num(slip.presentDays)} / ${num(slip.workingDays) || 30} Days` },
+              { label: 'Leave / Work Hrs', value: `${totalLeaveDays}d Leave • ${num(slip.actualWorkingHours)}h` },
+            ].map((item) => (
+              <div key={item.label} className="min-w-0">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                  {item.label}
                 </span>
-                <span className="font-bold text-[#182820] font-mono">{slip.employeeCode || '—'}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[#68766F]">
-                  <Layers className="w-3.5 h-3.5 text-[#087C35] shrink-0" />
-                  <span>Department</span>
-                </span>
-                <span className="font-bold text-[#182820] truncate">{slip.departmentName || 'General'}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[#68766F]">
-                  <BriefcaseBusiness className="w-3.5 h-3.5 text-[#087C35] shrink-0" />
-                  <span>Type</span>
-                </span>
-                <span className="font-bold text-[#182820]">{slip.employmentType || 'Full Time'}</span>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[#68766F]">
-                  <CalendarDays className="w-3.5 h-3.5 text-[#087C35] shrink-0" />
-                  <span>Joining Date</span>
-                </span>
-                <span className="font-bold text-[#182820]">{fmtShortDate(slip.joiningDate)}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[#68766F]">
-                  <CalendarDays className="w-3.5 h-3.5 text-[#087C35] shrink-0" />
-                  <span>Pay Date</span>
-                </span>
-                <span className="font-bold text-[#182820]">{slip.paymentDate ? fmtShortDate(slip.paymentDate) : 'Pending'}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[#68766F]">
-                  <UsersRound className="w-3.5 h-3.5 text-[#087C35] shrink-0" />
-                  <span>Working Days</span>
-                </span>
-                <span className="font-bold text-[#182820]">{num(slip.workingDays) || 30}</span>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[#68766F]">
-                  <CalendarDays className="w-3.5 h-3.5 text-[#087C35] shrink-0" />
-                  <span>Present Days</span>
-                </span>
-                <span className="font-bold text-[#065D35]">{num(slip.presentDays)}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[#68766F]">
-                  <CalendarDays className="w-3.5 h-3.5 text-[#087C35] shrink-0" />
-                  <span>Leave Days</span>
-                </span>
-                <span className="font-bold text-[#182820]">
-                  {totalLeaveDays} (PL {num(slip.paidLeaveDays)} • UL {num(slip.unpaidLeaveDays)})
+                <span className={`text-xs font-semibold text-slate-900 truncate block mt-0.5 ${item.mono ? 'font-mono' : ''}`}>
+                  {item.value}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[#68766F]">
-                  <Clock className="w-3.5 h-3.5 text-[#087C35] shrink-0" />
-                  <span>Work Hours</span>
-                </span>
-                <span className="font-bold text-[#182820]">
-                  {num(slip.actualWorkingHours)} Hrs{num(slip.overtimeHours) > 0 ? ` (+${num(slip.overtimeHours)}h OT)` : ''}
-                </span>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
 
-        {/* 3 & 4. EARNINGS & DEDUCTIONS SIDE BY SIDE */}
+        {/* 3. EARNINGS & DEDUCTIONS TABLES */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 break-inside-avoid">
-          {/* Earnings Card */}
-          <div className="rounded-2xl border border-[#D6ECE0] bg-white overflow-hidden flex flex-col">
-            <div className="bg-[#E8F5EC] px-4 py-2.5 border-b border-[#D6ECE0] flex items-center gap-2">
-              <Coins className="w-4 h-4 text-[#065D35]" />
-              <span className="text-sm font-extrabold text-[#065D35]">Earnings</span>
+          {/* Earnings */}
+          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
+            <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Earnings</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Amount (₹)</span>
             </div>
-            <div className="flex-1 overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#F8FBF9] border-b border-[#E1E8E4] text-[11px] font-bold text-[#182820]">
-                    <th className="py-2 px-4">Particulars</th>
-                    <th className="py-2 px-4 text-right">Amount (₹)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EEF4F0] text-xs">
-                  {earningsRows.map((row) => (
-                    <tr key={row.label}>
-                      <td className="py-2.5 px-4 text-[#182820]">{row.label}</td>
-                      <td className="py-2.5 px-4 text-right font-semibold tabular-nums text-[#182820]">
-                        {num(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="flex-1 divide-y divide-slate-100">
+              {earningsRows.map((row) => (
+                <div key={row.label} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-600">{row.label}</span>
+                  <span className="font-semibold tabular-nums text-slate-900">
+                    {num(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              ))}
             </div>
-            <div className="bg-[#E8F5EC] px-4 py-3 border-t border-[#D6ECE0] flex items-center justify-between">
-              <span className="text-sm font-extrabold text-[#065D35]">Total Earnings</span>
-              <span className="text-base font-black text-[#065D35] tabular-nums">
+            <div className="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Gross Earnings</span>
+              <span className="text-sm font-extrabold text-[#1b4332] tabular-nums">
                 {fmtCurrency(slip.grossSalary)}
               </span>
             </div>
           </div>
 
-          {/* Deductions Card */}
-          <div className="rounded-2xl border border-rose-200/80 bg-white overflow-hidden flex flex-col">
-            <div className="bg-rose-50 px-4 py-2.5 border-b border-rose-100 flex items-center gap-2">
-              <Layers className="w-4 h-4 text-rose-700" />
-              <span className="text-sm font-extrabold text-rose-800">Deductions</span>
+          {/* Deductions */}
+          <div className="rounded-xl border border-slate-200 bg-white overflow-hidden flex flex-col">
+            <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Deductions</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Amount (₹)</span>
             </div>
-            <div className="flex-1 overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-rose-50/40 border-b border-rose-100 text-[11px] font-bold text-[#182820]">
-                    <th className="py-2 px-4">Particulars</th>
-                    <th className="py-2 px-4 text-right">Amount (₹)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
-                  {deductionRows.map((row) => (
-                    <tr key={row.label}>
-                      <td className="py-2.5 px-4 text-[#182820]">{row.label}</td>
-                      <td className="py-2.5 px-4 text-right font-semibold tabular-nums text-[#182820]">
-                        {num(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="flex-1 divide-y divide-slate-100">
+              {deductionRows.map((row) => (
+                <div key={row.label} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-600">{row.label}</span>
+                  <span className="font-semibold tabular-nums text-slate-900">
+                    {num(row.amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                </div>
+              ))}
             </div>
-            <div className="bg-rose-50 px-4 py-3 border-t border-rose-100 flex items-center justify-between">
-              <span className="text-sm font-extrabold text-rose-800">Total Deductions</span>
-              <span className="text-base font-black text-rose-800 tabular-nums">
+            <div className="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800">Total Deductions</span>
+              <span className="text-sm font-extrabold text-rose-700 tabular-nums">
                 {fmtCurrency(slip.totalDeductions)}
               </span>
             </div>
           </div>
         </div>
 
-        {/* 5. NET PAYABLE BANNER */}
-        <div className="rounded-2xl bg-[#F2F8F5] border border-[#D6ECE0] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 break-inside-avoid">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white border border-[#D6ECE0] text-[#065D35] flex items-center justify-center shrink-0">
-              <Wallet className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-extrabold text-[#182820]">Net Payable</span>
-                <span className="text-[11px] font-medium text-[#68766F]">(In Words)</span>
-              </div>
-              <p className="text-xs italic text-[#475569] mt-0.5">
-                {numberToWords(num(slip.netSalary))}
+        {/* 4. NET PAYABLE SUMMARY */}
+        <div className="rounded-xl border border-[#95d5b2] bg-[#f2f8f5] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 break-inside-avoid">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#1b4332] block">
+              Net Payable (In Words)
+            </span>
+            <p className="text-xs font-medium text-slate-700 mt-0.5">
+              {numberToWords(num(slip.netSalary))}
+            </p>
+            {num(slip.employerPfAmount) > 0 && (
+              <p className="text-[10.5px] text-slate-500 mt-1">
+                Employer PF Contribution: {fmtCurrency(slip.employerPfAmount)}
               </p>
-              {num(slip.employerPfAmount) > 0 && (
-                <p className="text-[10.5px] text-[#68766F] mt-1">
-                  Employer PF Contribution (separate): {fmtCurrency(slip.employerPfAmount)}
-                </p>
-              )}
-            </div>
+            )}
           </div>
 
-          <div className="bg-gradient-to-r from-[#087C35] to-[#065D35] text-white rounded-xl px-5 py-3 flex items-center justify-between sm:justify-end gap-4 shadow-xs shrink-0">
-            <span className="text-xs font-semibold text-emerald-100">Net Pay</span>
-            <span className="text-lg sm:text-xl font-black tracking-tight tabular-nums flex items-center gap-1">
-              <BadgeIndianRupee className="w-4 h-4 text-emerald-200" />
-              {num(slip.netSalary).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          <div className="sm:text-right shrink-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#1b4332] block">
+              Net Take-Home Pay
+            </span>
+            <span className="text-xl sm:text-2xl font-extrabold text-[#1b4332] tracking-tight tabular-nums">
+              {fmtCurrency(slip.netSalary)}
             </span>
           </div>
         </div>
@@ -413,38 +293,26 @@ export const SalarySlipDocument: React.FC<SalarySlipDocumentProps> = ({
           </div>
         )}
 
-        {/* 6. PAYMENT DETAILS & AUTHORIZED SIGNATORY */}
-        <div className="pt-4 border-t border-[#E1E8E4] grid grid-cols-2 sm:grid-cols-5 gap-3 items-end text-[11.5px] break-inside-avoid">
-          <div className="flex items-start gap-2">
-            <Landmark className="w-4 h-4 text-[#087C35] mt-0.5 shrink-0" />
-            <div>
-              <span className="font-bold text-[#182820] block">Payment Mode</span>
-              <span className="text-[#68766F]">{slip.paymentMethod || 'Bank Transfer'}</span>
-            </div>
+        {/* 5. PAYMENT DETAILS & SIGNATORY */}
+        <div className="pt-4 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-3 items-end text-[11px] break-inside-avoid">
+          <div>
+            <span className="text-slate-400 font-semibold uppercase text-[10px] block">Payment Mode</span>
+            <span className="font-semibold text-slate-800">{slip.paymentMethod || 'Bank Transfer'}</span>
           </div>
-          <div className="flex items-start gap-2">
-            <CreditCard className="w-4 h-4 text-[#087C35] mt-0.5 shrink-0" />
-            <div>
-              <span className="font-bold text-[#182820] block">Bank Name</span>
-              <span className="text-[#68766F]">{bank?.bankName || 'Not Added'}</span>
-            </div>
+          <div>
+            <span className="text-slate-400 font-semibold uppercase text-[10px] block">Bank Name</span>
+            <span className="font-semibold text-slate-800">{bank?.bankName || 'Not Added'}</span>
           </div>
-          <div className="flex items-start gap-2">
-            <CreditCard className="w-4 h-4 text-[#087C35] mt-0.5 shrink-0" />
-            <div>
-              <span className="font-bold text-[#182820] block">Account No.</span>
-              <span className="text-[#68766F] font-mono">{maskedAccount}</span>
-            </div>
+          <div>
+            <span className="text-slate-400 font-semibold uppercase text-[10px] block">Account No.</span>
+            <span className="font-semibold text-slate-800 font-mono">{maskedAccount}</span>
           </div>
-          <div className="flex items-start gap-2">
-            <CreditCard className="w-4 h-4 text-[#087C35] mt-0.5 shrink-0" />
-            <div>
-              <span className="font-bold text-[#182820] block">IFSC Code</span>
-              <span className="text-[#68766F] font-mono">{bank?.ifsc || 'Not Added'}</span>
-            </div>
+          <div>
+            <span className="text-slate-400 font-semibold uppercase text-[10px] block">IFSC Code</span>
+            <span className="font-semibold text-slate-800 font-mono">{bank?.ifsc || 'Not Added'}</span>
           </div>
-          <div className="col-span-2 sm:col-span-1 text-left sm:text-right pt-2 sm:pt-0">
-            <div className="inline-block border-t border-slate-400 pt-1 px-2 text-[11px] font-bold text-[#182820]">
+          <div className="col-span-2 sm:col-span-1 text-left sm:text-right pt-3 sm:pt-0">
+            <div className="inline-block border-t border-slate-400 pt-1 px-2 text-[11px] font-semibold text-slate-700">
               Authorized Signatory
             </div>
           </div>

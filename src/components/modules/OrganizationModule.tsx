@@ -248,6 +248,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   const [isAddTeamOpen, setIsAddTeamOpen] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [teamDeptId, setTeamDeptId] = useState('');
+  const [teamLeaderUserId, setTeamLeaderUserId] = useState('');
   const [selectedTeamMemberIds, setSelectedTeamMemberIds] = useState<string[]>([]);
   const [submittingTeam, setSubmittingTeam] = useState(false);
 
@@ -259,6 +260,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   const [editingTeam, setEditingTeam] = useState<any | null>(null);
   const [editTeamName, setEditTeamName] = useState('');
   const [editTeamDeptId, setEditTeamDeptId] = useState('');
+  const [editTeamLeaderUserId, setEditTeamLeaderUserId] = useState('');
   const [submittingEditTeam, setSubmittingEditTeam] = useState(false);
 
   const [deletingTeam, setDeletingTeam] = useState<any | null>(null);
@@ -331,7 +333,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   // Department form state
   const [deptName, setDeptName] = useState('');
   const [deptCode, setDeptCode] = useState('');
-  const [deptHeadName, setDeptHeadName] = useState('Department Head');
+  const [deptHeadName, setDeptHeadName] = useState('');
   const [deptDescription, setDeptDescription] = useState('');
   const [deptSubmitting, setDeptSubmitting] = useState(false);
   const [deptErrors, setDeptErrors] = useState<Record<string, string>>({});
@@ -371,7 +373,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
       setDeptName('');
       setDeptCode('');
       setDeptDescription('');
-      setDeptHeadName('Department Head');
+      setDeptHeadName('');
       await loadDepartments();
       if (onRefresh) onRefresh();
     } catch (err: any) {
@@ -592,9 +594,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         departmentId: teamDeptId || departments[0]?.id || undefined,
       });
       const createdTeamId = created?.id || created?.team?.id || created?.data?.id;
-      if (createdTeamId && selectedTeamMemberIds.length > 0) {
+      const memberIdsToAdd = teamLeaderUserId && !selectedTeamMemberIds.includes(teamLeaderUserId)
+        ? [...selectedTeamMemberIds, teamLeaderUserId]
+        : selectedTeamMemberIds;
+      if (createdTeamId && memberIdsToAdd.length > 0) {
         const results = await Promise.allSettled(
-          selectedTeamMemberIds.map((userId) => api.addTeamMember(createdTeamId, { userId }))
+          memberIdsToAdd.map((userId) => api.addTeamMember(createdTeamId, { userId }))
         );
         const failedCount = results.filter((r) => r.status === 'rejected').length;
         if (failedCount > 0) {
@@ -605,6 +610,17 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           });
         }
       }
+      if (createdTeamId && teamLeaderUserId) {
+        try {
+          await api.setTeamLeader(createdTeamId, { userId: teamLeaderUserId });
+        } catch (leaderErr: any) {
+          showToast?.({
+            type: 'warning',
+            title: 'Leader Assignment Failed',
+            message: leaderErr?.message || `${teamName} created, but team leader could not be assigned.`,
+          });
+        }
+      }
       showToast?.({
         type: 'success',
         title: 'Team Created',
@@ -612,6 +628,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
       });
       setIsAddTeamOpen(false);
       setTeamName('');
+      setTeamLeaderUserId('');
       setSelectedTeamMemberIds([]);
       loadTeams();
     } catch (err: any) {
@@ -693,6 +710,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
     setEditingTeam(team);
     setEditTeamName(team.name || '');
     setEditTeamDeptId(team.departmentId || (team.department as any)?.id || '');
+    const currentLeaderId =
+      team.leader?.userId ||
+      team.leader?.id ||
+      team.leaderId ||
+      team.leaderUserId ||
+      team.teamLeaderId ||
+      '';
+    setEditTeamLeaderUserId(currentLeaderId);
   };
 
   const handleSaveEditTeam = async (e: React.FormEvent) => {
@@ -704,6 +729,23 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         name: editTeamName.trim(),
         departmentId: editTeamDeptId || undefined,
       });
+      const prevLeaderId =
+        editingTeam.leader?.userId ||
+        editingTeam.leader?.id ||
+        editingTeam.leaderId ||
+        editingTeam.leaderUserId ||
+        editingTeam.teamLeaderId ||
+        '';
+      if (editTeamLeaderUserId && editTeamLeaderUserId !== prevLeaderId) {
+        const memberList = Array.isArray(editingTeam.members) ? editingTeam.members : [];
+        const isAlreadyMember = memberList.some(
+          (m: any) => String(m.userId || m.id) === String(editTeamLeaderUserId)
+        );
+        if (!isAlreadyMember) {
+          await api.addTeamMember(editingTeam.id, { userId: editTeamLeaderUserId }).catch(() => undefined);
+        }
+        await api.setTeamLeader(editingTeam.id, { userId: editTeamLeaderUserId });
+      }
       showToast?.({
         type: 'success',
         title: 'Team Updated',
@@ -881,7 +923,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                         key={label}
                         className="p-3.5 rounded-xl bg-[#f8f9fa] border border-[#e9ecef] flex items-center gap-3"
                       >
-                        <div className="w-9 h-9 rounded-lg bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-lg border border-[#b7e4c7] text-[#1b4332] flex items-center justify-center shrink-0">
                           <Icon className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
@@ -899,7 +941,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   <div className="bg-white rounded-2xl border border-[#dee2e6] p-5 sm:p-6 shadow-xs space-y-4">
                     <div className="flex items-center justify-between pb-3 border-b border-[#e9ecef]">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-lg border border-[#b7e4c7] text-[#1b4332] flex items-center justify-center">
                           <Building2 className="w-4 h-4" />
                         </div>
                         <div>
@@ -939,7 +981,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   <div className="bg-white rounded-2xl border border-[#dee2e6] p-5 sm:p-6 shadow-xs space-y-4">
                     <div className="flex items-center justify-between pb-3 border-b border-[#e9ecef]">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center">
+                        <div className="w-8 h-8 rounded-lg border border-[#b7e4c7] text-[#1b4332] flex items-center justify-center">
                           <Crown className="w-4 h-4" />
                         </div>
                         <div>
@@ -995,7 +1037,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           <div className="bg-white rounded-2xl border border-[#dee2e6] shadow-xs overflow-hidden">
             <div className="px-5 py-4 border-b border-[#e9ecef] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg border border-[#b7e4c7] text-[#1b4332] flex items-center justify-center">
                   <Network className="w-4 h-4" />
                 </div>
                 <div>
@@ -1057,7 +1099,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <p className="text-sm text-slate-500 font-medium">{departments.length} departments registered</p>
+              <p className="text-sm text-slate-500 font-normal">{departments.length} departments registered</p>
               <button
                 type="button"
                 onClick={loadDepartments}
@@ -1101,10 +1143,10 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   <div key={dept.id || idx} className="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col justify-between">
                     <div className="p-5 flex flex-col flex-1">
                       <div className="flex items-center justify-between mb-3">
-                        <span className={`text-xs font-black px-2.5 py-1 rounded-full ${c.badge} border ${c.border}`}>
+                        <span className="text-xs font-normal text-slate-500">
                           {deptCode}
                         </span>
-                        <span className="text-xs font-semibold text-slate-600">Head: {deptHead}</span>
+                        <span className="text-xs font-normal text-slate-600">Head: {deptHead}</span>
                       </div>
                       <h3 className="text-base font-bold text-slate-900 mb-1">{deptName}</h3>
                       <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
@@ -1112,7 +1154,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       </p>
 
                       <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 flex-1">
-                        <p className="text-[10px] font-bold uppercase text-slate-400">Teams ({teams.filter((team: any) => team.departmentId === dept.id || (team.departmentName && String(team.departmentName).toLowerCase() === deptName.toLowerCase())).length})</p>
+                        <p className="text-[10px] font-normal uppercase text-slate-400">Teams ({teams.filter((team: any) => team.departmentId === dept.id || (team.departmentName && String(team.departmentName).toLowerCase() === deptName.toLowerCase())).length})</p>
                         {teams.filter((team: any) => team.departmentId === dept.id || (team.departmentName && String(team.departmentName).toLowerCase() === deptName.toLowerCase())).length === 0 ? (
                           <p className="text-[10px] text-slate-400 italic">No teams in this department.</p>
                         ) : (
@@ -1120,7 +1162,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                             .filter((team: any) => team.departmentId === dept.id || (team.departmentName && String(team.departmentName).toLowerCase() === deptName.toLowerCase()))
                             .map((team: any) => (
                               <div key={team.id} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                                <span className="text-xs font-bold text-slate-800 truncate">{team.name}</span>
+                                <span className="text-xs font-normal text-slate-800 truncate">{team.name}</span>
                               </div>
                             ))
                         )}
@@ -1163,8 +1205,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <p className="text-sm text-slate-500 font-medium">{teams.length} teams registered</p>
-              <p className="text-xs text-slate-400">Collaborative groups formed across departments</p>
+              <p className="text-sm text-slate-500 font-normal">{teams.length} teams registered</p>
             </div>
             {portalMode === 'admin' && (
               <div className="flex items-center gap-2">
@@ -1228,10 +1269,10 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   <div key={team.id} className="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col justify-between">
                     <div className="p-5 flex flex-col flex-1">
                       <div className="flex items-center justify-between gap-2 mb-3">
-                        <span className={`text-xs font-black px-2.5 py-1 rounded-full ${c.badge} border ${c.border}`}>
+                        <span className="text-xs font-normal text-slate-500">
                           {team.departmentName || team.department?.name || departments.find((d) => d.id === team.departmentId)?.name || 'General Team'}
                         </span>
-                        <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+                        <span className="text-[11px] font-normal text-slate-500 flex items-center gap-1">
                           <Users className="w-3.5 h-3.5 text-slate-400" />
                           {Array.isArray(team.members) ? team.members.length : (team._count?.members ?? team.memberCount ?? 0)} members
                         </span>
@@ -1937,6 +1978,27 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               </div>
 
               <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Team Leader (Optional)
+                </label>
+                <ThemedSelect
+                  value={teamLeaderUserId}
+                  onChange={(e) => setTeamLeaderUserId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                >
+                  <option value="">Select Team Leader</option>
+                  {employees.map((emp) => {
+                    const empUserId = (emp as any).userId || emp.id;
+                    return (
+                      <option key={emp.id} value={empUserId}>
+                        {emp.firstName} {emp.lastName} ({emp.departmentName || emp.designation || 'Staff'})
+                      </option>
+                    );
+                  })}
+                </ThemedSelect>
+              </div>
+
+              <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-xs font-bold text-slate-700">
                     Add Employees (Optional)
@@ -2061,6 +2123,27 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       {d.name} ({d.code})
                     </option>
                   ))}
+                </ThemedSelect>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Team Leader
+                </label>
+                <ThemedSelect
+                  value={editTeamLeaderUserId}
+                  onChange={(e) => setEditTeamLeaderUserId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                >
+                  <option value="">Select Team Leader</option>
+                  {employees.map((emp) => {
+                    const empUserId = (emp as any).userId || emp.id;
+                    return (
+                      <option key={emp.id} value={empUserId}>
+                        {emp.firstName} {emp.lastName} ({emp.departmentName || emp.designation || 'Staff'})
+                      </option>
+                    );
+                  })}
                 </ThemedSelect>
               </div>
 

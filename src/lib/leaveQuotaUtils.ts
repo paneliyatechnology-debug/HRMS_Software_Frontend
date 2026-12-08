@@ -163,14 +163,14 @@ export const resolveLeaveQuotaSummary = (
       otherQuota += q;
       const tName = (lt.name || '').toLowerCase().trim();
       const rawUsed = (lt as any).usedDays ?? (lt as any).used;
-      const tk = typeof rawUsed === 'number' && Number.isFinite(rawUsed)
-        ? rawUsed
-        : (employeeLeaves ? sumLeaveDaysByType(employeeLeaves, [tName], 'Approved') : 0);
+      const tk = employeeLeaves
+        ? sumLeaveDaysByType(employeeLeaves, [tName], 'Approved')
+        : (typeof rawUsed === 'number' && Number.isFinite(rawUsed) ? rawUsed : 0);
       const pnd = employeeLeaves ? sumLeaveDaysByType(employeeLeaves, [tName], 'Pending') : 0;
       const rawRem = (lt as any).remainingDays ?? (lt as any).remaining ?? (lt as any).available;
-      const av = typeof rawRem === 'number' && Number.isFinite(rawRem)
-        ? rawRem
-        : Math.max(0, q - tk);
+      const av = employeeLeaves
+        ? Math.max(0, q - tk)
+        : (typeof rawRem === 'number' && Number.isFinite(rawRem) ? rawRem : Math.max(0, q - tk));
 
       otherTaken += tk;
       otherPending += pnd;
@@ -178,41 +178,47 @@ export const resolveLeaveQuotaSummary = (
     }
   }
 
-  const casualTaken = (casualLt && typeof (casualLt as any).usedDays === 'number')
-    ? toNonNegativeNumber((casualLt as any).usedDays)
-    : (employeeLeaves
-      ? sumLeaveDaysByType(employeeLeaves, ['casual'], 'Approved')
+  const casualTaken = employeeLeaves
+    ? sumLeaveDaysByType(employeeLeaves, ['casual'], 'Approved')
+    : (casualLt && typeof (casualLt as any).usedDays === 'number'
+      ? toNonNegativeNumber((casualLt as any).usedDays)
       : toNonNegativeNumber(balanceObj?.casualLeave?.used));
   const casualPending = employeeLeaves
     ? sumLeaveDaysByType(employeeLeaves, ['casual'], 'Pending')
     : 0;
-  const casualAvailable = (casualLt && typeof (casualLt as any).remainingDays === 'number')
-    ? toNonNegativeNumber((casualLt as any).remainingDays)
-    : toNonNegativeNumber(Math.max(0, casualQuota - casualTaken));
+  const casualAvailable = employeeLeaves
+    ? toNonNegativeNumber(Math.max(0, casualQuota - casualTaken))
+    : (casualLt && typeof (casualLt as any).remainingDays === 'number'
+      ? toNonNegativeNumber((casualLt as any).remainingDays)
+      : toNonNegativeNumber(Math.max(0, casualQuota - casualTaken)));
 
-  const sickTaken = (sickLt && typeof (sickLt as any).usedDays === 'number')
-    ? toNonNegativeNumber((sickLt as any).usedDays)
-    : (employeeLeaves
-      ? sumLeaveDaysByType(employeeLeaves, ['sick', 'medical'], 'Approved')
+  const sickTaken = employeeLeaves
+    ? sumLeaveDaysByType(employeeLeaves, ['sick', 'medical'], 'Approved')
+    : (sickLt && typeof (sickLt as any).usedDays === 'number'
+      ? toNonNegativeNumber((sickLt as any).usedDays)
       : toNonNegativeNumber(balanceObj?.sickLeave?.used));
   const sickPending = employeeLeaves
     ? sumLeaveDaysByType(employeeLeaves, ['sick', 'medical'], 'Pending')
     : 0;
-  const sickAvailable = (sickLt && typeof (sickLt as any).remainingDays === 'number')
-    ? toNonNegativeNumber((sickLt as any).remainingDays)
-    : toNonNegativeNumber(Math.max(0, sickQuota - sickTaken));
+  const sickAvailable = employeeLeaves
+    ? toNonNegativeNumber(Math.max(0, sickQuota - sickTaken))
+    : (sickLt && typeof (sickLt as any).remainingDays === 'number'
+      ? toNonNegativeNumber((sickLt as any).remainingDays)
+      : toNonNegativeNumber(Math.max(0, sickQuota - sickTaken)));
 
-  const paidTaken = (paidLt && typeof (paidLt as any).usedDays === 'number')
-    ? toNonNegativeNumber((paidLt as any).usedDays)
-    : (employeeLeaves
-      ? sumLeaveDaysByType(employeeLeaves, ['paid', 'annual', 'earned'], 'Approved')
+  const paidTaken = employeeLeaves
+    ? sumLeaveDaysByType(employeeLeaves, ['paid', 'annual', 'earned'], 'Approved')
+    : (paidLt && typeof (paidLt as any).usedDays === 'number'
+      ? toNonNegativeNumber((paidLt as any).usedDays)
       : toNonNegativeNumber(balanceObj?.paidLeave?.used));
   const paidPending = employeeLeaves
     ? sumLeaveDaysByType(employeeLeaves, ['paid', 'annual', 'earned'], 'Pending')
     : 0;
-  const paidAvailable = (paidLt && typeof (paidLt as any).remainingDays === 'number')
-    ? toNonNegativeNumber((paidLt as any).remainingDays)
-    : toNonNegativeNumber(Math.max(0, paidQuota - paidTaken));
+  const paidAvailable = employeeLeaves
+    ? toNonNegativeNumber(Math.max(0, paidQuota - paidTaken))
+    : (paidLt && typeof (paidLt as any).remainingDays === 'number'
+      ? toNonNegativeNumber((paidLt as any).remainingDays)
+      : toNonNegativeNumber(Math.max(0, paidQuota - paidTaken)));
 
   const totalQuota = toNonNegativeNumber(casualQuota + sickQuota + paidQuota + otherQuota);
   const totalTaken = toNonNegativeNumber(casualTaken + sickTaken + paidTaken + otherTaken);
@@ -366,12 +372,10 @@ export const calculateEmployeeLeaveBalances = (
       quota = 0;
     }
 
-    // 2. Used / Taken: STRICTLY use backend response value if provided (usedDays / used)!
+    // 2. Used / Taken: count ONLY Approved leaves when employeeLeaves is available
     let taken = 0;
     const rawBackendUsed = (lt as any).usedDays ?? (lt as any).used;
-    if (typeof rawBackendUsed === 'number' && Number.isFinite(rawBackendUsed) && rawBackendUsed >= 0) {
-      taken = rawBackendUsed;
-    } else {
+    if (Array.isArray(employeeLeaves)) {
       taken = (employeeLeaves || [])
         .filter((l) => {
           const lType = (l.leaveType || '').trim().toLowerCase();
@@ -393,6 +397,8 @@ export const calculateEmployeeLeaveBalances = (
           if (Number.isFinite(count) && count > 0) return sum + count;
           return sum + (l.isHalfDay ? 0.5 : 1);
         }, 0);
+    } else if (typeof rawBackendUsed === 'number' && Number.isFinite(rawBackendUsed) && rawBackendUsed >= 0) {
+      taken = rawBackendUsed;
     }
 
     // 3. Pending
@@ -416,10 +422,12 @@ export const calculateEmployeeLeaveBalances = (
         return sum + (l.isHalfDay ? 0.5 : 1);
       }, 0);
 
-    // 4. Available / Remaining: STRICTLY use backend response value if provided (remainingDays / remaining / available)!
+    // 4. Available / Remaining: exclude pending leaves when employeeLeaves is available
     let available = 0;
     const rawBackendRemaining = (lt as any).remainingDays ?? (lt as any).remaining ?? (lt as any).available;
-    if (typeof rawBackendRemaining === 'number' && Number.isFinite(rawBackendRemaining) && rawBackendRemaining >= 0) {
+    if (Array.isArray(employeeLeaves)) {
+      available = Math.max(0, quota - taken);
+    } else if (typeof rawBackendRemaining === 'number' && Number.isFinite(rawBackendRemaining) && rawBackendRemaining >= 0) {
       available = rawBackendRemaining;
     } else {
       available = Math.max(0, quota - taken);

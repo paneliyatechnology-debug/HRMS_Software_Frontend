@@ -54,11 +54,14 @@ import {
   Pencil,
   Package,
   X,
+  Camera,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { api } from '../../lib/api';
 import { useCompanyLive } from '../../lib/useCompanyLive';
+import { validateImageFile } from '../../lib/imageUtils';
+import { AvatarCropModal } from '../common/AvatarCropModal';
 import { UpgradePlanModal } from '../modals/UpgradePlanModal';
 import {
   getCompanySubscription,
@@ -81,7 +84,37 @@ interface SettingsModuleProps {
 }
 
 export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: propPortalMode }) => {
-  const { user, portalMode: authPortalMode } = useAuth();
+  const { user, portalMode: authPortalMode, updateUserProfile } = useAuth();
+  const [pendingAdminCropFile, setPendingAdminCropFile] = useState<File | null>(null);
+  const [uploadingAdminPhoto, setUploadingAdminPhoto] = useState(false);
+
+  const handleAdminPhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const valid = await validateImageFile(file);
+    if (!valid.valid) {
+      showToast({ type: 'error', title: 'Invalid Image', message: valid.error || 'Choose a valid image file.' });
+      return;
+    }
+    setPendingAdminCropFile(file);
+  };
+
+  const performAdminPhotoUpload = async (croppedFile: File) => {
+    setUploadingAdminPhoto(true);
+    try {
+      const saved = await api.uploadProfilePhoto(croppedFile, null);
+      if (!saved?.avatarUrl) throw new Error('Profile photo was not saved.');
+      updateUserProfile({ avatarUrl: saved.avatarUrl });
+      window.dispatchEvent(new Event('hrms_employees_updated'));
+      setPendingAdminCropFile(null);
+      showToast({ type: 'success', title: 'Photo Updated', message: 'Admin & company profile photo updated.' });
+    } catch (err: any) {
+      showToast({ type: 'error', title: 'Upload Failed', message: err?.message || 'Could not update photo.' });
+    } finally {
+      setUploadingAdminPhoto(false);
+    }
+  };
   const { showToast } = useSocket();
 
   useEffect(() => {
@@ -1229,6 +1262,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
           {/* ── Tab 1: Company Profile ── */}
           {adminActiveTab === 'company' && (
             <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-xs space-y-6 animate-in fade-in duration-200">
+              <AvatarCropModal
+                file={pendingAdminCropFile}
+                busy={uploadingAdminPhoto}
+                onCancel={() => setPendingAdminCropFile(null)}
+                onConfirm={performAdminPhotoUpload}
+              />
+
               <div>
                 <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
                   <Building className="w-4 h-4 text-emerald-600" />
@@ -1237,6 +1277,36 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <p className="text-xs text-slate-500 mt-0.5">
                   Official registered organization details used on tax slips, payslips, and correspondence.
                 </p>
+              </div>
+
+              {/* Admin / Company Profile Photo */}
+              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-[#1b4332] to-[#2d6a4f] text-white font-bold text-lg flex items-center justify-center overflow-hidden shrink-0 border border-slate-200 shadow-xs">
+                    {user?.avatarUrl ? (
+                      <img src={user.avatarUrl} alt={user.firstName || 'Admin'} className="w-full h-full object-cover" />
+                    ) : (
+                      <span>{(user?.firstName?.[0] || 'A').toUpperCase()}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">Admin &amp; Company Profile Photo</p>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Used as your profile picture and organization brand avatar across the app.
+                    </p>
+                  </div>
+                </div>
+                <label className="self-start sm:self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1b4332] hover:bg-[#2d6a4f] text-white font-bold text-xs shadow-xs cursor-pointer transition active:scale-95 shrink-0">
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>{uploadingAdminPhoto ? 'Uploading...' : user?.avatarUrl ? 'Change Photo' : 'Upload Photo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingAdminPhoto}
+                    onChange={handleAdminPhotoSelect}
+                    className="hidden"
+                  />
+                </label>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">

@@ -1026,7 +1026,9 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
         kind: isBirthday ? 'birthday' : 'event',
         title: ev.title || (isBirthday ? 'Employee Birthday' : 'Company Event'),
         subtitle: `${formatDisplayDate(evDate)} · ${isBirthday ? 'Birthday' : ev.category || 'Event'}`,
-        meta: ev.description || undefined,
+        meta: ev.description
+          ? String(ev.description).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3-$2-$1')
+          : undefined,
         badge: isBirthday ? 'Birthday' : ev.category || 'Event',
         badgeTone: isBirthday
           ? 'bg-pink-50 text-pink-700 border-pink-200'
@@ -1388,36 +1390,36 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                   {selectedDayInfo.day} {monthNames[month]} {year}
                 </h3>
                 <p className="text-xs text-[#6c757d] font-medium">
-                  {selectedDayInfo.dateStr} &bull; {new Date(year, month, selectedDayInfo.day).toLocaleDateString('en-US', { weekday: 'long' })}
+                  {String(selectedDayInfo.dateStr || '').replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3-$2-$1')} &bull; {new Date(year, month, selectedDayInfo.day).toLocaleDateString('en-US', { weekday: 'long' })}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               {selectedDayInfo.holiday && (
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#1b4332] text-white border border-[#081c15] flex items-center gap-1.5 shadow-2xs">
-                  <Star className="w-3.5 h-3.5 fill-[#95d5b2] text-[#95d5b2]" />
+                <span className="text-xs font-semibold text-[#1b4332] flex items-center gap-1.5">
+                  <Star className="w-3.5 h-3.5 text-[#f97316]" />
                   <span>Holiday: {selectedDayInfo.holiday}</span>
                 </span>
               )}
 
               {selectedDayInfo.isWeekend && !selectedDayInfo.holiday && (
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#e9ecef] text-[#495057] border border-[#ced4da] shadow-2xs flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#6c757d]" />
+                <span className="text-xs font-semibold text-[#6c757d] flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#6c757d]" />
                   <span>Weekend Off</span>
                 </span>
               )}
 
               {selectedDayInfo.attendance && !selectedDayInfo.holiday && !selectedDayInfo.isWeekend && (
                 <span
-                  className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shadow-2xs ${selectedDayInfo.attendance.status === 'Present'
-                    ? 'bg-[#d8f3dc] text-[#1b4332] border-[#95d5b2]'
+                  className={`text-xs font-semibold flex items-center gap-1.5 ${selectedDayInfo.attendance.status === 'Present'
+                    ? 'text-[#1b4332]'
                     : selectedDayInfo.attendance.status === 'Late'
-                      ? 'bg-[#e9ecef] text-[#343a40] border-[#adb5bd]'
-                      : 'bg-rose-50 text-rose-700 border-rose-200'
+                      ? 'text-[#b45309]'
+                      : 'text-rose-700'
                     }`}
                 >
-                  <span className="w-2 h-2 rounded-full bg-[#2d6a4f]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#2d6a4f]" />
                   <span>Attendance: {selectedDayInfo.attendance.status}</span>
                 </span>
               )}
@@ -1425,14 +1427,11 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
               {Array.isArray(selectedDayInfo.events) && selectedDayInfo.events.map((ev: any) => (
                 <span
                   key={ev.id}
-                  className={`px-3 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 shadow-2xs ${
-                    ev.source === 'birthday'
-                      ? 'bg-pink-50 text-pink-700 border-pink-200'
-                      : 'bg-violet-50 text-violet-700 border-violet-200'
+                  className={`text-xs font-semibold ${
+                    ev.source === 'birthday' ? 'text-pink-700' : 'text-violet-700'
                   }`}
                 >
-                  <Sparkles className="w-3 h-3" />
-                  <span>{ev.title}</span>
+                  {ev.title}
                 </span>
               ))}
             </div>
@@ -1454,23 +1453,23 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
               <div className="inline-flex items-center rounded-xl bg-[#f8f9fa] border border-[#dee2e6] p-0.5">
                 <button
                   type="button"
-                  onClick={() => setListScope('month')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${listScope === 'month'
-                    ? 'bg-[#2d6a4f] text-white shadow-2xs'
-                    : 'text-[#6c757d] hover:text-[#212529]'
-                    }`}
-                >
-                  {monthNames[month].slice(0, 3)}
-                </button>
-                <button
-                  type="button"
                   onClick={() => setListScope('day')}
                   className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${listScope === 'day'
                     ? 'bg-[#2d6a4f] text-white shadow-2xs'
                     : 'text-[#6c757d] hover:text-[#212529]'
                     }`}
                 >
-                  Selected Day
+                  Day
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setListScope('month')}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${listScope === 'month'
+                    ? 'bg-[#2d6a4f] text-white shadow-2xs'
+                    : 'text-[#6c757d] hover:text-[#212529]'
+                    }`}
+                >
+                  Month
                 </button>
               </div>
             </div>
@@ -1491,9 +1490,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${ev.badgeTone}`}
-                        >
+                        <span className="text-[11px] font-semibold text-[#6c757d]">
                           {ev.badge}
                         </span>
                         {isAdminCalendar && ev.kind === 'holiday' && ev.holidayId && (
@@ -1874,9 +1871,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                             <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">
                               Corporate Weekend Policy
                             </h3>
-                            <p className="text-xs text-slate-500 truncate mt-0.5">
-                              Configure official weekly off days for calendar &amp; attendance
-                            </p>
+                           
                           </div>
                         </div>
                         <button
@@ -1961,9 +1956,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                               <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">
                                 Saturday Operational Schedule
                               </label>
-                              <p className="text-[11px] text-slate-500 mt-0.5">
-                                Choose whether all Saturdays are holidays or alternate Saturdays remain working days.
-                              </p>
+                             
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                               {[
@@ -2013,9 +2006,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                               saturdayRule: editingWeekendDays.includes(6) ? editingSatRule : 'none',
                             })}
                           </p>
-                          <p className="text-[11px] text-[#2d6a4f] mt-0.5">
-                            Unselected days will be treated as working days in calendar and attendance records.
-                          </p>
+                         
                         </div>
                       </div>
 

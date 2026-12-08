@@ -1103,7 +1103,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           )}
                           {pendingPct > 0 && (
                             <div
-                              className="bg-amber-400 h-1.5 transition-all duration-500"
+                              className="bg-[#eab308] h-1.5 transition-all duration-500"
                               style={{ width: `${pendingPct}%` }}
                             />
                           )}

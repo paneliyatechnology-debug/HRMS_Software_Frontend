@@ -240,7 +240,11 @@ async function forgotPassword(email: string) {
     });
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to send password reset link.');
   }
 }
@@ -297,7 +301,11 @@ async function createUser(data: CreateUserInput) {
     clearApiCache('/users');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'User could not be created.');
   }
 }
@@ -334,7 +342,11 @@ async function login(email: string, password: string) {
     }
     return data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Email or password is incorrect.');
   }
 }
@@ -344,7 +356,11 @@ async function getResetPasswordForm() {
   try {
     return await deduplicatedGet('/users/reset-password');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load reset password form.');
   }
 }
@@ -362,7 +378,11 @@ async function resetPassword(data: { token?: string; password: string; confirmPa
     });
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to reset password.');
   }
 }
@@ -464,7 +484,11 @@ async function listUsers(params?: { page?: number; limit?: number; search?: stri
     }
     return await deduplicatedGet('/users', { params });
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Users could not be loaded.');
   }
 }
@@ -474,7 +498,11 @@ async function getProfile() {
   try {
     return await deduplicatedGet('/users/profile');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Profile could not be loaded.');
   }
 }
@@ -484,7 +512,11 @@ async function getUser(userId: string) {
   try {
     return await deduplicatedGet(`/users/${userId}`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'User could not be loaded.');
   }
 }
@@ -511,7 +543,11 @@ async function listCompanies(params?: { page?: number; limit?: number; search?: 
   try {
     return await deduplicatedGet('/companies', { params }, 0);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Companies could not be loaded.');
   }
 }
@@ -526,7 +562,11 @@ async function updateCompanyStatus(companyId: string, status: 'Active' | 'Inacti
     clearApiCache('/companies');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Company status could not be updated.');
   }
 }
@@ -537,7 +577,11 @@ async function deleteCompany(companyId: string) {
     clearApiCache('/companies');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Company could not be deleted.');
   }
 }
@@ -571,7 +615,11 @@ async function registerCompany(data: CompanyRegisterInput) {
     clearApiCache();
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Company registration failed.');
   }
 }
@@ -639,7 +687,11 @@ async function createDocument(data: FormData | { title: string; file: File; user
     const docData = result?.document || result?.data || result;
     return backendDocToEmployeeDocument(docData) || docData;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Document could not be uploaded.');
   }
 }
@@ -649,7 +701,11 @@ async function listDocuments(params?: { page?: number; limit?: number; userId?: 
   try {
     return await deduplicatedGet('/documents', { params });
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Documents could not be loaded.');
   }
 }
@@ -659,7 +715,11 @@ async function getDocument(id: string) {
   try {
     return await deduplicatedGet(`/documents/${id}`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Document could not be loaded.');
   }
 }
@@ -683,7 +743,11 @@ async function updateDocument(id: string, data: { title?: string; userId?: strin
     clearApiCache('/documents');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Document could not be updated.');
   }
 }
@@ -695,7 +759,11 @@ async function deleteDocument(id: string) {
     clearApiCache('/documents');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Document could not be deleted.');
   }
 }
@@ -921,7 +989,11 @@ async function getAttendanceLogic() {
     // Attendance logic represents live shifts and punch timing — never serve stale TTL cache
     return await deduplicatedGet('/attendance/logic', undefined, 0);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance status could not be loaded.');
   }
 }
@@ -931,7 +1003,11 @@ async function getAttendanceCalendar(params?: { month?: number | string; year?: 
   try {
     return await deduplicatedGet('/attendance/calendar', { params });
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance calendar could not be loaded.');
   }
 }
@@ -941,7 +1017,11 @@ async function getAttendanceSummary(params?: { month?: number | string; year?: n
   try {
     return await deduplicatedGet('/attendance/summary', { params });
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance summary could not be loaded.');
   }
 }
@@ -951,7 +1031,11 @@ async function getAttendanceSettings() {
   try {
     return await deduplicatedGet('/attendance/settings');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance settings could not be loaded.');
   }
 }
@@ -975,7 +1059,11 @@ async function saveAttendanceSettings(data: {
     clearApiCache('/attendance/settings');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance settings could not be saved.');
   }
 }
@@ -985,7 +1073,11 @@ async function getWeekendRules() {
     const response = await http.get('/attendance/weekend-rules');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Weekend rules could not be loaded.');
   }
 }
@@ -1001,7 +1093,11 @@ async function saveWeekendRules(data: { weekendDays: number[]; saturdayRule: str
     clearApiCache('/attendance/settings');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Weekend rules could not be saved.');
   }
 }
@@ -1019,7 +1115,11 @@ async function listHolidays() {
           : [];
     return rawList.map(backendHolidayToFrontend);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Holidays could not be loaded.');
   }
 }
@@ -1056,7 +1156,11 @@ async function addHoliday(data: { date: string; name: string; type?: string; des
     const result = response.data;
     return backendHolidayToFrontend(result?.holiday || result?.data || result);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Holiday could not be added.');
   }
 }
@@ -1068,7 +1172,11 @@ async function deleteHoliday(holidayId: string) {
     clearApiCache('/attendance/holidays');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Holiday could not be deleted.');
   }
 }
@@ -1103,7 +1211,11 @@ async function createCalendarEvent(data: { date: string; title: string; category
     clearApiCache('/attendance/events');
     return response.data?.event || response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Event could not be added.');
   }
 }
@@ -1114,7 +1226,11 @@ async function deleteCalendarEvent(eventId: string) {
     clearApiCache('/attendance/events');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Event could not be deleted.');
   }
 }
@@ -1189,7 +1305,11 @@ async function listAttendance(params?: {
   try {
     return await deduplicatedGet('/attendance', { params });
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance records could not be loaded.');
   }
 }
@@ -1199,7 +1319,11 @@ async function getAttendanceRecord(attendanceId: string) {
   try {
     return await deduplicatedGet(`/attendance/${attendanceId}`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance record could not be loaded.');
   }
 }
@@ -1213,7 +1337,11 @@ async function updateAttendance(attendanceId: string, data: { status?: string; w
     clearApiCache('/attendance');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance record could not be updated.');
   }
 }
@@ -1232,7 +1360,11 @@ async function correctAttendance(attendanceId: string, data: {
     clearApiCache('/attendance');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance correction could not be submitted.');
   }
 }
@@ -1605,7 +1737,11 @@ async function applyLeave(data: ApplyLeaveInput) {
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Leave application failed.');
   }
 }
@@ -1637,7 +1773,11 @@ async function getLeave(leaveId: string) {
     const res = await deduplicatedGet(`/leaves/${leaveId}`);
     return backendLeaveToFrontend(res);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Leave details could not be loaded.');
   }
 }
@@ -1661,7 +1801,11 @@ async function acceptLeave(leaveId: string, responseText?: string, ...rest: any[
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to accept leave.');
   }
 }
@@ -1676,7 +1820,11 @@ async function cancelLeave(leaveId: string, reason: string) {
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to cancel leave.');
   }
 }
@@ -1700,7 +1848,11 @@ async function rejectLeave(leaveId: string, responseText?: string, ...rest: any[
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to reject leave.');
   }
 }
@@ -1714,7 +1866,11 @@ async function getHealth() {
   try {
     return await deduplicatedGet('/health');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Health check failed.');
   }
 }
@@ -1728,7 +1884,11 @@ async function getApiRoot() {
   try {
     return await deduplicatedGet('/');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'API root unavailable.');
   }
 }
@@ -1746,7 +1906,11 @@ async function createDepartment(payload: { name: string;[key: string]: any }) {
     clearApiCache('/departments');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to create department.');
   }
 }
@@ -1775,7 +1939,11 @@ async function listDepartments() {
       createdAt: d.createdAt || new Date().toISOString(),
     }));
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list departments.');
   }
 }
@@ -1789,7 +1957,11 @@ async function editDepartment(departmentId: string, payload: { name: string;[key
     clearApiCache('/departments');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update department.');
   }
 }
@@ -1801,7 +1973,11 @@ async function deleteDepartment(departmentId: string) {
     clearApiCache('/departments');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete department.');
   }
 }
@@ -1819,7 +1995,11 @@ async function createTeam(payload: { name: string; departmentId: string }) {
     clearApiCache('/teams');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to create team.');
   }
 }
@@ -1829,7 +2009,11 @@ async function listChatGroups() {
     const res = await http.get('/chat/groups');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load groups.');
   }
 }
@@ -1851,7 +2035,11 @@ async function createChatGroup(payload: { name: string; memberIds: string[]; pho
     );
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to create group.');
   }
 }
@@ -1872,7 +2060,11 @@ async function updateChatGroup(groupId: string, payload: { name?: string; photo?
     );
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update group profile.');
   }
 }
@@ -1882,7 +2074,11 @@ async function addChatGroupMember(groupId: string, userId: string) {
     const res = await http.post(`/chat/groups/${groupId}/members`, { userId }, { headers: { 'Content-Type': 'application/json' } });
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to add member.');
   }
 }
@@ -1892,7 +2088,11 @@ async function listChatGroupMembers(groupId: string) {
     const res = await http.get(`/chat/groups/${groupId}/members`);
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load group members.');
   }
 }
@@ -1902,7 +2102,11 @@ async function removeChatGroupMember(groupId: string, userId: string) {
     const res = await http.delete(`/chat/groups/${groupId}/members/${userId}`);
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to remove member.');
   }
 }
@@ -1912,7 +2116,11 @@ async function leaveChatGroup(groupId: string) {
     const res = await http.post(`/chat/groups/${groupId}/leave`, {}, { headers: { 'Content-Type': 'application/json' } });
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to leave group.');
   }
 }
@@ -1922,7 +2130,11 @@ async function deleteChatGroup(groupId: string) {
     const res = await http.delete(`/chat/groups/${groupId}`);
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete group.');
   }
 }
@@ -1944,7 +2156,11 @@ async function listGroupChat(groupId: string) {
     const res = await http.get(`/chat/groups/${groupId}/messages`);
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load group chat.');
   }
 }
@@ -1954,8 +2170,27 @@ async function sendGroupChat(groupId: string, payload: { text?: string; attachme
     const res = await http.post(`/chat/groups/${groupId}/messages`, payload, { headers: { 'Content-Type': 'application/json' } });
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to send group message.');
+  }
+}
+
+async function clearChatGroupMessages(groupId: string) {
+  try {
+    const res = await http.delete(`/chat/groups/${groupId}/messages`);
+    clearApiCache('/chat/groups');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear group chat.');
   }
 }
 
@@ -1977,7 +2212,11 @@ async function submitResignation(payload: { employeeId?: string; reason: string 
     const res = await http.post('/resignations', payload, { headers: { 'Content-Type': 'application/json' } });
     return res.data?.resignation || res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Could not file resignation.');
   }
 }
@@ -1987,7 +2226,11 @@ async function assignResignationNotice(id: string, noticePeriodDays: number) {
     const res = await http.patch(`/resignations/${id}/notice`, { noticePeriodDays }, { headers: { 'Content-Type': 'application/json' } });
     return res.data?.resignation || res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Could not assign notice period.');
   }
 }
@@ -2012,7 +2255,11 @@ async function updateResignationClearance(id: string, payload: { clearance: Reco
     const res = await http.patch(`/resignations/${id}/clearance`, payload, { headers: { 'Content-Type': 'application/json' } });
     return res.data?.resignation || res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Could not update clearance.');
   }
 }
@@ -2036,7 +2283,11 @@ async function createAnnouncement(payload: {
     }, { headers: { 'Content-Type': 'application/json' } });
     return res.data?.notice || res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Could not publish notice.');
   }
 }
@@ -2046,7 +2297,11 @@ async function getAnnouncements(_employeeId?: string) {
     const res = await http.get('/notices/board');
     return Array.isArray(res.data) ? res.data : [];
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load notices.');
   }
 }
@@ -2056,7 +2311,11 @@ async function deleteAnnouncement(id: string) {
     const res = await http.delete(`/notices/board/${id}`);
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Could not delete notice.');
   }
 }
@@ -2074,7 +2333,11 @@ async function listNotices() {
       createdAt: String(row.createdAt || ''),
     }));
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load notices.');
   }
 }
@@ -2084,7 +2347,11 @@ async function dismissNotice(id: string) {
     const res = await http.delete(`/notices/${id}`);
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear notice.');
   }
 }
@@ -2094,7 +2361,11 @@ async function clearNotices() {
     const res = await http.delete('/notices');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear notices.');
   }
 }
@@ -2127,7 +2398,11 @@ async function listDirectChats() {
     const res = await http.get('/chat/direct');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load chats.');
   }
 }
@@ -2137,7 +2412,11 @@ async function listDirectChat(userId: string) {
     const res = await http.get(`/chat/direct/${userId}`);
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load messages.');
   }
 }
@@ -2149,32 +2428,42 @@ async function sendDirectChat(userId: string, payload: { text?: string; attachme
     });
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to send message.');
   }
 }
 
-async function clearDirectChat(userId: string) {
+async function deleteDirectChat(userId: string) {
   try {
     const res = await http.delete(`/chat/direct/${userId}`);
-    clearApiCache(`/chat/direct/${userId}`);
     clearApiCache('/chat/direct');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear chat.');
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete chat.');
   }
 }
 
-async function clearAllDirectChats() {
+async function deleteAllDirectChats() {
   try {
     const res = await http.delete('/chat/direct');
     clearApiCache('/chat/direct');
-    clearApiCache('/chat/groups');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear all chats.');
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete all chats.');
   }
 }
 
@@ -2183,7 +2472,11 @@ async function listStaffThreads() {
     const res = await http.get('/chat/staff');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load chats.');
   }
 }
@@ -2193,7 +2486,11 @@ async function listStaffChat(employeeId: string) {
     const res = await http.get(`/chat/staff/${employeeId}`);
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load messages.');
   }
 }
@@ -2206,7 +2503,11 @@ async function sendStaffChat(employeeId: string, payload: { text: string }) {
     clearApiCache('/chat/staff');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to send message.');
   }
 }
@@ -2216,7 +2517,11 @@ async function listMyTeams() {
   try {
     return await deduplicatedGet('/teams/mine');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load your teams.');
   }
 }
@@ -2226,7 +2531,11 @@ async function listTeams() {
   try {
     return await deduplicatedGet('/teams');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list teams.');
   }
 }
@@ -2240,7 +2549,11 @@ async function setTeamLeader(teamId: string, payload: { userId: string }) {
     clearApiCache('/teams');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to set team leader.');
   }
 }
@@ -2254,7 +2567,11 @@ async function addTeamMember(teamId: string, payload: { userId: string }) {
     clearApiCache('/teams');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to add team member.');
   }
 }
@@ -2266,7 +2583,11 @@ async function removeTeamMember(teamId: string, employeeId: string) {
     clearApiCache('/teams');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to remove team member.');
   }
 }
@@ -2276,7 +2597,11 @@ async function getTeam(teamId: string) {
   try {
     return await deduplicatedGet(`/teams/${teamId}`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get team.');
   }
 }
@@ -2290,7 +2615,11 @@ async function editTeam(teamId: string, payload: { name?: string; departmentId?:
     clearApiCache('/teams');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update team.');
   }
 }
@@ -2300,7 +2629,11 @@ async function listTeamChat(teamId: string, params?: { page?: number; limit?: nu
   try {
     return await deduplicatedGet(`/teams/${teamId}/chat`, { params });
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load team chat.');
   }
 }
@@ -2314,7 +2647,11 @@ async function sendTeamChat(teamId: string, payload: { text: string }) {
     clearApiCache(`/teams/${teamId}/chat`);
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to send team chat.');
   }
 }
@@ -2326,7 +2663,11 @@ async function deleteTeam(teamId: string) {
     clearApiCache('/teams');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete team.');
   }
 }
@@ -2390,7 +2731,11 @@ async function createTask(payload: {
     clearApiCache('/tasks');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to create task.');
   }
 }
@@ -2403,7 +2748,11 @@ async function listTasks(params?: any) {
     if (Array.isArray(res?.data)) return { ...res, data: res.data.map(fromApiTask) };
     return res;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list tasks.');
   }
 }
@@ -2413,7 +2762,11 @@ async function getTask(taskId: string) {
   try {
     return fromApiTask(await deduplicatedGet(`/tasks/${taskId}`));
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get task.');
   }
 }
@@ -2427,7 +2780,11 @@ async function editTask(taskId: string, payload: any) {
     clearApiCache('/tasks');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update task.');
   }
 }
@@ -2439,7 +2796,11 @@ async function deleteTask(taskId: string) {
     clearApiCache('/tasks');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete task.');
   }
 }
@@ -2464,7 +2825,11 @@ async function createOpening(payload: {
     clearApiCache('/openings');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to create job opening.');
   }
 }
@@ -2474,7 +2839,11 @@ async function listOpenings() {
   try {
     return await deduplicatedGet('/openings');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list job openings.');
   }
 }
@@ -2484,7 +2853,11 @@ async function getPublicOpening(openingId: string) {
   try {
     return await deduplicatedGet(`/openings/${openingId}/public`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get public job opening.');
   }
 }
@@ -2496,7 +2869,11 @@ async function applyForOpening(openingId: string, data: FormData | any) {
     clearApiCache('/applications');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to submit application.');
   }
 }
@@ -2506,7 +2883,11 @@ async function getOpening(openingId: string) {
   try {
     return await deduplicatedGet(`/openings/${openingId}`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get job opening.');
   }
 }
@@ -2520,7 +2901,11 @@ async function editOpening(openingId: string, payload: any) {
     clearApiCache('/openings');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update job opening.');
   }
 }
@@ -2532,7 +2917,11 @@ async function deleteOpening(openingId: string) {
     clearApiCache('/openings');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete job opening.');
   }
 }
@@ -2546,7 +2935,11 @@ async function verifyOfferEmail(token?: string) {
   try {
     return await deduplicatedGet('/applications/verify', { params: token ? { token } : undefined });
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to verify offer.');
   }
 }
@@ -2556,7 +2949,11 @@ async function listApplications(params?: any) {
   try {
     return await deduplicatedGet('/applications', { params });
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list applications.');
   }
 }
@@ -2566,7 +2963,11 @@ async function listSelectedCandidates() {
   try {
     return await deduplicatedGet('/applications/selected');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list selected candidates.');
   }
 }
@@ -2580,7 +2981,11 @@ async function updateApplicationStatus(applicationId: string, payload: { status:
     clearApiCache('/applications');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update application status.');
   }
 }
@@ -2590,7 +2995,11 @@ async function getApplicationOfferForm(applicationId: string) {
   try {
     return await deduplicatedGet(`/applications/${applicationId}/offer`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load offer form.');
   }
 }
@@ -2600,7 +3009,11 @@ async function getApplicationEmployeeForm(applicationId: string) {
   try {
     return await deduplicatedGet(`/applications/${applicationId}/employee`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load employee onboarding form.');
   }
 }
@@ -2625,7 +3038,11 @@ async function sendOfferLetter(applicationId: string, payload: {
     clearApiCache('/applications');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to send offer letter.');
   }
 }
@@ -2635,7 +3052,11 @@ async function getApplication(applicationId: string) {
   try {
     return await deduplicatedGet(`/applications/${applicationId}`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get application.');
   }
 }
@@ -2653,7 +3074,11 @@ async function saveSalary(employeeId: string, payload: Record<string, any>) {
     clearApiCache('/payroll');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to save salary.');
   }
 }
@@ -2663,7 +3088,11 @@ async function listSalaries() {
   try {
     return await deduplicatedGet('/payroll/salaries');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list salaries.');
   }
 }
@@ -2673,7 +3102,11 @@ async function getSalaryHistory(employeeId: string) {
   try {
     return await deduplicatedGet(`/payroll/salaries/${employeeId}`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get salary history.');
   }
 }
@@ -2697,7 +3130,11 @@ async function generatePayroll(
     clearApiCache('/payroll');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to generate payroll.');
   }
 }
@@ -2707,7 +3144,11 @@ async function previewPayroll(payload: { year: number; month: number; periodStar
     const res = await http.post('/payroll/preview', payload, { headers: { 'Content-Type': 'application/json' } });
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to preview payroll.');
   }
 }
@@ -2723,7 +3164,11 @@ async function listPayslips(mine = false, params?: { year?: number; month?: numb
     if (mine) query.mine = 1;
     return await deduplicatedGet('/payroll/payslips', Object.keys(query).length ? { params: query } : undefined);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list payslips.');
   }
 }
@@ -2740,7 +3185,11 @@ async function markPayslipPaid(
     clearApiCache('/payroll');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to mark payslip as paid.');
   }
 }
@@ -2751,7 +3200,11 @@ async function approvePayroll(id: string) {
     clearApiCache('/payroll');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to approve payroll.');
   }
 }
@@ -2762,7 +3215,11 @@ async function rejectPayroll(id: string, reason: string) {
     clearApiCache('/payroll');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to reject payroll.');
   }
 }
@@ -2777,7 +3234,11 @@ async function holdPayrollRecord(id: string, hold: boolean, reason?: string) {
     clearApiCache('/payroll');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update hold status.');
   }
 }
@@ -2792,7 +3253,11 @@ async function holdSalaryStructure(id: string, hold: boolean, reason?: string) {
     clearApiCache('/payroll');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update salary hold.');
   }
 }
@@ -2808,7 +3273,11 @@ async function createAdvance(payload: { userId: string; amount: number; recovery
     clearApiCache('/payroll');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to create advance.');
   }
 }
@@ -2819,7 +3288,11 @@ async function recoverAdvanceManually(id: string, amount: number, note?: string)
     clearApiCache('/payroll');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to record recovery.');
   }
 }
@@ -2863,7 +3336,11 @@ async function saveBankDetails(payload: { bankName: string; accountHolderName: s
     clearApiCache('/payroll/bank');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Bank details could not be saved.');
   }
 }
@@ -2872,7 +3349,11 @@ async function getBankDetails(userId?: string) {
   try {
     return await deduplicatedGet('/payroll/bank', userId ? { params: { userId } } : undefined);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Bank details could not be loaded.');
   }
 }
@@ -2883,7 +3364,11 @@ async function saveBankFormDate(date: string) {
     clearApiCache('/payroll/bank');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Bank form date could not be saved.');
   }
 }
@@ -2915,7 +3400,11 @@ async function downloadPayslipFile(id: string) {
     URL.revokeObjectURL(url);
   } catch (error) {
     if (error instanceof Error && error.message && !axios.isAxiosError(error)) throw error;
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Salary slip PDF could not be downloaded.');
   }
 }
@@ -2923,7 +3412,11 @@ async function getPayslip(payslipId: string) {
   try {
     return await deduplicatedGet(`/payroll/payslips/${payslipId}`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get payslip.');
   }
 }
@@ -2947,7 +3440,11 @@ async function createPlan(payload: {
     clearApiCache('/plans');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to create plan.');
   }
 }
@@ -2957,7 +3454,11 @@ async function listPlans() {
   try {
     return await deduplicatedGet('/plans');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list plans.');
   }
 }
@@ -2971,7 +3472,11 @@ async function sellPlan(planId: string, payload: { companyId: string }) {
     clearApiCache('/plans');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to sell plan.');
   }
 }
@@ -2985,7 +3490,11 @@ async function editPlan(planId: string, payload: any) {
     clearApiCache('/plans');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update plan.');
   }
 }
@@ -2997,7 +3506,11 @@ async function deletePlan(planId: string) {
     clearApiCache('/plans');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete plan.');
   }
 }
@@ -3011,7 +3524,11 @@ async function getCompanyPremium() {
   try {
     return await deduplicatedGet('/premium');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get company premium status.');
   }
 }
@@ -3021,7 +3538,11 @@ async function getCompanyFeatures() {
     const res = await http.get('/premium/features');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get company plan features.');
   }
 }
@@ -3031,7 +3552,11 @@ async function getPremiumPlans() {
   try {
     return await deduplicatedGet('/premium/plans');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get premium plans.');
   }
 }
@@ -3044,7 +3569,11 @@ async function startPlanCheckout(payload: { planId: string }) {
     });
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to start plan purchase.');
   }
 }
@@ -3062,7 +3591,11 @@ async function verifyPlanPayment(payload: {
     clearApiCache('/premium');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to verify plan payment.');
   }
 }
@@ -3072,7 +3605,11 @@ async function listPremiumOrders() {
   try {
     return await deduplicatedGet('/premium/orders');
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list premium orders.');
   }
 }
@@ -3086,7 +3623,11 @@ async function placePremiumOrder(payload: { planId: string }) {
     clearApiCache('/premium');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to place premium order.');
   }
 }
@@ -3100,7 +3641,11 @@ async function updatePremiumOrder(premiumOrderId: string, payload: { status: str
     clearApiCache('/premium');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update premium order.');
   }
 }
@@ -3125,7 +3670,11 @@ async function sendSupportRequest(payload: {
     clearApiCache('/support');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to submit support request.');
   }
 }
@@ -3135,7 +3684,11 @@ async function listSupportRequests(params?: { kind?: string; status?: string; se
   try {
     return await deduplicatedGet('/support', { params }, 0);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to list support requests.');
   }
 }
@@ -3145,7 +3698,11 @@ async function getSupportRequest(supportId: string) {
   try {
     return await deduplicatedGet(`/support/${supportId}`);
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get support request.');
   }
 }
@@ -3159,7 +3716,11 @@ async function updateSupportRequest(supportId: string, payload: { status: string
     clearApiCache('/support');
     return res.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update support request.');
   }
 }
@@ -3227,7 +3788,11 @@ async function getDashboard() {
       charts: data?.charts || null,
     };
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Dashboard could not be loaded.');
   }
 }
@@ -3427,7 +3992,11 @@ async function deleteEmployee(id: string) {
     clearApiCache('/users');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Employee could not be deleted.');
   }
 }
@@ -3447,7 +4016,11 @@ async function updateEmployee(id: string, data: Record<string, unknown>) {
     clearApiCache('/users');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'User could not be updated.');
   }
 }
@@ -3463,7 +4036,11 @@ async function updateEmployeeAccess(
     clearApiCache('/users');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Employee access could not be updated.');
   }
 }
@@ -3478,7 +4055,11 @@ async function deactivateEmployee(id: string) {
     clearApiCache('/users');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Employee could not be deactivated.');
   }
 }
@@ -3493,7 +4074,11 @@ async function activateEmployee(id: string) {
     clearApiCache('/users');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Employee could not be activated.');
   }
 }
@@ -3514,7 +4099,11 @@ async function uploadProfilePhoto(file: File, faceDescriptor?: number[] | null) 
     clearApiCache('/users');
     return response.data as { message?: string; avatarUrl?: string; photoChangeAllowed?: boolean };
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Profile photo could not be uploaded.');
   }
 }
@@ -3527,7 +4116,11 @@ async function uploadEmployeePhoto(userId: string, file: File) {
     clearApiCache('/users');
     return response.data as { message?: string; avatarUrl?: string };
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Employee photo could not be updated.');
   }
 }
@@ -3537,7 +4130,11 @@ async function getPhotoAccess() {
     const response = await http.get('/users/profile/photo-access');
     return response.data as { canUpload: boolean; locked: boolean; requestStatus: string | null };
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Photo access could not be loaded.');
   }
 }
@@ -3547,7 +4144,11 @@ async function requestPhotoChange() {
     const response = await http.post('/users/profile/photo-request', {}, { headers: { 'Content-Type': 'application/json' } });
     return response.data as { message: string; status: string };
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Photo change request could not be sent.');
   }
 }
@@ -3557,7 +4158,11 @@ async function listPhotoRequests() {
     const response = await http.get('/users/photo-requests');
     return (Array.isArray(response.data) ? response.data : []) as Array<{ id: string; userId: string; userName: string; role: string; email: string }>;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Photo requests could not be loaded.');
   }
 }
@@ -3568,7 +4173,11 @@ async function reviewPhotoRequest(id: string, approve: boolean) {
     clearApiCache('/users');
     return response.data as { message: string };
   } catch (error) {
-    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Photo request could not be updated.');
   }
 }
@@ -3679,6 +4288,22 @@ async function getMyCompany() {
     ) {
       company.adminAvatarUrl = profile.user.avatarUrl;
     } else if (!company.adminAvatarUrl && !company.logoUrl) {
+      const adminRoles = ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'];
+      const pickAvatar = (entry: any) =>
+        entry?.avatarUrl ||
+        entry?.avatar ||
+        entry?.profileImage ||
+        entry?.user?.avatarUrl ||
+        entry?.employee?.avatarUrl ||
+        '';
+      const findAdminAvatar = (list: any[]) => {
+        const match = list.find((s: any) => {
+          const r = String(s?.role || s?.user?.role || '').trim().toUpperCase();
+          return adminRoles.includes(r) && Boolean(pickAvatar(s));
+        });
+        return match ? pickAvatar(match) : '';
+      };
+
       try {
         const staffRes = await listStaffThreads();
         const staffList = Array.isArray(staffRes)
@@ -3687,18 +4312,38 @@ async function getMyCompany() {
             ? staffRes.staff
             : Array.isArray(staffRes?.data)
               ? staffRes.data
-              : [];
-        const adminEntry = staffList.find((s: any) => {
-          const r = String(s?.role || s?.user?.role || '').trim().toUpperCase();
-          return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(r) &&
-            Boolean(s?.avatarUrl || s?.user?.avatarUrl || s?.employee?.avatarUrl);
-        });
-        const foundAvatar = adminEntry?.avatarUrl || adminEntry?.user?.avatarUrl || adminEntry?.employee?.avatarUrl;
+              : Array.isArray(staffRes?.items)
+                ? staffRes.items
+                : Array.isArray(staffRes?.users)
+                  ? staffRes.users
+                  : [];
+        const foundAvatar = findAdminAvatar(staffList);
         if (foundAvatar) {
           company.adminAvatarUrl = foundAvatar;
         }
       } catch {
         // ignore if /chat/staff is unavailable
+      }
+
+      if (!company.adminAvatarUrl) {
+        try {
+          const dirRes = await listCompanyDirectory();
+          const dirList = Array.isArray(dirRes)
+            ? dirRes
+            : Array.isArray(dirRes?.users)
+              ? dirRes.users
+              : Array.isArray(dirRes?.employees)
+                ? dirRes.employees
+                : Array.isArray(dirRes?.data)
+                  ? dirRes.data
+                  : [];
+          const dirAvatar = findAdminAvatar(dirList);
+          if (dirAvatar) {
+            company.adminAvatarUrl = dirAvatar;
+          }
+        } catch {
+          // ignore if /users/directory is unavailable
+        }
       }
     }
     return company;
@@ -3859,8 +4504,9 @@ export const api = new Proxy({
   clearGroupChat,
   listGroupChat,
   sendGroupChat,
+  clearChatGroupMessages,
   listDirectChats,
-  clearAllDirectChats,
+  clearAllDirectChats: deleteAllDirectChats,
   getResignations,
   submitResignation,
   assignResignationNotice,
@@ -3878,7 +4524,8 @@ export const api = new Proxy({
   removeFcmToken,
   listDirectChat,
   sendDirectChat,
-  clearDirectChat,
+  deleteDirectChat,
+  deleteAllDirectChats,
   listStaffThreads,
   listStaffChat,
   sendStaffChat,

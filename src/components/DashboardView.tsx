@@ -2055,9 +2055,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <span className="text-[16px] sm:text-[17px] font-extrabold text-[#17251F] leading-tight">
                               {attendanceHeadline}
                             </span>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border whitespace-nowrap ${currentStatus === 'working' || currentStatus === 'completed'
-                                ? 'bg-[#E8F5EC] text-[#087A50] border-[#bde4cc]'
-                                : attendanceStatusPill.cls
+                            <span className={`text-[11px] font-semibold whitespace-nowrap ${currentStatus === 'working' || currentStatus === 'completed'
+                                ? 'text-[#087A50]'
+                                : currentStatus === 'on_break'
+                                  ? 'text-[#b45309]'
+                                  : 'text-slate-500'
                               }`}>
                               {attendanceStatusPill.label}
                             </span>

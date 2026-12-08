@@ -768,7 +768,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       });
     }
 
-    for (const meetingEvent of ['meeting_peer_joined', 'meeting_signal', 'meeting_peer_left'] as const) {
+    for (const meetingEvent of ['meeting_peer_joined', 'meeting_signal', 'meeting_peer_left', 'meeting_chat', 'meeting_hand', 'meeting_state'] as const) {
       s.on(meetingEvent, (payload: Record<string, unknown>) => {
         window.dispatchEvent(new CustomEvent('hrms_meeting_event', { detail: { type: meetingEvent, ...payload } }));
       });

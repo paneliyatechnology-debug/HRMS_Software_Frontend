@@ -78,7 +78,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 }) => {
   const { user, portalMode: authPortalMode } = useAuth();
   const portalMode = propPortalMode || authPortalMode || 'admin';
-  const { isConnected, showToast, emitChatMessage, emitChatEdit, emitChatDelete, emitChatTyping, emitChatRead, joinTeamChat, emitTeamChatTyping } = useSocket();
+  const { socket, isConnected, showToast, emitChatMessage, emitChatEdit, emitChatDelete, emitChatTyping, emitChatRead, joinTeamChat, emitTeamChatTyping } = useSocket();
 
   // Determine current user chat identity
   const currentUserId = portalMode === 'admin' ? ADMIN_USER_ID : user?.employeeId || user?.id || '';
@@ -122,6 +122,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const [meetingModalOpen, setMeetingModalOpen] = useState(false);
   const [meetingTitleInput, setMeetingTitleInput] = useState('');
   const [meetingJoinIdInput, setMeetingJoinIdInput] = useState('');
+  const [activeMeetings, setActiveMeetings] = useState<Array<{ roomId: string; title: string; participantCount: number; hostName: string }>>([]);
 
   useEffect(() => {
     const closeMenus = () => {
@@ -1195,6 +1196,9 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                   setMeetingTitleInput('');
                   setMeetingJoinIdInput('');
                   setMeetingModalOpen(true);
+                  socket?.emit('meeting_list', {}, (res: { meetings?: Array<{ roomId: string; title: string; participantCount: number; hostName: string }> } | undefined) => {
+                    if (Array.isArray(res?.meetings)) setActiveMeetings(res.meetings);
+                  });
                 }}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#2d6a4f] border border-emerald-200 text-xs font-semibold cursor-pointer transition"
                 title="Start or Join Meeting"
@@ -2433,6 +2437,44 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
             </div>
 
             <div className="p-5 space-y-4">
+              {activeMeetings.length > 0 && (
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-emerald-700 flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>Live Active Meetings ({activeMeetings.length})</span>
+                  </label>
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                    {activeMeetings.map((m) => (
+                      <div
+                        key={m.roomId}
+                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900 truncate">{m.title}</div>
+                          <div className="text-[10px] text-slate-500 truncate">
+                            Host: {m.hostName} · {m.participantCount} in call · <span className="font-mono">{m.roomId}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMeetingModalOpen(false);
+                            window.dispatchEvent(
+                              new CustomEvent('hrms_start_meeting', {
+                                detail: { roomId: m.roomId, title: m.title },
+                              }),
+                            );
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-bold shrink-0 cursor-pointer transition"
+                        >
+                          Join
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-2">
                 <label className="block text-xs font-bold text-slate-700">Start New Instant Meeting</label>
                 <input

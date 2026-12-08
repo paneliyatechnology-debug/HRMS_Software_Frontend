@@ -3,15 +3,22 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Copy,
+  Hand,
+  LayoutGrid,
   Maximize2,
+  MessageSquare,
   Mic,
   MicOff,
   Minimize2,
   MonitorUp,
   PhoneOff,
+  Pin,
+  PinOff,
+  Send,
   Users,
   Video,
   VideoOff,
+  X,
 } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
@@ -19,6 +26,7 @@ import { getSharpAvatarUrl } from '../../lib/imageUtils';
 export interface StartMeetingDetail {
   roomId: string;
   title: string;
+  skipLobby?: boolean;
 }
 
 interface PeerParticipant {
@@ -26,7 +34,18 @@ interface PeerParticipant {
   userId: string;
   name: string;
   avatarUrl?: string;
+  handRaised?: boolean;
+  muted?: boolean;
+  camOff?: boolean;
   stream?: MediaStream;
+}
+
+interface MeetingChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt: string;
 }
 
 const RTC_CONFIG: RTCConfiguration = {
@@ -42,7 +61,12 @@ function fmtDuration(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-const RemoteVideoTile: React.FC<{ peer: PeerParticipant }> = ({ peer }) => {
+const RemoteVideoTile: React.FC<{
+  peer: PeerParticipant;
+  isPinned: boolean;
+  onTogglePin: () => void;
+  compact?: boolean;
+}> = ({ peer, isPinned, onTogglePin, compact = false }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
     if (videoRef.current && peer.stream) {
@@ -50,10 +74,16 @@ const RemoteVideoTile: React.FC<{ peer: PeerParticipant }> = ({ peer }) => {
     }
   }, [peer.stream]);
 
-  const hasVideo = Boolean(peer.stream?.getVideoTracks().some((t) => t.enabled && t.readyState === 'live'));
+  const hasVideo =
+    !peer.camOff &&
+    Boolean(peer.stream?.getVideoTracks().some((t) => t.enabled && t.readyState === 'live'));
 
   return (
-    <div className="relative rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden flex items-center justify-center min-h-[200px]">
+    <div
+      className={`group relative rounded-2xl bg-[#3c4043] overflow-hidden flex items-center justify-center border transition ${
+        peer.handRaised ? 'border-amber-400 ring-2 ring-amber-400/40' : 'border-white/10'
+      } ${compact ? 'min-h-[120px] h-32' : 'min-h-[210px]'}`}
+    >
       {peer.stream && (
         <video
           ref={videoRef}
@@ -66,19 +96,44 @@ const RemoteVideoTile: React.FC<{ peer: PeerParticipant }> = ({ peer }) => {
         <div className="flex flex-col items-center justify-center p-4">
           {peer.avatarUrl ? (
             <img
-              src={getSharpAvatarUrl(peer.avatarUrl, 128)}
+              src={getSharpAvatarUrl(peer.avatarUrl, 160)}
               alt={peer.name}
-              className="w-16 h-16 rounded-full object-cover border-2 border-emerald-500/60 mb-2"
+              className={`${compact ? 'w-11 h-11' : 'w-20 h-20'} rounded-full object-cover border-2 border-emerald-400/60`}
             />
           ) : (
-            <div className="w-16 h-16 rounded-full bg-emerald-700 text-white font-bold text-lg flex items-center justify-center mb-2">
+            <div
+              className={`${
+                compact ? 'w-11 h-11 text-sm' : 'w-20 h-20 text-2xl'
+              } rounded-full bg-[#2d6a4f] text-white font-bold flex items-center justify-center`}
+            >
               {peer.name.slice(0, 2).toUpperCase()}
             </div>
           )}
         </div>
       )}
-      <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-xs font-semibold backdrop-blur-xs">
-        {peer.name}
+
+      {/* Top badges */}
+      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+        {peer.handRaised && (
+          <span className="px-2 py-1 rounded-full bg-amber-500 text-slate-950 text-[11px] font-bold flex items-center gap-1 shadow">
+            <Hand className="w-3 h-3" />
+            {!compact && <span>Raised</span>}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={onTogglePin}
+          className="p-1.5 rounded-full bg-black/50 hover:bg-black/75 text-white opacity-0 group-hover:opacity-100 transition cursor-pointer"
+          title={isPinned ? 'Unpin' : 'Pin to Spotlight'}
+        >
+          {isPinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+
+      {/* Bottom name + mute pill */}
+      <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 text-white text-xs font-medium backdrop-blur-xs">
+        {peer.muted && <MicOff className="w-3 h-3 text-rose-400 shrink-0" />}
+        <span className="truncate max-w-[160px]">{peer.name}</span>
       </div>
     </div>
   );
@@ -90,21 +145,33 @@ export const MeetingOverlay: React.FC<{
   currentUserAvatar?: string;
   onToast: (t: { title: string; message: string; type: 'info' | 'success' | 'error' }) => void;
 }> = ({ socket, currentUserName, currentUserAvatar, onToast }) => {
+  const [lobby, setLobby] = useState<StartMeetingDetail | null>(null);
   const [meeting, setMeeting] = useState<StartMeetingDetail | null>(null);
   const [peers, setPeers] = useState<PeerParticipant[]>([]);
   const [muted, setMuted] = useState(false);
   const [camOff, setCamOff] = useState(false);
+  const [handRaised, setHandRaised] = useState(false);
   const [screenSharing, setScreenSharing] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
+  const [sidePanel, setSidePanel] = useState<'people' | 'chat' | null>(null);
+  const [chatMessages, setChatMessages] = useState<MeetingChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [unreadChat, setUnreadChat] = useState(0);
+  const [joining, setJoining] = useState(false);
 
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const localStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const lobbyVideoRef = useRef<HTMLVideoElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
   const meetingRef = useRef<StartMeetingDetail | null>(null);
   meetingRef.current = meeting;
+  const sidePanelRef = useRef(sidePanel);
+  sidePanelRef.current = sidePanel;
 
   const cleanupAll = useCallback(() => {
     for (const pc of pcsRef.current.values()) {
@@ -123,12 +190,20 @@ export const MeetingOverlay: React.FC<{
       screenStreamRef.current = null;
     }
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
+    if (lobbyVideoRef.current) lobbyVideoRef.current.srcObject = null;
     setPeers([]);
     setMuted(false);
     setCamOff(false);
+    setHandRaised(false);
     setScreenSharing(false);
     setMinimized(false);
     setElapsedSec(0);
+    setPinnedId(null);
+    setSidePanel(null);
+    setChatMessages([]);
+    setChatInput('');
+    setUnreadChat(0);
+    setJoining(false);
   }, []);
 
   useEffect(() => () => cleanupAll(), [cleanupAll]);
@@ -143,10 +218,22 @@ export const MeetingOverlay: React.FC<{
   }, [meeting]);
 
   useEffect(() => {
-    if (localVideoRef.current && localStreamRef.current) {
-      localVideoRef.current.srcObject = localStreamRef.current;
+    if (lobby && lobbyVideoRef.current && localStreamRef.current) {
+      lobbyVideoRef.current.srcObject = localStreamRef.current;
     }
-  }, [meeting, minimized, camOff, screenSharing]);
+    if (meeting && localVideoRef.current) {
+      localVideoRef.current.srcObject = screenSharing && screenStreamRef.current
+        ? screenStreamRef.current
+        : localStreamRef.current;
+    }
+  }, [lobby, meeting, minimized, camOff, screenSharing, pinnedId, sidePanel]);
+
+  useEffect(() => {
+    if (sidePanel === 'chat') {
+      setUnreadChat(0);
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [sidePanel, chatMessages.length]);
 
   const leaveMeeting = useCallback(() => {
     const active = meetingRef.current;
@@ -155,7 +242,13 @@ export const MeetingOverlay: React.FC<{
     }
     cleanupAll();
     setMeeting(null);
+    setLobby(null);
   }, [socket, cleanupAll]);
+
+  const cancelLobby = useCallback(() => {
+    cleanupAll();
+    setLobby(null);
+  }, [cleanupAll]);
 
   const getPeerConnection = useCallback(
     (targetSocketId: string, roomId: string, meta?: { userId: string; name: string; avatarUrl?: string }) => {
@@ -225,7 +318,41 @@ export const MeetingOverlay: React.FC<{
     }
   }, []);
 
-  // Listen to meeting start trigger
+  const enterMeetingRoom = useCallback(
+    (target: StartMeetingDetail) => {
+      if (!socket || !socket.connected) {
+        onToast({ title: 'Meeting', message: 'Socket is not connected yet.', type: 'error' });
+        return;
+      }
+      setJoining(true);
+      setLobby(null);
+      setMeeting(target);
+
+      socket.emit(
+        'meeting_join',
+        { roomId: target.roomId, title: target.title, muted, camOff },
+        async (res: { ok?: boolean; peers?: PeerParticipant[] } | undefined) => {
+          setJoining(false);
+          if (!res?.ok) return;
+          const existingPeers = Array.isArray(res.peers) ? res.peers : [];
+          setPeers(existingPeers);
+          for (const peer of existingPeers) {
+            const pc = getPeerConnection(peer.socketId, target.roomId, peer);
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            socket.emit('meeting_signal', {
+              roomId: target.roomId,
+              targetSocketId: peer.socketId,
+              signal: { type: 'offer', sdp: { type: offer.type, sdp: offer.sdp } },
+            });
+          }
+        },
+      );
+    },
+    [socket, muted, camOff, getPeerConnection, onToast],
+  );
+
+  // Open Pre-Join Lobby on hrms_start_meeting
   useEffect(() => {
     const onStartMeeting = async (event: Event) => {
       const detail = (event as CustomEvent<StartMeetingDetail>).detail;
@@ -233,7 +360,7 @@ export const MeetingOverlay: React.FC<{
         onToast({ title: 'Meeting', message: 'Socket is not connected yet.', type: 'error' });
         return;
       }
-      if (meetingRef.current) {
+      if (meetingRef.current || lobby) {
         onToast({ title: 'Meeting', message: 'You are already in a meeting.', type: 'info' });
         return;
       }
@@ -254,30 +381,13 @@ export const MeetingOverlay: React.FC<{
           setCamOff(true);
         }
         localStreamRef.current = stream;
-        setMeeting(detail);
-
-        socket.emit(
-          'meeting_join',
-          { roomId: detail.roomId },
-          async (res: { ok?: boolean; peers?: PeerParticipant[] } | undefined) => {
-            if (!res?.ok) return;
-            const existingPeers = Array.isArray(res.peers) ? res.peers : [];
-            setPeers(existingPeers);
-            for (const peer of existingPeers) {
-              const pc = getPeerConnection(peer.socketId, detail.roomId, peer);
-              const offer = await pc.createOffer();
-              await pc.setLocalDescription(offer);
-              socket.emit('meeting_signal', {
-                roomId: detail.roomId,
-                targetSocketId: peer.socketId,
-                signal: { type: 'offer', sdp: { type: offer.type, sdp: offer.sdp } },
-              });
-            }
-          },
-        );
+        if (detail.skipLobby) {
+          enterMeetingRoom(detail);
+        } else {
+          setLobby(detail);
+        }
       } catch (err: any) {
         cleanupAll();
-        setMeeting(null);
         onToast({
           title: 'Meeting Failed',
           message: err?.message || 'Could not access microphone/camera.',
@@ -288,9 +398,9 @@ export const MeetingOverlay: React.FC<{
 
     window.addEventListener('hrms_start_meeting', onStartMeeting);
     return () => window.removeEventListener('hrms_start_meeting', onStartMeeting);
-  }, [socket, getPeerConnection, cleanupAll, onToast]);
+  }, [socket, lobby, enterMeetingRoom, cleanupAll, onToast]);
 
-  // Listen to meeting signaling events
+  // Listen to meeting signaling, chat, raise-hand, and state events
   useEffect(() => {
     const onMeetingEvent = async (event: Event) => {
       const data = (event as CustomEvent).detail || {};
@@ -309,6 +419,9 @@ export const MeetingOverlay: React.FC<{
                   userId: String(data.userId || ''),
                   name: String(data.name || 'Participant'),
                   avatarUrl: data.avatarUrl ? String(data.avatarUrl) : undefined,
+                  handRaised: Boolean(data.handRaised),
+                  muted: Boolean(data.muted),
+                  camOff: Boolean(data.camOff),
                 },
               ],
         );
@@ -324,6 +437,48 @@ export const MeetingOverlay: React.FC<{
         }
         pendingIceRef.current.delete(sid);
         setPeers((prev) => prev.filter((p) => p.socketId !== sid));
+        setPinnedId((prev) => (prev === sid ? null : prev));
+        return;
+      }
+
+      if (type === 'meeting_hand') {
+        const sid = String(data.socketId || '');
+        const raised = Boolean(data.raised);
+        setPeers((prev) => prev.map((p) => (p.socketId === sid ? { ...p, handRaised: raised } : p)));
+        if (raised && sid !== socket?.id) {
+          onToast({ title: 'Hand Raised', message: `${data.name || 'Participant'} raised their hand.`, type: 'info' });
+        }
+        return;
+      }
+
+      if (type === 'meeting_state') {
+        const sid = String(data.socketId || '');
+        setPeers((prev) =>
+          prev.map((p) =>
+            p.socketId === sid
+              ? {
+                  ...p,
+                  ...(data.muted !== undefined ? { muted: Boolean(data.muted) } : {}),
+                  ...(data.camOff !== undefined ? { camOff: Boolean(data.camOff) } : {}),
+                }
+              : p,
+          ),
+        );
+        return;
+      }
+
+      if (type === 'meeting_chat') {
+        const msg: MeetingChatMessage = {
+          id: String(data.id || Date.now()),
+          senderId: String(data.senderId || ''),
+          senderName: String(data.senderName || 'Participant'),
+          text: String(data.text || ''),
+          createdAt: String(data.createdAt || new Date().toISOString()),
+        };
+        setChatMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+        if (sidePanelRef.current !== 'chat') {
+          setUnreadChat((u) => u + 1);
+        }
         return;
       }
 
@@ -363,7 +518,7 @@ export const MeetingOverlay: React.FC<{
 
     window.addEventListener('hrms_meeting_event', onMeetingEvent);
     return () => window.removeEventListener('hrms_meeting_event', onMeetingEvent);
-  }, [socket, getPeerConnection, flushIce]);
+  }, [socket, getPeerConnection, flushIce, onToast]);
 
   const toggleMute = () => {
     if (!localStreamRef.current) return;
@@ -372,6 +527,9 @@ export const MeetingOverlay: React.FC<{
       t.enabled = !next;
     });
     setMuted(next);
+    if (meeting && socket) {
+      socket.emit('meeting_state', { roomId: meeting.roomId, muted: next });
+    }
   };
 
   const toggleCamera = () => {
@@ -381,6 +539,16 @@ export const MeetingOverlay: React.FC<{
       t.enabled = !next;
     });
     setCamOff(next);
+    if (meeting && socket) {
+      socket.emit('meeting_state', { roomId: meeting.roomId, camOff: next });
+    }
+  };
+
+  const toggleRaiseHand = () => {
+    if (!meeting || !socket) return;
+    const next = !handRaised;
+    setHandRaised(next);
+    socket.emit('meeting_hand', { roomId: meeting.roomId, raised: next });
   };
 
   const toggleScreenShare = async () => {
@@ -416,27 +584,124 @@ export const MeetingOverlay: React.FC<{
         void toggleScreenShare();
       };
       setScreenSharing(true);
+      setPinnedId('__local__');
     } catch {
       // user cancelled screen share
     }
   };
 
+  const sendMeetingChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = chatInput.trim();
+    if (!text || !meeting || !socket) return;
+    socket.emit('meeting_chat', { roomId: meeting.roomId, text });
+    setChatInput('');
+  };
+
+  // 1. Pre-Join Lobby (Google Meet Green Room)
+  if (lobby) {
+    return (
+      <div className="fixed inset-0 z-[300] bg-[#202124]/95 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="w-full max-w-3xl rounded-3xl bg-[#292a2d] border border-white/10 shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-5">
+          <div className="md:col-span-3 p-5 bg-[#202124] flex flex-col items-center justify-center relative min-h-[280px]">
+            <video
+              ref={lobbyVideoRef}
+              autoPlay
+              muted
+              playsInline
+              className={`w-full h-64 rounded-2xl object-cover bg-slate-900 ${camOff ? 'hidden' : ''}`}
+            />
+            {camOff && (
+              <div className="w-full h-64 rounded-2xl bg-[#3c4043] flex flex-col items-center justify-center">
+                {currentUserAvatar ? (
+                  <img
+                    src={getSharpAvatarUrl(currentUserAvatar, 160)}
+                    alt={currentUserName}
+                    className="w-20 h-20 rounded-full object-cover border-2 border-emerald-400"
+                  />
+                ) : (
+                  <div className="w-20 h-20 rounded-full bg-[#2d6a4f] text-white font-bold text-2xl flex items-center justify-center">
+                    {currentUserName.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+                <p className="text-xs text-slate-300 mt-3">Camera is off</p>
+              </div>
+            )}
+            <div className="mt-4 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={toggleMute}
+                className={`p-3 rounded-full transition cursor-pointer ${
+                  muted ? 'bg-[#ea4335] text-white' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+                }`}
+                title={muted ? 'Turn on mic' : 'Turn off mic'}
+              >
+                {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+              </button>
+              <button
+                type="button"
+                onClick={toggleCamera}
+                className={`p-3 rounded-full transition cursor-pointer ${
+                  camOff ? 'bg-[#ea4335] text-white' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+                }`}
+                title={camOff ? 'Turn on camera' : 'Turn off camera'}
+              >
+                {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+
+          <div className="md:col-span-2 p-6 flex flex-col justify-between text-white">
+            <div>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">
+                <Video className="w-3 h-3" /> Ready to join
+              </span>
+              <h3 className="text-lg font-bold mt-3 leading-snug">{lobby.title}</h3>
+              <p className="text-xs text-slate-400 mt-1 font-mono">Meeting ID: {lobby.roomId}</p>
+              <p className="text-xs text-slate-300 mt-4">
+                Check your audio and video before entering the room.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 pt-6">
+              <button
+                type="button"
+                disabled={joining}
+                onClick={() => enterMeetingRoom(lobby)}
+                className="w-full py-3 rounded-full bg-[#1a73e8] hover:bg-[#1765cc] text-white text-sm font-bold cursor-pointer transition shadow-lg disabled:opacity-50"
+              >
+                {joining ? 'Joining...' : 'Join Now'}
+              </button>
+              <button
+                type="button"
+                onClick={cancelLobby}
+                className="w-full py-2.5 rounded-full bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold cursor-pointer transition"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!meeting) return null;
 
   if (minimized) {
     return (
-      <div className="fixed bottom-5 right-5 z-[300] rounded-2xl bg-slate-900 text-white border border-slate-700 shadow-2xl px-4 py-2.5 flex items-center gap-3">
+      <div className="fixed bottom-5 right-5 z-[300] rounded-2xl bg-[#202124] text-white border border-white/15 shadow-2xl px-4 py-2.5 flex items-center gap-3">
         <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
         <div className="text-xs">
           <div className="font-bold truncate max-w-[140px]">{meeting.title}</div>
           <div className="text-slate-300 text-[11px]">
-            {peers.length + 1} in call · {fmtDuration(elapsedSec)}
+            {peers.length + 1} in meet · {fmtDuration(elapsedSec)}
           </div>
         </div>
         <button
           type="button"
           onClick={() => setMinimized(false)}
-          className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white cursor-pointer"
+          className="p-1.5 rounded-lg bg-[#3c4043] hover:bg-[#4c5054] text-white cursor-pointer"
           title="Expand"
         >
           <Maximize2 className="w-3.5 h-3.5" />
@@ -444,7 +709,7 @@ export const MeetingOverlay: React.FC<{
         <button
           type="button"
           onClick={leaveMeeting}
-          className="p-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+          className="p-1.5 rounded-lg bg-[#ea4335] hover:bg-[#d93025] text-white cursor-pointer"
           title="Leave Meeting"
         >
           <PhoneOff className="w-3.5 h-3.5" />
@@ -454,140 +719,357 @@ export const MeetingOverlay: React.FC<{
   }
 
   const totalCount = peers.length + 1;
+  const pinnedPeer = pinnedId && pinnedId !== '__local__' ? peers.find((p) => p.socketId === pinnedId) : null;
+  const isSpotlight = Boolean(pinnedId === '__local__' || pinnedPeer);
+
+  const localTile = (compact = false) => (
+    <div
+      className={`group relative rounded-2xl bg-[#3c4043] overflow-hidden flex items-center justify-center border transition ${
+        handRaised ? 'border-amber-400 ring-2 ring-amber-400/40' : 'border-emerald-500/40'
+      } ${compact ? 'min-h-[120px] h-32' : 'min-h-[210px]'}`}
+    >
+      <video
+        ref={localVideoRef}
+        autoPlay
+        muted
+        playsInline
+        className={`w-full h-full object-cover ${camOff && !screenSharing ? 'hidden' : ''}`}
+      />
+      {camOff && !screenSharing && (
+        <div className="flex flex-col items-center justify-center p-4">
+          {currentUserAvatar ? (
+            <img
+              src={getSharpAvatarUrl(currentUserAvatar, 160)}
+              alt={currentUserName}
+              className={`${compact ? 'w-11 h-11' : 'w-20 h-20'} rounded-full object-cover border-2 border-emerald-400/60`}
+            />
+          ) : (
+            <div
+              className={`${
+                compact ? 'w-11 h-11 text-sm' : 'w-20 h-20 text-2xl'
+              } rounded-full bg-[#2d6a4f] text-white font-bold flex items-center justify-center`}
+            >
+              {currentUserName.slice(0, 2).toUpperCase()}
+            </div>
+          )}
+        </div>
+      )}
+      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+        {handRaised && (
+          <span className="px-2 py-1 rounded-full bg-amber-500 text-slate-950 text-[11px] font-bold flex items-center gap-1 shadow">
+            <Hand className="w-3 h-3" />
+            {!compact && <span>Raised</span>}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => setPinnedId((prev) => (prev === '__local__' ? null : '__local__'))}
+          className="p-1.5 rounded-full bg-black/50 hover:bg-black/75 text-white opacity-0 group-hover:opacity-100 transition cursor-pointer"
+          title={pinnedId === '__local__' ? 'Unpin' : 'Pin to Spotlight'}
+        >
+          {pinnedId === '__local__' ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+        </button>
+      </div>
+      <div className="absolute bottom-2.5 left-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 text-white text-xs font-medium backdrop-blur-xs">
+        {muted && <MicOff className="w-3 h-3 text-rose-400 shrink-0" />}
+        <span>{currentUserName} (You)</span>
+      </div>
+    </div>
+  );
+
   const gridCols =
     totalCount === 1
-      ? 'grid-cols-1 max-w-xl mx-auto'
+      ? 'grid-cols-1 max-w-2xl mx-auto w-full'
       : totalCount === 2
         ? 'grid-cols-1 sm:grid-cols-2'
-        : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+        : totalCount <= 4
+          ? 'grid-cols-1 sm:grid-cols-2'
+          : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
 
   return (
-    <div className="fixed inset-0 z-[300] bg-slate-950/90 backdrop-blur-sm flex flex-col p-3 sm:p-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800 text-white">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center shrink-0">
-            <Video className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-sm font-bold truncate">{meeting.title}</h3>
-            <div className="flex items-center gap-2 text-[11px] text-slate-400">
-              <span className="inline-flex items-center gap-1">
-                <Users className="w-3 h-3" /> {totalCount} participant{totalCount > 1 ? 's' : ''}
-              </span>
-              <span>·</span>
-              <span>{fmtDuration(elapsedSec)}</span>
-              <span>·</span>
-              <span className="font-mono text-emerald-300">ID: {meeting.roomId}</span>
+    <div className="fixed inset-0 z-[300] bg-[#202124] flex flex-col text-white">
+      {/* Main Area + Optional Side Panel */}
+      <div className="flex-1 min-h-0 flex gap-3 p-3 sm:p-4 overflow-hidden">
+        {/* Video Stage */}
+        <div className="flex-1 min-w-0 flex flex-col overflow-y-auto">
+          {isSpotlight ? (
+            <div className="flex-1 flex flex-col gap-3 min-h-0">
+              <div className="flex-1 min-h-[260px] grid grid-cols-1">
+                {pinnedId === '__local__'
+                  ? localTile(false)
+                  : pinnedPeer && (
+                      <RemoteVideoTile
+                        peer={pinnedPeer}
+                        isPinned
+                        onTogglePin={() => setPinnedId(null)}
+                      />
+                    )}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-2.5 shrink-0">
+                {pinnedId !== '__local__' && localTile(true)}
+                {peers
+                  .filter((p) => p.socketId !== pinnedId)
+                  .map((peer) => (
+                    <RemoteVideoTile
+                      key={peer.socketId}
+                      peer={peer}
+                      isPinned={false}
+                      compact
+                      onTogglePin={() => setPinnedId(peer.socketId)}
+                    />
+                  ))}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className={`grid ${gridCols} gap-3 h-full content-center`}>
+              {localTile(false)}
+              {peers.map((peer) => (
+                <RemoteVideoTile
+                  key={peer.socketId}
+                  peer={peer}
+                  isPinned={false}
+                  onTogglePin={() => setPinnedId(peer.socketId)}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Google Meet Side Drawer (People / In-Call Chat) */}
+        {sidePanel && (
+          <div className="w-80 max-w-full rounded-2xl bg-white text-slate-900 flex flex-col overflow-hidden shadow-2xl shrink-0">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+              <h4 className="text-sm font-bold">
+                {sidePanel === 'people' ? `People (${totalCount})` : 'In-call messages'}
+              </h4>
+              <button
+                type="button"
+                onClick={() => setSidePanel(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {sidePanel === 'people' ? (
+              <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[#2d6a4f] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                      {currentUserName.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold truncate">{currentUserName} (You)</p>
+                      <p className="text-[10px] text-slate-500">Meeting Host / Participant</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {handRaised && <Hand className="w-3.5 h-3.5 text-amber-500" />}
+                    {muted ? <MicOff className="w-3.5 h-3.5 text-rose-500" /> : <Mic className="w-3.5 h-3.5 text-emerald-600" />}
+                  </div>
+                </div>
+
+                {peers.map((p) => (
+                  <div key={p.socketId} className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 bg-slate-50/60">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-slate-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                        {p.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <p className="text-xs font-semibold truncate">{p.name}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {p.handRaised && <Hand className="w-3.5 h-3.5 text-amber-500" />}
+                      {p.muted ? <MicOff className="w-3.5 h-3.5 text-rose-500" /> : <Mic className="w-3.5 h-3.5 text-emerald-600" />}
+                    </div>
+                  </div>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(meeting.roomId);
+                    onToast({ title: 'Copied', message: `Meeting ID "${meeting.roomId}" copied.`, type: 'success' });
+                  }}
+                  className="w-full mt-2 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Copy Meeting ID ({meeting.roomId})</span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50/50">
+                  {chatMessages.length === 0 ? (
+                    <p className="text-center text-xs text-slate-400 mt-8">
+                      Messages are visible only to people in this meeting.
+                    </p>
+                  ) : (
+                    chatMessages.map((m) => (
+                      <div key={m.id} className="rounded-xl bg-white border border-slate-200/80 p-2.5 shadow-2xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-slate-800">{m.senderName}</span>
+                          <span className="text-[10px] text-slate-400">
+                            {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-700 mt-1 break-words">{m.text}</p>
+                      </div>
+                    ))
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+                <form onSubmit={sendMeetingChat} className="p-2.5 border-t border-slate-200 flex items-center gap-2 bg-white">
+                  <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="Send a message..."
+                    className="flex-1 px-3 py-2 rounded-full bg-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!chatInput.trim()}
+                    className="p-2 rounded-full bg-[#2d6a4f] text-white disabled:opacity-40 cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Google Meet Bottom Control Bar */}
+      <div className="px-4 py-3 bg-[#202124] border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+        {/* Left: Title + Time + ID */}
+        <div className="flex items-center gap-2.5 text-xs min-w-0">
+          <span className="font-semibold text-white truncate max-w-[160px] sm:max-w-[220px]">{meeting.title}</span>
+          <span className="text-slate-400">|</span>
+          <span className="text-slate-300 font-mono">{fmtDuration(elapsedSec)}</span>
           <button
             type="button"
             onClick={() => {
               void navigator.clipboard?.writeText(meeting.roomId);
               onToast({ title: 'Copied', message: `Meeting ID "${meeting.roomId}" copied.`, type: 'success' });
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white cursor-pointer"
+            className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/15 text-[11px] font-mono text-emerald-300 cursor-pointer"
+            title="Copy Meeting ID"
           >
-            <Copy className="w-3.5 h-3.5" />
-            <span>Copy ID</span>
+            <span>{meeting.roomId}</span>
+            <Copy className="w-3 h-3" />
           </button>
+        </div>
+
+        {/* Center: Main Google Meet Controls */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={toggleMute}
+            className={`p-3 rounded-full transition cursor-pointer ${
+              muted ? 'bg-[#ea4335] text-white' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+            }`}
+            title={muted ? 'Turn on microphone' : 'Turn off microphone'}
+          >
+            {muted ? <MicOff className="w-4 h-4 sm:w-5 sm:h-5" /> : <Mic className="w-4 h-4 sm:w-5 sm:h-5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleCamera}
+            className={`p-3 rounded-full transition cursor-pointer ${
+              camOff ? 'bg-[#ea4335] text-white' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+            }`}
+            title={camOff ? 'Turn on camera' : 'Turn off camera'}
+          >
+            {camOff ? <VideoOff className="w-4 h-4 sm:w-5 sm:h-5" /> : <Video className="w-4 h-4 sm:w-5 sm:h-5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleRaiseHand}
+            className={`p-3 rounded-full transition cursor-pointer ${
+              handRaised ? 'bg-amber-400 text-slate-950' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+            }`}
+            title={handRaised ? 'Lower hand' : 'Raise hand'}
+          >
+            <Hand className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void toggleScreenShare()}
+            className={`p-3 rounded-full transition cursor-pointer ${
+              screenSharing ? 'bg-[#8ab4f8] text-slate-950' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+            }`}
+            title={screenSharing ? 'Stop presenting' : 'Present now (Share screen)'}
+          >
+            <MonitorUp className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPinnedId((prev) => (prev ? null : '__local__'))}
+            className={`p-3 rounded-full transition cursor-pointer hidden sm:inline-flex ${
+              isSpotlight ? 'bg-[#8ab4f8] text-slate-950' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+            }`}
+            title={isSpotlight ? 'Switch to Grid view' : 'Switch to Spotlight view'}
+          >
+            <LayoutGrid className="w-4 h-4 sm:w-5 sm:h-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={leaveMeeting}
+            className="px-5 py-3 rounded-full bg-[#ea4335] hover:bg-[#d93025] text-white font-bold text-xs flex items-center gap-2 cursor-pointer transition shadow-lg"
+            title="Leave call"
+          >
+            <PhoneOff className="w-4 h-4 sm:w-5 sm:h-5" />
+            <span className="hidden sm:inline">Leave</span>
+          </button>
+        </div>
+
+        {/* Right: People, Chat, Minimize */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSidePanel((p) => (p === 'people' ? null : 'people'))}
+            className={`relative p-2.5 rounded-full transition cursor-pointer ${
+              sidePanel === 'people' ? 'bg-[#8ab4f8] text-slate-950' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+            }`}
+            title="People"
+          >
+            <Users className="w-4 h-4" />
+            <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-emerald-500 text-white text-[10px] font-bold">
+              {totalCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSidePanel((p) => (p === 'chat' ? null : 'chat'))}
+            className={`relative p-2.5 rounded-full transition cursor-pointer ${
+              sidePanel === 'chat' ? 'bg-[#8ab4f8] text-slate-950' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+            }`}
+            title="In-call messages"
+          >
+            <MessageSquare className="w-4 h-4" />
+            {unreadChat > 0 && (
+              <span className="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold">
+                {unreadChat}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => setMinimized(true)}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+            className="p-2.5 rounded-full bg-[#3c4043] hover:bg-[#4c5054] text-white cursor-pointer"
             title="Minimize"
           >
             <Minimize2 className="w-4 h-4" />
           </button>
         </div>
-      </div>
-
-      {/* Video Grid */}
-      <div className="flex-1 overflow-y-auto py-4">
-        <div className={`grid ${gridCols} gap-3 h-full content-center`}>
-          {/* Local tile */}
-          <div className="relative rounded-2xl bg-slate-900 border border-emerald-500/40 overflow-hidden flex items-center justify-center min-h-[200px]">
-            <video
-              ref={localVideoRef}
-              autoPlay
-              muted
-              playsInline
-              className={`w-full h-full object-cover ${camOff && !screenSharing ? 'hidden' : ''}`}
-            />
-            {camOff && !screenSharing && (
-              <div className="flex flex-col items-center justify-center p-4">
-                {currentUserAvatar ? (
-                  <img
-                    src={getSharpAvatarUrl(currentUserAvatar, 128)}
-                    alt={currentUserName}
-                    className="w-16 h-16 rounded-full object-cover border-2 border-emerald-500/60 mb-2"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-full bg-emerald-700 text-white font-bold text-lg flex items-center justify-center mb-2">
-                    {currentUserName.slice(0, 2).toUpperCase()}
-                  </div>
-                )}
-              </div>
-            )}
-            <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-950/75 text-white text-xs font-semibold backdrop-blur-xs">
-              {currentUserName} (You) {muted ? '· Muted' : ''}
-            </div>
-          </div>
-
-          {/* Remote tiles */}
-          {peers.map((peer) => (
-            <RemoteVideoTile key={peer.socketId} peer={peer} />
-          ))}
-        </div>
-      </div>
-
-      {/* Controls */}
-      <div className="pt-3 border-t border-slate-800 flex items-center justify-center gap-3 sm:gap-4">
-        <button
-          type="button"
-          onClick={toggleMute}
-          className={`p-3.5 rounded-full transition cursor-pointer ${
-            muted ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
-          }`}
-          title={muted ? 'Unmute' : 'Mute'}
-        >
-          {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
-        </button>
-
-        <button
-          type="button"
-          onClick={toggleCamera}
-          className={`p-3.5 rounded-full transition cursor-pointer ${
-            camOff ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
-          }`}
-          title={camOff ? 'Turn Camera On' : 'Turn Camera Off'}
-        >
-          {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => void toggleScreenShare()}
-          className={`p-3.5 rounded-full transition cursor-pointer ${
-            screenSharing ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
-          }`}
-          title={screenSharing ? 'Stop Screen Share' : 'Share Screen'}
-        >
-          <MonitorUp className="w-5 h-5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={leaveMeeting}
-          className="px-6 py-3.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-2 cursor-pointer transition shadow-lg"
-        >
-          <PhoneOff className="w-5 h-5" />
-          <span>Leave Meeting</span>
-        </button>
       </div>
     </div>
   );

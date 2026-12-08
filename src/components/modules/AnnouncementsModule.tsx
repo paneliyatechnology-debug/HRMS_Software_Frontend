@@ -21,6 +21,9 @@ import {
   Send,
   Loader2,
   Calendar,
+  CalendarDays,
+  User,
+  ChevronDown,
   ShieldAlert,
 } from 'lucide-react';
 import { Employee } from '../../types/hrms';
@@ -242,29 +245,28 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
     const p = (priority || 'NORMAL').toUpperCase();
     if (p === 'URGENT') {
       return (
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping" />
+        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 inline-flex items-center gap-1">
           Urgent
         </span>
       );
     }
     if (p === 'HIGH') {
       return (
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">
           High Priority
         </span>
       );
     }
     if (p === 'LOW') {
       return (
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-[#64748B]">
           Low Priority
         </span>
       );
     }
     return (
-      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-        Standard Bulletin
+      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700">
+        Medium Priority
       </span>
     );
   };
@@ -287,19 +289,42 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 gap-4 w-full max-w-6xl mx-auto select-none">
+    <div className="relative overflow-hidden flex flex-col flex-1 min-h-0 gap-5 w-full rounded-[20px] bg-[#F0F9F4] p-6 select-none">
+      {/* Subtle decorative top-right wave */}
+      <img
+        src="/images/notices/notice-wave.svg"
+        alt=""
+        aria-hidden="true"
+        className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-85"
+      />
+
       {/* Toast Notification */}
       {successToast && (
-        <div className="fixed top-5 right-5 z-50 p-4 rounded-2xl bg-emerald-900 text-white shadow-xl flex items-center gap-3 border border-emerald-700 animate-in fade-in slide-in-from-top-4">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+        <div className="fixed top-5 right-5 z-50 p-4 rounded-2xl bg-[#14532D] text-white shadow-xl flex items-center gap-3 border border-emerald-700 animate-in fade-in slide-in-from-top-4">
+          <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0" />
           <span className="text-xs font-semibold">{successToast}</span>
         </div>
       )}
 
-      {/* Top Action Bar (Fixed) */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+      {/* 1. Compact Page Header */}
+      <div className="relative z-10 flex items-center gap-3.5 shrink-0">
+        <div className="w-11 h-11 rounded-xl bg-[#DCFCE7] border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+          <Megaphone className="w-5 h-5" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold text-[#111827] tracking-tight truncate">
+            Notice Board &amp; Circulars
+          </h1>
+          <p className="text-xs text-[#64748B] mt-0.5 truncate">
+            Manage company notices, circulars, and important announcements.
+          </p>
+        </div>
+      </div>
+
+      {/* 2. Notice Control Card */}
+      <div className="relative z-10 bg-white rounded-[18px] border border-[#E2E8E5] p-4 sm:p-5 shadow-2xs shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EEF2F0]">
+          <span className="px-3 py-1.5 rounded-full text-xs font-bold bg-[#DCFCE7] text-[#166534]">
             {boardNotices.length} Live {boardNotices.length === 1 ? 'Notice' : 'Notices'}
           </span>
 
@@ -308,7 +333,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
               type="button"
               onClick={loadNotices}
               disabled={isLoading}
-              className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition cursor-pointer"
+              className="w-[42px] h-[42px] rounded-[12px] border border-[#E2E8E5] bg-white hover:bg-slate-50 text-[#64748B] transition-colors flex items-center justify-center cursor-pointer"
               title="Refresh Notices"
             >
               <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
@@ -318,7 +343,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(true)}
-                className="px-4 py-2.5 rounded-xl bg-[#1b4332] hover:bg-[#2d6a4f] text-white font-bold text-xs shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
+                className="h-[42px] px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Publish Notice</span>
@@ -327,60 +352,62 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
           </div>
         </div>
 
-        {/* Tab Selector & Filter Bar */}
-        <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/80 w-fit">
+        {/* Second Row: Tabs + Search & Priority Filter */}
+        <div className="mt-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('board')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`h-[42px] px-4 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
                 activeTab === 'board'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#DCFCE7] text-[#166534] border border-[#BCEAD0]'
+                  : 'bg-[#F3F4F6] text-[#4B5563] border border-transparent hover:bg-slate-200/70'
               }`}
             >
-              <Megaphone className="w-3.5 h-3.5" />
+              <Megaphone className="w-4 h-4" />
               <span>Company Board ({boardNotices.length})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('alerts')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+              className={`h-[42px] px-4 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
                 activeTab === 'alerts'
-                  ? 'bg-white text-slate-900 shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#DCFCE7] text-[#166534] border border-[#BCEAD0]'
+                  : 'bg-[#F3F4F6] text-[#4B5563] border border-transparent hover:bg-slate-200/70'
               }`}
             >
-              <Bell className="w-3.5 h-3.5" />
+              <Bell className="w-4 h-4" />
               <span>Personal Alerts ({userAlerts.length})</span>
             </button>
           </div>
 
           {activeTab === 'board' && (
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="relative flex-1 sm:flex-none sm:w-60 min-w-[150px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:w-auto">
+              <div className="relative flex-1 sm:w-64 min-w-[160px]">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search notices..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-hidden focus:border-emerald-600"
+                  className="w-full h-[42px] pl-10 pr-3 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] text-[#111827] placeholder-[#64748B] focus:bg-white focus:outline-hidden focus:border-[#166534]"
                 />
               </div>
 
-              <ThemedSelect
-                value={selectedPriority}
-                onChange={(e) => setSelectedPriority(e.target.value)}
-                className="w-[140px] shrink-0 px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
-              >
-                <option value="ALL">All Priorities</option>
-                <option value="URGENT">Urgent Only</option>
-                <option value="HIGH">High Priority</option>
-                <option value="NORMAL">Standard</option>
-                <option value="LOW">Low</option>
-              </ThemedSelect>
+              <div className="relative shrink-0">
+                <ThemedSelect
+                  value={selectedPriority}
+                  onChange={(e) => setSelectedPriority(e.target.value)}
+                  className="h-[42px] w-[150px] pl-3.5 pr-8 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] font-medium text-[#111827] cursor-pointer"
+                >
+                  <option value="ALL">All Priorities</option>
+                  <option value="URGENT">Urgent Only</option>
+                  <option value="HIGH">High Priority</option>
+                  <option value="NORMAL">Medium Priority</option>
+                  <option value="LOW">Low Priority</option>
+                </ThemedSelect>
+              </div>
             </div>
           )}
 
@@ -388,7 +415,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
             <button
               type="button"
               onClick={handleClearAllAlerts}
-              className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline flex items-center gap-1 cursor-pointer self-start lg:self-center"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear All Alerts</span>
@@ -397,35 +424,35 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         </div>
       </div>
 
-      {/* Main Content Area (Scrollable List Only) */}
-      <div className="flex-1 min-h-0 overflow-y-auto pr-1 pb-4 [scrollbar-width:thin]">
+      {/* Main Content Area (Scrollable List) */}
+      <div className="relative z-10 flex-1 min-h-0 overflow-y-auto pr-0.5 pb-2 [scrollbar-width:thin]">
       {isLoading ? (
-        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-          <BouncingDotsLoader size="md" colorClass="bg-[#1b4332]" className="mx-auto mb-2" />
-          <p className="text-xs font-bold text-slate-700">Loading company notices...</p>
-          <p className="text-[11px] text-slate-400">Fetching latest bulletins from organization server</p>
+        <div className="p-12 text-center bg-white rounded-[16px] border border-[#E2E8E5] shadow-2xs space-y-3">
+          <BouncingDotsLoader size="md" colorClass="bg-[#166534]" className="mx-auto mb-2" />
+          <p className="text-xs font-bold text-[#111827]">Loading company notices...</p>
+          <p className="text-[11px] text-[#64748B]">Fetching latest bulletins from organization server</p>
         </div>
       ) : error ? (
-        <div className="p-8 text-center bg-white rounded-2xl border border-rose-200 text-rose-800 space-y-3">
+        <div className="p-8 text-center bg-white rounded-[16px] border border-rose-200 text-rose-800 space-y-3">
           <AlertCircle className="w-7 h-7 text-rose-600 mx-auto" />
           <p className="text-xs font-bold">{error}</p>
           <button
             type="button"
             onClick={loadNotices}
-            className="px-4 py-2 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold hover:bg-rose-200 transition cursor-pointer"
+            className="px-4 py-2 rounded-[12px] bg-rose-100 text-rose-800 text-xs font-bold hover:bg-rose-200 transition cursor-pointer"
           >
             Retry Loading
           </button>
         </div>
       ) : activeTab === 'board' ? (
         filteredBoardNotices.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center space-y-3 shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+          <div className="bg-white rounded-[16px] border border-[#E2E8E5] p-12 text-center space-y-3 shadow-2xs">
+            <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center mx-auto">
               <Megaphone className="w-6 h-6" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900">No Bulletins on the Board</h3>
-              <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+              <h3 className="text-sm font-bold text-[#111827]">No Bulletins on the Board</h3>
+              <p className="text-xs text-[#64748B] mt-1 max-w-sm mx-auto">
                 {searchQuery || selectedPriority !== 'ALL'
                   ? 'No notices match your current filters. Try resetting the search query.'
                   : 'There are currently no active announcements published for your organization.'}
@@ -435,7 +462,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(true)}
-                className="mt-2 px-4 py-2 rounded-xl bg-[#1b4332] hover:bg-[#2d6a4f] text-white text-xs font-bold transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="mt-2 h-[42px] px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
                 <Plus className="w-4 h-4" />
                 <span>Post First Notice</span>
@@ -443,56 +470,60 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
             )}
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs divide-y divide-slate-100 overflow-hidden">
-            {filteredBoardNotices.map((notice) => (
-              <div
-                key={notice.id}
-                className="px-4 py-3 sm:px-5 sm:py-3.5 hover:bg-slate-50/70 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4"
-              >
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
-                      {notice.title}
-                    </h3>
-                    {getPriorityBadge(notice.priority)}
-                    {notice.targetAudience && notice.targetAudience !== 'ALL' && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                        {notice.targetAudience}
+          <div className="space-y-3">
+            {filteredBoardNotices.map((notice) => {
+              const categoryLabel =
+                notice.departmentName ||
+                (notice.targetAudience && notice.targetAudience !== 'ALL' ? notice.targetAudience : 'Management');
+
+              return (
+                <div
+                  key={notice.id}
+                  className="bg-white rounded-[16px] border border-[#E2E8E5] px-5 py-4 shadow-2xs hover:border-[#CBEAD8] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4"
+                >
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-bold text-[#111827] leading-snug break-words">
+                        {notice.title}
+                      </h3>
+                      {getPriorityBadge(notice.priority)}
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">
+                        {categoryLabel}
                       </span>
+                    </div>
+                    {notice.content && (
+                      <p className="text-xs text-[#64748B] whitespace-pre-wrap break-words leading-relaxed">
+                        {notice.content}
+                      </p>
                     )}
                   </div>
-                  {notice.content && (
-                    <p className="text-xs text-slate-600 whitespace-pre-wrap leading-relaxed line-clamp-2">
-                      {notice.content}
-                    </p>
-                  )}
-                </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 text-[11px] text-slate-400 font-medium pt-1 sm:pt-0">
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate max-w-[140px]">{notice.authorName || 'Administration'}</span>
-                    </span>
-                    <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{formatDate(notice.createdAt)}</span>
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 text-xs text-[#64748B] font-medium pt-1 sm:pt-0">
+                    <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                      <span className="inline-flex items-center gap-1.5">
+                        <User className="w-4 h-4 text-[#64748B] shrink-0" />
+                        <span className="truncate max-w-[160px]">{notice.authorName || 'Administration'}</span>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <CalendarDays className="w-4 h-4 text-[#64748B] shrink-0" />
+                        <span>{formatDate(notice.createdAt)}</span>
+                      </span>
+                    </div>
+
+                    {canPublish && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteNotice(notice.id, e, notice.title)}
+                        className="p-2 rounded-[10px] text-[#64748B] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                        title="Delete Notice"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
-
-                  {canPublish && (
-                    <button
-                      type="button"
-                      onClick={(e) => handleDeleteNotice(notice.id, e, notice.title)}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
-                      title="Delete Notice"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )
       ) : (

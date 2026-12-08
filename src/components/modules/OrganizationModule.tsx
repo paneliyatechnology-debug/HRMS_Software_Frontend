@@ -835,7 +835,15 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           TAB: ABOUT / OVERVIEW
       â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
       {activeTab === 'about' && (
-        <div className="space-y-5 animate-in fade-in duration-200">
+        <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-6 space-y-5 animate-in fade-in duration-200">
+          {/* Decorative top-right wave */}
+          <img
+            src="/images/organisation/organisation-wave.svg"
+            alt=""
+            aria-hidden="true"
+            className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-80"
+          />
+
           {(() => {
             const rawCompName = currentCompany?.companyName || currentCompany?.name || user?.companyName || user?.companyCode;
             const compName = getSafeString(rawCompName, 'Company Workspace');
@@ -853,7 +861,8 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               : cityStr || stateStr || '—';
             const compGst = getSafeString(currentCompany?.gstNumber || currentCompany?.panNumber || currentCompany?.taxId || currentCompany?.companyCode, '—');
             const compWebsite = getSafeString(currentCompany?.website, '—');
-            const estYear = currentCompany?.createdAt ? new Date(currentCompany.createdAt).getFullYear() : null;
+            const compStatus = getSafeString(currentCompany?.status, 'Active');
+            const isActiveStatus = compStatus.toLowerCase() !== 'inactive';
             const ownerDisplayName = getSafeString(
               currentCompany?.adminUser?.fullName || (isUserAdminRole(user?.role) ? `${user?.firstName || ''} ${user?.lastName || ''}`.trim() : ''),
               'Company Leadership'
@@ -864,11 +873,39 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
 
             return (
               <>
-                {/* ── Clean Company Header Card ── */}
-                <div className="bg-white rounded-2xl border border-[#dee2e6] p-5 sm:p-6 shadow-xs space-y-5">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-                    <div className="flex items-start sm:items-center gap-4 min-w-0">
-                      <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-full bg-gradient-to-br from-[#1b4332] to-[#2d6a4f] text-white font-bold text-2xl flex items-center justify-center shrink-0 overflow-hidden border border-[#dee2e6] shadow-xs">
+                {/* ── 1. Compact Page Header ── */}
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="w-11 h-11 rounded-xl bg-[#E8F7ED] border border-[#DDE9E2] text-[#166534] flex items-center justify-center shrink-0">
+                      <Building2 className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h1 className="text-xl font-bold text-[#111827] tracking-tight truncate">
+                        About Organisation
+                      </h1>
+                      <p className="text-xs text-[#64748B] mt-0.5 truncate">
+                        Organisation overview, details and workforce information
+                      </p>
+                    </div>
+                  </div>
+
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={handleOpenEditCompany}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#166534] hover:bg-[#14532D] text-white shadow-2xs transition-colors cursor-pointer shrink-0"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>Edit Company</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* ── 2. Organisation Profile Card + 3. Workforce Statistics ── */}
+                <div className="relative z-10 bg-white rounded-[20px] border border-[#DDE9E2] p-5 sm:p-6 shadow-2xs space-y-5">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 min-w-0">
+                      <div className="w-16 h-16 rounded-full bg-[#166534] text-white font-bold text-2xl flex items-center justify-center shrink-0 overflow-hidden border border-[#DDE9E2]">
                         {compLogo ? (
                           <img src={compLogo} alt={compName} className="w-full h-full object-cover" />
                         ) : (
@@ -877,42 +914,35 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       </div>
 
                       <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-lg sm:text-xl font-bold text-[#212529] tracking-tight truncate">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <h2 className="text-lg sm:text-xl font-bold text-[#111827] tracking-tight truncate">
                             {compName}
                           </h2>
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#d8f3dc] text-[#1b4332] border border-[#95d5b2]">
-                            <Check className="w-3 h-3" /> {currentCompany?.status || 'Active'}
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                              isActiveStatus
+                                ? 'bg-[#E8F7ED] text-[#166534] border-[#CBEAD8]'
+                                : 'bg-slate-100 text-[#64748B] border-slate-200'
+                            }`}
+                          >
+                            <Check className="w-3 h-3" /> {compStatus}
                           </span>
-                          {estYear && (
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#f8f9fa] text-[#495057] border border-[#dee2e6]">
-                              Est. {estYear}
-                            </span>
-                          )}
                         </div>
-                        <p className="text-xs font-medium text-[#2d6a4f]">{compIndustry}</p>
-                        {compDesc && (
-                          <p className="text-xs text-[#6c757d] max-w-2xl leading-relaxed line-clamp-2">
-                            {compDesc}
-                          </p>
-                        )}
+                        <p className="text-xs font-medium text-[#64748B]">{compIndustry}</p>
                       </div>
                     </div>
 
-                    {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={handleOpenEditCompany}
-                        className="self-start lg:self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#1b4332] hover:bg-[#2d6a4f] text-white shadow-xs transition cursor-pointer shrink-0"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>Edit Company</span>
-                      </button>
-                    )}
+                    <div className="hidden sm:flex items-center justify-end shrink-0">
+                      <img
+                        src="/images/organisation/organisation-building.png"
+                        alt="Organisation Building"
+                        className="w-[180px] lg:w-[205px] h-auto object-contain select-none pointer-events-none"
+                      />
+                    </div>
                   </div>
 
-                  {/* Clean KPI Summary Strip */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-[#e9ecef]">
+                  {/* Workforce Statistics */}
+                  <div className="rounded-[14px] border border-[#DDE9E2] bg-[#FAFDFB] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-[#DDE9E2]">
                     {[
                       { label: 'Total Workforce', value: totalEmployees, icon: Users },
                       { label: 'Departments', value: totalDepts, icon: Layers },
@@ -921,109 +951,188 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                     ].map(({ label, value, icon: Icon }) => (
                       <div
                         key={label}
-                        className="p-3.5 rounded-xl bg-[#f8f9fa] border border-[#e9ecef] flex items-center gap-3"
+                        className="px-4 py-3.5 flex items-center gap-3.5"
                       >
-                        <div className="w-9 h-9 rounded-lg border border-[#b7e4c7] text-[#1b4332] flex items-center justify-center shrink-0">
-                          <Icon className="w-4 h-4" />
+                        <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                          <Icon className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-lg font-bold text-[#212529] leading-none">{value}</div>
-                          <div className="text-[11px] font-medium text-[#6c757d] mt-1 truncate">{label}</div>
+                          <div className="text-lg font-bold text-[#111827] leading-tight">{value}</div>
+                          <div className="text-xs font-medium text-[#64748B] truncate">{label}</div>
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                {/* ── 2-Column Details Grid ── */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-                  {/* Corporate Identity & Contact */}
-                  <div className="bg-white rounded-2xl border border-[#dee2e6] p-5 sm:p-6 shadow-xs space-y-4">
-                    <div className="flex items-center justify-between pb-3 border-b border-[#e9ecef]">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg border border-[#b7e4c7] text-[#1b4332] flex items-center justify-center">
+                {/* ── 4 & 5. Company Details + Leadership & Overview ── */}
+                <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                  {/* Company Details (Left Card) */}
+                  <div className="bg-white rounded-[20px] border border-[#DDE9E2] p-5 sm:p-6 shadow-2xs flex flex-col gap-4 h-full">
+                    <div className="flex items-center gap-3 pb-3.5 border-b border-[#EEF2F0]">
+                      <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                        <Building2 className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-[#111827]">Company Details</h3>
+                        <p className="text-xs text-[#64748B]">Official workspace &amp; contact information</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs flex-1">
+                      <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] min-w-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
+                          Legal Name
+                        </span>
+                        <span className="font-semibold text-[#111827] text-xs sm:text-sm break-words block">
+                          {compName}
+                        </span>
+                      </div>
+
+                      <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] min-w-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
+                          Industry Sector
+                        </span>
+                        <span className="font-semibold text-[#111827] text-xs sm:text-sm break-words block">
+                          {compIndustry}
+                        </span>
+                      </div>
+
+                      <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] min-w-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
+                          Tax ID / GSTIN
+                        </span>
+                        <span className="font-semibold font-mono text-[#111827] text-xs sm:text-sm break-words block">
+                          {compGst}
+                        </span>
+                      </div>
+
+                      <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] min-w-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
+                          Official Email
+                        </span>
+                        <span className="font-semibold text-[#111827] text-xs sm:text-sm break-words block">
+                          {compEmail}
+                        </span>
+                      </div>
+
+                      <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                          <Phone className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
+                            Contact Phone
+                          </span>
+                          <span className="font-semibold text-[#111827] text-xs sm:text-sm break-words block">
+                            {compPhone}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                          <Globe className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
+                            Website
+                          </span>
+                          <span className="font-semibold text-[#111827] text-xs sm:text-sm break-words block">
+                            {compWebsite}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-2 p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                          <MapPin className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
+                            City &amp; State
+                          </span>
+                          <span className="font-semibold text-[#111827] text-xs sm:text-sm break-words block">
+                            {compCityState}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="sm:col-span-2 p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
                           <Building2 className="w-4 h-4" />
                         </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-[#212529]">Company Details</h3>
-                          <p className="text-[11px] text-[#6c757d]">Official workspace &amp; contact information</p>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
+                            Registered Address
+                          </span>
+                          <span className="font-semibold text-[#111827] text-xs sm:text-sm break-words block">
+                            {compAddress}
+                          </span>
                         </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Leadership & Overview (Right Card) */}
+                  <div className="bg-white rounded-[20px] border border-[#DDE9E2] p-5 sm:p-6 shadow-2xs flex flex-col gap-4 h-full">
+                    <div className="flex items-center gap-3 pb-3.5 border-b border-[#EEF2F0]">
+                      <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                        <Crown className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-[#111827]">Leadership &amp; Overview</h3>
+                        <p className="text-xs text-[#64748B]">Organization administration &amp; profile</p>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3.5">
+                      <div className="w-12 h-12 rounded-full bg-[#166534] text-white font-bold text-lg flex items-center justify-center shrink-0">
+                        {(ownerDisplayName[0] || 'L').toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-bold text-[#111827] truncate">{ownerDisplayName}</h4>
+                        <p className="text-xs font-semibold text-[#166534]">{ownerDisplayRole}</p>
+                        <p className="text-xs text-[#64748B] truncate">{compName}</p>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-start gap-3 flex-1">
+                      <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0 mt-0.5">
+                        <FileText className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-1">
+                          About Organization
+                        </span>
+                        <p className="text-xs text-[#64748B] leading-relaxed">
+                          {compDesc || 'No company description added yet.'}
+                        </p>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                      {[
-                        { label: 'Legal Name', value: compName, mono: false },
-                        { label: 'Industry Sector', value: compIndustry, mono: false },
-                        { label: 'Tax ID / GSTIN', value: compGst, mono: true },
-                        { label: 'Official Email', value: compEmail, mono: false },
-                        { label: 'Contact Phone', value: compPhone, mono: false },
-                        { label: 'Website', value: compWebsite, mono: false },
-                        { label: 'City & State', value: compCityState, mono: false },
-                        { label: 'Registered Address', value: compAddress, mono: false, fullSpan: true },
-                      ].map(({ label, value, mono, fullSpan }) => (
-                        <div
-                          key={label}
-                          className={`${fullSpan ? 'sm:col-span-2' : ''} p-3 rounded-xl bg-[#f8f9fa] border border-[#e9ecef] min-w-0`}
-                        >
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c757d] block mb-0.5">
-                            {label}
-                          </span>
-                          <span className={`font-semibold text-[#212529] text-xs sm:text-sm break-words block ${mono ? 'font-mono' : ''}`}>
-                            {value}
-                          </span>
+                      <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                          <Mail className="w-4 h-4" />
                         </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Leadership & Workspace Overview */}
-                  <div className="bg-white rounded-2xl border border-[#dee2e6] p-5 sm:p-6 shadow-xs space-y-4">
-                    <div className="flex items-center justify-between pb-3 border-b border-[#e9ecef]">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg border border-[#b7e4c7] text-[#1b4332] flex items-center justify-center">
-                          <Crown className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-bold text-[#212529]">Leadership &amp; Overview</h3>
-                          <p className="text-[11px] text-[#6c757d]">Organization administration &amp; profile</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-[#f8f9fa] border border-[#e9ecef] flex items-center gap-3.5">
-                      <div className="w-12 h-12 rounded-full bg-[#1b4332] text-white font-bold text-base flex items-center justify-center shrink-0">
-                        {(ownerDisplayName[0] || 'L').toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="text-sm font-bold text-[#212529] truncate">{ownerDisplayName}</h4>
-                        <p className="text-xs font-semibold text-[#2d6a4f]">{ownerDisplayRole}</p>
-                        <p className="text-[11px] text-[#6c757d] truncate">{compName}</p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3 text-xs">
-                      <div className="p-3.5 rounded-xl bg-[#f8f9fa] border border-[#e9ecef]">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c757d] block mb-1">
-                          About Organization
-                        </span>
-                        <p className="text-xs text-[#495057] leading-relaxed">
-                          {compDesc || 'No company description added yet.'}
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="p-3 rounded-xl bg-[#f8f9fa] border border-[#e9ecef]">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c757d] block mb-0.5">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
                             Primary Email
                           </span>
-                          <span className="font-semibold text-[#212529] truncate block select-all">{compEmail}</span>
+                          <span className="font-semibold text-[#111827] truncate block select-all">{compEmail}</span>
                         </div>
-                        <div className="p-3 rounded-xl bg-[#f8f9fa] border border-[#e9ecef]">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c757d] block mb-0.5">
+                      </div>
+
+                      <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                          <Building2 className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B] block mb-0.5">
                             Headquarters
                           </span>
-                          <span className="font-semibold text-[#212529] truncate block">{compCityState}</span>
+                          <span className="font-semibold text-[#111827] truncate block">{compCityState}</span>
                         </div>
                       </div>
                     </div>
@@ -1033,31 +1142,32 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
             );
           })()}
 
-          {/* ── Active Departments Card ── */}
-          <div className="bg-white rounded-2xl border border-[#dee2e6] shadow-xs overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#e9ecef] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg border border-[#b7e4c7] text-[#1b4332] flex items-center justify-center">
-                  <Network className="w-4 h-4" />
+          {/* ── 6. Active Departments Card ── */}
+          <div className="relative z-10 bg-white rounded-[20px] border border-[#DDE9E2] shadow-2xs overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#EEF2F0] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                  <Network className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#212529]">Active Departments</h3>
-                  <p className="text-[11px] text-[#6c757d]">{departments.length} registered departments</p>
+                  <h3 className="text-sm font-bold text-[#111827]">Active Departments</h3>
+                  <p className="text-xs text-[#64748B]">{departments.length} registered departments</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setActiveTab('departments')}
-                className="flex items-center gap-1 text-xs font-semibold text-[#1b4332] hover:text-[#2d6a4f] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534] hover:text-[#14532D] transition-colors cursor-pointer shrink-0"
               >
-                View All <ChevronRight className="w-3.5 h-3.5" />
+                <span>View All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
             <div className="p-5">
               {departments.length === 0 ? (
-                <div className="text-center py-6 text-[#6c757d] text-xs">No departments yet.</div>
+                <div className="text-center py-6 text-[#64748B] text-xs">No departments yet.</div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
                   {departments.map((dept, idx) => {
                     const deptCode = getSafeString(dept.code, 'DEP');
                     const deptName = getSafeString(dept.name, 'Unnamed Department');
@@ -1066,20 +1176,20 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       <div
                         key={dept.id || idx}
                         onClick={() => setActiveTab('departments')}
-                        className="p-3.5 rounded-xl border border-[#e9ecef] bg-[#f8f9fa] hover:bg-white hover:border-[#95d5b2] transition-all cursor-pointer group"
+                        className="p-3.5 rounded-[12px] border border-[#E8EEF0] bg-[#F6F8F9] hover:bg-white hover:border-[#95d5b2] transition-colors cursor-pointer group"
                       >
                         <div className="flex items-center justify-between mb-2">
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#d8f3dc] text-[#1b4332]">
+                          <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-[#E8F7ED] text-[#166534]">
                             {deptCode}
                           </span>
-                          <span className="text-[11px] text-[#6c757d] flex items-center gap-1 font-medium">
-                            <Users className="w-3 h-3" /> {dept.employeeCount || 0}
+                          <span className="text-xs text-[#64748B] flex items-center gap-1 font-medium">
+                            <Users className="w-3.5 h-3.5" /> {dept.employeeCount || 0}
                           </span>
                         </div>
-                        <h5 className="text-xs sm:text-sm font-bold text-[#212529] group-hover:text-[#1b4332] transition-colors truncate">
+                        <h5 className="text-sm font-bold text-[#111827] group-hover:text-[#166534] transition-colors truncate">
                           {deptName}
                         </h5>
-                        <p className="text-[11px] text-[#6c757d] mt-0.5 truncate">
+                        <p className="text-xs text-[#64748B] mt-0.5 truncate">
                           Lead: {deptHead}
                         </p>
                       </div>

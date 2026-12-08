@@ -8,6 +8,7 @@ import {
   CheckCircle,
   Plus,
   Shield,
+  ShieldCheck,
   Search,
   UploadCloud,
   X,
@@ -231,18 +232,43 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
   });
 
   return (
-    <div className="space-y-5 w-full animate-in fade-in select-none">
-      {/* Top Action */}
-      <div className="flex items-center justify-between gap-4">
-        <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 text-[11px] font-semibold flex items-center gap-1 border border-emerald-100">
-          <Shield className="w-3.5 h-3.5" /> 256-bit Encrypted Vault
+    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-6 space-y-5 w-full animate-in fade-in select-none">
+      {/* Subtle decorative top-right wave */}
+      <img
+        src="/images/documents/documents-wave.png"
+        alt=""
+        aria-hidden="true"
+        className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-85"
+      />
+
+      {/* 1. Page Header */}
+      <div className="relative z-10 flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-xl bg-[#E5F5EB] border border-[#CFEAD9] text-[#166534] flex items-center justify-center shrink-0">
+          <FileText className="w-5 h-5" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
+            Company Documents
+          </h1>
+          <p className="text-xs text-[#64748B] mt-0.5 truncate">
+            Manage and access company documents, forms and important files.
+          </p>
+        </div>
+      </div>
+
+      {/* 2. Document Action Toolbar */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+        <span className="px-3.5 py-2 rounded-full bg-[#E5F5EB] text-[#166534] text-xs font-semibold inline-flex items-center gap-2 border border-[#D1EAD9]">
+          <ShieldCheck className="w-4 h-4 text-[#166534]" />
+          <span>256-bit Encrypted Vault</span>
         </span>
         <button
           id="btn-add-document"
+          type="button"
           onClick={() => setIsUploadOpen(true)}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-semibold text-xs shadow-xs transition active:scale-95 cursor-pointer"
+          className="h-[42px] flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
         >
-          <UploadCloud className="w-3.5 h-3.5" />
+          <UploadCloud className="w-4 h-4" />
           <span>Add Document</span>
         </button>
       </div>
@@ -340,19 +366,20 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
         </div>
       )}
 
-      {/* Main Container */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-2xs p-5">
+      {/* 3. Main Documents Container */}
+      <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] shadow-2xs p-6">
         {/* Filters & Search */}
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
           <div className="flex flex-wrap items-center gap-1.5">
             {['ALL', 'Identity', 'Tax', 'Offer Letter', 'Education', 'Other'].map((cat) => (
               <button
                 key={cat}
+                type="button"
                 onClick={() => setCategory(cat)}
-                className={`px-3 py-1 rounded-full font-semibold text-xs transition ${
+                className={`px-3.5 py-1.5 rounded-full font-semibold text-xs transition-colors cursor-pointer ${
                   category === cat
-                    ? 'bg-blue-50 text-blue-600 font-bold'
-                    : 'text-slate-500 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-[#E5F5EB] text-[#166534]'
+                    : 'text-[#64748B] hover:text-[#111827] hover:bg-[#F6F8F7]'
                 }`}
               >
                 {cat}
@@ -360,33 +387,59 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
             ))}
           </div>
 
-          <div className="relative min-w-[240px]">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <div className="relative w-full md:w-72">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search by title or employee..."
-              className="w-full pl-9 pr-7 py-1.5 text-xs rounded-full border border-slate-200/80 bg-slate-50/60 focus:bg-white text-slate-900 focus:outline-hidden"
+              className="w-full h-[42px] pl-10 pr-8 text-xs rounded-[12px] border border-[#E2EAE5] bg-[#F6F8F7] focus:bg-white text-[#111827] placeholder-[#64748B] focus:outline-hidden focus:border-[#166534]"
             />
             {searchTerm && (
               <button
+                type="button"
                 onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
                 title="Clear"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
         </div>
 
         {/* Mobile Card View (< md) */}
-        <div className="md:hidden divide-y divide-slate-100">
+        <div className="md:hidden divide-y divide-[#EEF2F0]">
           {filtered.length === 0 ? (
-            <div className="py-10 px-4 text-center text-slate-400 text-xs">
-              {documents.length === 0 ? 'No Compliance Documents Uploaded' : 'No Matching Documents'}
-            </div>
+            documents.length === 0 ? (
+              <div className="py-10 px-4 text-center space-y-3">
+                <img
+                  src="/images/documents/documents-empty-state.png"
+                  alt="No Compliance Documents Uploaded"
+                  className="w-[240px] h-auto object-contain mx-auto select-none pointer-events-none"
+                />
+                <h3 className="text-[20px] font-bold text-[#111827]">
+                  No Compliance Documents Uploaded
+                </h3>
+                <p className="text-xs text-[#64748B] max-w-sm mx-auto leading-relaxed">
+                  Upload contracts, identity verifications, tax forms, or offer letters to store them securely.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsUploadOpen(true)}
+                  className="mt-1 h-[42px] px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
+                >
+                  <UploadCloud className="w-4 h-4" />
+                  <span>Upload Document</span>
+                </button>
+              </div>
+            ) : (
+              <div className="py-10 px-4 text-center space-y-2">
+                <p className="font-bold text-[#111827] text-xs">No Matching Documents</p>
+                <p className="text-[11px] text-[#64748B]">No compliance files match &quot;{searchTerm || category}&quot;.</p>
+              </div>
+            )
           ) : (
             filtered.map((doc: any) => (
               <div key={`mob-${doc.id}`} className="py-3.5 space-y-2.5">
@@ -453,54 +506,60 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
           )}
         </div>
 
-        {/* Documents Table (>= md) */}
+        {/* 4. Documents Table (>= md) */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-100 text-slate-400 font-semibold">
-                <th className="py-2.5 px-3">Document Title</th>
-                <th className="py-2.5 px-3">Employee</th>
-                <th className="py-2.5 px-3">Uploaded By</th>
-                <th className="py-2.5 px-3">Format</th>
-                <th className="py-2.5 px-3">Upload Date</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
+              <tr className="border-b border-[#E2EAE5] text-[#64748B] font-semibold">
+                <th className="py-3 px-3">Document Title</th>
+                <th className="py-3 px-3">Employee</th>
+                <th className="py-3 px-3">Uploaded By</th>
+                <th className="py-3 px-3">Format</th>
+                <th className="py-3 px-3">Upload Date</th>
+                <th className="py-3 px-3">Status</th>
+                <th className="py-3 px-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-50">
+            <tbody className="divide-y divide-[#EEF2F0]">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400 text-xs">
+                  <td colSpan={7} className="py-12 text-center text-[#64748B] text-xs">
                     {documents.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center gap-2.5 py-4 max-w-sm mx-auto">
-                        <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-200 shadow-2xs">
-                          <FileText className="w-6 h-6" />
-                        </div>
-                        <p className="font-bold text-slate-800 text-sm">No Compliance Documents Uploaded</p>
-                        <p className="text-xs text-slate-400">Upload contracts, identity verifications, tax forms, or offer letters to store them securely.</p>
+                      <div className="flex flex-col items-center justify-center gap-3 py-4 max-w-md mx-auto">
+                        <img
+                          src="/images/documents/documents-empty-state.png"
+                          alt="No Compliance Documents Uploaded"
+                          className="w-[260px] h-auto object-contain mx-auto select-none pointer-events-none"
+                        />
+                        <h3 className="font-bold text-[#111827] text-[20px] leading-snug">
+                          No Compliance Documents Uploaded
+                        </h3>
+                        <p className="text-xs text-[#64748B] leading-relaxed">
+                          Upload contracts, identity verifications, tax forms, or offer letters to store them securely.
+                        </p>
                         <button
                           type="button"
                           onClick={() => setIsUploadOpen(true)}
-                          className="mt-1 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 transition inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          className="mt-1 h-[42px] px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
                         >
-                          <UploadCloud className="w-3.5 h-3.5" />
+                          <UploadCloud className="w-4 h-4" />
                           <span>Upload Document</span>
                         </button>
                       </div>
                     ) : (
                       <div className="flex flex-col items-center justify-center gap-2.5 py-4 max-w-sm mx-auto">
-                        <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl bg-[#F6F8F7] text-[#64748B] flex items-center justify-center">
                           <Search className="w-5 h-5" />
                         </div>
-                        <p className="font-bold text-slate-800 text-xs">No Matching Documents</p>
-                        <p className="text-[11px] text-slate-400">No compliance files match &quot;{searchTerm || category}&quot;.</p>
+                        <p className="font-bold text-[#111827] text-xs">No Matching Documents</p>
+                        <p className="text-[11px] text-[#64748B]">No compliance files match &quot;{searchTerm || category}&quot;.</p>
                         <button
                           type="button"
                           onClick={() => {
                             setSearchTerm('');
                             setCategory('ALL');
                           }}
-                          className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          className="px-3.5 py-1.5 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] border border-[#CFEAD9] hover:bg-[#d7efe0] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Clear Filters</span>

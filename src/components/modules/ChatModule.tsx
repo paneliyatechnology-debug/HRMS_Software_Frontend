@@ -119,10 +119,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const [mobileShowThread, setMobileShowThread] = useState(false);
   const [headerMenu, setHeaderMenu] = useState<'list' | 'thread' | null>(null);
   const [messageMenuId, setMessageMenuId] = useState<string | null>(null);
-  const [meetingModalOpen, setMeetingModalOpen] = useState(false);
-  const [meetingTitleInput, setMeetingTitleInput] = useState('');
-  const [meetingJoinIdInput, setMeetingJoinIdInput] = useState('');
-  const [activeMeetings, setActiveMeetings] = useState<Array<{ roomId: string; title: string; participantCount: number; hostName: string }>>([]);
 
   useEffect(() => {
     const closeMenus = () => {
@@ -1192,23 +1188,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               </p>
             </div>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
-                id="btn-open-meeting-modal"
-                onClick={() => {
-                  setMeetingTitleInput('');
-                  setMeetingJoinIdInput('');
-                  setMeetingModalOpen(true);
-                  socket?.emit('meeting_list', {}, (res: { meetings?: Array<{ roomId: string; title: string; participantCount: number; hostName: string }> } | undefined) => {
-                    if (Array.isArray(res?.meetings)) setActiveMeetings(res.meetings);
-                  });
-                }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#2d6a4f] border border-emerald-200 text-xs font-semibold cursor-pointer transition"
-                title="Start or Join Meeting"
-              >
-                <Video className="w-3.5 h-3.5" />
-                <span>Meet</span>
-              </button>
               {(canMakeGroup || !teamMode) && (
               <div className="relative">
               <button
@@ -2411,139 +2390,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
         }
       />
       </div>
-      {meetingModalOpen && (
-        <div
-          className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
-          onClick={() => setMeetingModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-[#2d6a4f] flex items-center justify-center">
-                  <Video className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Video &amp; Audio Meeting</h3>
-                  <p className="text-[11px] text-slate-500">Start a new meeting or join with Meeting ID</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setMeetingModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4">
-              {activeMeetings.length > 0 && (
-                <div className="space-y-2">
-                  <label className="block text-xs font-bold text-emerald-700 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    <span>Live Active Meetings ({activeMeetings.length})</span>
-                  </label>
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                    {activeMeetings.map((m) => (
-                      <div
-                        key={m.roomId}
-                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900 truncate">{m.title}</div>
-                          <div className="text-[10px] text-slate-500 truncate">
-                            Host: {m.hostName} · {m.participantCount} in call · <span className="font-mono">{m.roomId}</span>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMeetingModalOpen(false);
-                            window.dispatchEvent(
-                              new CustomEvent('hrms_start_meeting', {
-                                detail: { roomId: m.roomId, title: m.title },
-                              }),
-                            );
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-bold shrink-0 cursor-pointer transition"
-                        >
-                          Join
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700">Start New Instant Meeting</label>
-                <input
-                  type="text"
-                  value={meetingTitleInput}
-                  onChange={(e) => setMeetingTitleInput(e.target.value)}
-                  placeholder="Meeting title (e.g. Daily Standup)"
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#2d6a4f]"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const code = `MTG-${Math.floor(1000 + Math.random() * 9000)}`;
-                    const title = meetingTitleInput.trim() || `Team Meeting (${code})`;
-                    setMeetingModalOpen(false);
-                    window.dispatchEvent(
-                      new CustomEvent('hrms_start_meeting', {
-                        detail: { roomId: code, title },
-                      }),
-                    );
-                  }}
-                  className="w-full py-2.5 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-bold cursor-pointer transition"
-                >
-                  Start Instant Meeting
-                </button>
-              </div>
-
-              <div className="relative flex items-center">
-                <div className="flex-grow border-t border-slate-200" />
-                <span className="px-2.5 text-[10px] font-bold uppercase text-slate-400">or join existing</span>
-                <div className="flex-grow border-t border-slate-200" />
-              </div>
-
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700">Join with Meeting ID</label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={meetingJoinIdInput}
-                    onChange={(e) => setMeetingJoinIdInput(e.target.value)}
-                    placeholder="e.g. MTG-4821 or group-..."
-                    className="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-[#2d6a4f]"
-                  />
-                  <button
-                    type="button"
-                    disabled={!meetingJoinIdInput.trim()}
-                    onClick={() => {
-                      const code = meetingJoinIdInput.trim();
-                      if (!code) return;
-                      setMeetingModalOpen(false);
-                      window.dispatchEvent(
-                        new CustomEvent('hrms_start_meeting', {
-                          detail: { roomId: code, title: `Meeting (${code})` },
-                        }),
-                      );
-                    }}
-                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer disabled:opacity-40 transition"
-                  >
-                    Join
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

@@ -34,6 +34,7 @@ const AssetsModule = dynamic(() => import('../../components/modules/AssetsModule
 const ResignationsModule = dynamic(() => import('../../components/modules/ResignationsModule').then((m) => m.ResignationsModule), { loading: () => <ModuleLoadingSkeleton /> });
 const AnnouncementsModule = dynamic(() => import('../../components/modules/AnnouncementsModule').then((m) => m.AnnouncementsModule), { loading: () => <ModuleLoadingSkeleton /> });
 const ChatModule = dynamic(() => import('../../components/modules/ChatModule').then((m) => m.ChatModule), { loading: () => <ModuleLoadingSkeleton /> });
+const MeetingsModule = dynamic(() => import('../../components/modules/MeetingsModule').then((m) => m.MeetingsModule), { loading: () => <ModuleLoadingSkeleton /> });
 const ReportsModule = dynamic(() => import('../../components/modules/ReportsModule').then((m) => m.ReportsModule), { loading: () => <ModuleLoadingSkeleton /> });
 const AuditLogsModule = dynamic(() => import('../../components/modules/AuditLogsModule').then((m) => m.AuditLogsModule), { loading: () => <ModuleLoadingSkeleton /> });
 const SettingsModule = dynamic(() => import('../../components/modules/SettingsModule').then((m) => m.SettingsModule), { loading: () => <ModuleLoadingSkeleton /> });
@@ -742,6 +743,7 @@ export function WorkspaceApp() {
                 portalMode={portalMode}
               />
             )}
+            {activeModule === 'meetings' && <MeetingsModule />}
             {activeModule === 'reports' && <ReportsModule />}
             {activeModule === 'audit-logs' && <AuditLogsModule />}
             {activeModule === 'settings' && <SettingsModule portalMode={portalMode} />}

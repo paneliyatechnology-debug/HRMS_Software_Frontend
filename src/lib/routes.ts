@@ -36,6 +36,7 @@ export const VALID_MODULE_MAP: Record<string, { module: string; subTab?: string 
   'resignations': { module: 'resignations' },
   'announcements': { module: 'announcements' },
   'chat': { module: 'chat' },
+  'meetings': { module: 'meetings' },
   'reports': { module: 'reports' },
   'audit-logs': { module: 'audit-logs' },
   'settings': { module: 'settings' },

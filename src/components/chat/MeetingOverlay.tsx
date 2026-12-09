@@ -21,12 +21,17 @@ import {
   X,
 } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
+import { api } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 
 export interface StartMeetingDetail {
   roomId: string;
   title: string;
   skipLobby?: boolean;
+  meetingToken?: string;
+  meetingId?: string;
+  isHost?: boolean;
+  scheduledEndAt?: string;
 }
 
 interface PeerParticipant {
@@ -192,6 +197,7 @@ export const MeetingOverlay: React.FC<{
   const [chatInput, setChatInput] = useState('');
   const [unreadChat, setUnreadChat] = useState(0);
   const [joining, setJoining] = useState(false);
+  const [pendingRequests, setPendingRequests] = useState<Array<{ userId: string; userName: string; userEmail?: string }>>([]);
 
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
@@ -236,6 +242,7 @@ export const MeetingOverlay: React.FC<{
     setChatInput('');
     setUnreadChat(0);
     setJoining(false);
+    setPendingRequests([]);
   }, []);
 
   useEffect(() => () => cleanupAll(), [cleanupAll]);
@@ -369,10 +376,61 @@ export const MeetingOverlay: React.FC<{
 
       socket.emit(
         'meeting_join',
-        { roomId: target.roomId, title: target.title, muted, camOff },
-        async (res: { ok?: boolean; peers?: PeerParticipant[] } | undefined) => {
+        {
+          roomId: target.roomId,
+          title: target.title,
+          muted,
+          camOff,
+          meetingToken: target.meetingToken,
+        },
+        async (res: {
+          ok?: boolean;
+          peers?: PeerParticipant[];
+          message?: string;
+          isHost?: boolean;
+          scheduledEndAt?: string;
+          meetingId?: string;
+        } | undefined) => {
           setJoining(false);
-          if (!res?.ok) return;
+          if (!res?.ok) {
+            onToast({
+              title: 'Cannot Join Meeting',
+              message: res?.message || 'Meeting access denied or expired.',
+              type: 'error',
+            });
+            cleanupAll();
+            setMeeting(null);
+            return;
+          }
+          if (res.isHost !== undefined || res.scheduledEndAt || res.meetingId) {
+            setMeeting((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    isHost: res.isHost ?? prev.isHost,
+                    scheduledEndAt: res.scheduledEndAt ?? prev.scheduledEndAt,
+                    meetingId: res.meetingId ?? prev.meetingId,
+                  }
+                : prev,
+            );
+          }
+          if (res.isHost ?? target.isHost) {
+            try {
+              const details = await api.getMeetingDetails(target.roomId);
+              const pending = Array.isArray(details?.attendance)
+                ? details.attendance
+                    .filter((p: any) => p.approvalStatus === 'PENDING')
+                    .map((p: any) => ({
+                      userId: String(p.userId),
+                      userName: String(p.userName || 'Participant'),
+                      userEmail: p.userEmail || undefined,
+                    }))
+                : [];
+              setPendingRequests(pending);
+            } catch {
+              // ignore
+            }
+          }
           const existingPeers = Array.isArray(res.peers) ? res.peers : [];
           setPeers(existingPeers);
           for (const peer of existingPeers) {
@@ -403,35 +461,35 @@ export const MeetingOverlay: React.FC<{
         onToast({ title: 'Meeting', message: 'You are already in a meeting.', type: 'info' });
         return;
       }
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        onToast({
-          title: 'Meeting Blocked',
-          message: 'Camera/Mic requires HTTPS (or localhost).',
-          type: 'error',
-        });
-        return;
-      }
-      try {
-        let stream: MediaStream;
+      let stream: MediaStream | null = null;
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
         try {
           stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
         } catch {
-          stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-          setCamOff(true);
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            setCamOff(true);
+          } catch {
+            stream = null;
+          }
         }
-        localStreamRef.current = stream;
-        if (detail.skipLobby) {
-          enterMeetingRoom(detail);
-        } else {
-          setLobby(detail);
-        }
-      } catch (err: any) {
-        cleanupAll();
+      }
+
+      if (!stream) {
+        setMuted(true);
+        setCamOff(true);
         onToast({
-          title: 'Meeting Failed',
-          message: err?.message || 'Could not access microphone/camera.',
-          type: 'error',
+          title: 'View-Only Mode',
+          message: 'Camera/Mic requires HTTPS or localhost. Joined in listen & view-only mode.',
+          type: 'info',
         });
+      }
+
+      localStreamRef.current = stream;
+      if (detail.skipLobby) {
+        enterMeetingRoom(detail);
+      } else {
+        setLobby(detail);
       }
     };
 
@@ -503,6 +561,47 @@ export const MeetingOverlay: React.FC<{
               : p,
           ),
         );
+        return;
+      }
+
+      if (type === 'meeting_ended' || type === 'meeting_expired' || type === 'meeting_kicked') {
+        onToast({
+          title: type === 'meeting_expired' ? 'Meeting Expired' : type === 'meeting_kicked' ? 'Removed' : 'Meeting Ended',
+          message: String(data.reason || 'This meeting session has ended.'),
+          type: 'info',
+        });
+        cleanupAll();
+        setMeeting(null);
+        setLobby(null);
+        return;
+      }
+
+      if (type === 'meeting_extended') {
+        if (data.scheduledEndAt) {
+          setMeeting((prev) => (prev ? { ...prev, scheduledEndAt: String(data.scheduledEndAt) } : prev));
+        }
+        onToast({
+          title: 'Meeting Extended',
+          message: 'Host extended the scheduled meeting end time.',
+          type: 'success',
+        });
+        return;
+      }
+
+      if (type === 'meeting_join_request' && active.isHost && data.userId) {
+        const reqUser = {
+          userId: String(data.userId),
+          userName: String(data.userName || 'Staff Member'),
+          userEmail: data.userEmail ? String(data.userEmail) : undefined,
+        };
+        setPendingRequests((prev) =>
+          prev.some((r) => r.userId === reqUser.userId) ? prev : [...prev, reqUser],
+        );
+        return;
+      }
+
+      if (type === 'meeting_approval_updated' && data.userId) {
+        setPendingRequests((prev) => prev.filter((r) => r.userId !== String(data.userId)));
         return;
       }
 
@@ -827,6 +926,56 @@ export const MeetingOverlay: React.FC<{
 
   return (
     <div className="fixed inset-0 z-[300] bg-[#202124] flex flex-col text-white">
+      {/* Host Join Request Banner */}
+      {meeting.isHost && meeting.meetingId && pendingRequests.length > 0 && (
+        <div className="mx-3 sm:mx-4 mt-3 rounded-2xl bg-[#292a2d] border border-emerald-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <div className="text-xs min-w-0">
+              <p className="font-bold text-white truncate">
+                {pendingRequests[0].userName} wants to join this meeting
+                {pendingRequests.length > 1 ? ` (+${pendingRequests.length - 1} more)` : ''}
+              </p>
+              {pendingRequests[0].userEmail && (
+                <p className="text-[11px] text-slate-300 truncate">{pendingRequests[0].userEmail}</p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={async () => {
+                const target = pendingRequests[0];
+                try {
+                  await api.decideMeetingParticipant(meeting.meetingId!, target.userId, 'REJECTED');
+                  setPendingRequests((prev) => prev.filter((r) => r.userId !== target.userId));
+                } catch (err: any) {
+                  onToast({ title: 'Error', message: err?.message || 'Could not deny request.', type: 'error' });
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-rose-600 text-xs font-semibold text-white cursor-pointer transition"
+            >
+              Deny
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const target = pendingRequests[0];
+                try {
+                  await api.decideMeetingParticipant(meeting.meetingId!, target.userId, 'APPROVED');
+                  setPendingRequests((prev) => prev.filter((r) => r.userId !== target.userId));
+                } catch (err: any) {
+                  onToast({ title: 'Error', message: err?.message || 'Could not admit participant.', type: 'error' });
+                }
+              }}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white cursor-pointer transition"
+            >
+              Admit
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Area + Optional Side Panel */}
       <div className="flex-1 min-h-0 flex gap-3 p-3 sm:p-4 overflow-hidden">
         {/* Video Stage */}
@@ -919,6 +1068,23 @@ export const MeetingOverlay: React.FC<{
                     <div className="flex items-center gap-1.5">
                       {p.handRaised && <Hand className="w-3.5 h-3.5 text-amber-500" />}
                       {p.muted ? <MicOff className="w-3.5 h-3.5 text-rose-500" /> : <Mic className="w-3.5 h-3.5 text-emerald-600" />}
+                      {meeting.isHost && meeting.meetingId && p.userId && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.decideMeetingParticipant(meeting.meetingId!, p.userId, 'REMOVED');
+                              onToast({ title: 'Removed', message: `${p.name} was removed from the meeting.`, type: 'info' });
+                            } catch (err: any) {
+                              onToast({ title: 'Error', message: err?.message || 'Could not remove participant.', type: 'error' });
+                            }
+                          }}
+                          className="ml-1 p-1 rounded hover:bg-rose-50 text-rose-600 cursor-pointer"
+                          title="Remove participant"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -926,13 +1092,14 @@ export const MeetingOverlay: React.FC<{
                 <button
                   type="button"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(meeting.roomId);
-                    onToast({ title: 'Copied', message: `Meeting ID "${meeting.roomId}" copied.`, type: 'success' });
+                    const link = `${window.location.origin}/meeting/${meeting.roomId}`;
+                    void navigator.clipboard?.writeText(link);
+                    onToast({ title: 'Copied', message: `Meeting link copied to clipboard.`, type: 'success' });
                   }}
                   className="w-full mt-2 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  <span>Copy Meeting ID ({meeting.roomId})</span>
+                  <span>Copy Meeting Link ({meeting.roomId})</span>
                 </button>
               </div>
             ) : (
@@ -1066,6 +1233,41 @@ export const MeetingOverlay: React.FC<{
             <PhoneOff className="w-4 h-4 sm:w-5 sm:h-5" />
             <span className="hidden sm:inline">Leave</span>
           </button>
+
+          {meeting.isHost && meeting.meetingId && (
+            <>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api.extendMeeting(meeting.meetingId!, 15);
+                  } catch (err: any) {
+                    onToast({ title: 'Extend Failed', message: err?.message || 'Could not extend meeting.', type: 'error' });
+                  }
+                }}
+                className="px-3.5 py-2.5 rounded-full bg-[#3c4043] hover:bg-[#4c5054] text-white font-semibold text-xs cursor-pointer transition"
+                title="Extend meeting by 15 minutes"
+              >
+                +15m
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api.endMeeting(meeting.meetingId!);
+                    cleanupAll();
+                    setMeeting(null);
+                  } catch (err: any) {
+                    onToast({ title: 'End Failed', message: err?.message || 'Could not end meeting.', type: 'error' });
+                  }
+                }}
+                className="px-4 py-2.5 rounded-full bg-rose-800 hover:bg-rose-900 text-white font-semibold text-xs cursor-pointer transition"
+                title="End meeting for all participants"
+              >
+                End All
+              </button>
+            </>
+          )}
         </div>
 
         {/* Right: People, Chat, Minimize */}

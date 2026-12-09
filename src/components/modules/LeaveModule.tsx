@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Plus,
   Upload,
@@ -1124,7 +1125,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* ========================================================================= */}
           {/* FILTER BAR & STATUS TABS */}
           {/* ========================================================================= */}
-          <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 shrink-0">
+          <div className="flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
             {/* Status Segmented Tabs (Scrollable on mobile) */}
             <div className="h-[42px] flex items-center gap-0.5 px-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden shrink-0 max-w-full">
               {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab, idx, arr) => {
@@ -1146,47 +1147,47 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <React.Fragment key={tab}>
                     <button
                       onClick={() => setStatusFilter(tab)}
-                      className={`h-[34px] flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive
+                      className={`h-[34px] flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive
                         ? 'bg-[#086B43] text-white shadow-xs'
                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                         }`}
                     >
                       <span>{tab}</span>
                       <span
-                        className={`min-w-[20px] h-5 inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${isActive ? 'bg-white text-[#086B43]' : 'bg-slate-100 text-slate-600'
+                        className={`min-w-[18px] h-[18px] inline-flex items-center justify-center px-1 rounded-full text-[10px] font-bold leading-none ${isActive ? 'bg-white text-[#086B43]' : 'bg-slate-100 text-slate-600'
                           }`}
                       >
                         {count}
                       </span>
                     </button>
-                    {showDivider && <span className="w-px h-4 bg-slate-200/90 shrink-0 mx-0.5" aria-hidden="true" />}
+                    {showDivider && <span className="w-px h-4 bg-slate-200/90 shrink-0" aria-hidden="true" />}
                   </React.Fragment>
                 );
               })}
             </div>
 
             {/* Search & Actions */}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full xl:w-auto xl:justify-end min-w-0">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full lg:flex-1 lg:justify-end min-w-0">
               {isAdminOrHr && (
                 <button
                   onClick={() => {
                     setIsLeaveTypesModalOpen(true);
                     loadLeaveTypes();
                   }}
-                  className="h-[42px] flex items-center gap-1.5 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="h-[42px] flex items-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <List className="w-3.5 h-3.5 text-[#086B43]" />
                   <span>Leave Types</span>
                 </button>
               )}
-              <div className="relative flex-1 min-w-[180px] xl:w-60 xl:flex-initial">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <div className="relative flex-1 min-w-[120px] lg:max-w-[185px]">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Search employee, leave type..."
+                  placeholder="Search..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-[42px] pl-9 pr-8 rounded-xl bg-white border border-slate-200/90 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#086B43]/50 shadow-2xs"
+                  className="w-full h-[42px] pl-8 pr-7 rounded-xl bg-white border border-slate-200/90 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#086B43]/50 shadow-2xs"
                 />
                 {search && (
                   <button
@@ -1201,7 +1202,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
               <button
                 onClick={exportCSV}
-                className="h-[42px] flex items-center justify-center gap-1.5 px-4 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                className="h-[42px] flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
                 title="Export CSV"
               >
                 <Download className="w-3.5 h-3.5 text-slate-600" />
@@ -1211,7 +1212,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               {canApplyLeave && !adminHasNoLeave && (
                 <button
                   onClick={onOpenApplyModal}
-                  className="h-[42px] flex items-center gap-1.5 px-4 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="h-[42px] flex items-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
                   <span>{portalMode === 'employee' ? 'Apply for Leave' : 'Apply Leave'}</span>
@@ -1957,10 +1958,10 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
         </div>
       )}
       {/* Leave Types Management Modal (Accessible by Admin, HR, Employee, Manager) */}
-      {isLeaveTypesModalOpen && (
+      {isLeaveTypesModalOpen && typeof document !== 'undefined' && createPortal(
         <div
           onClick={() => setIsLeaveTypesModalOpen(false)}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -2173,7 +2174,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

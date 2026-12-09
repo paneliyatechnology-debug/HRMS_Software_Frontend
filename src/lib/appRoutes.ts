@@ -9,6 +9,7 @@ export const APP_MODULES = [
   'payslips',
   'resignations',
   'chat',
+  'meetings',
   'calendar',
   'employees',
   'team-directory',

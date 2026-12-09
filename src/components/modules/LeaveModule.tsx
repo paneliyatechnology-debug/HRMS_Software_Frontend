@@ -9,6 +9,7 @@ import {
   Filter,
   Calendar,
   User,
+  Users,
   List,
   Search,
   ChevronDown,
@@ -18,6 +19,7 @@ import {
   X,
   Clock,
   Shield,
+  ShieldCheck,
   CalendarOff,
   CheckCircle2,
   XCircle,
@@ -778,7 +780,13 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const isEmployeePortalView = !canManageLeaves || portalMode === 'employee';
 
   return (
-    <div className={`p-6 space-y-6 w-full select-none bg-[#F8FCFA] rounded-2xl ${viewingLeave || isEmployeePortalView ? '' : 'md:h-[calc(100vh-115px)] md:flex md:flex-col md:overflow-hidden'}`}>
+    <div
+      className={`p-6 w-full select-none ${
+        !isEmployeePortalView
+          ? 'space-y-5 bg-[#F0F9F4] rounded-[20px]'
+          : `space-y-6 bg-[#F8FCFA] rounded-2xl ${viewingLeave ? '' : 'md:h-[calc(100vh-115px)] md:flex md:flex-col md:overflow-hidden'}`
+      }`}
+    >
       {viewingLeave ? (
         (() => {
           const dayDetails = getLeaveDayDetails(viewingLeave);
@@ -1123,119 +1131,276 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           )}
 
           {/* ========================================================================= */}
+          {/* ADMIN PORTAL VIEW: COMPACT PAGE HEADER */}
+          {/* ========================================================================= */}
+          {!isEmployeePortalView && (
+            <div className="relative min-h-[100px] rounded-[20px] border border-[#E2EAE5] bg-white px-6 py-5 shadow-xs overflow-hidden flex items-center justify-between gap-4 shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/admin-leave/admin-leave-wave.svg"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[46%] opacity-90"
+              />
+              <div className="relative z-10 flex items-center gap-4 min-w-0">
+                <div className="w-[56px] h-[56px] rounded-2xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center shrink-0">
+                  <CalendarOff className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-[24px] sm:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
+                    Leave Requests
+                  </h1>
+                  <p className="text-[14px] text-[#64748B] mt-0.5">
+                    Review, approve and manage employee leave requests.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
           {/* FILTER BAR & STATUS TABS */}
           {/* ========================================================================= */}
-          <div className="flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
-            {/* Status Segmented Tabs (Scrollable on mobile) */}
-            <div className="h-[42px] flex items-center gap-0.5 px-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden shrink-0 max-w-full">
-              {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab, idx, arr) => {
-                const count =
-                  tab === 'All'
-                    ? relevantLeaves.length
-                    : tab === 'Pending'
-                      ? pendingLeaves.length
-                      : tab === 'Approved'
-                        ? approvedLeaves.length
-                        : tab === 'Rejected'
-                          ? rejectedLeaves.length
-                          : cancelledLeaves.length;
-                const isActive = statusFilter === tab;
-                const nextTab = arr[idx + 1];
-                const showDivider = nextTab && !isActive && statusFilter !== nextTab;
+          {!isEmployeePortalView ? (
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
+              {/* Status Filter Tabs */}
+              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
+                {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
+                  const count =
+                    tab === 'All'
+                      ? relevantLeaves.length
+                      : tab === 'Pending'
+                        ? pendingLeaves.length
+                        : tab === 'Approved'
+                          ? approvedLeaves.length
+                          : tab === 'Rejected'
+                            ? rejectedLeaves.length
+                            : cancelledLeaves.length;
+                  const isActive = statusFilter === tab;
 
-                return (
-                  <React.Fragment key={tab}>
+                  return (
                     <button
+                      key={tab}
+                      type="button"
                       onClick={() => setStatusFilter(tab)}
-                      className={`h-[34px] flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive
-                        ? 'bg-[#086B43] text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                        }`}
+                      className={`h-[42px] inline-flex items-center gap-1.5 px-3 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        isActive
+                          ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                          : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
+                      }`}
                     >
                       <span>{tab}</span>
                       <span
-                        className={`min-w-[18px] h-[18px] inline-flex items-center justify-center px-1 rounded-full text-[10px] font-bold leading-none ${isActive ? 'bg-white text-[#086B43]' : 'bg-slate-100 text-slate-600'
-                          }`}
+                        className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
+                          isActive
+                            ? 'bg-white text-[#166534]'
+                            : 'bg-slate-100 text-[#64748B]'
+                        }`}
                       >
                         {count}
                       </span>
                     </button>
-                    {showDivider && <span className="w-px h-4 bg-slate-200/90 shrink-0" aria-hidden="true" />}
-                  </React.Fragment>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
 
-            {/* Search & Actions */}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full lg:flex-1 lg:justify-end min-w-0">
-              {isAdminOrHr && (
-                <button
-                  onClick={() => {
-                    setIsLeaveTypesModalOpen(true);
-                    loadLeaveTypes();
-                  }}
-                  className="h-[42px] flex items-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <List className="w-3.5 h-3.5 text-[#086B43]" />
-                  <span>Leave Types</span>
-                </button>
-              )}
-              <div className="relative flex-1 min-w-[120px] lg:max-w-[185px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-[42px] pl-8 pr-7 rounded-xl bg-white border border-slate-200/90 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#086B43]/50 shadow-2xs"
-                />
-                {search && (
+              {/* Search & Action Toolbar */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:justify-end min-w-0">
+                {isAdminOrHr && (
                   <button
-                    onClick={() => setSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    title="Clear"
+                    type="button"
+                    onClick={() => {
+                      setIsLeaveTypesModalOpen(true);
+                      loadLeaveTypes();
+                    }}
+                    className="h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <List className="w-4 h-4 text-[#166534]" />
+                    <span>Leave Types</span>
+                  </button>
+                )}
+
+                <div className="relative flex-1 sm:w-[190px] xl:w-[220px] min-w-[140px]">
+                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Search leave requests..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="w-full h-[42px] pl-9 pr-7 rounded-[12px] bg-white border border-[#E2EAE5] text-xs text-[#111827] placeholder-[#64748B] focus:outline-none focus:border-[#166534] shadow-xs"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
+                      title="Clear"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={exportCSV}
+                  className="h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[#111827] hover:bg-[#E5F5EB]/60 font-semibold text-xs shadow-xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                  title="Export CSV"
+                >
+                  <Download className="w-4 h-4 text-[#166534]" />
+                  <span>Export</span>
+                </button>
+
+                {canApplyLeave && !adminHasNoLeave && (
+                  <button
+                    type="button"
+                    onClick={onOpenApplyModal}
+                    className="h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    <span>Apply Leave</span>
                   </button>
                 )}
               </div>
-
-              <button
-                onClick={exportCSV}
-                className="h-[42px] flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
-                title="Export CSV"
-              >
-                <Download className="w-3.5 h-3.5 text-slate-600" />
-                <span>Export</span>
-              </button>
-
-              {canApplyLeave && !adminHasNoLeave && (
-                <button
-                  onClick={onOpenApplyModal}
-                  className="h-[42px] flex items-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
-                  <span>{portalMode === 'employee' ? 'Apply for Leave' : 'Apply Leave'}</span>
-                </button>
-              )}
             </div>
-          </div>
+          ) : (
+            <div className="flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
+              {/* Status Segmented Tabs (Scrollable on mobile) */}
+              <div className="h-[42px] flex items-center gap-0.5 px-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden shrink-0 max-w-full">
+                {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab, idx, arr) => {
+                  const count =
+                    tab === 'All'
+                      ? relevantLeaves.length
+                      : tab === 'Pending'
+                        ? pendingLeaves.length
+                        : tab === 'Approved'
+                          ? approvedLeaves.length
+                          : tab === 'Rejected'
+                            ? rejectedLeaves.length
+                            : cancelledLeaves.length;
+                  const isActive = statusFilter === tab;
+                  const nextTab = arr[idx + 1];
+                  const showDivider = nextTab && !isActive && statusFilter !== nextTab;
+
+                  return (
+                    <React.Fragment key={tab}>
+                      <button
+                        onClick={() => setStatusFilter(tab)}
+                        className={`h-[34px] flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive
+                          ? 'bg-[#086B43] text-white shadow-xs'
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                          }`}
+                      >
+                        <span>{tab}</span>
+                        <span
+                          className={`min-w-[18px] h-[18px] inline-flex items-center justify-center px-1 rounded-full text-[10px] font-bold leading-none ${isActive ? 'bg-white text-[#086B43]' : 'bg-slate-100 text-slate-600'
+                            }`}
+                        >
+                          {count}
+                        </span>
+                      </button>
+                      {showDivider && <span className="w-px h-4 bg-slate-200/90 shrink-0" aria-hidden="true" />}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+
+              {/* Search & Actions */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full lg:flex-1 lg:justify-end min-w-0">
+                {isAdminOrHr && (
+                  <button
+                    onClick={() => {
+                      setIsLeaveTypesModalOpen(true);
+                      loadLeaveTypes();
+                    }}
+                    className="h-[42px] flex items-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <List className="w-3.5 h-3.5 text-[#086B43]" />
+                    <span>Leave Types</span>
+                  </button>
+                )}
+                <div className="relative flex-1 min-w-[120px] lg:max-w-[185px]">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="w-full h-[42px] pl-8 pr-7 rounded-xl bg-white border border-slate-200/90 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#086B43]/50 shadow-2xs"
+                  />
+                  {search && (
+                    <button
+                      onClick={() => setSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      title="Clear"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  onClick={exportCSV}
+                  className="h-[42px] flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                  title="Export CSV"
+                >
+                  <Download className="w-3.5 h-3.5 text-slate-600" />
+                  <span>Export</span>
+                </button>
+
+                {canApplyLeave && !adminHasNoLeave && (
+                  <button
+                    onClick={onOpenApplyModal}
+                    className="h-[42px] flex items-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    <span>{portalMode === 'employee' ? 'Apply for Leave' : 'Apply Leave'}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* ========================================================================= */}
           {/* LEAVES TABLE */}
           {/* ========================================================================= */}
-          <div className="bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden md:flex-1 md:min-h-0 md:flex md:flex-col">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                <span>
-                  {canManageLeaves ? 'All Employee Leave Records' : 'My Leave Applications'} ({displayedLeaves.length})
+          <div
+            className={
+              !isEmployeePortalView
+                ? 'bg-white border border-[#E2EAE5] rounded-[20px] p-5 shadow-xs space-y-4'
+                : 'bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden md:flex-1 md:min-h-0 md:flex md:flex-col'
+            }
+          >
+            {!isEmployeePortalView ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <h2 className="text-[18px] sm:text-[20px] font-bold text-[#111827] m-0">
+                    All Employee Leave Records ({displayedLeaves.length})
+                  </h2>
+                </div>
+                {canManageLeaves && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E5F5EB] text-xs font-semibold text-[#166534]">
+                    <ShieldCheck className="w-4 h-4 text-[#166534]" />
+                    <span>Admin controls enabled</span>
+                  </span>
+                )}
+              </div>
+            ) : (
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                  <span>
+                    {canManageLeaves ? 'All Employee Leave Records' : 'My Leave Applications'} ({displayedLeaves.length})
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#086B43]">
+                  <History className="w-4 h-4 text-[#086B43]" />
+                  <span>{canManageLeaves ? 'Admin controls enabled' : 'My Leave History'}</span>
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#086B43]">
-                <History className="w-4 h-4 text-[#086B43]" />
-                <span>{canManageLeaves ? 'Admin controls enabled' : 'My Leave History'}</span>
-              </span>
-            </div>
+            )}
 
             {/* Mobile Leave Requests Cards (< md) */}
             <div className="md:hidden divide-y divide-slate-100">
@@ -1254,7 +1419,32 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   ))}
                 </div>
               ) : displayedLeaves.length === 0 ? (
-                leaves.length === 0 ? (
+                !isEmployeePortalView ? (
+                  <div className="py-12 px-4 text-center space-y-3">
+                    <div className="w-14 h-14 rounded-2xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center mx-auto">
+                      <CalendarOff className="w-6 h-6" />
+                    </div>
+                    <div>
+                      <h4 className="text-base font-bold text-[#111827]">No Leave Requests Found</h4>
+                      <p className="text-xs text-[#64748B] mt-1 max-w-sm mx-auto">
+                        There are no leave requests matching your current filters.
+                      </p>
+                    </div>
+                    {(search || statusFilter !== 'All') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearch('');
+                          setStatusFilter('All');
+                        }}
+                        className="px-3.5 py-2 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Clear Filters</span>
+                      </button>
+                    )}
+                  </div>
+                ) : leaves.length === 0 ? (
                   <div className="py-10 px-4 text-center space-y-3">
                     <img
                       src="/images/empty-leave-calendar.png"
@@ -1406,10 +1596,22 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
             </div>
 
             {/* Desktop Table View (>= md) */}
-            <div className="hidden md:block flex-1 min-h-0 overflow-y-auto overflow-x-auto [scrollbar-width:thin]">
+            <div
+              className={
+                !isEmployeePortalView
+                  ? 'hidden md:block overflow-x-auto rounded-[14px] border border-[#E2EAE5]'
+                  : 'hidden md:block flex-1 min-h-0 overflow-y-auto overflow-x-auto [scrollbar-width:thin]'
+              }
+            >
               <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 z-[5] bg-[#EAF6EF]">
-                  <tr className="border-b border-[#D7EDE1] bg-[#EAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-800">
+                <thead className={!isEmployeePortalView ? 'bg-[#E8F5ED]' : 'sticky top-0 z-[5] bg-[#EAF6EF]'}>
+                  <tr
+                    className={
+                      !isEmployeePortalView
+                        ? 'border-b border-[#E2EAE5] bg-[#E8F5ED] text-[13px] font-semibold uppercase tracking-wide text-[#166534]'
+                        : 'border-b border-[#D7EDE1] bg-[#EAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-800'
+                    }
+                  >
                     <th className="py-3.5 px-4 font-bold">EMPLOYEE</th>
                     <th className="py-3.5 px-4 font-bold">DEPARTMENT</th>
                     <th className="py-3.5 px-4 font-bold">START DATE</th>
@@ -1440,7 +1642,32 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         colSpan={7}
                         className="py-14 text-center text-slate-500 font-medium !bg-white hover:!bg-white"
                       >
-                        {leaves.length === 0 ? (
+                        {!isEmployeePortalView ? (
+                          <div className="max-w-sm mx-auto space-y-3">
+                            <div className="w-14 h-14 rounded-2xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center mx-auto">
+                              <CalendarOff className="w-6 h-6" />
+                            </div>
+                            <div>
+                              <h4 className="text-base font-bold text-[#111827]">No Leave Requests Found</h4>
+                              <p className="text-xs text-[#64748B] mt-1">
+                                There are no leave requests matching your current filters.
+                              </p>
+                            </div>
+                            {(search || statusFilter !== 'All') && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSearch('');
+                                  setStatusFilter('All');
+                                }}
+                                className="px-4 py-2 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Clear Filters</span>
+                              </button>
+                            )}
+                          </div>
+                        ) : leaves.length === 0 ? (
                           <div className="max-w-sm mx-auto space-y-3.5">
                             <img
                               src="/images/empty-leave-calendar.png"
@@ -1502,47 +1729,84 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         ? 'bottom-full border-b-slate-900'
                         : 'top-full border-t-slate-900';
                       return (
-                        <tr key={leave.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-3 px-4 font-normal text-slate-800">
-                            <div className="flex items-center gap-2">
-                              <div className="w-7 h-7 rounded-full bg-slate-100 flex items-center justify-center text-[11px] font-medium text-slate-700 ring-1 ring-slate-200 shrink-0 overflow-hidden">
+                        <tr
+                          key={leave.id}
+                          className={
+                            !isEmployeePortalView
+                              ? 'h-[64px] bg-white hover:bg-[#F0F9F4]/60 transition-colors text-[14px]'
+                              : 'hover:bg-slate-50/70 transition-colors'
+                          }
+                        >
+                          <td className={`py-3 px-4 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-800'}`}>
+                            <div className="flex items-center gap-3">
+                              <div
+                                className={`${
+                                  !isEmployeePortalView
+                                    ? 'w-9 h-9 bg-[#E5F5EB] text-[#166534] ring-[#E2EAE5] text-xs font-semibold'
+                                    : 'w-7 h-7 bg-slate-100 text-slate-700 ring-slate-200 text-[11px] font-medium'
+                                } rounded-full flex items-center justify-center ring-1 shrink-0 overflow-hidden`}
+                              >
                                 {avatarUrl ? (
                                   <img src={avatarUrl} alt={leave.employeeName || 'Employee'} className="w-full h-full object-cover" />
                                 ) : (
                                   leave.employeeName?.[0] || 'E'
                                 )}
                               </div>
-                              <span>{leave.employeeName}</span>
+                              <span className={!isEmployeePortalView ? 'font-semibold text-[#111827]' : ''}>
+                                {leave.employeeName}
+                              </span>
                             </div>
                           </td>
-                          <td className="py-3 px-4 font-normal text-slate-700">
+                          <td className={`py-3 px-4 font-normal ${!isEmployeePortalView ? 'text-[#64748B]' : 'text-slate-700'}`}>
                             {leave.departmentName || '--'}
                           </td>
-                          <td className="py-3 px-4 font-normal text-slate-700 whitespace-nowrap">
+                          <td className={`py-3 px-4 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
                             {formatLeaveDate(leave.startDate)}
                           </td>
-                          <td className="py-3 px-4 font-normal text-slate-700 whitespace-nowrap">
+                          <td className={`py-3 px-4 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
                             {formatLeaveDate(leave.endDate)}
                           </td>
-                          <td className="py-3 px-4 font-normal text-slate-700">
+                          <td className={`py-3 px-4 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
                             {leave.leaveType}
                           </td>
                           <td className="py-3 px-4 font-normal">
-                            <span
-                              className={`inline-flex items-center gap-1 text-xs font-normal ${leave.status === 'Approved'
-                                ? 'text-emerald-700'
-                                : leave.status === 'Pending'
-                                  ? 'text-amber-700'
-                                  : leave.status === 'Cancelled'
-                                    ? 'text-slate-600'
-                                    : 'text-rose-700'
+                            {!isEmployeePortalView ? (
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-[20px] px-3 py-1.5 text-[13px] font-medium whitespace-nowrap ${
+                                  leave.status === 'Approved'
+                                    ? 'bg-[#DCFCE7] text-[#166534]'
+                                    : leave.status === 'Pending'
+                                      ? 'bg-[#FEF3C7] text-[#92400E]'
+                                      : leave.status === 'Cancelled'
+                                        ? 'bg-[#FCE7ED] text-[#9F1239]'
+                                        : 'bg-[#FEE2E2] text-[#B91C1C]'
                                 }`}
-                            >
-                              {leave.status === 'Approved' && <Check className="w-3 h-3 stroke-[2.5]" />}
-                              {leave.status === 'Pending' && <Clock className="w-3 h-3 stroke-[2]" />}
-                              {leave.status === 'Rejected' && <X className="w-3 h-3 stroke-[2.5]" />}
-                              <span>{leave.status}</span>
-                            </span>
+                              >
+                                {leave.status === 'Approved' && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                                {leave.status === 'Pending' && <Clock className="w-3.5 h-3.5 stroke-[2]" />}
+                                {leave.status === 'Rejected' && <X className="w-3.5 h-3.5 stroke-[2.5]" />}
+                                {leave.status === 'Cancelled' && (
+                                  <span className="w-1.5 h-1.5 rounded-full bg-[#9F1239]" />
+                                )}
+                                <span>{leave.status}</span>
+                              </span>
+                            ) : (
+                              <span
+                                className={`inline-flex items-center gap-1 text-xs font-normal ${leave.status === 'Approved'
+                                  ? 'text-emerald-700'
+                                  : leave.status === 'Pending'
+                                    ? 'text-amber-700'
+                                    : leave.status === 'Cancelled'
+                                      ? 'text-slate-600'
+                                      : 'text-rose-700'
+                                  }`}
+                              >
+                                {leave.status === 'Approved' && <Check className="w-3 h-3 stroke-[2.5]" />}
+                                {leave.status === 'Pending' && <Clock className="w-3 h-3 stroke-[2]" />}
+                                {leave.status === 'Rejected' && <X className="w-3 h-3 stroke-[2.5]" />}
+                                <span>{leave.status}</span>
+                              </span>
+                            )}
                           </td>
                           {/* Action Column */}
                           <td className="py-3 px-4 text-right">
@@ -1624,7 +1888,13 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
             {/* Pagination Bar */}
             {totalItemsCount > 0 && (
-              <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0">
+              <div
+                className={
+                  !isEmployeePortalView
+                    ? 'pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0'
+                    : 'px-4 py-2.5 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0'
+                }
+              >
                 <div className="flex items-center gap-3 text-slate-500 font-medium">
                   <span>
                     Showing <span className="font-bold text-slate-800">{totalItemsCount === 0 ? 0 : startIndex + 1}</span> to{' '}
@@ -1673,7 +1943,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           key={pageNum}
                           onClick={() => setCurrentPage(pageNum)}
                           className={`w-7 h-7 rounded-lg text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${isActive
-                            ? 'bg-[#2d6a4f] text-white shadow-xs'
+                            ? !isEmployeePortalView
+                              ? 'bg-[#166534] text-white shadow-xs'
+                              : 'bg-[#2d6a4f] text-white shadow-xs'
                             : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
                             }`}
                         >

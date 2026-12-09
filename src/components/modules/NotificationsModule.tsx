@@ -3,12 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
-  Calendar,
-  CalendarOff,
-  CheckSquare,
+  BellRing,
+  CalendarDays,
+  CalendarCheck,
+  CheckCheck,
+  ClipboardList,
+  MessageCircle,
   CircleDollarSign,
   FileText,
-  MessageSquare,
   Trash2,
   UserCheck,
   X,
@@ -75,24 +77,24 @@ function resolveNoticeCategory(notice: AppNotice): 'Leave' | 'Tasks' | 'Chat' | 
 function getNoticeIcon(notice: AppNotice) {
   const mod = (notice.module || '').toLowerCase();
   if (notice.kind === 'leave' || mod.includes('leave')) {
-    return <CalendarOff className="w-4 h-4 text-[#2d6a4f]" />;
+    return <CalendarCheck className="w-5 h-5 text-[#166534]" />;
   }
   if (notice.kind === 'message' || mod.includes('chat')) {
-    return <MessageSquare className="w-4 h-4 text-[#2d6a4f]" />;
+    return <MessageCircle className="w-5 h-5 text-[#166534]" />;
   }
   if (notice.kind === 'task' || mod.includes('task')) {
-    return <CheckSquare className="w-4 h-4 text-[#2d6a4f]" />;
+    return <ClipboardList className="w-5 h-5 text-[#166534]" />;
   }
   if (mod.includes('payroll') || mod.includes('payslip')) {
-    return <CircleDollarSign className="w-4 h-4 text-[#2d6a4f]" />;
+    return <CircleDollarSign className="w-5 h-5 text-[#166534]" />;
   }
   if (mod.includes('recruit')) {
-    return <UserCheck className="w-4 h-4 text-[#2d6a4f]" />;
+    return <UserCheck className="w-5 h-5 text-[#166534]" />;
   }
   if (mod.includes('announce') || mod.includes('document')) {
-    return <FileText className="w-4 h-4 text-[#2d6a4f]" />;
+    return <FileText className="w-5 h-5 text-[#166534]" />;
   }
-  return <Bell className="w-4 h-4 text-[#2d6a4f]" />;
+  return <BellRing className="w-5 h-5 text-[#166534]" />;
 }
 
 export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
@@ -179,19 +181,42 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
   };
 
   return (
-    <div className="space-y-4 w-full animate-in fade-in select-none">
+    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-6 space-y-5 w-full animate-in fade-in select-none">
+      {/* Subtle decorative top-right wave */}
+      <img
+        src="/images/notifications/notifications-wave.svg"
+        alt=""
+        aria-hidden="true"
+        className="hidden sm:block absolute top-0 right-0 w-[400px] max-w-none h-auto pointer-events-none select-none opacity-85"
+      />
+
+      {/* 2. Compact Page Header */}
+      <div className="relative z-10 flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-xl bg-[#E5F5EB] border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+          <Bell className="w-5 h-5" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-[24px] sm:text-[26px] font-bold text-[#111827] tracking-tight leading-tight truncate">
+            Notifications
+          </h1>
+          <p className="text-xs text-[#64748B] mt-0.5 truncate">
+            Stay updated with important alerts, requests, tasks and team messages.
+          </p>
+        </div>
+      </div>
+
       {/* Push Notification Settings Bar (hidden once enabled) */}
       {!(fcmEnabled && fcmPermission === 'granted') && (
-        <div className="bg-white rounded-2xl border border-[#dee2e6] p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+        <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
-              <Bell className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-xl bg-[#E5F5EB] border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+              <BellRing className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900">
+              <p className="text-xs font-bold text-[#111827]">
                 Browser Push Notifications ({fcmPermission === 'denied' ? 'Blocked in Browser' : fcmPermission === 'unsupported' ? 'Unsupported' : 'Disabled'})
               </p>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-[11px] text-[#64748B] mt-0.5">
                 {fcmError
                   ? fcmError
                   : !fcmConfigured
@@ -208,7 +233,7 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
               type="button"
               disabled={fcmBusy || fcmPermission === 'unsupported' || fcmPermission === 'denied' || !fcmConfigured}
               onClick={() => void enablePushNotifications()}
-              className="px-3.5 py-2 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="h-[38px] px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {fcmBusy ? 'Enabling...' : 'Enable Notifications'}
             </button>
@@ -216,10 +241,10 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
         </div>
       )}
 
-      {/* Top Right: Mark all Read */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Segmented Filter Tabs */}
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/80 shadow-2xs overflow-x-auto max-w-full">
+      {/* 3 & 4. Notification Filter Toolbar */}
+      <div className="relative z-30 flex flex-wrap items-center justify-between gap-3">
+        {/* Left: Category Tabs */}
+        <div className="h-[42px] inline-flex items-center gap-1 px-1 rounded-[14px] bg-[#EAF1ED] border border-[#DDE7E1] overflow-x-auto max-w-full">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -227,16 +252,18 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${isActive
-                  ? 'bg-[#2d6a4f] text-white shadow-2xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                  }`}
+                className={`h-[34px] px-3.5 rounded-[12px] text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer flex items-center gap-1.5 ${
+                  isActive
+                    ? 'bg-[#166534] text-white shadow-2xs'
+                    : 'bg-transparent text-[#475569] hover:text-[#111827] hover:bg-white/60'
+                }`}
               >
                 <span>{tab.label}</span>
                 {tab.id === 'Unread' && unreadNoticesCount > 0 && (
                   <span
-                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full leading-tight ${isActive ? 'bg-white/20 text-white' : 'bg-[#d8f3dc] text-[#1b4332]'
-                      }`}
+                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full leading-tight ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-[#E5F5EB] text-[#166534]'
+                    }`}
                   >
                     {unreadNoticesCount}
                   </span>
@@ -246,15 +273,16 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl border border-[#dee2e6] bg-white shadow-2xs">
+        {/* Right: Date Filters + Clear */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="h-[42px] inline-flex items-center gap-1 px-1.5 rounded-[14px] border border-[#E2EAE5] bg-white shadow-2xs">
             <button
               type="button"
               onClick={() => setSelectedDate(selectedDate === todayDateKey ? '' : todayDateKey)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`h-[32px] px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
                 selectedDate === todayDateKey
-                  ? 'bg-[#2d6a4f] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-[#166534] text-white'
+                  : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
               }`}
             >
               Today
@@ -262,10 +290,10 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
             <button
               type="button"
               onClick={() => setSelectedDate(selectedDate === yesterdayDateKey ? '' : yesterdayDateKey)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`h-[32px] px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
                 selectedDate === yesterdayDateKey
-                  ? 'bg-[#2d6a4f] text-white shadow-2xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  ? 'bg-[#166534] text-white'
+                  : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
               }`}
             >
               Yesterday
@@ -284,52 +312,62 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                 type="button"
                 onClick={() => setSelectedDate('')}
                 title="Clear date filter"
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="p-1 rounded-lg text-[#64748B] hover:text-[#111827] hover:bg-[#F6F8F7] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
+
           {unreadNoticesCount > 0 && (
             <button
               type="button"
               onClick={markAllNoticesRead}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#dee2e6] bg-white hover:bg-[#f8f9fa] text-slate-700 font-semibold text-xs shadow-2xs transition cursor-pointer"
+              className="h-[42px] inline-flex items-center gap-1.5 px-4 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#F6F8F7] text-[#111827] font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
             >
+              <CheckCheck className="w-4 h-4 text-[#166534]" />
               <span>Mark all read</span>
             </button>
           )}
+
           <button
             type="button"
             onClick={clearNotices}
             disabled={notices.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#dee2e6] bg-white hover:bg-[#f8f9fa] text-slate-700 font-semibold text-xs shadow-2xs transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="h-[42px] inline-flex items-center gap-1.5 px-4 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#F6F8F7] text-[#111827] disabled:text-[#9CA3AF] font-semibold text-xs shadow-2xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5 text-[#2d6a4f]" />
+            <Trash2 className="w-4 h-4 text-current" />
             <span>Clear</span>
           </button>
         </div>
       </div>
 
-      {/* Notifications List Card */}
-      <div className="bg-white rounded-2xl border border-[#dee2e6] shadow-2xs overflow-hidden">
+      {/* 5. Notification Content Container */}
+      <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] shadow-2xs p-6">
         {noticesLoading && notices.length === 0 ? (
-          <div className="py-16 px-4 text-center text-xs text-slate-500">Loading notifications...</div>
+          <div className="min-h-[360px] flex items-center justify-center text-xs text-[#64748B]">
+            Loading notifications...
+          </div>
         ) : noticesError ? (
-          <div className="py-16 px-4 text-center text-xs text-rose-600">{noticesError}</div>
+          <div className="min-h-[360px] flex items-center justify-center text-xs text-rose-600">
+            {noticesError}
+          </div>
         ) : filteredNotices.length === 0 ? (
-          <div className="py-16 px-4 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-[#d8f3dc]/60 border border-[#b7e4c7] text-[#2d6a4f] flex items-center justify-center mx-auto mb-3">
-              <Bell className="w-5 h-5" />
-            </div>
-            <h4 className="text-sm font-bold text-slate-800">
+          /* 6. Empty State Design */
+          <div className="min-h-[360px] flex flex-col items-center justify-center text-center px-4">
+            <img
+              src="/images/notifications/notifications-empty-state.png"
+              alt="No new notifications"
+              className="w-[270px] max-w-full h-auto object-contain mx-auto select-none pointer-events-none"
+            />
+            <h2 className="text-[20px] sm:text-[22px] font-bold text-[#111827] mt-4">
               {selectedDate
                 ? `No notifications for ${getDateHeading(selectedDate)}`
                 : activeTab === 'All'
                   ? 'No new notifications'
                   : `No ${activeTab.toLowerCase()} notifications`}
-            </h4>
-            <p className="text-xs text-slate-400 mt-1">
+            </h2>
+            <p className="text-[14px] text-[#64748B] mt-1.5 max-w-md">
               {selectedDate
                 ? 'Try selecting another date or clearing the date filter.'
                 : activeTab === 'All'
@@ -343,54 +381,58 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                   setActiveTab('All');
                   setSelectedDate('');
                 }}
-                className="mt-3 px-3.5 py-1.5 rounded-lg bg-[#d8f3dc] text-[#1b4332] text-xs font-semibold hover:bg-[#b7e4c7] transition cursor-pointer"
+                className="mt-4 h-[40px] px-4 rounded-[12px] bg-[#E5F5EB] text-[#166534] text-xs font-semibold hover:bg-[#d5eedf] transition-colors cursor-pointer"
               >
                 View All Notifications
               </button>
             )}
           </div>
         ) : (
-          <div>
+          /* 7. Notification List Design */
+          <div className="rounded-[14px] border border-[#EEF2F0] overflow-hidden">
             {groupedNotices.map((group) => (
               <div key={group.dateKey || 'earlier'}>
-                <div className="px-4 sm:px-5 py-2.5 bg-slate-50/90 border-y first:border-t-0 border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <div className="px-4 sm:px-5 py-2.5 bg-[#F7FAF8] border-y first:border-t-0 border-[#EEF2F0] flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                     {group.heading}
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-[#E2EAE5] text-[#64748B]">
                     {group.items.length}
                   </span>
                 </div>
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-[#EEF2F0]">
                   {group.items.map((notice) => {
                     const isUnread = !readNoticeIds.includes(notice.id);
                     return (
                       <div
                         key={notice.id}
                         onClick={() => handleViewNotice(notice)}
-                        className={`flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 transition-colors cursor-pointer ${isUnread ? 'bg-[#d8f3dc]/15 hover:bg-[#d8f3dc]/25' : 'bg-white hover:bg-slate-50/80'
-                          }`}
+                        className={`flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 transition-colors cursor-pointer ${
+                          isUnread
+                            ? 'bg-[#F3FAF6] hover:bg-[#EBF7F0]'
+                            : 'bg-white hover:bg-[#F8FAF9]'
+                        }`}
                       >
                         <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                          <div className="w-9 h-9 rounded-xl bg-[#d8f3dc]/70 border border-[#b7e4c7] flex items-center justify-center shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-[#E5F5EB] border border-[#CBEAD8] flex items-center justify-center shrink-0">
                             {getNoticeIcon(notice)}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <p className="text-xs sm:text-[13px] font-semibold text-slate-900 truncate">
+                              <p className="text-sm font-semibold text-[#111827] truncate">
                                 {notice.title}
                               </p>
                               {isUnread && (
                                 <span
-                                  className="w-2 h-2 rounded-full bg-[#2d6a4f] shrink-0"
+                                  className="w-2 h-2 rounded-full bg-[#166534] shrink-0"
                                   aria-label="Unread"
                                 />
                               )}
                             </div>
                             {notice.message && (
-                              <p className="text-xs text-slate-600 line-clamp-1 mt-0.5">{notice.message}</p>
+                              <p className="text-xs text-[#64748B] line-clamp-1 mt-0.5">{notice.message}</p>
                             )}
-                            <span className="text-[11px] text-slate-400 font-medium block mt-0.5">
+                            <span className="text-[11px] text-[#64748B] font-medium block mt-0.5">
                               {formatRelativeTime(notice.createdAt)}
                             </span>
                           </div>
@@ -402,7 +444,7 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                             e.stopPropagation();
                             handleViewNotice(notice);
                           }}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:text-[#1b4332] hover:bg-[#d8f3dc]/50 transition shrink-0 cursor-pointer"
+                          className="h-[34px] px-3.5 rounded-[10px] text-xs font-semibold text-[#166534] bg-[#E5F5EB]/70 hover:bg-[#E5F5EB] transition-colors shrink-0 cursor-pointer"
                         >
                           View
                         </button>

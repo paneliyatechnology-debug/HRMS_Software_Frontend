@@ -768,6 +768,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       });
     }
 
+    for (const groupCallEvent of ['group_call_ring', 'group_call_decline', 'group_call_cancel'] as const) {
+      s.on(groupCallEvent, (payload: Record<string, unknown>) => {
+        window.dispatchEvent(new CustomEvent('hrms_group_call_event', { detail: { type: groupCallEvent, ...payload } }));
+      });
+    }
+
     for (const meetingEvent of [
       'meeting_peer_joined',
       'meeting_signal',

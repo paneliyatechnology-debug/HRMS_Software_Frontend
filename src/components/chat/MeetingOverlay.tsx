@@ -128,6 +128,12 @@ const RemoteVideoTile: React.FC<{
     !peer.camOff &&
     Boolean(peer.stream?.getVideoTracks().some((t) => t.enabled && t.readyState === 'live'));
 
+  useEffect(() => {
+    if (hasVideo && videoRef.current) {
+      videoRef.current.play().catch(() => {});
+    }
+  }, [hasVideo]);
+
   return (
     <div
       className={`group relative rounded-2xl bg-[#3c4043] overflow-hidden flex items-center justify-center border transition ${
@@ -319,7 +325,12 @@ export const MeetingOverlay: React.FC<{
   }, [cleanupAll]);
 
   const getPeerConnection = useCallback(
-    (targetSocketId: string, roomId: string, meta?: { userId: string; name: string; avatarUrl?: string }) => {
+    (
+      targetSocketId: string,
+      roomId: string,
+      meta?: { userId: string; name: string; avatarUrl?: string },
+      isOfferer = false,
+    ) => {
       const existing = pcsRef.current.get(targetSocketId);
       if (existing) return existing;
 
@@ -328,10 +339,10 @@ export const MeetingOverlay: React.FC<{
         localStreamRef.current.getTracks().forEach((track) => {
           pc.addTrack(track, localStreamRef.current!);
         });
-        if (localStreamRef.current.getVideoTracks().length === 0) {
+        if (isOfferer && localStreamRef.current.getVideoTracks().length === 0) {
           pc.addTransceiver('video', { direction: 'recvonly' });
         }
-      } else {
+      } else if (isOfferer) {
         pc.addTransceiver('audio', { direction: 'recvonly' });
         pc.addTransceiver('video', { direction: 'recvonly' });
       }
@@ -470,7 +481,7 @@ export const MeetingOverlay: React.FC<{
           const existingPeers = Array.isArray(res.peers) ? res.peers : [];
           setPeers(existingPeers);
           for (const peer of existingPeers) {
-            const pc = getPeerConnection(peer.socketId, target.roomId, peer);
+            const pc = getPeerConnection(peer.socketId, target.roomId, peer, true);
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
             socket.emit('meeting_signal', {

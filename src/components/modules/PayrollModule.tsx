@@ -68,6 +68,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   });
   const [periodStart, setPeriodStart] = useState('');
   const [periodEnd, setPeriodEnd] = useState('');
+  const [calculationBasis, setCalculationBasis] = useState<'HOURS' | 'DAYS'>('HOURS');
   const [activeTab, setActiveTab] = useState<'runs' | 'salaries' | 'advances' | 'reports' | 'my-payslips'>('runs');
 
   useEffect(() => {
@@ -328,7 +329,8 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
   const pagedRecords = filteredRecords.slice((page - 1) * pageSize, page * pageSize);
 
-  const handlePreviewPayroll = async () => {
+  const handlePreviewPayroll = async (overrideBasis?: 'HOURS' | 'DAYS') => {
+    const basis = overrideBasis || calculationBasis;
     setPreviewLoading(true);
     try {
       const res = await api.previewPayroll({
@@ -337,6 +339,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
         periodStart: periodStart || undefined,
         periodEnd: periodEnd || undefined,
         userIds: selectedUserIds.length ? selectedUserIds : undefined,
+        calculationBasis: basis,
       });
       const items = res?.items || [];
       if (items.length === 0) {
@@ -363,6 +366,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
         periodStart: periodStart || undefined,
         periodEnd: periodEnd || undefined,
         userIds: selectedUserIds.length ? selectedUserIds : undefined,
+        calculationBasis,
       });
       await loadRunsAndDashboard();
       onRefresh();
@@ -724,9 +728,33 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
             {canManage && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 bg-slate-50">
+                  <button
+                    type="button"
+                    onClick={() => setCalculationBasis('HOURS')}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      calculationBasis === 'HOURS'
+                        ? 'bg-emerald-700 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    By Hours
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCalculationBasis('DAYS')}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      calculationBasis === 'DAYS'
+                        ? 'bg-emerald-700 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    By Days
+                  </button>
+                </div>
                 <button
                   type="button"
-                  onClick={handlePreviewPayroll}
+                  onClick={() => handlePreviewPayroll()}
                   disabled={previewLoading}
                   className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
                 >
@@ -1253,9 +1281,41 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
       {mounted && previewItems && createPortal(
         <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setPreviewItems(null)}>
           <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="p-4 border-b border-slate-100 flex justify-between items-center">
+            <div className="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3">
               <h3 className="text-base font-bold text-slate-900">Payroll Preview — {selectedMonth}</h3>
-              <button onClick={() => setPreviewItems(null)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 bg-slate-50 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCalculationBasis('HOURS');
+                      void handlePreviewPayroll('HOURS');
+                    }}
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                      calculationBasis === 'HOURS'
+                        ? 'bg-emerald-700 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    By Hours
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCalculationBasis('DAYS');
+                      void handlePreviewPayroll('DAYS');
+                    }}
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
+                      calculationBasis === 'DAYS'
+                        ? 'bg-emerald-700 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    By Days
+                  </button>
+                </div>
+                <button onClick={() => setPreviewItems(null)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
+              </div>
             </div>
             <div className="p-4 overflow-auto flex-1">
               <table className="w-full text-left text-xs border-collapse">

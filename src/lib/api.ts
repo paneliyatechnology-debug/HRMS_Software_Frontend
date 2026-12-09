@@ -3118,7 +3118,14 @@ async function getSalaryRevisions(idOrUserId: string) {
 
 // 77. POST /payroll/runs (Generate payroll)
 async function generatePayroll(
-  payload: { year: number; month: number; periodStart?: string; periodEnd?: string; userIds?: string[] } | string,
+  payload: {
+    year: number;
+    month: number;
+    periodStart?: string;
+    periodEnd?: string;
+    userIds?: string[];
+    calculationBasis?: 'HOURS' | 'DAYS';
+  } | string,
 ) {
   try {
     const body = typeof payload === 'string'
@@ -3139,7 +3146,14 @@ async function generatePayroll(
   }
 }
 
-async function previewPayroll(payload: { year: number; month: number; periodStart?: string; periodEnd?: string; userIds?: string[] }) {
+async function previewPayroll(payload: {
+  year: number;
+  month: number;
+  periodStart?: string;
+  periodEnd?: string;
+  userIds?: string[];
+  calculationBasis?: 'HOURS' | 'DAYS';
+}) {
   try {
     const res = await http.post('/payroll/preview', payload, { headers: { 'Content-Type': 'application/json' } });
     return res.data;

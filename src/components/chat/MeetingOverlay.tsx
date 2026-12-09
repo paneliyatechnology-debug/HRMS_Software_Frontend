@@ -234,6 +234,7 @@ export const MeetingOverlay: React.FC<{
   meetingRef.current = meeting;
   const sidePanelRef = useRef(sidePanel);
   sidePanelRef.current = sidePanel;
+  const hadPeersRef = useRef(false);
 
   const cleanupAll = useCallback(() => {
     for (const pc of pcsRef.current.values()) {
@@ -267,6 +268,7 @@ export const MeetingOverlay: React.FC<{
     setUnreadChat(0);
     setJoining(false);
     setPendingRequests([]);
+    hadPeersRef.current = false;
   }, []);
 
   useEffect(() => () => cleanupAll(), [cleanupAll]);
@@ -310,14 +312,15 @@ export const MeetingOverlay: React.FC<{
     const active = meetingRef.current;
     if (active && socket) {
       socket.emit('meeting_leave', { roomId: active.roomId });
-      if (active.roomId.startsWith('group-') && active.isCaller && active.groupId && peers.length === 0) {
+      if (active.roomId.startsWith('group-') && active.isCaller && active.groupId && !hadPeersRef.current) {
         socket.emit('group_call_cancel', { callId: active.callId, groupId: active.groupId });
       }
     }
     cleanupAll();
     setMeeting(null);
     setLobby(null);
-  }, [socket, cleanupAll, peers.length]);
+    setIncomingGroupCall(null);
+  }, [socket, cleanupAll]);
 
   const cancelLobby = useCallback(() => {
     cleanupAll();
@@ -479,6 +482,7 @@ export const MeetingOverlay: React.FC<{
             }
           }
           const existingPeers = Array.isArray(res.peers) ? res.peers : [];
+          if (existingPeers.length > 0) hadPeersRef.current = true;
           setPeers(existingPeers);
           for (const peer of existingPeers) {
             const pc = getPeerConnection(peer.socketId, target.roomId, peer, true);
@@ -593,6 +597,7 @@ export const MeetingOverlay: React.FC<{
       const type = String(data.type || '');
 
       if (type === 'meeting_peer_joined') {
+        hadPeersRef.current = true;
         setPeers((prev) =>
           prev.some((p) => p.socketId === data.socketId)
             ? prev
@@ -620,8 +625,21 @@ export const MeetingOverlay: React.FC<{
           pcsRef.current.delete(sid);
         }
         pendingIceRef.current.delete(sid);
-        setPeers((prev) => prev.filter((p) => p.socketId !== sid));
         setPinnedId((prev) => (prev === sid ? null : prev));
+        setPeers((prev) => {
+          const next = prev.filter((p) => p.socketId !== sid);
+          if (active.roomId.startsWith('group-') && hadPeersRef.current && next.length === 0) {
+            setTimeout(() => {
+              if (meetingRef.current?.roomId === active.roomId) {
+                socket?.emit('meeting_leave', { roomId: active.roomId });
+                cleanupAll();
+                setMeeting(null);
+                onToast({ title: 'Call Ended', message: 'Everyone left the group call.', type: 'info' });
+              }
+            }, 0);
+          }
+          return next;
+        });
         return;
       }
 

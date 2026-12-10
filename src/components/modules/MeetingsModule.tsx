@@ -474,7 +474,7 @@ export const MeetingsModule: React.FC = () => {
       {/* 2. Two-Column Layout (30% Left / 70% Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-10 gap-5 items-start">
         {/* Left Section (30%) */}
-        <div className="lg:col-span-3 space-y-5">
+        <div className="lg:col-span-3 space-y-5 lg:sticky lg:top-0">
           {/* 3. Meeting Actions Card */}
           <div className="bg-white rounded-[20px] border border-[#E2E8E5] p-5 shadow-2xs space-y-4">
             <img
@@ -667,7 +667,7 @@ export const MeetingsModule: React.FC = () => {
           </div>
 
           {/* 6. Meeting Cards */}
-          <div className="space-y-3">
+          <div className="space-y-3 lg:max-h-[calc(100dvh-310px)] lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
             {loading && meetings.length === 0 ? (
               <div className="py-12 text-center text-xs text-[#64748B]">Loading meetings...</div>
             ) : filteredMeetings.length === 0 ? (

@@ -2038,21 +2038,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   className="w-[150px] h-[42px] shrink-0 px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="End date"
                 />
-<<<<<<< HEAD
-=======
-                {(empStartDate || empEndDate) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmpStartDate('');
-                      setEmpEndDate('');
-                    }}
-                    className="h-[42px] px-3 rounded-[12px] border border-[#CFEAD8] bg-[#E8F7ED] text-xs font-semibold text-[#166534] hover:bg-[#d8f1e1] transition-colors cursor-pointer"
-                  >
-                    All Days
-                  </button>
-                )}
->>>>>>> ed003ec31813d4e47401eeabd52bf307475fccf1
                 {dateLoading && (
                   <span className="text-xs font-medium text-[#64748B]">Loading...</span>
                 )}

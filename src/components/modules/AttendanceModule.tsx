@@ -1942,7 +1942,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-6 space-y-5 w-full select-none animate-in fade-in">
+    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 w-full select-none animate-in fade-in">
       {/* Subtle decorative top-right wave */}
       <img
         src="/images/attendance/attendance-wave.svg"
@@ -1959,7 +1959,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           <Clock className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <h1 className="text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
+          <h1 className="text-xl sm:text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
             Attendance
           </h1>
          
@@ -1989,7 +1989,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               </button>
             )}
             {!isEmployeeView && (
-              <div className="relative min-w-[220px] flex-1 sm:flex-initial sm:w-60">
+              <div className="relative min-w-0 w-full sm:w-60">
                 <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -2025,7 +2025,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       setTimeout(() => setEmpEndDateOpenSignal((n) => n + 1), 60);
                     }
                   }}
-                  className="w-[150px] h-[42px] shrink-0 px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
+                  className="w-[130px] sm:w-[150px] h-[42px] shrink-0 px-2.5 sm:px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="Start date"
                 />
                 <span className="text-xs font-semibold text-[#64748B]">to</span>
@@ -2041,7 +2041,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       setEmpStartDate(nextEnd);
                     }
                   }}
-                  className="w-[150px] h-[42px] shrink-0 px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
+                  className="w-[130px] sm:w-[150px] h-[42px] shrink-0 px-2.5 sm:px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="End date"
                 />
                 {dateLoading && (
@@ -2068,7 +2068,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       setTimeout(() => setEndDateOpenSignal((n) => n + 1), 60);
                     }
                   }}
-                  className="w-[150px] h-[42px] shrink-0 px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
+                  className="w-[130px] sm:w-[150px] h-[42px] shrink-0 px-2.5 sm:px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="Start date"
                 />
                 <span className="text-xs font-semibold text-[#64748B]">to</span>
@@ -2085,7 +2085,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     }
                     setSelectedDate(nextEnd);
                   }}
-                  className="w-[150px] h-[42px] shrink-0 px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
+                  className="w-[130px] sm:w-[150px] h-[42px] shrink-0 px-2.5 sm:px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="End date"
                 />
                 {(startDate !== getTodayDateString() || endDate !== getTodayDateString()) && (

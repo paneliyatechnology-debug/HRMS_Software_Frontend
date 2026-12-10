@@ -289,7 +289,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden flex flex-col flex-1 min-h-0 gap-5 w-full rounded-[20px] bg-[#F0F9F4] p-6 select-none">
+    <div className="relative overflow-hidden flex flex-col flex-1 min-h-0 gap-4 sm:gap-5 w-full rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 select-none">
       {/* Subtle decorative top-right wave */}
       <img
         src="/images/notices/notice-wave.svg"

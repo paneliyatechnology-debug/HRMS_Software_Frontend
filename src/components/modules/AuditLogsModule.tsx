@@ -62,7 +62,7 @@ export const AuditLogsModule: React.FC = () => {
 
       <div className="bg-white rounded-3xl border border-slate-100 shadow-xs p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-          <div className="relative min-w-[260px]">
+          <div className="relative w-full sm:min-w-[240px] sm:w-auto">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
             <input
               type="text"

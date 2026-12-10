@@ -968,7 +968,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
   }
 
   return (
-    <div className="hrms-app-shell h-screen w-full bg-[#f4f8f5] text-[#212529] flex font-sans antialiased overflow-hidden relative">
+    <div className="hrms-app-shell h-[100dvh] w-full bg-[#f4f8f5] text-[#212529] flex font-sans antialiased overflow-hidden relative">
 
       {/* Left Sidebar */}
       <Sidebar
@@ -1017,8 +1017,8 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         <main
           ref={mainScrollRef}
           className={`flex-1 w-full [scrollbar-width:thin] bg-transparent relative z-10 ${activeModule === 'chat' || activeModule === 'announcements'
-            ? 'overflow-hidden flex flex-col px-4 sm:px-6 py-4 pb-20 sm:pb-5'
-            : 'overflow-y-auto px-4 sm:px-6 py-5 pb-24 sm:pb-8'
+            ? 'overflow-hidden flex flex-col px-3 sm:px-6 py-3 sm:py-4 pb-20 sm:pb-5'
+            : 'overflow-y-auto overflow-x-hidden px-3 sm:px-6 py-3 sm:py-5 pb-24 sm:pb-8'
             }`}
         >
           {['EMPLOYEE', 'HR', 'MANAGER'].includes(String(user?.role || '').toUpperCase()) && !user?.avatarUrl && (

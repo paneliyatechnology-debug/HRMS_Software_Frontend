@@ -232,7 +232,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
   });
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-6 space-y-5 w-full animate-in fade-in select-none">
+    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 w-full animate-in fade-in select-none">
       {/* Subtle decorative top-right wave */}
       <img
         src="/images/documents/documents-wave.png"
@@ -247,7 +247,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
           <FileText className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <h1 className="text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
+          <h1 className="text-xl sm:text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
             Company Documents
           </h1>
         

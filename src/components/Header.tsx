@@ -424,17 +424,6 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <Menu className="w-5 h-5" />
         </button>
-        {!isDashboard && (
-          <button
-            type="button"
-            onClick={() => onNavigateModule?.('dashboard')}
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-[10px] text-[#1b4332] bg-[#d8f3dc]/60 hover:bg-[#d8f3dc] lg:hidden transition-colors cursor-pointer shrink-0 active:scale-95"
-            title="Back to Dashboard"
-            aria-label="Back to Dashboard"
-          >
-            <ChevronDown className="w-4 h-4 rotate-90" />
-          </button>
-        )}
         <div className={`flex items-center gap-2 lg:hidden min-w-0 transition-all duration-300 ${(!isDashboard || isScrolled) ? 'max-w-[32px]' : 'max-w-[130px] min-[400px]:max-w-[180px] sm:max-w-none'}`}>
           <div className={`w-7 h-7 rounded-[8px] bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800 text-xs shadow-xs shrink-0 overflow-hidden ${companyLogo ? '' : 'p-0.5'}`}>
             {companyLogo ? (

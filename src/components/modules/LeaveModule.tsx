@@ -781,7 +781,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   return (
     <div
-      className={`p-6 w-full select-none ${
+      className={`p-3 sm:p-5 lg:p-6 w-full select-none ${
         !isEmployeePortalView
           ? 'space-y-5 bg-[#F0F9F4] rounded-[20px]'
           : 'space-y-6 bg-[#F8FCFA] rounded-2xl'
@@ -1145,7 +1145,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <CalendarOff className="w-6 h-6" />
                 </div>
                 <div className="min-w-0">
-                  <h1 className="text-[24px] sm:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
+                  <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
                     Leave Requests
                   </h1>
                   <p className="text-[14px] text-[#64748B] mt-0.5">

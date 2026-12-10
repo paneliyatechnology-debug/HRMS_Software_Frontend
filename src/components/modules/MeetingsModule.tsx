@@ -449,7 +449,7 @@ export const MeetingsModule: React.FC = () => {
   };
 
   return (
-    <div className="rounded-[20px] bg-[#F0F9F4] p-6 space-y-5 w-full select-none animate-in fade-in">
+    <div className="rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 w-full select-none animate-in fade-in">
       {/* 1. Full-Width Page Header */}
       <div className="relative overflow-hidden rounded-[20px] bg-white border border-[#E2E8E5] px-6 py-5 shadow-2xs">
         <img
@@ -463,7 +463,7 @@ export const MeetingsModule: React.FC = () => {
             <Video className="w-6 h-6" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-[28px] font-bold text-[#111827] tracking-tight leading-tight truncate">
+            <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111827] tracking-tight leading-tight truncate">
               Meetings
             </h1>
             

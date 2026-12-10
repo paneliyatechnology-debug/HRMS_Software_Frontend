@@ -941,7 +941,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           <Users className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <h1 className="text-[24px] sm:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
+          <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
             Team &amp; Directory
           </h1>
          

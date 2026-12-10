@@ -175,7 +175,7 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-slate-50/70">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 text-[#2d6a4f] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl text-[#2d6a4f] border border-emerald-200 flex items-center justify-center shrink-0">
               <KeyRound className="w-5 h-5" />
             </div>
             <div className="min-w-0">

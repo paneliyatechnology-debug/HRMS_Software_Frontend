@@ -131,7 +131,7 @@ export const PerformanceModule: React.FC<PerformanceModuleProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {reviews.length === 0 ? (
           <div className="col-span-full py-16 text-center text-slate-500 bg-white rounded-3xl border border-slate-100">
-            <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto mb-3 border border-amber-200">
+            <div className="w-12 h-12 rounded-2xl text-amber-600 flex items-center justify-center mx-auto mb-3 border border-amber-200">
               <Star className="w-6 h-6" />
             </div>
             <h3 className="font-bold text-slate-900 text-sm">No performance reviews found</h3>
@@ -246,7 +246,7 @@ export const PerformanceModule: React.FC<PerformanceModuleProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-amber-600 border border-amber-200 flex items-center justify-center shrink-0">
                   <Star className="w-5 h-5 fill-amber-500" />
                 </div>
                 <div>

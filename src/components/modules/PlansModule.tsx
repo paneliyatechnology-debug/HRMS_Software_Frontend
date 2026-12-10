@@ -190,7 +190,7 @@ export const PlansModule: React.FC = () => {
       {/* Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center">
             <Crown className="w-5 h-5" />
           </div>
           <div>
@@ -199,7 +199,7 @@ export const PlansModule: React.FC = () => {
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl text-emerald-600 border border-emerald-200 flex items-center justify-center">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
@@ -208,7 +208,7 @@ export const PlansModule: React.FC = () => {
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl text-slate-600 border border-slate-200 flex items-center justify-center">
             <ShoppingBag className="w-5 h-5" />
           </div>
           <div>

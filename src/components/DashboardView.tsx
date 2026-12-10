@@ -1540,7 +1540,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => onNavigateModule('employees')}
                   className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
                 >
-                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Users className="w-6 h-6" />
                   </div>
                   <div className="min-w-0">
@@ -1558,7 +1558,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => onNavigateModule('attendance')}
                   className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
                 >
-                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Clock className="w-6 h-6" />
                   </div>
                   <div className="min-w-0">
@@ -1578,7 +1578,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => onNavigateModule('leaves')}
                   className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
                 >
-                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Shield className="w-6 h-6" />
                   </div>
                   <div className="min-w-0">
@@ -1596,7 +1596,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   onClick={() => onNavigateModule('chat')}
                   className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
                 >
-                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <MessageSquare className="w-6 h-6" />
                   </div>
                   <div className="min-w-0">
@@ -1617,7 +1617,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
                 <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                       <Megaphone className="w-4 h-4" />
                     </div>
                     <h3 className="text-sm font-bold text-[#111827] m-0">Announcements</h3>
@@ -1671,7 +1671,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
                   <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                         <CheckCircle2 className="w-4 h-4" />
                       </div>
                       <h3 className="text-sm font-bold text-[#111827] m-0">
@@ -1760,7 +1760,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                       <Users className="w-4 h-4" />
                     </div>
                     <h3 className="text-sm font-bold text-[#111827] m-0">
@@ -2429,7 +2429,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
                     <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-lg bg-[#DDF3E5] text-[#087A4B] flex items-center justify-center shrink-0">
+                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M3 12h4l3-7 4 14 3-7h4" />
                           </svg>
@@ -2704,7 +2704,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full min-w-0">
                     <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-lg bg-[#DDF3E5] text-[#087A4B] flex items-center justify-center shrink-0">
+                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
                           <Calendar className="w-4 h-4" />
                         </span>
                         <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug">
@@ -2830,7 +2830,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   className="flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-xl bg-[#f8fbf9] border border-[#e7efe9] hover:border-[#b7dec7] transition-colors"
                                 >
                                   <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
-                                    <span className="w-8 h-8 rounded-lg bg-[#E6F5EC] text-[#087A4B] flex items-center justify-center shrink-0">
+                                    <span className="w-8 h-8 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
                                       <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                                         <path d="M12 2L6.5 10h3.1L5 16.5h4.2L8 20h3v2h2v-2h3l-1.2-3.5H19L14.4 10h3.1L12 2z" />
                                       </svg>
@@ -3103,7 +3103,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
                   <Square className="w-5 h-5 fill-current" />
                 </div>
                 <div>
@@ -3162,7 +3162,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
                   <Check className="w-5 h-5 stroke-[2.5]" />
                 </div>
                 <div>
@@ -3261,7 +3261,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
                   <X className="w-5 h-5 stroke-[2.5]" />
                 </div>
                 <div>
@@ -3332,7 +3332,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
                   <Trash2 className="w-5 h-5" />
                 </div>
                 <div>
@@ -3392,7 +3392,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-indigo-600 border border-indigo-200 flex items-center justify-center shrink-0">
                   <Bell className="w-5 h-5 stroke-[2.2]" />
                 </div>
                 <div>

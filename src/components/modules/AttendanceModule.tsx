@@ -17,6 +17,7 @@ import {
   Home,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Clock,
   User,
@@ -270,6 +271,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [detailEmpRecords, setDetailEmpRecords] = useState<AttendanceRecord[]>([]);
   const [detailEmpStatusData, setDetailEmpStatusData] = useState<any | null>(null);
   const [expandedPunchId, setExpandedPunchId] = useState<string | null>(null);
+  const [viewingLogDetail, setViewingLogDetail] = useState<{
+    rec: AttendanceRecord;
+    punchesList: any[];
+    isWorking: boolean;
+    isOnBreak: boolean;
+    dateFormatted: string;
+  } | null>(null);
   const [expandedAdminEmpId, setExpandedAdminEmpId] = useState<string | null>(null);
   const [selectedRecordKey, setSelectedRecordKey] = useState<string | null>(null);
   const [isPunchLogsExpanded, setIsPunchLogsExpanded] = useState(false);
@@ -465,7 +473,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         {/* Top Summary Bar */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold shrink-0">
+            <div className="w-8 h-8 rounded-xl text-emerald-800 border border-emerald-200 flex items-center justify-center font-bold shrink-0">
               <Clock className="w-4 h-4" />
             </div>
             <div>
@@ -1943,20 +1951,18 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-85"
       />
 
-      {!detailEmp && (
+      {!detailEmp && !viewingLogDetail && (
         <>
       {/* 1. Compact Page Header */}
       <div className="relative z-10 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl bg-[#E8F7ED] border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
+        <div className="w-11 h-11 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
           <Clock className="w-5 h-5" />
         </div>
         <div className="min-w-0">
           <h1 className="text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
             Attendance
           </h1>
-          <p className="text-xs text-[#64748B] mt-0.5 truncate">
-            Track, manage, and monitor employee attendance, working hours and shifts.
-          </p>
+         
         </div>
       </div>
 
@@ -2162,7 +2168,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     )}
                     <p className="text-xs text-[#64748B] mt-1 font-medium">Total registered</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Users className="w-5 h-5" />
                   </div>
                 </div>
@@ -2180,7 +2186,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     )}
                     <p className="text-xs text-[#64748B] mt-1 font-medium">Active timers</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Clock className="w-5 h-5" />
                   </div>
                 </div>
@@ -2197,7 +2203,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     )}
                     <p className="text-xs text-[#64748B] mt-1 font-medium">Timer paused</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Pause className="w-5 h-5" />
                   </div>
                 </div>
@@ -2214,7 +2220,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     )}
                     <p className="text-xs text-[#64748B] mt-1 font-medium">Clocked out</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Check className="w-5 h-5" />
                   </div>
                 </div>
@@ -2243,7 +2249,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             <div className="bg-white border border-[#E2EAE5] rounded-[20px] overflow-hidden shadow-2xs">
               <div className="px-5 py-4 border-b border-[#EEF4F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <CalendarCheck className="w-5 h-5" />
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -2317,7 +2323,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     <div className="py-14 px-4 text-center text-xs text-slate-500">Loading attendance log history...</div>
                   ) : filteredEmployeeDailyRecords.length === 0 ? (
                     <div className="py-14 px-4 text-center">
-                      <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 border border-emerald-200">
+                      <div className="w-12 h-12 rounded-2xl text-emerald-600 flex items-center justify-center mx-auto mb-3 border border-emerald-200">
                         <Clock className="w-6 h-6" />
                       </div>
                       <h4 className="text-sm font-bold text-slate-800">
@@ -2407,7 +2413,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 </div>
 
                                 <div
-                                  onClick={() => setExpandedPunchId(expandedPunchId === rowKey ? null : rowKey)}
+                                  onClick={() =>
+                                    setViewingLogDetail({
+                                      rec,
+                                      punchesList,
+                                      isWorking: Boolean(isWorking),
+                                      isOnBreak: Boolean(isOnBreak),
+                                      dateFormatted: dateInfo.formatted,
+                                    })
+                                  }
                                   className="pt-2 border-t border-slate-100 flex items-center justify-between cursor-pointer group"
                                 >
                                   <div className="flex items-center gap-1.5">
@@ -2421,24 +2435,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     </span>
                                   </div>
                                   <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                                    <span>{expandedPunchId === rowKey ? 'Hide Logs' : 'View Logs'}</span>
-                                    <ChevronDown
-                                      className={`w-3.5 h-3.5 transition-transform ${expandedPunchId === rowKey ? 'rotate-180' : ''}`}
-                                    />
+                                    <span>View Logs</span>
+                                    <ChevronRight className="w-3.5 h-3.5" />
                                   </div>
                                 </div>
-
-                                {expandedPunchId === rowKey && (
-                                  <div className="pt-2">
-                                    {renderPunchTimeline(
-                                      punchesList,
-                                      rec,
-                                      Boolean(isWorking),
-                                      Boolean(isOnBreak),
-                                      dateInfo.formatted
-                                    )}
-                                  </div>
-                                )}
                               </div>
                             );
                           })}
@@ -2469,6 +2469,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               const isOnBreak = isToday && !rec.isCompleted && Boolean(rec.isOnBreak);
                               const rowKey = `${rec.id || rec.date}-d-${recIdx}`;
                               const isSelected = (selectedRecordKey && selectedRecordKey === rowKey) || (!selectedRecordKey && recIdx === 0);
+                              const punchesList = Array.isArray(rec.punches) ? rec.punches : [];
 
                               return (
                                 <tr
@@ -2514,12 +2515,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setSelectedRecordKey(rowKey);
+                                        setViewingLogDetail({
+                                          rec,
+                                          punchesList,
+                                          isWorking: Boolean(isWorking),
+                                          isOnBreak: Boolean(isOnBreak),
+                                          dateFormatted: dateInfo.formatted,
+                                        });
                                       }}
                                       className="px-3 py-1 rounded-xl bg-white border border-slate-200 hover:bg-[#E8F5EC] hover:border-[#bde4cc] text-xs font-semibold text-[#17251F] inline-flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
                                     >
                                       <Clock className="w-3.5 h-3.5 text-slate-500" />
                                       <span>View Logs</span>
-                                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                                     </button>
                                   </td>
                                 </tr>
@@ -2592,7 +2600,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       </div>
                     ) : adminRows.length === 0 ? (
                       <div className="p-8 text-center space-y-3">
-                        <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                        <div className="w-10 h-10 rounded-xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                           <Search className="w-5 h-5" />
                         </div>
                         <p className="text-xs font-bold text-slate-800">{isDateRangeMode ? 'No attendance records found' : 'No employees found'}</p>
@@ -2746,7 +2754,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           <tr>
                             <td colSpan={isDateRangeMode ? 8 : 7} className="py-12 text-center">
                               <div className="max-w-sm mx-auto space-y-3">
-                                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                                <div className="w-10 h-10 rounded-xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                                   <Search className="w-5 h-5" />
                                 </div>
                                 <div>
@@ -3203,7 +3211,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-2xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
+                <div className="w-10 h-10 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold">
                   <CalendarIcon className="w-5 h-5 text-emerald-600" />
                 </div>
                 <div>
@@ -3354,7 +3362,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 </div>
               ) : visibleEmployees.length === 0 ? (
                 <div className="py-16 text-center text-slate-500">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-3 border border-emerald-200">
+                  <div className="w-12 h-12 rounded-2xl text-emerald-600 flex items-center justify-center mx-auto mb-3 border border-emerald-200">
                     <Users className="w-6 h-6" />
                   </div>
                   <h4 className="text-sm font-bold text-slate-800">No Employees in this Workspace Yet</h4>
@@ -3527,7 +3535,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           <tr>
                             <td colSpan={7} className="py-12 text-center">
                               <div className="max-w-sm mx-auto space-y-3">
-                                <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                                <div className="w-10 h-10 rounded-xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                                   <Search className="w-5 h-5" />
                                 </div>
                                 <div>
@@ -3788,7 +3796,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       return (
                         <tr key={emp.id} className="hover:bg-slate-50/60 transition-colors">
                           <td className="py-3 px-4 text-left sticky left-0 bg-white z-10 font-bold text-slate-900 border-r border-slate-200 flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[10px] flex items-center justify-center shrink-0">
+                            <div className="w-7 h-7 rounded-lg border border-emerald-200 text-emerald-800 font-bold text-[10px] flex items-center justify-center shrink-0">
                               {emp.firstName?.[0] || 'E'}
                               {emp.lastName?.[0] || ''}
                             </div>
@@ -3854,6 +3862,29 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         </>
       )}
 
+      {/* PUNCH LOGS DEDICATED PAGE */}
+      {viewingLogDetail && !detailEmp && (
+        <div className="relative z-10 space-y-4 animate-in fade-in duration-200">
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setViewingLogDetail(null)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#dee2e6] bg-white hover:bg-[#f8f9fa] text-xs font-semibold text-[#212529] transition cursor-pointer shadow-2xs"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>Back to Attendance</span>
+            </button>
+          </div>
+          {renderPunchTimeline(
+            viewingLogDetail.punchesList,
+            viewingLogDetail.rec,
+            viewingLogDetail.isWorking,
+            viewingLogDetail.isOnBreak,
+            viewingLogDetail.dateFormatted
+          )}
+        </div>
+      )}
+
           {/* EMPLOYEE DETAILED LOG PAGE */}
           {detailEmp && (() => {
             const m = getEmployeeMonthlyMetrics(detailEmp);
@@ -3877,7 +3908,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   {/* Page Header */}
                   <div className="flex items-start justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-3">
-                      <div className="relative w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-700 font-bold text-sm flex items-center justify-center border border-emerald-200 shrink-0">
+                      <div className="relative w-12 h-12 rounded-2xl text-emerald-700 font-bold text-sm flex items-center justify-center border border-emerald-200 shrink-0">
                         {detailEmp.avatarUrl ? (
                           <img src={detailEmp.avatarUrl} alt={detailEmp.firstName} className="w-full h-full object-cover rounded-2xl" />
                         ) : (
@@ -4049,7 +4080,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         </div>
                       ) : m.allRecords.length === 0 ? (
                         <div className="py-14 px-4 text-center">
-                          <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                          <div className="w-12 h-12 rounded-2xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto mb-3">
                             <Clock className="w-6 h-6" />
                           </div>
                           <h4 className="text-sm font-bold text-slate-800">No Punch Logs Recorded</h4>
@@ -4249,7 +4280,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shrink-0">
+                <div className="w-10 h-10 rounded-xl text-blue-600 border border-blue-200 flex items-center justify-center font-bold shrink-0">
                   <Sliders className="w-5 h-5 text-blue-600" />
                 </div>
                 <div className="min-w-0">

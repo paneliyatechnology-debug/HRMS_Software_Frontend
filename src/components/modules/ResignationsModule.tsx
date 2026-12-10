@@ -405,76 +405,116 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
       )}
 
       {/* Top Header Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-            {resignations.length} {resignations.length === 1 ? 'Record' : 'Records'}
-          </span>
+      <div className="relative overflow-hidden bg-white rounded-[20px] border border-[#E2EAE5] p-5 sm:p-6 shadow-xs">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/admin-leave/admin-leave-wave.svg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[46%] opacity-90"
+        />
+        <div className={`relative z-10 flex flex-wrap items-center justify-between gap-4 ${isAdminOrHr ? 'pb-4 border-b border-[#EEF4F0]' : ''}`}>
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-2xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
+              <LogOut className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-[#111827] tracking-tight truncate">
+                  {isAdminOrHr ? 'Resignation & Exit Management' : 'Resignation & Separation'}
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E5F5EB] text-[#166534] border border-[#CFEAD8] shrink-0">
+                  {resignations.length} {resignations.length === 1 ? 'Record' : 'Records'}
+                </span>
+              </div>
+              
+            </div>
+          </div>
 
-          <div className="flex items-center gap-2.5 ml-auto">
+          <div className="flex items-center gap-2.5 ml-auto shrink-0">
             <button
               type="button"
               onClick={loadResignations}
               disabled={isLoading}
-              className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition cursor-pointer"
+              className="h-[40px] w-[40px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#475569] flex items-center justify-center transition-colors cursor-pointer"
               title="Refresh Resignations"
             >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-[#166534]' : ''}`} />
             </button>
 
-                  <button
+            <button
               type="button"
               onClick={openFileModal}
-              className="px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-300 shadow-2xs transition-all inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
+              className="h-[40px] px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
             >
               <Plus className="w-4 h-4" />
               <span>File Resignation</span>
             </button>
-                </div>
-              </div>
+          </div>
+        </div>
 
         {/* Quick KPI Stat Bar for Admin/HR */}
         {isAdminOrHr && (
-          <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Total Separations</span>
-              <p className="text-lg font-bold text-slate-900 mt-0.5">{resignations.length}</p>
+          <div className="relative z-10 mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-2xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-[#64748B] tracking-wider">Total Separations</span>
+                <p className="text-xl font-bold text-[#111827] mt-0.5">{resignations.length}</p>
+              </div>
+              <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                <FileText className="w-4 h-4" />
+              </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
-              <span className="text-[10px] uppercase font-bold text-amber-700">Serving Notice</span>
-              <p className="text-lg font-bold text-amber-800 mt-0.5">
-                {resignations.filter((r) => (r.status || '').toUpperCase().includes('NOTICE')).length}
+            <div className="p-3.5 rounded-2xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-amber-700 tracking-wider">Serving Notice</span>
+                <p className="text-xl font-bold text-[#111827] mt-0.5">
+                  {resignations.filter((r) => (r.status || '').toUpperCase().includes('NOTICE')).length}
                 </p>
               </div>
-
-            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
-              <span className="text-[10px] uppercase font-bold text-blue-700">Under Clearance</span>
-              <p className="text-lg font-bold text-blue-800 mt-0.5">
-                {resignations.filter((r) => (r.status || '').toUpperCase().includes('CLEARANCE')).length}
-              </p>
-                </div>
-
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-              <span className="text-[10px] uppercase font-bold text-emerald-700">Approved / Relieved</span>
-              <p className="text-lg font-bold text-emerald-800 mt-0.5">
-                {resignations.filter((r) => {
-                  const s = (r.status || '').toUpperCase();
-                  return s.includes('APPROV') || s.includes('RELIEV') || s.includes('COMPLET') || Boolean(r.approvedAt);
-                }).length}
-              </p>
-                        </div>
-                      </div>
-        )}
+              <div className="w-9 h-9 rounded-xl border border-amber-200 text-amber-600 flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4" />
               </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-blue-700 tracking-wider">Under Clearance</span>
+                <p className="text-xl font-bold text-[#111827] mt-0.5">
+                  {resignations.filter((r) => (r.status || '').toUpperCase().includes('CLEARANCE')).length}
+                </p>
+              </div>
+              <div className="w-9 h-9 rounded-xl border border-blue-200 text-blue-600 flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-4 h-4" />
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-[#166534] tracking-wider">Approved / Relieved</span>
+                <p className="text-xl font-bold text-[#111827] mt-0.5">
+                  {resignations.filter((r) => {
+                    const s = (r.status || '').toUpperCase();
+                    return s.includes('APPROV') || s.includes('RELIEV') || s.includes('COMPLET') || Boolean(r.approvedAt);
+                  }).length}
+                </p>
+              </div>
+              <div className="w-9 h-9 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Main View Area */}
       {isLoading ? (
-        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-          <BouncingDotsLoader size="md" colorClass="bg-rose-600" className="mx-auto mb-2" />
-          <p className="text-xs font-bold text-slate-700">Loading separation records...</p>
-          <p className="text-[11px] text-slate-400">Querying organization resignation and clearance status</p>
-                  </div>
+        <div className="p-12 text-center bg-white rounded-[20px] border border-[#E2EAE5] shadow-xs space-y-3">
+          <BouncingDotsLoader size="md" colorClass="bg-[#166534]" className="mx-auto mb-2" />
+          <p className="text-xs font-bold text-[#111827]">Loading separation records...</p>
+          <p className="text-[11px] text-[#64748B]">Querying organization resignation and clearance status</p>
+        </div>
       ) : error ? (
         <div className="p-8 text-center bg-white rounded-2xl border border-rose-200 text-rose-800 space-y-3">
           <AlertCircle className="w-7 h-7 text-rose-600 mx-auto" />
@@ -520,7 +560,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
           {filteredResignations.length === 0 ? (
             <div className="p-12 text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <div className="w-12 h-12 rounded-2xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                 <LogOut className="w-6 h-6" />
               </div>
               <h3 className="text-sm font-bold text-slate-900">No Resignation Records Found</h3>
@@ -837,26 +877,72 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
               </div>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-8 sm:p-12 text-center space-y-4 shadow-xs">
-              <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-200">
-                <LogOut className="w-7 h-7" />
+            <div className="relative overflow-hidden bg-gradient-to-b from-[#F4FAF7] to-[#E9F5EE] rounded-[20px] border border-[#DCEEE3] p-8 sm:p-12 text-center shadow-xs">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/recruitment/recruitment-bottom-wave-left.png"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute bottom-0 left-0 w-44 sm:w-56 opacity-90"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/recruitment/recruitment-bottom-wave-right.png"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute bottom-0 right-0 w-44 sm:w-56 opacity-90"
+              />
+              <div className="relative z-10 space-y-6">
+                <div className="w-14 h-14 rounded-2xl bg-white/85 border border-[#CFEAD8] text-[#166534] flex items-center justify-center mx-auto shadow-2xs">
+                  <LogOut className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-[#111827]">No Resignation on File</h3>
+                  <p className="text-xs text-[#64748B] mt-1.5 max-w-md mx-auto leading-relaxed">
+                    You are currently active in your role. If you plan to tender a formal resignation, you can submit your notice and separation request directly through this portal.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={openFileModal}
+                  className="h-[42px] px-5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-all inline-flex items-center gap-2 cursor-pointer active:scale-95"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Submit Separation Request</span>
+                </button>
+
+                <div className="pt-6 border-t border-[#DCEEE3] grid grid-cols-1 sm:grid-cols-3 gap-3 text-left max-w-2xl mx-auto">
+                  <div className="p-3.5 rounded-xl bg-white/90 border border-[#E2EAE5] flex items-start gap-2.5 shadow-2xs">
+                    <div className="w-7 h-7 rounded-lg border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0 text-xs font-bold">
+                      1
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-[#111827]">Submit Request</p>
+                      <p className="text-[11px] text-[#64748B] mt-0.5">Share your reason and preferred last working day.</p>
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-white/90 border border-[#E2EAE5] flex items-start gap-2.5 shadow-2xs">
+                    <div className="w-7 h-7 rounded-lg border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0 text-xs font-bold">
+                      2
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-[#111827]">Notice &amp; Clearance</p>
+                      <p className="text-[11px] text-[#64748B] mt-0.5">HR assigns notice period and exit checklist.</p>
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-white/90 border border-[#E2EAE5] flex items-start gap-2.5 shadow-2xs">
+                    <div className="w-7 h-7 rounded-lg border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0 text-xs font-bold">
+                      3
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-[#111827]">Final Relieving</p>
+                      <p className="text-[11px] text-[#64748B] mt-0.5">Track approval and relieving confirmation here.</p>
+                    </div>
+                  </div>
+                </div>
               </div>
-                        <div>
-                <h3 className="text-base font-bold text-slate-900">No Resignation on File</h3>
-                <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                  You are currently active in your role. If you plan to tender a formal resignation, you can submit your notice and separation request directly through this portal.
-                          </p>
-                        </div>
-                          <button
-                            type="button"
-                onClick={openFileModal}
-                className="px-5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs border border-rose-300 shadow-2xs transition-all inline-flex items-center gap-2 cursor-pointer active:scale-95"
-                          >
-                <Plus className="w-4 h-4" />
-                <span>Submit Separation Request</span>
-                          </button>
             </div>
-                        )}
+          )}
                       </div>
       )}
 
@@ -869,7 +955,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl text-rose-800 border border-rose-200 flex items-center justify-center font-bold">
                   <LogOut className="w-4 h-4" />
                 </div>
                 <div>
@@ -961,7 +1047,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl text-amber-800 border border-amber-200 flex items-center justify-center font-bold">
                   <Clock className="w-4 h-4" />
               </div>
                         <div>
@@ -1023,7 +1109,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl text-blue-800 border border-blue-200 flex items-center justify-center font-bold">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div>
@@ -1130,7 +1216,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold">
                   <CheckCircle2 className="w-4 h-4" />
               </div>
                 <div>

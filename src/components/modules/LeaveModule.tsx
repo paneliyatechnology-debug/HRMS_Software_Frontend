@@ -68,7 +68,7 @@ const getLeaveCardStyle = (name: string) => {
   if (n.includes('casual')) {
     return {
       card: 'bg-[#F2FBF5] border-[#D5EEE0]',
-      iconBox: 'bg-[#D7F3E2] text-[#086B43]',
+      iconBox: 'border border-[#A7DFBE] text-[#086B43]',
       badge: 'bg-[#D7F3E2] text-[#086B43]',
       badgeLabel: 'CASUAL',
       track: 'bg-[#DCF2E4]',
@@ -79,7 +79,7 @@ const getLeaveCardStyle = (name: string) => {
   if (n.includes('paid') || n.includes('privilege')) {
     return {
       card: 'bg-[#F3F8FE] border-[#D6E6FB]',
-      iconBox: 'bg-[#DCEBFE] text-[#1D63B8]',
+      iconBox: 'border border-[#BFD9FC] text-[#1D63B8]',
       badge: 'bg-[#E2EEFD] text-[#1E40AF]',
       badgeLabel: 'EARNED',
       track: 'bg-[#DDEAFE]',
@@ -90,7 +90,7 @@ const getLeaveCardStyle = (name: string) => {
   if (n.includes('earned')) {
     return {
       card: 'bg-[#FFF9F0] border-[#FADDB9]',
-      iconBox: 'bg-[#FCE6CA] text-[#C26D15]',
+      iconBox: 'border border-[#F6CFA0] text-[#C26D15]',
       badge: 'bg-[#FCE6CA] text-[#9A3412]',
       badgeLabel: 'EARNED',
       track: 'bg-[#FDE6CC]',
@@ -101,7 +101,7 @@ const getLeaveCardStyle = (name: string) => {
   if (n.includes('sick') || n.includes('medical')) {
     return {
       card: 'bg-[#F8F5FE] border-[#E5DBFC]',
-      iconBox: 'bg-[#ECE2FE] text-[#6D28D9]',
+      iconBox: 'border border-[#D5C2FA] text-[#6D28D9]',
       badge: 'bg-[#EDE5FD] text-[#5B21B6]',
       badgeLabel: 'MEDICAL',
       track: 'bg-[#E8DFFE]',
@@ -111,7 +111,7 @@ const getLeaveCardStyle = (name: string) => {
   }
   return {
     card: 'bg-[#F3F9F6] border-[#CEE4D8]',
-    iconBox: 'bg-[#D8EDE1] text-[#086B43]',
+    iconBox: 'border border-[#B3D9C4] text-[#086B43]',
     badge: 'bg-[#D8EDE1] text-[#086B43]',
     badgeLabel: 'LEAVE',
     track: 'bg-[#DCECE3]',
@@ -784,7 +784,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       className={`p-6 w-full select-none ${
         !isEmployeePortalView
           ? 'space-y-5 bg-[#F0F9F4] rounded-[20px]'
-          : `space-y-6 bg-[#F8FCFA] rounded-2xl ${viewingLeave ? '' : 'md:h-[calc(100vh-115px)] md:flex md:flex-col md:overflow-hidden'}`
+          : 'space-y-6 bg-[#F8FCFA] rounded-2xl'
       }`}
     >
       {viewingLeave ? (
@@ -979,16 +979,14 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               {/* Clean Minimal Page Header */}
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-2xl bg-[#E8F6EE] border border-[#CBEAD8] flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] flex items-center justify-center shrink-0">
                     <CalendarDays className="w-5 h-5 text-[#086B43]" />
                   </div>
                   <div>
                     <h2 className="text-lg font-bold text-slate-900 tracking-tight leading-snug">
                       Leave Management
                     </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Manage employee leave requests, approvals and history
-                    </p>
+                    
                   </div>
                 </div>
               </div>
@@ -1143,7 +1141,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[46%] opacity-90"
               />
               <div className="relative z-10 flex items-center gap-4 min-w-0">
-                <div className="w-[56px] h-[56px] rounded-2xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center shrink-0">
+                <div className="w-[56px] h-[56px] rounded-2xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                   <CalendarOff className="w-6 h-6" />
                 </div>
                 <div className="min-w-0">
@@ -1368,13 +1366,13 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
             className={
               !isEmployeePortalView
                 ? 'bg-white border border-[#E2EAE5] rounded-[20px] p-5 shadow-xs space-y-4'
-                : 'bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden md:flex-1 md:min-h-0 md:flex md:flex-col'
+                : 'bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden'
             }
           >
             {!isEmployeePortalView ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Users className="w-5 h-5" />
                   </div>
                   <h2 className="text-[18px] sm:text-[20px] font-bold text-[#111827] m-0">
@@ -1421,7 +1419,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               ) : displayedLeaves.length === 0 ? (
                 !isEmployeePortalView ? (
                   <div className="py-12 px-4 text-center space-y-3">
-                    <div className="w-14 h-14 rounded-2xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center mx-auto">
+                    <div className="w-14 h-14 rounded-2xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center mx-auto">
                       <CalendarOff className="w-6 h-6" />
                     </div>
                     <div>
@@ -1470,7 +1468,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   </div>
                 ) : (
                   <div className="py-10 px-4 text-center space-y-3">
-                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                    <div className="w-10 h-10 rounded-xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                       <Search className="w-5 h-5" />
                     </div>
                     <div>
@@ -1644,7 +1642,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       >
                         {!isEmployeePortalView ? (
                           <div className="max-w-sm mx-auto space-y-3">
-                            <div className="w-14 h-14 rounded-2xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center mx-auto">
+                            <div className="w-14 h-14 rounded-2xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center mx-auto">
                               <CalendarOff className="w-6 h-6" />
                             </div>
                             <div>
@@ -1693,7 +1691,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           </div>
                         ) : (
                           <div className="max-w-sm mx-auto space-y-3">
-                            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                            <div className="w-12 h-12 rounded-2xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                               <Search className="w-6 h-6" />
                             </div>
                             <div>
@@ -1986,7 +1984,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shrink-0">
+                <div className="w-10 h-10 rounded-xl text-emerald-600 border border-emerald-200 flex items-center justify-center font-bold shrink-0">
                   <Check className="w-5 h-5 stroke-[2.5]" />
                 </div>
                 <div className="min-w-0">
@@ -2167,7 +2165,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shrink-0">
+                <div className="w-10 h-10 rounded-xl text-rose-600 border border-rose-200 flex items-center justify-center font-bold shrink-0">
                   <X className="w-5 h-5 stroke-[2.5]" />
                 </div>
                 <div className="min-w-0">
@@ -2241,7 +2239,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold shrink-0">
+                <div className="w-10 h-10 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold shrink-0">
                   <List className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">

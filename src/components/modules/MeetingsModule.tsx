@@ -459,16 +459,14 @@ export const MeetingsModule: React.FC = () => {
           className="hidden sm:block absolute top-0 right-0 w-[380px] max-w-none h-auto pointer-events-none select-none opacity-85"
         />
         <div className="relative z-10 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#E5F5EB] border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
             <Video className="w-6 h-6" />
           </div>
           <div className="min-w-0">
             <h1 className="text-[28px] font-bold text-[#111827] tracking-tight leading-tight truncate">
               Meetings
             </h1>
-            <p className="text-xs text-[#64748B] mt-0.5 truncate">
-              Schedule, host, and join video meetings with your team.
-            </p>
+            
           </div>
         </div>
       </div>
@@ -674,7 +672,7 @@ export const MeetingsModule: React.FC = () => {
               <div className="py-12 text-center text-xs text-[#64748B]">Loading meetings...</div>
             ) : filteredMeetings.length === 0 ? (
               <div className="py-12 text-center space-y-2 border border-dashed border-[#E2E8E5] rounded-[16px]">
-                <div className="w-11 h-11 rounded-2xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center mx-auto">
+                <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center mx-auto">
                   <Video className="w-5 h-5" />
                 </div>
                 <p className="text-sm font-bold text-[#111827]">No {tabHeadingMap[activeTab]}</p>

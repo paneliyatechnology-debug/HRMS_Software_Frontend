@@ -983,7 +983,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
             : isLate
               ? 'bg-amber-50 text-amber-800 border-amber-200'
               : 'bg-[#d8f3dc] text-[#1b4332] border-[#95d5b2]',
-          dotColor: isAbsent ? 'bg-[#ef4444]' : isLate ? 'bg-amber-500' : 'bg-[#16a34a]',
+          dotColor: isAbsent ? 'bg-red-500' : isLate ? 'bg-yellow-400' : 'bg-emerald-500',
           sortDate: att.date,
         });
       });
@@ -1281,39 +1281,41 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           const hasAttendance = Boolean(item.attendance) || (item.staffCount ?? 0) > 0;
           const attStatus = String(item.attendance?.status || '').toLowerCase();
           const attendanceDotColor = attStatus.includes('absent')
-            ? 'bg-[#ef4444]'
+            ? 'bg-red-500'
             : attStatus.includes('half') || attStatus.includes('late')
-              ? 'bg-amber-500'
+              ? 'bg-yellow-400'
               : attStatus.includes('leave')
                 ? 'bg-[#0ea5e9]'
-                : 'bg-[#16a34a]';
+                : 'bg-emerald-500';
           const hasBirthday = Array.isArray(item.events) && item.events.some((ev: any) => ev.source === 'birthday');
           const hasEvent = Array.isArray(item.events) && item.events.some((ev: any) => ev.source !== 'birthday');
+          const isBlocked = item.beforeJoining || item.isWeekend;
           const cellStyle = !item.isCurrentMonth
             ? 'bg-transparent border-transparent opacity-40'
             : item.beforeJoining
               ? 'bg-slate-50 border-slate-200 opacity-60'
-              : isSelected
-                ? 'bg-[#d8f3dc]/50 border-[#2d6a4f] ring-1 ring-[#2d6a4f]'
-                : isHovered
-                  ? 'bg-[#f8f9fa] border-[#95d5b2]'
-                  : hasHoliday
-                    ? 'bg-[#d8f3dc]/25 border-[#95d5b2]/70'
-                    : item.isWeekend
-                      ? 'bg-[#f8f9fa] border-[#e9ecef]'
+              : item.isWeekend
+                ? 'bg-slate-100 border-slate-200/80 opacity-55'
+                : isSelected
+                  ? 'bg-[#d8f3dc]/50 border-[#2d6a4f] ring-1 ring-[#2d6a4f]'
+                  : isHovered
+                    ? 'bg-[#f8f9fa] border-[#95d5b2]'
+                    : hasHoliday
+                      ? 'bg-[#d8f3dc]/25 border-[#95d5b2]/70'
                       : 'bg-white border-[#e9ecef] hover:border-[#ced4da]';
 
           return (
             <button
               key={`${item.dateStr}-${idx}`}
               type="button"
+              disabled={!item.isCurrentMonth || isBlocked}
               onClick={() => {
-                if (!item.isCurrentMonth) return;
+                if (!item.isCurrentMonth || isBlocked) return;
                 setSelectedDay(item.day);
                 setListScope('day');
               }}
               onMouseEnter={() => {
-                if (!item.isCurrentMonth) return;
+                if (!item.isCurrentMonth || isBlocked) return;
                 setHoveredDay(item.day);
               }}
               onMouseLeave={handleCellMouseLeave}
@@ -1321,10 +1323,10 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                 item.holiday ? `Holiday: ${item.holiday}` : '',
                 ...(Array.isArray(item.events) ? item.events.map((ev: any) => ev.title) : []),
                 item.beforeJoining ? 'Before joining date' : '',
-                item.isWeekend ? 'Weekend Off' : '',
+                item.isWeekend ? 'Weekend Blocked' : '',
                 item.attendance ? `${item.attendance.status}` : '',
               ].filter(Boolean).join(' • ') || undefined}
-              className={`h-10 w-full p-1 rounded-xl border transition-all duration-150 flex flex-col items-center justify-center gap-0.5 group ${item.beforeJoining ? 'cursor-not-allowed' : 'cursor-pointer'} ${cellStyle}`}
+              className={`h-11 w-full p-1 rounded-xl border transition-all duration-150 flex flex-col items-center justify-center gap-0.5 group ${isBlocked ? 'cursor-not-allowed' : 'cursor-pointer'} ${cellStyle}`}
             >
               <span
                 className={`text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full transition-all leading-none ${isToday
@@ -1334,24 +1336,22 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     : !item.isCurrentMonth
                       ? 'text-[#adb5bd]'
                       : item.isWeekend
-                        ? 'text-[#495057] group-hover:text-[#1b4332]'
+                        ? 'text-slate-400'
                         : 'text-[#212529] group-hover:bg-[#d8f3dc] group-hover:text-[#1b4332]'
                   }`}
               >
                 {item.day}
               </span>
 
-              {item.isCurrentMonth && !item.beforeJoining && (hasHoliday || hasBirthday || hasEvent || hasLeave || hasAttendance || item.isWeekend) && (
-                <div className="flex items-center justify-center gap-0.5 h-1.5">
+              {item.isCurrentMonth && !item.beforeJoining && (hasHoliday || hasBirthday || hasEvent || hasLeave || hasAttendance) && !item.isWeekend && (
+                <div className="flex items-center justify-center gap-0.5 h-2.5">
                   {hasHoliday && <span className="w-1.5 h-1.5 rounded-full bg-[#f97316]" />}
-                  {hasBirthday && <span className="w-1.5 h-1.5 rounded-full bg-pink-500" />}
-                  {hasEvent && <span className="w-1.5 h-1.5 rounded-full bg-violet-500" />}
-                  {hasLeave && <span className="w-1.5 h-1.5 rounded-full bg-[#0ea5e9]" />}
-                  {hasAttendance && !hasHoliday && !item.isWeekend && (
-                    <span className={`w-1.5 h-1.5 rounded-full ${attendanceDotColor}`} />
+                  {(hasBirthday || hasEvent) && (
+                    <span className="text-[10px] leading-none" aria-label="Event or Birthday">🎉</span>
                   )}
-                  {item.isWeekend && !hasHoliday && !hasAttendance && !hasBirthday && !hasEvent && (
-                    <span className="w-1 h-1 rounded-full bg-[#adb5bd]" />
+                  {hasLeave && <span className="w-1.5 h-1.5 rounded-full bg-[#0ea5e9]" />}
+                  {hasAttendance && !hasHoliday && (
+                    <span className={`w-1.5 h-1.5 rounded-full ${attendanceDotColor}`} />
                   )}
                 </div>
               )}
@@ -1362,14 +1362,13 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
 
       {/* Color-coded Dot Legend */}
       <div className="mt-4 pt-3 border-t border-[#e9ecef] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] font-medium text-[#6c757d]">
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#16a34a]" />Present</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#ef4444]" />Absent</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />Half/Late</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" />Present</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />Absent</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-400" />Late</span>
         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#0ea5e9]" />Leave</span>
         <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#f97316]" />Holiday</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-pink-500" />Birthday</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-violet-500" />Event</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#adb5bd]" />Weekend</span>
+        <span className="inline-flex items-center gap-1"><span>🎉</span>Event / Birthday</span>
+        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-300" />Weekend (Blocked)</span>
       </div>
     </div>
 
@@ -1555,7 +1554,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     >
                       <div className="p-4 sm:p-5 border-b border-slate-100 bg-white rounded-t-2xl sm:rounded-t-3xl flex items-center justify-between shrink-0">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center shrink-0">
+                          <div className="w-10 h-10 rounded-xl text-violet-700 border border-violet-200 flex items-center justify-center shrink-0">
                             <Sparkles className="w-5 h-5" />
                           </div>
                           <div className="min-w-0">
@@ -1811,7 +1810,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                   >
                     <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl sm:rounded-3xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200/80 space-y-4 my-auto animate-in zoom-in-95 duration-200">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
                           <Trash2 className="w-5 h-5" />
                         </div>
                         <div>

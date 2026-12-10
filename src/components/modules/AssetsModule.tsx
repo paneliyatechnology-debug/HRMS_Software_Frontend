@@ -245,7 +245,7 @@ export const AssetsModule: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         {filtered.length === 0 ? (
           <div className="col-span-full py-16 text-center text-slate-500 bg-white rounded-3xl border border-slate-100">
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-3 border border-blue-200">
+            <div className="w-12 h-12 rounded-2xl text-blue-600 flex items-center justify-center mx-auto mb-3 border border-blue-200">
               <HardDrive className="w-6 h-6" />
             </div>
             <h3 className="font-bold text-slate-900 text-sm">No assets found</h3>
@@ -338,7 +338,7 @@ export const AssetsModule: React.FC = () => {
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shrink-0">
+                <div className="w-10 h-10 rounded-xl text-blue-600 border border-blue-200 flex items-center justify-center font-bold shrink-0">
                   <HardDrive className="w-5 h-5 text-blue-600" />
                 </div>
                 <div className="min-w-0">
@@ -470,7 +470,7 @@ export const AssetsModule: React.FC = () => {
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shrink-0">
+                <div className="w-10 h-10 rounded-xl text-blue-600 border border-blue-200 flex items-center justify-center font-bold shrink-0">
                   <UserCheck className="w-5 h-5 text-blue-600" />
                 </div>
                 <div className="min-w-0">
@@ -549,7 +549,7 @@ export const AssetsModule: React.FC = () => {
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shrink-0">
+                <div className="w-10 h-10 rounded-xl text-blue-600 border border-blue-200 flex items-center justify-center font-bold shrink-0">
                   <RotateCcw className="w-5 h-5 text-blue-600" />
                 </div>
                 <div className="min-w-0">

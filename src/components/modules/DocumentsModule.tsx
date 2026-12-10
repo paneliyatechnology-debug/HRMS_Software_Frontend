@@ -243,16 +243,14 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
 
       {/* 1. Page Header */}
       <div className="relative z-10 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl bg-[#E5F5EB] border border-[#CFEAD9] text-[#166534] flex items-center justify-center shrink-0">
+        <div className="w-11 h-11 rounded-xl border border-[#CFEAD9] text-[#166534] flex items-center justify-center shrink-0">
           <FileText className="w-5 h-5" />
         </div>
         <div className="min-w-0">
           <h1 className="text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
             Company Documents
           </h1>
-          <p className="text-xs text-[#64748B] mt-0.5 truncate">
-            Manage and access company documents, forms and important files.
-          </p>
+        
         </div>
       </div>
 
@@ -445,7 +443,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
               <div key={`mob-${doc.id}`} className="py-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
+                    <div className="w-8 h-8 rounded-xl text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
                       <FileText className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
@@ -548,7 +546,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                       </div>
                     ) : (
                       <div className="flex flex-col items-center justify-center gap-2.5 py-4 max-w-sm mx-auto">
-                        <div className="w-10 h-10 rounded-xl bg-[#F6F8F7] text-[#64748B] flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl border border-slate-200 text-[#64748B] flex items-center justify-center">
                           <Search className="w-5 h-5" />
                         </div>
                         <p className="font-bold text-[#111827] text-xs">No Matching Documents</p>
@@ -573,7 +571,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                   <tr key={doc.id} className="hover:bg-slate-50/70 transition">
                     <td className="py-3 px-3 font-semibold text-slate-900">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
+                        <div className="w-8 h-8 rounded-xl text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
                           <FileText className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
@@ -678,7 +676,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-indigo-600 border border-indigo-200 flex items-center justify-center shrink-0">
                   <UploadCloud className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">

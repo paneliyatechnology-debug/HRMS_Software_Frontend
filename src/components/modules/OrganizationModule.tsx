@@ -953,7 +953,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                         key={label}
                         className="px-4 py-3.5 flex items-center gap-3.5"
                       >
-                        <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                           <Icon className="w-5 h-5" />
                         </div>
                         <div className="min-w-0">
@@ -970,7 +970,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   {/* Company Details (Left Card) */}
                   <div className="bg-white rounded-[20px] border border-[#DDE9E2] p-5 sm:p-6 shadow-2xs flex flex-col gap-4 h-full">
                     <div className="flex items-center gap-3 pb-3.5 border-b border-[#EEF2F0]">
-                      <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                         <Building2 className="w-5 h-5" />
                       </div>
                       <div>
@@ -1017,7 +1017,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       </div>
 
                       <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                           <Phone className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
@@ -1031,7 +1031,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       </div>
 
                       <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                           <Globe className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
@@ -1045,7 +1045,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       </div>
 
                       <div className="sm:col-span-2 p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                           <MapPin className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
@@ -1059,7 +1059,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       </div>
 
                       <div className="sm:col-span-2 p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                           <Building2 className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
@@ -1077,7 +1077,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   {/* Leadership & Overview (Right Card) */}
                   <div className="bg-white rounded-[20px] border border-[#DDE9E2] p-5 sm:p-6 shadow-2xs flex flex-col gap-4 h-full">
                     <div className="flex items-center gap-3 pb-3.5 border-b border-[#EEF2F0]">
-                      <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                      <div className="w-10 h-10 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                         <Crown className="w-5 h-5" />
                       </div>
                       <div>
@@ -1113,7 +1113,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                           <Mail className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
@@ -1125,7 +1125,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       </div>
 
                       <div className="p-3 rounded-[12px] bg-[#F6F8F9] border border-[#E8EEF0] flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                        <div className="w-8 h-8 rounded-lg border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                           <Building2 className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
@@ -1146,7 +1146,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           <div className="relative z-10 bg-white rounded-[20px] border border-[#DDE9E2] shadow-2xs overflow-hidden">
             <div className="px-5 py-4 border-b border-[#EEF2F0] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                   <Network className="w-5 h-5" />
                 </div>
                 <div>
@@ -1503,7 +1503,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col">
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
                   <Building2 className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -1596,7 +1596,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
                   <UserPlus className="w-5 h-5 stroke-[2.2]" />
                 </div>
                 <div className="min-w-0">
@@ -1771,7 +1771,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
                   <Building2 className="w-5 h-5 text-emerald-600" />
                 </div>
                 <div className="min-w-0">
@@ -2000,7 +2000,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
             className="w-full max-w-sm bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/80 max-h-[90vh] overflow-y-auto my-auto p-6 text-center animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+            <div className="w-12 h-12 rounded-2xl text-rose-600 border border-rose-200 flex items-center justify-center mx-auto mb-3">
               <Trash2 className="w-6 h-6" />
             </div>
             <h3 className="text-base font-bold text-slate-900">Delete Department</h3>
@@ -2292,7 +2292,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
             className="w-full max-w-sm bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/80 max-h-[90vh] overflow-y-auto my-auto p-6 text-center animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+            <div className="w-12 h-12 rounded-2xl text-rose-600 border border-rose-200 flex items-center justify-center mx-auto mb-3">
               <Trash2 className="w-6 h-6" />
             </div>
             <h3 className="text-base font-bold text-slate-900">Delete Team</h3>

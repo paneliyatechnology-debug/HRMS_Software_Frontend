@@ -144,7 +144,7 @@ export const CompaniesModule: React.FC = () => {
       {/* Summary Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center">
             <CheckCircle2 className="w-5 h-5" />
           </div>
           <div>
@@ -153,7 +153,7 @@ export const CompaniesModule: React.FC = () => {
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl text-amber-600 border border-amber-200 flex items-center justify-center">
             <Clock className="w-5 h-5" />
           </div>
           <div>
@@ -162,7 +162,7 @@ export const CompaniesModule: React.FC = () => {
           </div>
         </div>
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl text-rose-600 border border-rose-200 flex items-center justify-center">
             <XCircle className="w-5 h-5" />
           </div>
           <div>

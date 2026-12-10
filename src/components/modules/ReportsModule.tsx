@@ -683,7 +683,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                 }`}
               >
                 <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#d8f3dc]/60 border border-[#b7e4c7] flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-8 h-8 rounded-lg border border-[#b7e4c7] flex items-center justify-center shrink-0 mt-0.5">
                     {card.icon}
                   </div>
                   <div className="min-w-0 flex-1">

@@ -437,7 +437,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
         <div className="p-4 rounded-2xl bg-gradient-to-br from-[#effcf2] to-[#e6f9eb] border border-[#4ade80] shadow-2xs flex flex-col justify-between">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-[#dcfce7] text-[#15803d] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl border border-[#86efac] text-[#15803d] flex items-center justify-center shrink-0">
                 <Wallet className="w-4 h-4" />
               </div>
               <span className="text-xs font-bold text-slate-800 leading-tight">
@@ -469,7 +469,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
         <div className="p-4 rounded-2xl bg-gradient-to-br from-[#f0f7ff] to-[#e6f0ff] border border-[#dbeafe] shadow-2xs flex flex-col justify-between">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl border border-sky-200 text-sky-700 flex items-center justify-center shrink-0">
                 <DollarSign className="w-4 h-4" />
               </div>
               <span className="text-xs font-bold text-slate-800 leading-tight">
@@ -494,7 +494,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
         <div className="p-4 rounded-2xl bg-gradient-to-br from-[#fffbeb] to-[#fef3c7]/60 border border-[#fde68a] shadow-2xs flex flex-col justify-between">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
                 <TrendingUp className="w-4 h-4" />
               </div>
               <span className="text-xs font-bold text-slate-800 leading-tight">
@@ -519,7 +519,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
         <div className="p-4 rounded-2xl bg-gradient-to-br from-[#faf5ff] to-[#f3e8ff]/70 border border-[#e9d5ff] shadow-2xs flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl border border-purple-200 text-purple-700 flex items-center justify-center shrink-0">
                 <Landmark className="w-4 h-4" />
               </div>
               <span className="text-xs font-bold text-slate-800">Payment Account</span>
@@ -905,7 +905,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
             {/* Modal Actions Header (Hidden when printing) */}
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white print:hidden">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-emerald-600 border border-emerald-200 flex items-center justify-center shrink-0">
                   <FileText className="w-5 h-5 text-emerald-600" />
                 </div>
                 <div className="min-w-0">

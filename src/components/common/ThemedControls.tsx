@@ -318,9 +318,11 @@ export const ThemedDateInput: React.FC<ThemedDateInputProps> = ({
     if (open) setViewDate(initialDate);
   }, [open, initialDate]);
 
+  const lastOpenSignalRef = useRef(openSignal ?? 0);
   useEffect(() => {
-    if (openSignal && openSignal > 0 && !disabled) {
-      setOpen(true);
+    if (openSignal !== undefined && openSignal > lastOpenSignalRef.current) {
+      lastOpenSignalRef.current = openSignal;
+      if (!disabled) setOpen(true);
     }
   }, [openSignal, disabled]);
 

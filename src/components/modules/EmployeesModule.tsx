@@ -700,7 +700,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             </div>
           ) : filtered.length === 0 ? (
             <div className="p-8 text-center space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <div className="w-10 h-10 rounded-xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                 <Search className="w-5 h-5" />
               </div>
               <p className="text-xs font-bold text-slate-800">No employees found</p>
@@ -916,7 +916,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 <tr>
                   <td colSpan={portalMode === 'admin' ? 7 : 6} className="py-14 text-center">
                     <div className="max-w-sm mx-auto space-y-3">
-                      <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                      <div className="w-12 h-12 rounded-2xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                         <Search className="w-6 h-6" />
                       </div>
                       <div>
@@ -1234,7 +1234,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
                   <Trash2 className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -1297,7 +1297,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-indigo-600 border border-indigo-200 flex items-center justify-center shrink-0">
                   <Bell className="w-5 h-5 stroke-[2.2]" />
                 </div>
                 <div className="min-w-0">
@@ -1407,7 +1407,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center">
                   <Pencil className="w-4 h-4" />
                 </div>
                 <div>

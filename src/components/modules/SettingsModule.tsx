@@ -1097,7 +1097,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 {/* Active Session Card */}
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                    <div className="w-9 h-9 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center">
                       <Laptop className="w-4 h-4" />
                     </div>
                     <div>
@@ -2174,7 +2174,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
             className="w-full max-w-sm bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/80 max-h-[90vh] overflow-y-auto flex flex-col p-6 space-y-4 my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-2xl text-rose-600 border border-rose-200 flex items-center justify-center">
               <Trash2 className="w-5 h-5" />
             </div>
             <div>

@@ -137,7 +137,7 @@ export const ChangeRoleModal: React.FC<ChangeRoleModalProps> = ({
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold shrink-0">
+            <div className="w-10 h-10 rounded-xl text-emerald-600 border border-emerald-200 flex items-center justify-center font-bold shrink-0">
               <Shield className="w-5 h-5" />
             </div>
             <div className="min-w-0">

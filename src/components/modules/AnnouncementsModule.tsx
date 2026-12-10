@@ -308,16 +308,14 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
 
       {/* 1. Compact Page Header */}
       <div className="relative z-10 flex items-center gap-3.5 shrink-0">
-        <div className="w-11 h-11 rounded-xl bg-[#DCFCE7] border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+        <div className="w-11 h-11 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
           <Megaphone className="w-5 h-5" />
         </div>
         <div className="min-w-0">
           <h1 className="text-xl font-bold text-[#111827] tracking-tight truncate">
             Notice Board &amp; Circulars
           </h1>
-          <p className="text-xs text-[#64748B] mt-0.5 truncate">
-            Manage company notices, circulars, and important announcements.
-          </p>
+          
         </div>
       </div>
 
@@ -447,7 +445,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
       ) : activeTab === 'board' ? (
         filteredBoardNotices.length === 0 ? (
           <div className="bg-white rounded-[16px] border border-[#E2E8E5] p-12 text-center space-y-3 shadow-2xs">
-            <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center mx-auto">
               <Megaphone className="w-6 h-6" />
             </div>
             <div>
@@ -530,7 +528,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         /* Alerts & Personal System Notifications Tab */
         userAlerts.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center space-y-3 shadow-xs">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="w-12 h-12 rounded-2xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
               <Bell className="w-6 h-6" />
             </div>
             <h3 className="text-sm font-bold text-slate-900">All Caught Up!</h3>
@@ -546,7 +544,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 className="p-4 sm:p-5 flex items-start justify-between gap-4 hover:bg-slate-50/70 transition-colors"
               >
                 <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-9 h-9 rounded-xl text-amber-700 border border-amber-200 flex items-center justify-center shrink-0 mt-0.5">
                     <Bell className="w-4 h-4" />
                   </div>
                   <div className="space-y-1 min-w-0">
@@ -593,7 +591,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
+                <div className="w-9 h-9 rounded-xl text-emerald-800 border border-emerald-200 flex items-center justify-center font-bold">
                   <Megaphone className="w-4 h-4" />
                 </div>
                 <div>
@@ -747,7 +745,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-sm p-6 space-y-4 animate-in zoom-in-95 duration-200"
           >
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />
               </div>
               <div className="min-w-0">

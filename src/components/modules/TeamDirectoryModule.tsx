@@ -660,7 +660,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               {/* Left Meta Rows */}
               <div className="pt-4 border-t border-slate-100 space-y-3 text-xs">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#d8f3dc]/60 text-[#1b4332] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg text-[#1b4332] border border-[#b7e4c7] flex items-center justify-center shrink-0">
                     <Briefcase className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -672,7 +672,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#d8f3dc]/60 text-[#1b4332] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg text-[#1b4332] border border-[#b7e4c7] flex items-center justify-center shrink-0">
                     <Building2 className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -682,7 +682,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#d8f3dc]/60 text-[#1b4332] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg text-[#1b4332] border border-[#b7e4c7] flex items-center justify-center shrink-0">
                     <Users className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -692,7 +692,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#d8f3dc]/60 text-[#1b4332] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-lg text-[#1b4332] border border-[#b7e4c7] flex items-center justify-center shrink-0">
                     <User className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
@@ -937,16 +937,14 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
 
       {/* 1. Compact Page Header */}
       <div className="relative z-10 flex items-center gap-3.5 pr-4">
-        <div className="w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0 border border-[#166534]/10">
+        <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
           <Users className="w-5 h-5" />
         </div>
         <div className="min-w-0">
           <h1 className="text-[24px] sm:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
             Team &amp; Directory
           </h1>
-          <p className="text-sm text-[#64748B] mt-0.5">
-            Browse, search and manage your organisation&apos;s employees, departments and teams.
-          </p>
+         
         </div>
       </div>
 
@@ -986,7 +984,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           }}
           className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 min-h-[104px]"
         >
-          <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
             <Users className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
@@ -1003,7 +1001,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           onClick={() => setActiveTab('department')}
           className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 min-h-[104px]"
         >
-          <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
             <Building2 className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
@@ -1021,7 +1019,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           onClick={() => setActiveTab('team')}
           className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 min-h-[104px]"
         >
-          <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
             <UsersRound className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
@@ -1195,7 +1193,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Building2 className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
@@ -1226,7 +1224,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <UsersRound className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">

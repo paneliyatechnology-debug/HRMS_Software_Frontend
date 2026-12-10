@@ -282,7 +282,7 @@ export const PunchVerificationModal: React.FC<PunchVerificationModalProps> = ({
           {/* Header */}
           <div className="p-4 sm:p-5 border-b border-slate-100 bg-white flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold shrink-0">
+              <div className="w-10 h-10 rounded-xl text-indigo-600 border border-indigo-200 flex items-center justify-center font-bold shrink-0">
                 <Camera className="w-5 h-5" />
               </div>
               <div className="min-w-0">

@@ -1183,448 +1183,459 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
           className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[45%] opacity-90"
         />
         <div className="relative z-10 flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-2xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
             <MessageSquare className="w-5 h-5" />
           </div>
           <div className="min-w-0">
             <h1 className="text-[22px] sm:text-[26px] font-bold text-[#111827] leading-tight tracking-tight">
               Team Chat
             </h1>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-0.5 truncate">
-              Collaborate with your team through messages, groups and calls.
-            </p>
+
           </div>
         </div>
       </div>
 
       <div className="bg-white rounded-[16px] border border-[#E2EAE5] shadow-xs flex flex-1 h-full min-h-0 w-full overflow-hidden">
-      {/* LEFT COLUMN: Conversation List */}
-      <div
-        className={`w-full md:w-[37%] md:min-w-[300px] md:max-w-[420px] border-r border-[#E2EAE5] flex flex-col min-h-0 bg-white shrink-0 ${mobileShowThread ? 'hidden md:flex' : 'flex'
-          }`}
-      >
-        <div className="px-4 py-3.5 bg-white border-b border-[#E2EAE5] space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-[16px] font-bold tracking-tight text-[#111827]">Chats</h2>
-              <p className="text-xs text-[#64748B]">
-                {portalMode === 'admin' ? 'Staff messages' : 'HR and team'}
-              </p>
-            </div>
-            <div className="flex items-center gap-1">
-              {(canMakeGroup || !teamMode) && (
-              <div className="relative">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setHeaderMenu((open) => (open === 'list' ? null : 'list'));
-                }}
-                className="p-2 rounded-full text-[#495057] hover:bg-[#f8f9fa] cursor-pointer"
-                title="Chat menu"
-              >
-                <MoreVertical className="w-5 h-5" />
-              </button>
-              {headerMenu === 'list' && (
-                <div
-                  className="absolute right-0 top-10 z-30 w-48 rounded-xl border border-[#dee2e6] bg-white py-1 shadow-lg"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  {canMakeGroup && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHeaderMenu(null);
-                        setGroupName('');
-                        setGroupMemberIds([]);
-                        setGroupAdding(false);
-                        setGroupOpen(true);
-                      }}
-                      className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
-                    >
-                      New group
-                    </button>
-                  )}
-                  {!teamMode && (
-                    <button
-                      type="button"
-                      id="btn-clear-all-chats"
-                      onClick={() => {
-                        setHeaderMenu(null);
-                        handleClearAllChats();
-                      }}
-                      className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
-                    >
-                      Clear all chats
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-            )}
-            </div>
-          </div>
-
-          {/* Search bar */}
-          <div className="relative">
-            <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              id="input-search-conversations"
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search staff, code, or messages..."
-              className="w-full h-[40px] pl-10 pr-8 text-[13px] rounded-[12px] border border-[#E2EAE5] bg-[#F6F8F7] text-[#111827] placeholder:text-[#64748B] focus:bg-white focus:border-[#166534] focus:outline-none transition-all"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827] cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Filter Pills */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            {([
-              ['all', 'All'],
-              ['direct', 'Direct'],
-              ['groups', 'Groups'],
-              ['broadcast', 'General'],
-            ] as const).map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => setFilterTab(id)}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${filterTab === id
-                  ? 'bg-[#166534] text-white shadow-xs'
-                  : 'bg-[#F6F8F7] text-[#111827] border border-[#E2EAE5] hover:bg-[#E5F5EB] hover:text-[#166534]'
-                  }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Conversation List */}
-        <div className="flex-1 min-h-0 overflow-y-auto bg-white [scrollbar-width:thin]">
-          {filteredConversations.length === 0 ? (
-            <div className="p-8 text-center text-slate-400 space-y-2">
-              <Users className="w-8 h-8 mx-auto stroke-1" />
-              <p className="text-xs font-medium">{teamMode ? 'No Admin, HR, or Manager to message.' : 'No people to message.'}</p>
-            </div>
-          ) : (
-            filteredConversations.map((conv) => {
-              const other = getOtherParticipantInfo(conv);
-              const isActive = conv.id === activeConversationId;
-              const unread = unreadMap[conv.id] || 0;
-
-              return (
-                <button
-                  key={conv.id}
-                  id={`chat-conv-item-${conv.id}`}
-                  onClick={() => {
-                    setActiveConversationId(conv.id);
-                    setMobileShowThread(true);
-                    clearChatUnread(conv.id);
-                    markConversationAsRead(conv.id, currentUserId);
-                  }}
-                  className={`w-full min-h-[76px] text-left px-4 py-3 transition-colors flex items-center gap-3 cursor-pointer border-l-[3px] border-b border-[#E2EAE5]/70 ${isActive
-                      ? 'bg-[#E8F7ED] border-l-[#166534]'
-                      : 'bg-white border-l-transparent hover:bg-[#F6F8F7]'
-                    }`}
-                >
-                  {/* Avatar */}
-                  {renderUserAvatar(other, conv, 'w-11 h-11')}
-
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1.5 mb-0.5">
-                      <span className="text-[15px] font-semibold text-[#111827] truncate flex items-center gap-1.5">
-                        <span className="truncate">{other.name}</span>
-                        {conv.id.startsWith('group-') && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0">
-                            Group
-                          </span>
-                        )}
-                        {conv.type === 'broadcast' && (
-                          <span
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0"
-                            title="Pinned General Chat"
-                          >
-                            <Pin className="w-2.5 h-2.5 shrink-0" />
-                            Pinned
-                          </span>
-                        )}
-                      </span>
-                      {conv.lastMessage ? (
-                        <span className="text-[11px] text-[#64748B] shrink-0 ml-1">
-                          {formatTime(conv.lastMessageTimestamp)}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    <p className={`text-[13px] truncate ${unread > 0 ? 'text-[#111827] font-medium' : 'text-[#64748B]'}`}>
-                      {conv.lastMessage || 'No messages yet'}
-                    </p>
-                  </div>
-
-                  {unread > 0 && (
-                    <span className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-[#166534] text-white text-[11px] font-bold flex items-center justify-center">
-                      {unread}
-                    </span>
-                  )}
-                </button>
-              );
-            })
-          )}
-        </div>
-      </div>
-
-      {/* RIGHT COLUMN: Active Chat Thread */}
-      <div
-        className={`relative flex-1 flex flex-col min-h-0 overflow-hidden bg-white ${mobileShowThread ? 'flex' : 'hidden md:flex'
-          }`}
-      >
-        {activeConversation && activeOtherInfo ? (
-          <>
-            <div className="h-[66px] px-4 sm:px-5 bg-white border-b border-[#E2EAE5] text-[#111827] flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                {/* Mobile Back Button */}
-                <button
-                  id="btn-back-to-conversations"
-                  onClick={() => setMobileShowThread(false)}
-                  className="p-1.5 -ml-1 rounded-full text-[#64748B] hover:bg-[#F6F8F7] md:hidden cursor-pointer"
-                  title="Back to conversation list"
-                >
-                  <ArrowLeft className="w-5 h-5" />
-                </button>
-
-                {/* Avatar */}
-                {renderUserAvatar(activeOtherInfo, activeConversation, 'w-10 h-10', 'border border-[#E2EAE5]')}
-
-                <div className="min-w-0">
-                  <h3 className="text-[15px] sm:text-[16px] font-semibold text-[#111827] truncate">{activeOtherInfo.name}</h3>
-                  <p className="text-xs text-[#64748B] truncate">
-                    {typingUser ? `${typingUser} is typing...` : activeOtherInfo.designation}
-                  </p>
-                </div>
+        {/* LEFT COLUMN: Conversation List */}
+        <div
+          className={`w-full md:w-[37%] md:min-w-[300px] md:max-w-[420px] border-r border-[#E2EAE5] flex flex-col min-h-0 bg-white shrink-0 ${mobileShowThread ? 'hidden md:flex' : 'flex'
+            }`}
+        >
+          <div className="px-4 py-3.5 bg-white border-b border-[#E2EAE5] space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-[16px] font-bold tracking-tight text-[#111827]">Chats</h2>
+                <p className="text-xs text-[#64748B]">
+                  {portalMode === 'admin' ? 'Staff messages' : 'HR and team'}
+                </p>
               </div>
-
-              <div className="relative shrink-0 flex items-center gap-1.5">
-                {activeConversation.id.startsWith('group-') && Boolean(groupIdOf(activeConversation.id)) && (
-                  <>
+              <div className="flex items-center gap-1">
+                {(canMakeGroup || !teamMode) && (
+                  <div className="relative">
                     <button
                       type="button"
-                      id="btn-group-voice-call"
-                      onClick={() => {
-                        const gid = groupIdOf(activeConversation.id);
-                        if (!gid) return;
-                        const callId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
-                        socket?.emit('group_call_start', { callId, groupId: gid, callType: 'audio' });
-                        window.dispatchEvent(
-                          new CustomEvent('hrms_start_meeting', {
-                            detail: {
-                              roomId: `group-${gid}`,
-                              title: activeOtherInfo.name,
-                              skipLobby: true,
-                              callType: 'audio',
-                              groupId: gid,
-                              callId,
-                              isCaller: true,
-                            },
-                          }),
-                        );
-                        void api
-                          .sendGroupChat(gid, {
-                            text: `📞 ${currentUserName} started a Group Voice Call.`,
-                          })
-                          .catch(() => undefined);
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setHeaderMenu((open) => (open === 'list' ? null : 'list'));
                       }}
-                      className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
-                      title="Group Voice Call"
-                      aria-label="Group Voice Call"
+                      className="p-2 rounded-full text-[#495057] hover:bg-[#f8f9fa] cursor-pointer"
+                      title="Chat menu"
                     >
-                      <Phone className="w-4 h-4" />
+                      <MoreVertical className="w-5 h-5" />
                     </button>
-                    <button
-                      type="button"
-                      id="btn-group-video-call"
-                      onClick={() => {
-                        const gid = groupIdOf(activeConversation.id);
-                        if (!gid) return;
-                        const callId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
-                        socket?.emit('group_call_start', { callId, groupId: gid, callType: 'video' });
-                        window.dispatchEvent(
-                          new CustomEvent('hrms_start_meeting', {
-                            detail: {
-                              roomId: `group-${gid}`,
-                              title: activeOtherInfo.name,
-                              skipLobby: true,
-                              callType: 'video',
-                              groupId: gid,
-                              callId,
-                              isCaller: true,
-                            },
-                          }),
-                        );
-                        void api
-                          .sendGroupChat(gid, {
-                            text: `📹 ${currentUserName} started a Group Video Call.`,
-                          })
-                          .catch(() => undefined);
-                      }}
-                      className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
-                      title="Group Video Call"
-                      aria-label="Group Video Call"
-                    >
-                      <Video className="w-4 h-4" />
-                    </button>
-                  </>
-                )}
-                {!activeConversation.id.startsWith('group-') && Boolean(staffEmployeeId(activeConversation.id)) && (
-                  <>
-                    <button
-                      type="button"
-                      id="btn-voice-call"
-                      onClick={() => {
-                        const peerId = staffEmployeeId(activeConversation.id);
-                        if (!peerId) return;
-                        window.dispatchEvent(
-                          new CustomEvent('hrms_start_call', {
-                            detail: {
-                              toUserId: peerId,
-                              toName: activeOtherInfo.name,
-                              toAvatarUrl: activeOtherInfo.avatarUrl,
-                              callType: 'audio',
-                            },
-                          }),
-                        );
-                      }}
-                      className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
-                      title="Voice Call"
-                    >
-                      <Phone className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      id="btn-video-call"
-                      onClick={() => {
-                        const peerId = staffEmployeeId(activeConversation.id);
-                        if (!peerId) return;
-                        window.dispatchEvent(
-                          new CustomEvent('hrms_start_call', {
-                            detail: {
-                              toUserId: peerId,
-                              toName: activeOtherInfo.name,
-                              toAvatarUrl: activeOtherInfo.avatarUrl,
-                              callType: 'video',
-                            },
-                          }),
-                        );
-                      }}
-                      className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
-                      title="Video Call"
-                    >
-                      <Video className="w-4 h-4" />
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setHeaderMenu((open) => (open === 'thread' ? null : 'thread'));
-                  }}
-                  className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#F6F8F7] flex items-center justify-center cursor-pointer transition"
-                  title="More"
-                >
-                  <MoreVertical className="w-4 h-4" />
-                </button>
-                {headerMenu === 'thread' && (
-                  <div
-                    className="absolute right-0 top-10 z-30 w-52 rounded-xl border border-[#dee2e6] bg-white py-1 shadow-lg"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    {activeConversation.id.startsWith('group-') ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            setHeaderMenu(null);
-                            setGroupPanel(true);
-                            try {
-                              const res = await api.listChatGroupMembers(groupIdOf(activeConversation.id));
-                              setGroupMemberRows(Array.isArray(res?.data) ? res.data : []);
-                            } catch (err: any) {
-                              showToast({ title: 'Group', message: err?.message || 'Could not load members.', type: 'error', module: 'chat' });
-                            }
-                          }}
-                          className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
-                        >
-                          Group info
-                        </button>
+                    {headerMenu === 'list' && (
+                      <div
+                        className="absolute right-0 top-10 z-30 w-48 rounded-xl border border-[#dee2e6] bg-white py-1 shadow-lg"
+                        onClick={(event) => event.stopPropagation()}
+                      >
                         {canMakeGroup && (
                           <button
                             type="button"
                             onClick={() => {
                               setHeaderMenu(null);
+                              setGroupName('');
                               setGroupMemberIds([]);
-                              setGroupAdding(true);
+                              setGroupAdding(false);
                               setGroupOpen(true);
                             }}
                             className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
                           >
-                            Add member
+                            New group
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            setHeaderMenu(null);
-                            try {
-                              await api.leaveChatGroup(groupIdOf(activeConversation.id));
-                              setGroupPanel(false);
-                              setActiveConversationId('');
-                              const groupRes = await api.listChatGroups();
-                              const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
-                              setConversations((prev) => [...groups.map(toGroupConversation), ...prev.filter((conv) => !conv.id.startsWith('group-'))]);
-                              showToast({ title: 'Group', message: 'You left the group.', type: 'success', module: 'chat' });
-                            } catch (err: any) {
-                              showToast({ title: 'Group', message: err?.message || 'Could not leave the group.', type: 'error', module: 'chat' });
-                            }
-                          }}
-                          className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
-                        >
-                          Leave group
-                        </button>
-                        {(String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id) && (
+                        {!teamMode && (
+                          <button
+                            type="button"
+                            id="btn-clear-all-chats"
+                            onClick={() => {
+                              setHeaderMenu(null);
+                              handleClearAllChats();
+                            }}
+                            className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                          >
+                            Clear all chats
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Search bar */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="input-search-conversations"
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search staff, code, or messages..."
+                className="w-full h-[40px] pl-10 pr-8 text-[13px] rounded-[12px] border border-[#E2EAE5] bg-[#F6F8F7] text-[#111827] placeholder:text-[#64748B] focus:bg-white focus:border-[#166534] focus:outline-none transition-all"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Filter Pills */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {([
+                ['all', 'All'],
+                ['direct', 'Direct'],
+                ['groups', 'Groups'],
+                ['broadcast', 'General'],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setFilterTab(id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${filterTab === id
+                    ? 'bg-[#166534] text-white shadow-xs'
+                    : 'bg-[#F6F8F7] text-[#111827] border border-[#E2EAE5] hover:bg-[#E5F5EB] hover:text-[#166534]'
+                    }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Conversation List */}
+          <div className="flex-1 min-h-0 overflow-y-auto bg-white [scrollbar-width:thin]">
+            {filteredConversations.length === 0 ? (
+              <div className="p-8 text-center text-slate-400 space-y-2">
+                <Users className="w-8 h-8 mx-auto stroke-1" />
+                <p className="text-xs font-medium">{teamMode ? 'No Admin, HR, or Manager to message.' : 'No people to message.'}</p>
+              </div>
+            ) : (
+              filteredConversations.map((conv) => {
+                const other = getOtherParticipantInfo(conv);
+                const isActive = conv.id === activeConversationId;
+                const unread = unreadMap[conv.id] || 0;
+
+                return (
+                  <button
+                    key={conv.id}
+                    id={`chat-conv-item-${conv.id}`}
+                    onClick={() => {
+                      setActiveConversationId(conv.id);
+                      setMobileShowThread(true);
+                      clearChatUnread(conv.id);
+                      markConversationAsRead(conv.id, currentUserId);
+                    }}
+                    className={`w-full min-h-[76px] text-left px-4 py-3 transition-colors flex items-center gap-3 cursor-pointer border-l-[3px] border-b border-[#E2EAE5]/70 ${isActive
+                      ? 'bg-[#E8F7ED] border-l-[#166534]'
+                      : 'bg-white border-l-transparent hover:bg-[#F6F8F7]'
+                      }`}
+                  >
+                    {/* Avatar */}
+                    {renderUserAvatar(other, conv, 'w-11 h-11')}
+
+                    {/* Info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1.5 mb-0.5">
+                        <span className="text-[15px] font-semibold text-[#111827] truncate flex items-center gap-1.5">
+                          <span className="truncate">{other.name}</span>
+                          {conv.id.startsWith('group-') && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0">
+                              Group
+                            </span>
+                          )}
+                          {conv.type === 'broadcast' && (
+                            <span
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0"
+                              title="Pinned General Chat"
+                            >
+                              <Pin className="w-2.5 h-2.5 shrink-0" />
+                              Pinned
+                            </span>
+                          )}
+                        </span>
+                        {conv.lastMessage ? (
+                          <span className="text-[11px] text-[#64748B] shrink-0 ml-1">
+                            {formatTime(conv.lastMessageTimestamp)}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <p className={`text-[13px] truncate ${unread > 0 ? 'text-[#111827] font-medium' : 'text-[#64748B]'}`}>
+                        {conv.lastMessage || 'No messages yet'}
+                      </p>
+                    </div>
+
+                    {unread > 0 && (
+                      <span className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-[#166534] text-white text-[11px] font-bold flex items-center justify-center">
+                        {unread}
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN: Active Chat Thread */}
+        <div
+          className={`relative flex-1 flex flex-col min-h-0 overflow-hidden bg-white ${mobileShowThread ? 'flex' : 'hidden md:flex'
+            }`}
+        >
+          {activeConversation && activeOtherInfo ? (
+            <>
+              <div className="h-[66px] px-4 sm:px-5 bg-white border-b border-[#E2EAE5] text-[#111827] flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-3 min-w-0">
+                  {/* Mobile Back Button */}
+                  <button
+                    id="btn-back-to-conversations"
+                    onClick={() => setMobileShowThread(false)}
+                    className="p-1.5 -ml-1 rounded-full text-[#64748B] hover:bg-[#F6F8F7] md:hidden cursor-pointer"
+                    title="Back to conversation list"
+                  >
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+
+                  {/* Avatar */}
+                  {renderUserAvatar(activeOtherInfo, activeConversation, 'w-10 h-10', 'border border-[#E2EAE5]')}
+
+                  <div className="min-w-0">
+                    <h3 className="text-[15px] sm:text-[16px] font-semibold text-[#111827] truncate">{activeOtherInfo.name}</h3>
+                    <p className="text-xs text-[#64748B] truncate">
+                      {typingUser ? `${typingUser} is typing...` : activeOtherInfo.designation}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative shrink-0 flex items-center gap-1.5">
+                  {activeConversation.id.startsWith('group-') && Boolean(groupIdOf(activeConversation.id)) && (
+                    <>
+                      <button
+                        type="button"
+                        id="btn-group-voice-call"
+                        onClick={() => {
+                          const gid = groupIdOf(activeConversation.id);
+                          if (!gid) return;
+                          const callId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+                          socket?.emit('group_call_start', { callId, groupId: gid, callType: 'audio' });
+                          window.dispatchEvent(
+                            new CustomEvent('hrms_start_meeting', {
+                              detail: {
+                                roomId: `group-${gid}`,
+                                title: activeOtherInfo.name,
+                                skipLobby: true,
+                                callType: 'audio',
+                                groupId: gid,
+                                callId,
+                                isCaller: true,
+                              },
+                            }),
+                          );
+                          void api
+                            .sendGroupChat(gid, {
+                              text: `📞 ${currentUserName} started a Group Voice Call.`,
+                            })
+                            .catch(() => undefined);
+                        }}
+                        className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
+                        title="Group Voice Call"
+                        aria-label="Group Voice Call"
+                      >
+                        <Phone className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        id="btn-group-video-call"
+                        onClick={() => {
+                          const gid = groupIdOf(activeConversation.id);
+                          if (!gid) return;
+                          const callId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+                          socket?.emit('group_call_start', { callId, groupId: gid, callType: 'video' });
+                          window.dispatchEvent(
+                            new CustomEvent('hrms_start_meeting', {
+                              detail: {
+                                roomId: `group-${gid}`,
+                                title: activeOtherInfo.name,
+                                skipLobby: true,
+                                callType: 'video',
+                                groupId: gid,
+                                callId,
+                                isCaller: true,
+                              },
+                            }),
+                          );
+                          void api
+                            .sendGroupChat(gid, {
+                              text: `📹 ${currentUserName} started a Group Video Call.`,
+                            })
+                            .catch(() => undefined);
+                        }}
+                        className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
+                        title="Group Video Call"
+                        aria-label="Group Video Call"
+                      >
+                        <Video className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
+                  {!activeConversation.id.startsWith('group-') && Boolean(staffEmployeeId(activeConversation.id)) && (
+                    <>
+                      <button
+                        type="button"
+                        id="btn-voice-call"
+                        onClick={() => {
+                          const peerId = staffEmployeeId(activeConversation.id);
+                          if (!peerId) return;
+                          window.dispatchEvent(
+                            new CustomEvent('hrms_start_call', {
+                              detail: {
+                                toUserId: peerId,
+                                toName: activeOtherInfo.name,
+                                toAvatarUrl: activeOtherInfo.avatarUrl,
+                                callType: 'audio',
+                              },
+                            }),
+                          );
+                        }}
+                        className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
+                        title="Voice Call"
+                      >
+                        <Phone className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        id="btn-video-call"
+                        onClick={() => {
+                          const peerId = staffEmployeeId(activeConversation.id);
+                          if (!peerId) return;
+                          window.dispatchEvent(
+                            new CustomEvent('hrms_start_call', {
+                              detail: {
+                                toUserId: peerId,
+                                toName: activeOtherInfo.name,
+                                toAvatarUrl: activeOtherInfo.avatarUrl,
+                                callType: 'video',
+                              },
+                            }),
+                          );
+                        }}
+                        className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
+                        title="Video Call"
+                      >
+                        <Video className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setHeaderMenu((open) => (open === 'thread' ? null : 'thread'));
+                    }}
+                    className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#F6F8F7] flex items-center justify-center cursor-pointer transition"
+                    title="More"
+                  >
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                  {headerMenu === 'thread' && (
+                    <div
+                      className="absolute right-0 top-10 z-30 w-52 rounded-xl border border-[#dee2e6] bg-white py-1 shadow-lg"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {activeConversation.id.startsWith('group-') ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setHeaderMenu(null);
+                              setGroupPanel(true);
+                              try {
+                                const res = await api.listChatGroupMembers(groupIdOf(activeConversation.id));
+                                setGroupMemberRows(Array.isArray(res?.data) ? res.data : []);
+                              } catch (err: any) {
+                                showToast({ title: 'Group', message: err?.message || 'Could not load members.', type: 'error', module: 'chat' });
+                              }
+                            }}
+                            className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
+                          >
+                            Group info
+                          </button>
+                          {canMakeGroup && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setHeaderMenu(null);
+                                setGroupMemberIds([]);
+                                setGroupAdding(true);
+                                setGroupOpen(true);
+                              }}
+                              className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
+                            >
+                              Add member
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={async () => {
                               setHeaderMenu(null);
                               try {
-                                await api.deleteChatGroup(groupIdOf(activeConversation.id));
+                                await api.leaveChatGroup(groupIdOf(activeConversation.id));
                                 setGroupPanel(false);
                                 setActiveConversationId('');
                                 const groupRes = await api.listChatGroups();
                                 const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
                                 setConversations((prev) => [...groups.map(toGroupConversation), ...prev.filter((conv) => !conv.id.startsWith('group-'))]);
-                                showToast({ title: 'Group', message: 'Group deleted.', type: 'success', module: 'chat' });
+                                showToast({ title: 'Group', message: 'You left the group.', type: 'success', module: 'chat' });
                               } catch (err: any) {
-                                showToast({ title: 'Group', message: err?.message || 'Could not delete the group.', type: 'error', module: 'chat' });
+                                showToast({ title: 'Group', message: err?.message || 'Could not leave the group.', type: 'error', module: 'chat' });
                               }
+                            }}
+                            className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
+                          >
+                            Leave group
+                          </button>
+                          {(String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id) && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                setHeaderMenu(null);
+                                try {
+                                  await api.deleteChatGroup(groupIdOf(activeConversation.id));
+                                  setGroupPanel(false);
+                                  setActiveConversationId('');
+                                  const groupRes = await api.listChatGroups();
+                                  const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
+                                  setConversations((prev) => [...groups.map(toGroupConversation), ...prev.filter((conv) => !conv.id.startsWith('group-'))]);
+                                  showToast({ title: 'Group', message: 'Group deleted.', type: 'success', module: 'chat' });
+                                } catch (err: any) {
+                                  showToast({ title: 'Group', message: err?.message || 'Could not delete the group.', type: 'error', module: 'chat' });
+                                }
+                              }}
+                              className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                            >
+                              Delete group
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            id="btn-clear-group-chat"
+                            onClick={() => {
+                              setHeaderMenu(null);
+                              handleClearActiveConversation();
                             }}
                             className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
                           >
-                            Delete group
+                            Clear chat
                           </button>
-                        )}
+                        </>
+                      ) : (
                         <button
                           type="button"
-                          id="btn-clear-group-chat"
+                          id="btn-clear-conversation-chat"
                           onClick={() => {
                             setHeaderMenu(null);
                             handleClearActiveConversation();
@@ -1633,863 +1644,849 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                         >
                           Clear chat
                         </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        id="btn-clear-conversation-chat"
-                        onClick={() => {
-                          setHeaderMenu(null);
-                          handleClearActiveConversation();
-                        }}
-                        className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
-                      >
-                        Clear chat
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {groupPanel && activeConversation.id.startsWith('group-') && (
-              <div className="absolute inset-0 z-20 flex flex-col bg-white">
-                <div className="h-[62px] px-3 border-b border-[#dee2e6] flex items-center gap-3 shrink-0">
-                  <button type="button" onClick={() => setGroupPanel(false)} className="p-2 rounded-full text-[#495057] hover:bg-[#f8f9fa] cursor-pointer" title="Back to chat">
-                    <ArrowLeft className="w-5 h-5" />
-                  </button>
-                  <div className="relative shrink-0">
-                    {activeOtherInfo.avatarUrl ? (
-                      <img
-                        src={getSharpAvatarUrl(activeOtherInfo.avatarUrl, 96)}
-                        alt={activeOtherInfo.name}
-                        className="w-10 h-10 rounded-full object-cover border border-[#95d5b2]"
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-[#d8f3dc] text-[#1b4332] font-bold text-sm flex items-center justify-center border border-[#95d5b2]">
-                        {(activeOtherInfo.name || 'G')[0]?.toUpperCase()}
-                      </div>
-                    )}
-                    {(String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id) && (
-                      <label
-                        className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#2d6a4f] text-white flex items-center justify-center cursor-pointer shadow border border-white"
-                        title="Change group photo"
-                      >
-                        {groupPhotoUpdating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          disabled={groupPhotoUpdating}
-                          onChange={async (event) => {
-                            const file = event.target.files?.[0];
-                            event.target.value = '';
-                            if (!file || !activeConversation) return;
-                            setGroupPhotoUpdating(true);
-                            try {
-                              await api.updateChatGroup(groupIdOf(activeConversation.id), { photo: file });
-                              const groupRes = await api.listChatGroups();
-                              const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
-                              setConversations((prev) => [
-                                ...groups.map(toGroupConversation),
-                                ...prev.filter((conv) => !conv.id.startsWith('group-')),
-                              ]);
-                              showToast({ title: 'Group', message: 'Group photo updated.', type: 'success', module: 'chat' });
-                            } catch (err: any) {
-                              showToast({ title: 'Group', message: err?.message || 'Could not update group photo.', type: 'error', module: 'chat' });
-                            } finally {
-                              setGroupPhotoUpdating(false);
-                            }
-                          }}
-                        />
-                      </label>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <h3 className="text-[15px] font-semibold text-[#212529] truncate">{activeOtherInfo.name}</h3>
-                    <p className="text-[11px] text-[#6c757d]">{groupMemberRows.length} members</p>
-                  </div>
-                </div>
-                <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
-                {groupMemberRows.map((member) => {
-                  const groupBoss = String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id;
-                  return (
-                    <div key={member.userId} className="flex items-center justify-between gap-2 text-sm text-slate-700">
-                      <span className="truncate">
-                        {member.name}
-                        <span className="ml-2 text-[11px] text-slate-400">
-                          {roleLabel(member.role)}
-                          {member.userId === activeConversation.createdBy ? ' · Creator' : ''}
-                        </span>
-                      </span>
-                      {groupBoss && member.userId !== user?.id && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            try {
-                              await api.removeChatGroupMember(groupIdOf(activeConversation.id), member.userId);
-                              const res = await api.listChatGroupMembers(groupIdOf(activeConversation.id));
-                              setGroupMemberRows(Array.isArray(res?.data) ? res.data : []);
-                              showToast({ title: 'Group', message: 'Member removed.', type: 'success', module: 'chat' });
-                            } catch (err: any) {
-                              showToast({ title: 'Group', message: err?.message || 'Could not remove member.', type: 'error', module: 'chat' });
-                            }
-                          }}
-                          className="text-[11px] font-semibold text-rose-600 cursor-pointer"
-                        >
-                          Remove
-                        </button>
                       )}
                     </div>
-                  );
-                })}
-                </div>
-                <div className="flex flex-wrap gap-2 px-4 py-3 border-t border-[#dee2e6]">
-                  {canMakeGroup && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGroupMemberIds([]);
-                        setGroupAdding(true);
-                        setGroupOpen(true);
-                      }}
-                      className="px-3 py-1.5 rounded-full border border-[#95d5b2] text-[#1b4332] text-[11px] font-semibold cursor-pointer"
-                    >
-                      Add member
-                    </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await api.leaveChatGroup(groupIdOf(activeConversation.id));
-                        setGroupPanel(false);
-                        setActiveConversationId('');
-                        const groupRes = await api.listChatGroups();
-                        const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
-                        setConversations((prev) => [...groups.map(toGroupConversation), ...prev.filter((conv) => !conv.id.startsWith('group-'))]);
-                        showToast({ title: 'Group', message: 'You left the group.', type: 'success', module: 'chat' });
-                      } catch (err: any) {
-                        showToast({ title: 'Group', message: err?.message || 'Could not leave the group.', type: 'error', module: 'chat' });
-                      }
-                    }}
-                    className="px-3 py-1.5 rounded-full border border-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer"
-                  >
-                    Leave group
-                  </button>
-                  {(String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id) && (
+                </div>
+              </div>
+
+              {groupPanel && activeConversation.id.startsWith('group-') && (
+                <div className="absolute inset-0 z-20 flex flex-col bg-white">
+                  <div className="h-[62px] px-3 border-b border-[#dee2e6] flex items-center gap-3 shrink-0">
+                    <button type="button" onClick={() => setGroupPanel(false)} className="p-2 rounded-full text-[#495057] hover:bg-[#f8f9fa] cursor-pointer" title="Back to chat">
+                      <ArrowLeft className="w-5 h-5" />
+                    </button>
+                    <div className="relative shrink-0">
+                      {activeOtherInfo.avatarUrl ? (
+                        <img
+                          src={getSharpAvatarUrl(activeOtherInfo.avatarUrl, 96)}
+                          alt={activeOtherInfo.name}
+                          className="w-10 h-10 rounded-full object-cover border border-[#95d5b2]"
+                        />
+                      ) : (
+                        <div className="w-10 h-10 rounded-full bg-[#d8f3dc] text-[#1b4332] font-bold text-sm flex items-center justify-center border border-[#95d5b2]">
+                          {(activeOtherInfo.name || 'G')[0]?.toUpperCase()}
+                        </div>
+                      )}
+                      {(String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id) && (
+                        <label
+                          className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-[#2d6a4f] text-white flex items-center justify-center cursor-pointer shadow border border-white"
+                          title="Change group photo"
+                        >
+                          {groupPhotoUpdating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            disabled={groupPhotoUpdating}
+                            onChange={async (event) => {
+                              const file = event.target.files?.[0];
+                              event.target.value = '';
+                              if (!file || !activeConversation) return;
+                              setGroupPhotoUpdating(true);
+                              try {
+                                await api.updateChatGroup(groupIdOf(activeConversation.id), { photo: file });
+                                const groupRes = await api.listChatGroups();
+                                const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
+                                setConversations((prev) => [
+                                  ...groups.map(toGroupConversation),
+                                  ...prev.filter((conv) => !conv.id.startsWith('group-')),
+                                ]);
+                                showToast({ title: 'Group', message: 'Group photo updated.', type: 'success', module: 'chat' });
+                              } catch (err: any) {
+                                showToast({ title: 'Group', message: err?.message || 'Could not update group photo.', type: 'error', module: 'chat' });
+                              } finally {
+                                setGroupPhotoUpdating(false);
+                              }
+                            }}
+                          />
+                        </label>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-[15px] font-semibold text-[#212529] truncate">{activeOtherInfo.name}</h3>
+                      <p className="text-[11px] text-[#6c757d]">{groupMemberRows.length} members</p>
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
+                    {groupMemberRows.map((member) => {
+                      const groupBoss = String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id;
+                      return (
+                        <div key={member.userId} className="flex items-center justify-between gap-2 text-sm text-slate-700">
+                          <span className="truncate">
+                            {member.name}
+                            <span className="ml-2 text-[11px] text-slate-400">
+                              {roleLabel(member.role)}
+                              {member.userId === activeConversation.createdBy ? ' · Creator' : ''}
+                            </span>
+                          </span>
+                          {groupBoss && member.userId !== user?.id && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await api.removeChatGroupMember(groupIdOf(activeConversation.id), member.userId);
+                                  const res = await api.listChatGroupMembers(groupIdOf(activeConversation.id));
+                                  setGroupMemberRows(Array.isArray(res?.data) ? res.data : []);
+                                  showToast({ title: 'Group', message: 'Member removed.', type: 'success', module: 'chat' });
+                                } catch (err: any) {
+                                  showToast({ title: 'Group', message: err?.message || 'Could not remove member.', type: 'error', module: 'chat' });
+                                }
+                              }}
+                              className="text-[11px] font-semibold text-rose-600 cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap gap-2 px-4 py-3 border-t border-[#dee2e6]">
+                    {canMakeGroup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGroupMemberIds([]);
+                          setGroupAdding(true);
+                          setGroupOpen(true);
+                        }}
+                        className="px-3 py-1.5 rounded-full border border-[#95d5b2] text-[#1b4332] text-[11px] font-semibold cursor-pointer"
+                      >
+                        Add member
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={async () => {
                         try {
-                          await api.deleteChatGroup(groupIdOf(activeConversation.id));
+                          await api.leaveChatGroup(groupIdOf(activeConversation.id));
                           setGroupPanel(false);
                           setActiveConversationId('');
                           const groupRes = await api.listChatGroups();
                           const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
                           setConversations((prev) => [...groups.map(toGroupConversation), ...prev.filter((conv) => !conv.id.startsWith('group-'))]);
-                          showToast({ title: 'Group', message: 'Group deleted.', type: 'success', module: 'chat' });
+                          showToast({ title: 'Group', message: 'You left the group.', type: 'success', module: 'chat' });
                         } catch (err: any) {
-                          showToast({ title: 'Group', message: err?.message || 'Could not delete the group.', type: 'error', module: 'chat' });
+                          showToast({ title: 'Group', message: err?.message || 'Could not leave the group.', type: 'error', module: 'chat' });
                         }
                       }}
-                      className="px-3 py-1.5 rounded-full bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
+                      className="px-3 py-1.5 rounded-full border border-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer"
                     >
-                      Delete group
+                      Leave group
                     </button>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Messages Scroll Area */}
-            <div
-              ref={messagesContainerRef}
-              className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-2.5 bg-[#F1F5F4] [scrollbar-width:thin]"
-            >
-              <div className="flex items-center justify-center py-1.5">
-                <span className="px-3.5 py-1 rounded-full bg-white border border-[#E2EAE5] text-[#64748B] text-[11px] font-semibold shadow-2xs">
-                  Today
-                </span>
-              </div>
-
-              {messages.length === 0 ? (
-                <div className="min-h-[260px] h-full flex flex-col items-center justify-center text-center space-y-2.5 py-8">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/images/team-chat/chat-empty-state.png"
-                    alt="No messages yet"
-                    className="w-[165px] max-w-full h-auto object-contain select-none pointer-events-none"
-                  />
-                  <div className="space-y-1">
-                    <p className="text-sm font-semibold text-[#111827]">No messages yet in this conversation.</p>
-                    <p className="text-xs text-[#64748B]">Say hello or share an update below.</p>
+                    {(String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id) && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api.deleteChatGroup(groupIdOf(activeConversation.id));
+                            setGroupPanel(false);
+                            setActiveConversationId('');
+                            const groupRes = await api.listChatGroups();
+                            const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
+                            setConversations((prev) => [...groups.map(toGroupConversation), ...prev.filter((conv) => !conv.id.startsWith('group-'))]);
+                            showToast({ title: 'Group', message: 'Group deleted.', type: 'success', module: 'chat' });
+                          } catch (err: any) {
+                            showToast({ title: 'Group', message: err?.message || 'Could not delete the group.', type: 'error', module: 'chat' });
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-full bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
+                      >
+                        Delete group
+                      </button>
+                    )}
                   </div>
                 </div>
-              ) : (
-                messages.map((msg) => {
-                  const systemText = msg.content.startsWith('system:') ? msg.content.slice(7) : '';
-                  if (systemText) {
+              )}
+
+              {/* Messages Scroll Area */}
+              <div
+                ref={messagesContainerRef}
+                className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-2.5 bg-[#F1F5F4] [scrollbar-width:thin]"
+              >
+                <div className="flex items-center justify-center py-1.5">
+                  <span className="px-3.5 py-1 rounded-full bg-white border border-[#E2EAE5] text-[#64748B] text-[11px] font-semibold shadow-2xs">
+                    Today
+                  </span>
+                </div>
+
+                {messages.length === 0 ? (
+                  <div className="min-h-[260px] h-full flex flex-col items-center justify-center text-center space-y-2.5 py-8">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/team-chat/chat-empty-state.png"
+                      alt="No messages yet"
+                      className="w-[165px] max-w-full h-auto object-contain select-none pointer-events-none"
+                    />
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-[#111827]">No messages yet in this conversation.</p>
+                      <p className="text-xs text-[#64748B]">Say hello or share an update below.</p>
+                    </div>
+                  </div>
+                ) : (
+                  messages.map((msg) => {
+                    const systemText = msg.content.startsWith('system:') ? msg.content.slice(7) : '';
+                    if (systemText) {
+                      return (
+                        <div key={msg.id} className="flex justify-center py-1">
+                          <span className="px-3 py-1 rounded-lg bg-[#f8f9fa] border border-[#dee2e6] text-[12px] text-[#495057] shadow-xs">
+                            {systemText}
+                          </span>
+                        </div>
+                      );
+                    }
+                    const isMe =
+                      msg.senderId === currentUserId ||
+                      msg.senderId === user?.id ||
+                      msg.senderId === user?.employeeId ||
+                      (portalMode === 'admin' && msg.senderId === ADMIN_USER_ID);
+                    const canManage = !teamMode && (isMe || currentUserRole === 'admin');
+                    const isEditingThis = editingMessageId === msg.id;
+
                     return (
-                      <div key={msg.id} className="flex justify-center py-1">
-                        <span className="px-3 py-1 rounded-lg bg-[#f8f9fa] border border-[#dee2e6] text-[12px] text-[#495057] shadow-xs">
-                          {systemText}
-                        </span>
-                      </div>
-                    );
-                  }
-                  const isMe =
-                    msg.senderId === currentUserId ||
-                    msg.senderId === user?.id ||
-                    msg.senderId === user?.employeeId ||
-                    (portalMode === 'admin' && msg.senderId === ADMIN_USER_ID);
-                  const canManage = !teamMode && (isMe || currentUserRole === 'admin');
-                  const isEditingThis = editingMessageId === msg.id;
-
-                  return (
-                    <div
-                      key={msg.id}
-                      className={`group flex ${isMe ? 'justify-end' : 'justify-start'}`}
-                    >
-                      {!isMe && activeConversation.type === 'broadcast' && (
-                        <span className="sr-only">{msg.senderName}</span>
-                      )}
-
-                      {/* Bubble Container with Action Buttons */}
-                      <div className="relative group/bubble max-w-[70%]">
-                        {/* Hover action menu for Edit & Delete */}
-                        {canManage && !isEditingThis && (
-                          <div
-                            className={`absolute top-1.5 z-10 transition-opacity ${
-                              messageMenuId === msg.id
-                                ? 'opacity-100'
-                                : 'opacity-0 group-hover/bubble:opacity-100 focus-within:opacity-100'
-                            } ${isMe ? '-left-7' : '-right-7'}`}
-                          >
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setMessageMenuId((open) => (open === msg.id ? null : msg.id));
-                              }}
-                              className="p-1 rounded-full cursor-pointer text-[#6c757d] hover:text-[#212529] hover:bg-white/90 transition-colors"
-                              title="Message menu"
-                            >
-                              <MoreVertical className="w-3.5 h-3.5" />
-                            </button>
-                            {messageMenuId === msg.id && (
-                              <div
-                                className={`absolute top-6 z-30 w-36 rounded-xl border border-[#dee2e6] bg-white py-1 shadow-lg ${isMe ? 'right-0' : 'left-0'}`}
-                                onClick={(event) => event.stopPropagation()}
-                              >
-                                <button
-                                  id={`btn-edit-msg-${msg.id}`}
-                                  type="button"
-                                  onClick={() => {
-                                    setMessageMenuId(null);
-                                    handleStartEdit(msg);
-                                  }}
-                                  className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  id={`btn-delete-msg-${msg.id}`}
-                                  type="button"
-                                  onClick={() => {
-                                    setMessageMenuId(null);
-                                    setDeletingMessageId(msg.id);
-                                  }}
-                                  className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            )}
-                          </div>
+                      <div
+                        key={msg.id}
+                        className={`group flex ${isMe ? 'justify-end' : 'justify-start'}`}
+                      >
+                        {!isMe && activeConversation.type === 'broadcast' && (
+                          <span className="sr-only">{msg.senderName}</span>
                         )}
 
-                        {/* Message Bubble */}
-                        <div
-                          className={`px-3.5 py-2.5 shadow-2xs ${isMe
-                            ? 'bg-[#DCFCE7] text-[#111827] border border-[#BBF7D0] rounded-[14px] rounded-tr-xs'
-                            : 'bg-white text-[#111827] border border-[#E2EAE5] rounded-[14px] rounded-tl-xs'
-                            }`}
-                        >
-                          {!isMe && activeConversation.id.startsWith('group-') && (
-                            <p className="text-[12px] font-semibold text-[#1b4332] leading-tight mb-0.5">
-                              {msg.senderName}
-                            </p>
-                          )}
-                          {/* Attachments */}
-                          {msg.attachments && msg.attachments.length > 0 && (
-                            <div className={msg.content ? 'mb-2 space-y-2' : 'space-y-2'}>
-                              {msg.attachments.map((att) => (
-                                <ChatAttachmentCard
-                                  key={att.id}
-                                  attachment={att}
-                                  isMe={isMe}
-                                  onPreview={(selected) => setPreviewAttachment(selected)}
-                                  onError={(errMsg) =>
-                                    showToast({
-                                      title: 'Attachment Error',
-                                      message: errMsg,
-                                      type: 'error',
-                                      module: 'chat',
-                                    })
-                                  }
-                                />
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Content or Edit Input */}
-                          {isEditingThis ? (
-                            <div className="space-y-2 mt-0.5">
-                              <textarea
-                                id={`input-edit-msg-${msg.id}`}
-                                value={editingText}
-                                onChange={(e) => setEditingText(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' && !e.shiftKey) {
-                                    e.preventDefault();
-                                    handleSaveEdit(msg.id);
-                                  } else if (e.key === 'Escape') {
-                                    setEditingMessageId(null);
-                                  }
+                        {/* Bubble Container with Action Buttons */}
+                        <div className="relative group/bubble max-w-[70%]">
+                          {/* Hover action menu for Edit & Delete */}
+                          {canManage && !isEditingThis && (
+                            <div
+                              className={`absolute top-1.5 z-10 transition-opacity ${messageMenuId === msg.id
+                                  ? 'opacity-100'
+                                  : 'opacity-0 group-hover/bubble:opacity-100 focus-within:opacity-100'
+                                } ${isMe ? '-left-7' : '-right-7'}`}
+                            >
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setMessageMenuId((open) => (open === msg.id ? null : msg.id));
                                 }}
-                                rows={2}
-                                className="w-full p-2 text-xs rounded-xl border border-slate-300 text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
-                                autoFocus
-                              />
-                              <div className="flex items-center justify-end gap-1.5">
-                                <button
-                                  id="btn-cancel-edit-msg"
-                                  type="button"
-                                  onClick={() => setEditingMessageId(null)}
-                                  className="px-2 py-1 rounded-md text-[10px] font-semibold bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition-colors"
-                                >
-                                  Cancel
-                                </button>
-                                <button
-                                  id="btn-save-edit-msg"
-                                  type="button"
-                                  onClick={() => handleSaveEdit(msg.id)}
-                                  className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-white text-slate-900 hover:bg-slate-100 shadow-2xs transition-colors"
-                                >
-                                  Save Changes
-                                </button>
-                              </div>
-                            </div>
-                          ) : msg.content ? (
-                            <div className="space-y-2">
-                              <p
-                                style={{ color: '#111827' }}
-                                className="text-[14px] leading-snug whitespace-pre-wrap break-words pr-1 text-[#111827]"
+                                className="p-1 rounded-full cursor-pointer text-[#6c757d] hover:text-[#212529] hover:bg-white/90 transition-colors"
+                                title="Message menu"
                               >
-                                {msg.content}
-                              </p>
-                              {!isMe &&
-                                activeConversation.id.startsWith('group-') &&
-                                Boolean(groupIdOf(activeConversation.id)) &&
-                                (msg.content.includes('started a Group Video Call') ||
-                                  msg.content.includes('started a Group Voice Call')) && (
+                                <MoreVertical className="w-3.5 h-3.5" />
+                              </button>
+                              {messageMenuId === msg.id && (
+                                <div
+                                  className={`absolute top-6 z-30 w-36 rounded-xl border border-[#dee2e6] bg-white py-1 shadow-lg ${isMe ? 'right-0' : 'left-0'}`}
+                                  onClick={(event) => event.stopPropagation()}
+                                >
                                   <button
+                                    id={`btn-edit-msg-${msg.id}`}
                                     type="button"
                                     onClick={() => {
-                                      const gid = groupIdOf(activeConversation.id);
-                                      if (!gid) return;
-                                      const isAudio = msg.content.includes('Group Voice Call');
-                                      window.dispatchEvent(
-                                        new CustomEvent('hrms_start_meeting', {
-                                          detail: {
-                                            roomId: `group-${gid}`,
-                                            title: activeOtherInfo.name,
-                                            skipLobby: true,
-                                            callType: isAudio ? 'audio' : 'video',
-                                            groupId: gid,
-                                            isCaller: false,
-                                          },
-                                        }),
-                                      );
+                                      setMessageMenuId(null);
+                                      handleStartEdit(msg);
                                     }}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer transition shadow-2xs"
+                                    className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
                                   >
-                                    {msg.content.includes('Group Voice Call') ? (
-                                      <Phone className="w-3.5 h-3.5" />
-                                    ) : (
-                                      <Video className="w-3.5 h-3.5" />
-                                    )}
-                                    <span>
-                                      {msg.content.includes('Group Voice Call') ? 'Join Voice Call' : 'Join Video Call'}
-                                    </span>
+                                    Edit
                                   </button>
-                                )}
+                                  <button
+                                    id={`btn-delete-msg-${msg.id}`}
+                                    type="button"
+                                    onClick={() => {
+                                      setMessageMenuId(null);
+                                      setDeletingMessageId(msg.id);
+                                    }}
+                                    className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                          ) : null}
+                          )}
 
+                          {/* Message Bubble */}
                           <div
-                            style={{ color: '#64748B' }}
-                            className="flex items-center justify-end gap-1 -mb-0.5 mt-1 text-[11px] text-[#64748B]"
+                            className={`px-3.5 py-2.5 shadow-2xs ${isMe
+                              ? 'bg-[#DCFCE7] text-[#111827] border border-[#BBF7D0] rounded-[14px] rounded-tr-xs'
+                              : 'bg-white text-[#111827] border border-[#E2EAE5] rounded-[14px] rounded-tl-xs'
+                              }`}
                           >
-                            {msg.isEdited && <span className="italic text-[10px]">edited</span>}
-                            <span>{formatTime(msg.timestamp)}</span>
-                            {isMe && (
-                              <span title={msg.status === 'read' ? 'Read' : msg.status === 'delivered' ? 'Delivered' : 'Sent'}>
-                                {msg.status === 'read' ? (
-                                  <CheckCheck className="w-[15px] h-[15px] text-[#166534] inline" style={{ color: '#166534' }} />
-                                ) : msg.status === 'delivered' ? (
-                                  <CheckCheck className="w-[15px] h-[15px] text-[#64748B] inline" />
-                                ) : (
-                                  <Check className="w-[14px] h-[14px] text-[#64748B] inline" />
-                                )}
-                              </span>
+                            {!isMe && activeConversation.id.startsWith('group-') && (
+                              <p className="text-[12px] font-semibold text-[#1b4332] leading-tight mb-0.5">
+                                {msg.senderName}
+                              </p>
                             )}
+                            {/* Attachments */}
+                            {msg.attachments && msg.attachments.length > 0 && (
+                              <div className={msg.content ? 'mb-2 space-y-2' : 'space-y-2'}>
+                                {msg.attachments.map((att) => (
+                                  <ChatAttachmentCard
+                                    key={att.id}
+                                    attachment={att}
+                                    isMe={isMe}
+                                    onPreview={(selected) => setPreviewAttachment(selected)}
+                                    onError={(errMsg) =>
+                                      showToast({
+                                        title: 'Attachment Error',
+                                        message: errMsg,
+                                        type: 'error',
+                                        module: 'chat',
+                                      })
+                                    }
+                                  />
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Content or Edit Input */}
+                            {isEditingThis ? (
+                              <div className="space-y-2 mt-0.5">
+                                <textarea
+                                  id={`input-edit-msg-${msg.id}`}
+                                  value={editingText}
+                                  onChange={(e) => setEditingText(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                      e.preventDefault();
+                                      handleSaveEdit(msg.id);
+                                    } else if (e.key === 'Escape') {
+                                      setEditingMessageId(null);
+                                    }
+                                  }}
+                                  rows={2}
+                                  className="w-full p-2 text-xs rounded-xl border border-slate-300 text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/20"
+                                  autoFocus
+                                />
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    id="btn-cancel-edit-msg"
+                                    type="button"
+                                    onClick={() => setEditingMessageId(null)}
+                                    className="px-2 py-1 rounded-md text-[10px] font-semibold bg-slate-200/80 hover:bg-slate-300 text-slate-700 transition-colors"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    id="btn-save-edit-msg"
+                                    type="button"
+                                    onClick={() => handleSaveEdit(msg.id)}
+                                    className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-white text-slate-900 hover:bg-slate-100 shadow-2xs transition-colors"
+                                  >
+                                    Save Changes
+                                  </button>
+                                </div>
+                              </div>
+                            ) : msg.content ? (
+                              <div className="space-y-2">
+                                <p
+                                  style={{ color: '#111827' }}
+                                  className="text-[14px] leading-snug whitespace-pre-wrap break-words pr-1 text-[#111827]"
+                                >
+                                  {msg.content}
+                                </p>
+                                {!isMe &&
+                                  activeConversation.id.startsWith('group-') &&
+                                  Boolean(groupIdOf(activeConversation.id)) &&
+                                  (msg.content.includes('started a Group Video Call') ||
+                                    msg.content.includes('started a Group Voice Call')) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const gid = groupIdOf(activeConversation.id);
+                                        if (!gid) return;
+                                        const isAudio = msg.content.includes('Group Voice Call');
+                                        window.dispatchEvent(
+                                          new CustomEvent('hrms_start_meeting', {
+                                            detail: {
+                                              roomId: `group-${gid}`,
+                                              title: activeOtherInfo.name,
+                                              skipLobby: true,
+                                              callType: isAudio ? 'audio' : 'video',
+                                              groupId: gid,
+                                              isCaller: false,
+                                            },
+                                          }),
+                                        );
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer transition shadow-2xs"
+                                    >
+                                      {msg.content.includes('Group Voice Call') ? (
+                                        <Phone className="w-3.5 h-3.5" />
+                                      ) : (
+                                        <Video className="w-3.5 h-3.5" />
+                                      )}
+                                      <span>
+                                        {msg.content.includes('Group Voice Call') ? 'Join Voice Call' : 'Join Video Call'}
+                                      </span>
+                                    </button>
+                                  )}
+                              </div>
+                            ) : null}
+
+                            <div
+                              style={{ color: '#64748B' }}
+                              className="flex items-center justify-end gap-1 -mb-0.5 mt-1 text-[11px] text-[#64748B]"
+                            >
+                              {msg.isEdited && <span className="italic text-[10px]">edited</span>}
+                              <span>{formatTime(msg.timestamp)}</span>
+                              {isMe && (
+                                <span title={msg.status === 'read' ? 'Read' : msg.status === 'delivered' ? 'Delivered' : 'Sent'}>
+                                  {msg.status === 'read' ? (
+                                    <CheckCheck className="w-[15px] h-[15px] text-[#166534] inline" style={{ color: '#166534' }} />
+                                  ) : msg.status === 'delivered' ? (
+                                    <CheckCheck className="w-[15px] h-[15px] text-[#64748B] inline" />
+                                  ) : (
+                                    <Check className="w-[14px] h-[14px] text-[#64748B] inline" />
+                                  )}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })
+                    );
+                  })
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Attachment preparation / error status */}
+              {isPreparingAttachment && (
+                <div className="px-4 py-2 bg-[#f8f9fa] border-t border-[#dee2e6] flex items-center gap-2 text-xs text-[#495057]">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2d6a4f]" />
+                  <span>Preparing attachment...</span>
+                </div>
               )}
-              <div ref={messagesEndRef} />
-            </div>
 
-            {/* Attachment preparation / error status */}
-            {isPreparingAttachment && (
-              <div className="px-4 py-2 bg-[#f8f9fa] border-t border-[#dee2e6] flex items-center gap-2 text-xs text-[#495057]">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2d6a4f]" />
-                <span>Preparing attachment...</span>
-              </div>
-            )}
-
-            {attachmentError && (
-              <div className="px-4 py-2 bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-2 text-xs text-rose-700">
-                <div className="flex items-center gap-2 min-w-0">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">{attachmentError}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setAttachmentError(null)}
-                  className="text-rose-500 hover:text-rose-700 p-0.5 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Attachment preview if pending */}
-            {pendingAttachment && (
-              <div className="px-4 py-2.5 bg-[#f8f9fa] border-t border-[#dee2e6] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  {detectAttachmentKind(pendingAttachment) === 'image' && pendingAttachment.url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={pendingAttachment.url}
-                      alt={pendingAttachment.name}
-                      onClick={() => setPreviewAttachment(pendingAttachment)}
-                      className="w-11 h-11 rounded-lg object-cover border border-[#ced4da] shrink-0 cursor-pointer"
-                    />
-                  ) : detectAttachmentKind(pendingAttachment) === 'audio' ? (
-                    <div className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
-                      <Mic className="w-4 h-4" />
-                    </div>
-                  ) : (
-                    <div className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
-                      <FileText className="w-4 h-4" />
-                    </div>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-[#212529] truncate">
-                      {pendingAttachment.name}
-                    </p>
-                    <p className="text-[11px] text-[#6c757d]">
-                      {pendingAttachment.size}
-                      {pendingAttachment.duration ? ` • ${formatAudioDuration(pendingAttachment.duration)}` : ''}
-                    </p>
-                    {detectAttachmentKind(pendingAttachment) === 'audio' && pendingAudioPreviewUrl && (
-                      <audio
-                        controls
-                        src={pendingAudioPreviewUrl}
-                        className="mt-1.5 h-8 w-full max-w-xs"
-                      />
-                    )}
+              {attachmentError && (
+                <div className="px-4 py-2 bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-2 text-xs text-rose-700">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{attachmentError}</span>
                   </div>
-                </div>
-
-                <div className="flex items-center gap-1 shrink-0">
-                  {detectAttachmentKind(pendingAttachment) !== 'audio' && (
-                    <button
-                      type="button"
-                      onClick={() => setPreviewAttachment(pendingAttachment)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-[#dee2e6] text-[#1b4332] hover:bg-[#d8f3dc] transition-colors cursor-pointer"
-                      title="Preview before sending"
-                    >
-                      <Eye className="w-3 h-3" />
-                      <span>Preview</span>
-                    </button>
-                  )}
                   <button
                     type="button"
-                    onClick={() => setPendingAttachment(null)}
-                    className="p-1.5 rounded-full text-[#6c757d] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                    title="Remove attachment"
+                    onClick={() => setAttachmentError(null)}
+                    className="text-rose-500 hover:text-rose-700 p-0.5 cursor-pointer"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              </div>
-            )}
-
-            {/* Real-time Remote Typing Indicator */}
-            {typingUser && (
-              <div className="px-4 py-1.5 text-[11px] font-medium text-indigo-700 bg-indigo-50/80 border-t border-indigo-100 flex items-center gap-2 animate-in fade-in duration-150">
-                <span className="w-2 h-2 rounded-full bg-indigo-600 animate-ping" />
-                <span className="inline-flex items-center gap-1"><Pencil className="w-3 h-3" /> {typingUser} is typing...</span>
-              </div>
-            )}
-
-            {/* Input Bar */}
-            <form
-              onSubmit={handleSendMessage}
-              className="px-4 py-3 bg-white border-t border-[#E2EAE5] flex items-center gap-2.5 shrink-0"
-            >
-              {/* Hidden File Input for Real Attachments */}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={fileInputAccept}
-                onChange={handleRealFileChange}
-                className="hidden"
-              />
-
-              {isRecordingVoice ? (
-                <div className="flex-1 flex items-center justify-between gap-2 px-3.5 py-2 rounded-full bg-[#f8f9fa] border border-[#95d5b2]">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse shrink-0" />
-                    <span className="text-xs font-semibold text-[#1b4332] truncate">
-                      Recording voice note
-                    </span>
-                    <span className="text-xs font-mono font-bold text-[#2d6a4f] tabular-nums">
-                      {formatAudioDuration(recordingSeconds)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={handleCancelVoiceRecording}
-                      className="p-1.5 rounded-full text-[#6c757d] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
-                      title="Cancel recording"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStopVoiceRecording('attach')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-white border border-[#dee2e6] text-[#1b4332] hover:bg-[#d8f3dc] transition-colors cursor-pointer"
-                      title="Stop and preview voice note"
-                    >
-                      <Square className="w-3 h-3 fill-current" />
-                      <span>Stop</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStopVoiceRecording('send')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#2d6a4f] hover:bg-[#1b4332] text-white transition-colors cursor-pointer shadow-xs"
-                      title="Send voice note now"
-                    >
-                      <Send className="w-3 h-3" />
-                      <span>Send</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {/* Attachment Actions (Image & Voice only) */}
-                  <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenAttachFile('image/*')}
-                      disabled={isPreparingAttachment}
-                      className="p-2 rounded-full text-[#6c757d] hover:text-[#2d6a4f] hover:bg-[#d8f3dc] transition-colors cursor-pointer disabled:opacity-40"
-                      title="Attach Photo"
-                    >
-                      <ImageIcon className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleStartVoiceRecording}
-                      disabled={isPreparingAttachment}
-                      className="p-2 rounded-full text-[#6c757d] hover:text-[#2d6a4f] hover:bg-[#d8f3dc] transition-colors cursor-pointer disabled:opacity-40"
-                      title="Record Voice Note"
-                    >
-                      <Mic className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Text Input */}
-                  <input
-                    ref={inputRef}
-                    id="input-chat-message"
-                    type="text"
-                    value={inputText}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setInputText(val);
-                      if (activeConversation) {
-                        if (activeConversation && (staffEmployeeId(activeConversation.id) || groupIdOf(activeConversation.id))) {
-                          if (val.length > 0) emitTeamChatTyping(activeConversation.id);
-                        } else {
-                          emitChatTyping({
-                            conversationId: activeConversation.id,
-                            userId: currentUserId,
-                            userName: currentUserName,
-                            isTyping: val.length > 0,
-                          });
-                        }
-                      }
-                    }}
-                    placeholder={pendingAttachment ? 'Add a caption (optional)...' : 'Type a message...'}
-                    className="flex-1 min-h-[44px] py-2.5 px-4 text-[14px] rounded-[24px] border border-[#E2EAE5] bg-[#F6F8F7] text-[#111827] placeholder:text-[#64748B] focus:bg-white focus:border-[#166534] focus:outline-none transition-all"
-                  />
-
-                  <button
-                    id="btn-send-chat-message"
-                    type="submit"
-                    disabled={isPreparingAttachment || (!inputText.trim() && !pendingAttachment)}
-                    className="w-11 h-11 rounded-full bg-[#166534] hover:bg-[#14532D] text-white flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer shadow-xs"
-                    title="Send"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                </>
               )}
-            </form>
-          </>
-        ) : (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 space-y-3">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
-              <MessageSquare className="w-6 h-6 stroke-1" />
+
+              {/* Attachment preview if pending */}
+              {pendingAttachment && (
+                <div className="px-4 py-2.5 bg-[#f8f9fa] border-t border-[#dee2e6] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    {detectAttachmentKind(pendingAttachment) === 'image' && pendingAttachment.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={pendingAttachment.url}
+                        alt={pendingAttachment.name}
+                        onClick={() => setPreviewAttachment(pendingAttachment)}
+                        className="w-11 h-11 rounded-lg object-cover border border-[#ced4da] shrink-0 cursor-pointer"
+                      />
+                    ) : detectAttachmentKind(pendingAttachment) === 'audio' ? (
+                      <div className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
+                        <Mic className="w-4 h-4" />
+                      </div>
+                    ) : (
+                      <div className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
+                        <FileText className="w-4 h-4" />
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-[#212529] truncate">
+                        {pendingAttachment.name}
+                      </p>
+                      <p className="text-[11px] text-[#6c757d]">
+                        {pendingAttachment.size}
+                        {pendingAttachment.duration ? ` • ${formatAudioDuration(pendingAttachment.duration)}` : ''}
+                      </p>
+                      {detectAttachmentKind(pendingAttachment) === 'audio' && pendingAudioPreviewUrl && (
+                        <audio
+                          controls
+                          src={pendingAudioPreviewUrl}
+                          className="mt-1.5 h-8 w-full max-w-xs"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    {detectAttachmentKind(pendingAttachment) !== 'audio' && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewAttachment(pendingAttachment)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-[#dee2e6] text-[#1b4332] hover:bg-[#d8f3dc] transition-colors cursor-pointer"
+                        title="Preview before sending"
+                      >
+                        <Eye className="w-3 h-3" />
+                        <span>Preview</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setPendingAttachment(null)}
+                      className="p-1.5 rounded-full text-[#6c757d] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      title="Remove attachment"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Real-time Remote Typing Indicator */}
+              {typingUser && (
+                <div className="px-4 py-1.5 text-[11px] font-medium text-indigo-700 bg-indigo-50/80 border-t border-indigo-100 flex items-center gap-2 animate-in fade-in duration-150">
+                  <span className="w-2 h-2 rounded-full bg-indigo-600 animate-ping" />
+                  <span className="inline-flex items-center gap-1"><Pencil className="w-3 h-3" /> {typingUser} is typing...</span>
+                </div>
+              )}
+
+              {/* Input Bar */}
+              <form
+                onSubmit={handleSendMessage}
+                className="px-4 py-3 bg-white border-t border-[#E2EAE5] flex items-center gap-2.5 shrink-0"
+              >
+                {/* Hidden File Input for Real Attachments */}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={fileInputAccept}
+                  onChange={handleRealFileChange}
+                  className="hidden"
+                />
+
+                {isRecordingVoice ? (
+                  <div className="flex-1 flex items-center justify-between gap-2 px-3.5 py-2 rounded-full bg-[#f8f9fa] border border-[#95d5b2]">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse shrink-0" />
+                      <span className="text-xs font-semibold text-[#1b4332] truncate">
+                        Recording voice note
+                      </span>
+                      <span className="text-xs font-mono font-bold text-[#2d6a4f] tabular-nums">
+                        {formatAudioDuration(recordingSeconds)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleCancelVoiceRecording}
+                        className="p-1.5 rounded-full text-[#6c757d] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                        title="Cancel recording"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStopVoiceRecording('attach')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-semibold bg-white border border-[#dee2e6] text-[#1b4332] hover:bg-[#d8f3dc] transition-colors cursor-pointer"
+                        title="Stop and preview voice note"
+                      >
+                        <Square className="w-3 h-3 fill-current" />
+                        <span>Stop</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleStopVoiceRecording('send')}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#2d6a4f] hover:bg-[#1b4332] text-white transition-colors cursor-pointer shadow-xs"
+                        title="Send voice note now"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>Send</span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {/* Attachment Actions (Image & Voice only) */}
+                    <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenAttachFile('image/*')}
+                        disabled={isPreparingAttachment}
+                        className="p-2 rounded-full text-[#6c757d] hover:text-[#2d6a4f] hover:bg-[#d8f3dc] transition-colors cursor-pointer disabled:opacity-40"
+                        title="Attach Photo"
+                      >
+                        <ImageIcon className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleStartVoiceRecording}
+                        disabled={isPreparingAttachment}
+                        className="p-2 rounded-full text-[#6c757d] hover:text-[#2d6a4f] hover:bg-[#d8f3dc] transition-colors cursor-pointer disabled:opacity-40"
+                        title="Record Voice Note"
+                      >
+                        <Mic className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* Text Input */}
+                    <input
+                      ref={inputRef}
+                      id="input-chat-message"
+                      type="text"
+                      value={inputText}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setInputText(val);
+                        if (activeConversation) {
+                          if (activeConversation && (staffEmployeeId(activeConversation.id) || groupIdOf(activeConversation.id))) {
+                            if (val.length > 0) emitTeamChatTyping(activeConversation.id);
+                          } else {
+                            emitChatTyping({
+                              conversationId: activeConversation.id,
+                              userId: currentUserId,
+                              userName: currentUserName,
+                              isTyping: val.length > 0,
+                            });
+                          }
+                        }
+                      }}
+                      placeholder={pendingAttachment ? 'Add a caption (optional)...' : 'Type a message...'}
+                      className="flex-1 min-h-[44px] py-2.5 px-4 text-[14px] rounded-[24px] border border-[#E2EAE5] bg-[#F6F8F7] text-[#111827] placeholder:text-[#64748B] focus:bg-white focus:border-[#166534] focus:outline-none transition-all"
+                    />
+
+                    <button
+                      id="btn-send-chat-message"
+                      type="submit"
+                      disabled={isPreparingAttachment || (!inputText.trim() && !pendingAttachment)}
+                      className="w-11 h-11 rounded-full bg-[#166534] hover:bg-[#14532D] text-white flex items-center justify-center transition-colors disabled:opacity-40 disabled:cursor-not-allowed shrink-0 cursor-pointer shadow-xs"
+                      title="Send"
+                    >
+                      <Send className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+              </form>
+            </>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 space-y-3">
+              <div className="w-12 h-12 rounded-2xl text-slate-400 border border-slate-200 flex items-center justify-center">
+                <MessageSquare className="w-6 h-6 stroke-1" />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900">Select a conversation</h3>
+              <p className="text-xs text-slate-500 max-w-sm">
+                Choose an employee from the roster on the left to start direct messaging or join the general channel.
+              </p>
             </div>
-            <h3 className="text-sm font-bold text-slate-900">Select a conversation</h3>
-            <p className="text-xs text-slate-500 max-w-sm">
-              Choose an employee from the roster on the left to start direct messaging or join the general channel.
-            </p>
+          )}
+        </div>
+
+        {/* Delete Message In-App Confirmation Modal */}
+        {deletingMessageId && (
+          <div
+            id="delete-message-modal"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setDeletingMessageId(null);
+            }}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl sm:rounded-3xl max-w-sm w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col"
+            >
+              <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl text-rose-600 border border-rose-200 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">Delete Message?</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">Remove from conversation</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setDeletingMessageId(null)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-4 sm:p-6 overflow-y-auto text-xs sm:text-sm text-slate-600 leading-relaxed flex-1">
+                Are you sure you want to permanently delete this message for everyone in this conversation?
+              </div>
+
+              <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
+                <button
+                  id="btn-cancel-delete-msg"
+                  type="button"
+                  onClick={() => setDeletingMessageId(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  id="btn-confirm-delete-msg"
+                  type="button"
+                  onClick={handleConfirmDelete}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                >
+                  Delete Message
+                </button>
+              </div>
+            </div>
           </div>
         )}
-      </div>
 
-      {/* Delete Message In-App Confirmation Modal */}
-      {deletingMessageId && (
-        <div
-          id="delete-message-modal"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDeletingMessageId(null);
-          }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
-        >
+        {/* Custom Confirmation Modal */}
+        {customConfirmAction && (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-sm w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col"
+            id="custom-confirm-chat-modal"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setCustomConfirmAction(null);
+            }}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
           >
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                  <Trash2 className="w-5 h-5" />
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl sm:rounded-3xl max-w-sm w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col"
+            >
+              <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl text-amber-600 border border-amber-200 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">{customConfirmAction.title}</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">Action confirmation</p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">Delete Message?</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Remove from conversation</p>
-                </div>
+                <button
+                  onClick={() => setCustomConfirmAction(null)}
+                  className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                onClick={() => setDeletingMessageId(null)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            <div className="p-4 sm:p-6 overflow-y-auto text-xs sm:text-sm text-slate-600 leading-relaxed flex-1">
-              Are you sure you want to permanently delete this message for everyone in this conversation?
-            </div>
+              <div className="p-4 sm:p-6 overflow-y-auto text-xs sm:text-sm text-slate-600 leading-relaxed flex-1">
+                {customConfirmAction.message}
+              </div>
 
-            <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
-              <button
-                id="btn-cancel-delete-msg"
-                type="button"
-                onClick={() => setDeletingMessageId(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                id="btn-confirm-delete-msg"
-                type="button"
-                onClick={handleConfirmDelete}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
-              >
-                Delete Message
-              </button>
+              <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setCustomConfirmAction(null)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={customConfirmAction.onConfirm}
+                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                >
+                  Confirm
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* Custom Confirmation Modal */}
-      {customConfirmAction && (
-        <div
-          id="custom-confirm-chat-modal"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setCustomConfirmAction(null);
-          }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-sm w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col"
-          >
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                  <Trash2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base sm:text-lg font-bold text-slate-900 truncate">{customConfirmAction.title}</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">Action confirmation</p>
-                </div>
+        )}
+        {/* Attachment Lightbox / Document & PDF Preview Modal */}
+        {groupOpen && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/15 backdrop-blur-xs" onClick={() => setGroupOpen(false)}>
+            <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200" onClick={(event) => event.stopPropagation()}>
+              <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900">{groupAdding ? 'Add member' : 'New group'}</h3>
+                <button type="button" onClick={() => setGroupOpen(false)} className="p-2 text-slate-400 cursor-pointer"><X className="w-4 h-4" /></button>
               </div>
-              <button
-                onClick={() => setCustomConfirmAction(null)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-4 sm:p-6 overflow-y-auto text-xs sm:text-sm text-slate-600 leading-relaxed flex-1">
-              {customConfirmAction.message}
-            </div>
-
-            <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setCustomConfirmAction(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={customConfirmAction.onConfirm}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* Attachment Lightbox / Document & PDF Preview Modal */}
-      {groupOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/15 backdrop-blur-xs" onClick={() => setGroupOpen(false)}>
-          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200" onClick={(event) => event.stopPropagation()}>
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">{groupAdding ? 'Add member' : 'New group'}</h3>
-              <button type="button" onClick={() => setGroupOpen(false)} className="p-2 text-slate-400 cursor-pointer"><X className="w-4 h-4" /></button>
-            </div>
-            <div className="p-4 space-y-3 max-h-[60vh] overflow-y-auto">
-              {groupAdding ? null : (
-                <div className="flex items-center gap-3">
-                  <label className="relative w-12 h-12 rounded-full bg-[#d8f3dc] text-[#1b4332] border border-[#95d5b2] flex items-center justify-center cursor-pointer shrink-0 overflow-hidden" title="Add group photo">
-                    {groupPhotoPreview ? (
-                      <img src={groupPhotoPreview} alt="Group preview" className="w-full h-full object-cover" />
-                    ) : (
-                      <Camera className="w-5 h-5" />
-                    )}
+              <div className="p-4 space-y-3 max-h-[60vh] overflow-y-auto">
+                {groupAdding ? null : (
+                  <div className="flex items-center gap-3">
+                    <label className="relative w-12 h-12 rounded-full bg-[#d8f3dc] text-[#1b4332] border border-[#95d5b2] flex items-center justify-center cursor-pointer shrink-0 overflow-hidden" title="Add group photo">
+                      {groupPhotoPreview ? (
+                        <img src={groupPhotoPreview} alt="Group preview" className="w-full h-full object-cover" />
+                      ) : (
+                        <Camera className="w-5 h-5" />
+                      )}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0] || null;
+                          setGroupPhotoFile(file);
+                          setGroupPhotoPreview(file ? URL.createObjectURL(file) : '');
+                        }}
+                      />
+                    </label>
                     <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0] || null;
-                        setGroupPhotoFile(file);
-                        setGroupPhotoPreview(file ? URL.createObjectURL(file) : '');
-                      }}
+                      value={groupName}
+                      onChange={(event) => setGroupName(event.target.value)}
+                      placeholder="Group name"
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
                     />
+                  </div>
+                )}
+                {chatPeople.filter((person) => String(user?.role || '').toUpperCase() === 'ADMIN' || person.role === 'ADMIN' || person.role === 'HR' || person.role === 'MANAGER').map((person) => (
+                  <label key={person.userId} className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={person.role === 'ADMIN' || groupMemberIds.includes(person.userId)}
+                      disabled={person.role === 'ADMIN'}
+                      onChange={() => setGroupMemberIds((prev) => prev.includes(person.userId) ? prev.filter((id) => id !== person.userId) : [...prev, person.userId])}
+                    />
+                    <span>{person.name}</span>
+                    <span className="text-[11px] text-slate-400">{person.role === 'ADMIN' ? 'Admin · always added' : roleLabel(person.role)}</span>
                   </label>
-                  <input
-                    value={groupName}
-                    onChange={(event) => setGroupName(event.target.value)}
-                    placeholder="Group name"
-                    className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
-                  />
-                </div>
-              )}
-              {chatPeople.filter((person) => String(user?.role || '').toUpperCase() === 'ADMIN' || person.role === 'ADMIN' || person.role === 'HR' || person.role === 'MANAGER').map((person) => (
-                <label key={person.userId} className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={person.role === 'ADMIN' || groupMemberIds.includes(person.userId)}
-                    disabled={person.role === 'ADMIN'}
-                    onChange={() => setGroupMemberIds((prev) => prev.includes(person.userId) ? prev.filter((id) => id !== person.userId) : [...prev, person.userId])}
-                  />
-                  <span>{person.name}</span>
-                  <span className="text-[11px] text-slate-400">{person.role === 'ADMIN' ? 'Admin · always added' : roleLabel(person.role)}</span>
-                </label>
-              ))}
-            </div>
-            <div className="p-4 border-t border-slate-100 flex justify-end">
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    if (groupAdding && activeConversation) {
-                      const groupId = groupIdOf(activeConversation.id);
-                      for (const userId of groupMemberIds) await api.addChatGroupMember(groupId, userId);
-                      const members = await api.listChatGroupMembers(groupId);
-                      setGroupMemberRows(Array.isArray(members?.data) ? members.data : []);
-                      showToast({ title: 'Group', message: 'Members added.', type: 'success', module: 'chat' });
-                    } else {
-                      const created = await api.createChatGroup({ name: groupName, memberIds: groupMemberIds, photo: groupPhotoFile });
-                      if (created?.id) setActiveConversationId(`group-${created.id}`);
-                      setGroupPhotoFile(null);
-                      setGroupPhotoPreview('');
-                      showToast({ title: 'Group', message: 'Group created.', type: 'success', module: 'chat' });
+                ))}
+              </div>
+              <div className="p-4 border-t border-slate-100 flex justify-end">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      if (groupAdding && activeConversation) {
+                        const groupId = groupIdOf(activeConversation.id);
+                        for (const userId of groupMemberIds) await api.addChatGroupMember(groupId, userId);
+                        const members = await api.listChatGroupMembers(groupId);
+                        setGroupMemberRows(Array.isArray(members?.data) ? members.data : []);
+                        showToast({ title: 'Group', message: 'Members added.', type: 'success', module: 'chat' });
+                      } else {
+                        const created = await api.createChatGroup({ name: groupName, memberIds: groupMemberIds, photo: groupPhotoFile });
+                        if (created?.id) setActiveConversationId(`group-${created.id}`);
+                        setGroupPhotoFile(null);
+                        setGroupPhotoPreview('');
+                        showToast({ title: 'Group', message: 'Group created.', type: 'success', module: 'chat' });
+                      }
+                      setGroupOpen(false);
+                      const [peopleRes, groupRes] = await Promise.all([api.listDirectChats(), api.listChatGroups()]);
+                      const people = Array.isArray(peopleRes?.data) ? peopleRes.data : [];
+                      const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
+                      setChatPeople(people);
+                      setConversations([...groups.map(toGroupConversation), ...people.map(toDirectConversation)]);
+                    } catch (err: any) {
+                      showToast({ title: 'Group', message: err?.message || 'Could not save the group.', type: 'error', module: 'chat' });
                     }
-                    setGroupOpen(false);
-                    const [peopleRes, groupRes] = await Promise.all([api.listDirectChats(), api.listChatGroups()]);
-                    const people = Array.isArray(peopleRes?.data) ? peopleRes.data : [];
-                    const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
-                    setChatPeople(people);
-                    setConversations([...groups.map(toGroupConversation), ...people.map(toDirectConversation)]);
-                  } catch (err: any) {
-                    showToast({ title: 'Group', message: err?.message || 'Could not save the group.', type: 'error', module: 'chat' });
-                  }
-                }}
-                className="px-4 py-2 rounded-xl bg-[#2d6a4f] text-white text-sm font-semibold cursor-pointer"
-              >
-                Save
-              </button>
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#2d6a4f] text-white text-sm font-semibold cursor-pointer"
+                >
+                  Save
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-      <ChatAttachmentPreviewModal
-        attachment={previewAttachment}
-        onClose={() => setPreviewAttachment(null)}
-        onError={(errMsg) =>
-          showToast({
-            title: 'Download Error',
-            message: errMsg,
-            type: 'error',
-            module: 'chat',
-          })
-        }
-      />
+        )}
+        <ChatAttachmentPreviewModal
+          attachment={previewAttachment}
+          onClose={() => setPreviewAttachment(null)}
+          onError={(errMsg) =>
+            showToast({
+              title: 'Download Error',
+              message: errMsg,
+              type: 'error',
+              module: 'chat',
+            })
+          }
+        />
       </div>
     </div>
   );

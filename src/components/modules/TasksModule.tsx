@@ -905,7 +905,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-800">
+                <div className="w-8 h-8 rounded-xl border border-emerald-200 flex items-center justify-center text-emerald-800">
                   <CheckSquare className="w-4 h-4" />
                 </div>
                 <div>
@@ -1203,7 +1203,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             className="w-full max-w-sm bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/80 max-h-[90vh] overflow-y-auto my-auto p-6 text-center animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3">
+            <div className="w-12 h-12 rounded-2xl text-rose-600 border border-rose-200 flex items-center justify-center mx-auto mb-3">
               <Trash2 className="w-6 h-6" />
             </div>
             <h3 className="text-base font-bold text-slate-900">Delete Task</h3>

@@ -249,7 +249,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
   if (error || !profileData) {
     return (
       <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200/90 shadow-xs text-center max-w-xl mx-auto my-12 space-y-4">
-        <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+        <div className="w-14 h-14 rounded-2xl text-rose-600 border border-rose-200 flex items-center justify-center mx-auto">
           <AlertCircle className="w-7 h-7" />
         </div>
         <div className="space-y-1">
@@ -366,7 +366,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
         <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
+              <div className="w-8 h-8 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold">
                 <User className="w-4 h-4" />
               </div>
               <div>
@@ -473,7 +473,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
         <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold">
+              <div className="w-8 h-8 rounded-xl text-teal-700 border border-teal-200 flex items-center justify-center font-bold">
                 <Building2 className="w-4 h-4" />
               </div>
               <div>
@@ -603,7 +603,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
       <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-xl text-indigo-700 border border-indigo-200 flex items-center justify-center font-bold">
               <ShieldCheck className="w-4 h-4" />
             </div>
             <div>

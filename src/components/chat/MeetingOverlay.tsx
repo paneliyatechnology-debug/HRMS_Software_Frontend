@@ -11,6 +11,7 @@ import {
   MicOff,
   Minimize2,
   MonitorUp,
+  Phone,
   PhoneOff,
   Pin,
   PinOff,
@@ -21,12 +22,33 @@ import {
   X,
 } from 'lucide-react';
 import type { Socket } from 'socket.io-client';
+import { api } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 
 export interface StartMeetingDetail {
   roomId: string;
   title: string;
   skipLobby?: boolean;
+  meetingToken?: string;
+  meetingId?: string;
+  isHost?: boolean;
+  scheduledEndAt?: string;
+  callType?: 'audio' | 'video';
+  groupId?: string;
+  callId?: string;
+  isCaller?: boolean;
+}
+
+interface IncomingGroupCall {
+  callId: string;
+  groupId: string;
+  roomId: string;
+  groupName: string;
+  groupAvatarUrl?: string;
+  callType: 'audio' | 'video';
+  fromUserId: string;
+  fromName: string;
+  fromAvatarUrl?: string;
 }
 
 interface PeerParticipant {
@@ -105,6 +127,12 @@ const RemoteVideoTile: React.FC<{
   const hasVideo =
     !peer.camOff &&
     Boolean(peer.stream?.getVideoTracks().some((t) => t.enabled && t.readyState === 'live'));
+
+  useEffect(() => {
+    if (hasVideo && videoRef.current) {
+      videoRef.current.play().catch(() => {});
+    }
+  }, [hasVideo]);
 
   return (
     <div
@@ -192,6 +220,8 @@ export const MeetingOverlay: React.FC<{
   const [chatInput, setChatInput] = useState('');
   const [unreadChat, setUnreadChat] = useState(0);
   const [joining, setJoining] = useState(false);
+  const [pendingRequests, setPendingRequests] = useState<Array<{ userId: string; userName: string; userEmail?: string }>>([]);
+  const [incomingGroupCall, setIncomingGroupCall] = useState<IncomingGroupCall | null>(null);
 
   const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const pendingIceRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
@@ -204,6 +234,7 @@ export const MeetingOverlay: React.FC<{
   meetingRef.current = meeting;
   const sidePanelRef = useRef(sidePanel);
   sidePanelRef.current = sidePanel;
+  const hadPeersRef = useRef(false);
 
   const cleanupAll = useCallback(() => {
     for (const pc of pcsRef.current.values()) {
@@ -236,6 +267,8 @@ export const MeetingOverlay: React.FC<{
     setChatInput('');
     setUnreadChat(0);
     setJoining(false);
+    setPendingRequests([]);
+    hadPeersRef.current = false;
   }, []);
 
   useEffect(() => () => cleanupAll(), [cleanupAll]);
@@ -251,14 +284,22 @@ export const MeetingOverlay: React.FC<{
 
   useEffect(() => {
     if (lobby && lobbyVideoRef.current && localStreamRef.current) {
-      lobbyVideoRef.current.srcObject = localStreamRef.current;
+      if (lobbyVideoRef.current.srcObject !== localStreamRef.current) {
+        lobbyVideoRef.current.srcObject = localStreamRef.current;
+      }
+      lobbyVideoRef.current.play().catch(() => {});
     }
     if (meeting && localVideoRef.current) {
-      localVideoRef.current.srcObject = screenSharing && screenStreamRef.current
-        ? screenStreamRef.current
-        : localStreamRef.current;
+      const targetStream =
+        screenSharing && screenStreamRef.current ? screenStreamRef.current : localStreamRef.current;
+      if (localVideoRef.current.srcObject !== targetStream) {
+        localVideoRef.current.srcObject = targetStream;
+      }
+      if (targetStream) {
+        localVideoRef.current.play().catch(() => {});
+      }
     }
-  }, [lobby, meeting, minimized, camOff, screenSharing, pinnedId, sidePanel]);
+  }, [lobby, meeting, minimized, camOff, screenSharing, pinnedId, sidePanel, peers.length]);
 
   useEffect(() => {
     if (sidePanel === 'chat') {
@@ -271,10 +312,14 @@ export const MeetingOverlay: React.FC<{
     const active = meetingRef.current;
     if (active && socket) {
       socket.emit('meeting_leave', { roomId: active.roomId });
+      if (active.roomId.startsWith('group-') && active.isCaller && active.groupId && !hadPeersRef.current) {
+        socket.emit('group_call_cancel', { callId: active.callId, groupId: active.groupId });
+      }
     }
     cleanupAll();
     setMeeting(null);
     setLobby(null);
+    setIncomingGroupCall(null);
   }, [socket, cleanupAll]);
 
   const cancelLobby = useCallback(() => {
@@ -283,7 +328,12 @@ export const MeetingOverlay: React.FC<{
   }, [cleanupAll]);
 
   const getPeerConnection = useCallback(
-    (targetSocketId: string, roomId: string, meta?: { userId: string; name: string; avatarUrl?: string }) => {
+    (
+      targetSocketId: string,
+      roomId: string,
+      meta?: { userId: string; name: string; avatarUrl?: string },
+      isOfferer = false,
+    ) => {
       const existing = pcsRef.current.get(targetSocketId);
       if (existing) return existing;
 
@@ -292,10 +342,10 @@ export const MeetingOverlay: React.FC<{
         localStreamRef.current.getTracks().forEach((track) => {
           pc.addTrack(track, localStreamRef.current!);
         });
-        if (localStreamRef.current.getVideoTracks().length === 0) {
+        if (isOfferer && localStreamRef.current.getVideoTracks().length === 0) {
           pc.addTransceiver('video', { direction: 'recvonly' });
         }
-      } else {
+      } else if (isOfferer) {
         pc.addTransceiver('audio', { direction: 'recvonly' });
         pc.addTransceiver('video', { direction: 'recvonly' });
       }
@@ -367,16 +417,75 @@ export const MeetingOverlay: React.FC<{
       setLobby(null);
       setMeeting(target);
 
+      const hasLiveVideoTrack = Boolean(
+        localStreamRef.current?.getVideoTracks().some((t) => t.enabled && t.readyState === 'live'),
+      );
+      const effectiveCamOff = target.callType === 'audio' ? true : !hasLiveVideoTrack;
+      const effectiveMuted = !localStreamRef.current?.getAudioTracks().some((t) => t.enabled);
+      setCamOff(effectiveCamOff);
+      setMuted(effectiveMuted);
       socket.emit(
         'meeting_join',
-        { roomId: target.roomId, title: target.title, muted, camOff },
-        async (res: { ok?: boolean; peers?: PeerParticipant[] } | undefined) => {
+        {
+          roomId: target.roomId,
+          title: target.title,
+          muted: effectiveMuted,
+          camOff: effectiveCamOff,
+          meetingToken: target.meetingToken,
+        },
+        async (res: {
+          ok?: boolean;
+          peers?: PeerParticipant[];
+          message?: string;
+          isHost?: boolean;
+          scheduledEndAt?: string;
+          meetingId?: string;
+        } | undefined) => {
           setJoining(false);
-          if (!res?.ok) return;
+          if (!res?.ok) {
+            onToast({
+              title: 'Cannot Join Meeting',
+              message: res?.message || 'Meeting access denied or expired.',
+              type: 'error',
+            });
+            cleanupAll();
+            setMeeting(null);
+            return;
+          }
+          if (res.isHost !== undefined || res.scheduledEndAt || res.meetingId) {
+            setMeeting((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    isHost: res.isHost ?? prev.isHost,
+                    scheduledEndAt: res.scheduledEndAt ?? prev.scheduledEndAt,
+                    meetingId: res.meetingId ?? prev.meetingId,
+                  }
+                : prev,
+            );
+          }
+          if (res.isHost ?? target.isHost) {
+            try {
+              const details = await api.getMeetingDetails(target.roomId);
+              const pending = Array.isArray(details?.attendance)
+                ? details.attendance
+                    .filter((p: any) => p.approvalStatus === 'PENDING')
+                    .map((p: any) => ({
+                      userId: String(p.userId),
+                      userName: String(p.userName || 'Participant'),
+                      userEmail: p.userEmail || undefined,
+                    }))
+                : [];
+              setPendingRequests(pending);
+            } catch {
+              // ignore
+            }
+          }
           const existingPeers = Array.isArray(res.peers) ? res.peers : [];
+          if (existingPeers.length > 0) hadPeersRef.current = true;
           setPeers(existingPeers);
           for (const peer of existingPeers) {
-            const pc = getPeerConnection(peer.socketId, target.roomId, peer);
+            const pc = getPeerConnection(peer.socketId, target.roomId, peer, true);
             const offer = await pc.createOffer();
             await pc.setLocalDescription(offer);
             socket.emit('meeting_signal', {
@@ -403,41 +512,81 @@ export const MeetingOverlay: React.FC<{
         onToast({ title: 'Meeting', message: 'You are already in a meeting.', type: 'info' });
         return;
       }
-      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        onToast({
-          title: 'Meeting Blocked',
-          message: 'Camera/Mic requires HTTPS (or localhost).',
-          type: 'error',
-        });
-        return;
-      }
-      try {
-        let stream: MediaStream;
+      let stream: MediaStream | null = null;
+      const isAudioOnly = detail.callType === 'audio';
+      setMuted(false);
+      setCamOff(isAudioOnly);
+      if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
         try {
-          stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: !isAudioOnly });
+          if (isAudioOnly) setCamOff(true);
         } catch {
-          stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-          setCamOff(true);
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            setCamOff(true);
+          } catch {
+            stream = null;
+          }
         }
-        localStreamRef.current = stream;
-        if (detail.skipLobby) {
-          enterMeetingRoom(detail);
-        } else {
-          setLobby(detail);
-        }
-      } catch (err: any) {
-        cleanupAll();
+      }
+
+      if (!stream) {
+        setMuted(true);
+        setCamOff(true);
         onToast({
-          title: 'Meeting Failed',
-          message: err?.message || 'Could not access microphone/camera.',
-          type: 'error',
+          title: 'View-Only Mode',
+          message: 'Camera/Mic requires HTTPS or localhost. Joined in listen & view-only mode.',
+          type: 'info',
         });
+      }
+
+      localStreamRef.current = stream;
+      if (detail.skipLobby) {
+        enterMeetingRoom(detail);
+      } else {
+        setLobby(detail);
       }
     };
 
     window.addEventListener('hrms_start_meeting', onStartMeeting);
     return () => window.removeEventListener('hrms_start_meeting', onStartMeeting);
   }, [socket, lobby, enterMeetingRoom, cleanupAll, onToast]);
+
+  // Listen for WhatsApp-style incoming group call rings
+  useEffect(() => {
+    const onGroupCallEvent = (event: Event) => {
+      const data = (event as CustomEvent).detail || {};
+      const type = String(data.type || '');
+      if (type === 'group_call_ring') {
+        if (meetingRef.current || lobby) return;
+        setIncomingGroupCall({
+          callId: String(data.callId || ''),
+          groupId: String(data.groupId || ''),
+          roomId: String(data.roomId || `group-${data.groupId || ''}`),
+          groupName: String(data.groupName || 'Group Call'),
+          groupAvatarUrl: data.groupAvatarUrl ? String(data.groupAvatarUrl) : undefined,
+          callType: data.callType === 'audio' ? 'audio' : 'video',
+          fromUserId: String(data.fromUserId || ''),
+          fromName: String(data.fromName || 'Staff Member'),
+          fromAvatarUrl: data.fromAvatarUrl ? String(data.fromAvatarUrl) : undefined,
+        });
+      } else if (type === 'group_call_cancel') {
+        setIncomingGroupCall((prev) => (prev && prev.callId === String(data.callId || '') ? null : prev));
+      } else if (type === 'group_call_decline') {
+        const active = meetingRef.current;
+        if (active && active.isCaller && active.groupId === String(data.groupId || '')) {
+          onToast({
+            title: 'Group Call',
+            message: `${String(data.fromName || 'Member')} declined the call.`,
+            type: 'info',
+          });
+        }
+      }
+    };
+
+    window.addEventListener('hrms_group_call_event', onGroupCallEvent);
+    return () => window.removeEventListener('hrms_group_call_event', onGroupCallEvent);
+  }, [lobby, onToast]);
 
   // Listen to meeting signaling, chat, raise-hand, and state events
   useEffect(() => {
@@ -448,6 +597,7 @@ export const MeetingOverlay: React.FC<{
       const type = String(data.type || '');
 
       if (type === 'meeting_peer_joined') {
+        hadPeersRef.current = true;
         setPeers((prev) =>
           prev.some((p) => p.socketId === data.socketId)
             ? prev
@@ -475,8 +625,21 @@ export const MeetingOverlay: React.FC<{
           pcsRef.current.delete(sid);
         }
         pendingIceRef.current.delete(sid);
-        setPeers((prev) => prev.filter((p) => p.socketId !== sid));
         setPinnedId((prev) => (prev === sid ? null : prev));
+        setPeers((prev) => {
+          const next = prev.filter((p) => p.socketId !== sid);
+          if (active.roomId.startsWith('group-') && hadPeersRef.current && next.length === 0) {
+            setTimeout(() => {
+              if (meetingRef.current?.roomId === active.roomId) {
+                socket?.emit('meeting_leave', { roomId: active.roomId });
+                cleanupAll();
+                setMeeting(null);
+                onToast({ title: 'Call Ended', message: 'Everyone left the group call.', type: 'info' });
+              }
+            }, 0);
+          }
+          return next;
+        });
         return;
       }
 
@@ -503,6 +666,47 @@ export const MeetingOverlay: React.FC<{
               : p,
           ),
         );
+        return;
+      }
+
+      if (type === 'meeting_ended' || type === 'meeting_expired' || type === 'meeting_kicked') {
+        onToast({
+          title: type === 'meeting_expired' ? 'Meeting Expired' : type === 'meeting_kicked' ? 'Removed' : 'Meeting Ended',
+          message: String(data.reason || 'This meeting session has ended.'),
+          type: 'info',
+        });
+        cleanupAll();
+        setMeeting(null);
+        setLobby(null);
+        return;
+      }
+
+      if (type === 'meeting_extended') {
+        if (data.scheduledEndAt) {
+          setMeeting((prev) => (prev ? { ...prev, scheduledEndAt: String(data.scheduledEndAt) } : prev));
+        }
+        onToast({
+          title: 'Meeting Extended',
+          message: 'Host extended the scheduled meeting end time.',
+          type: 'success',
+        });
+        return;
+      }
+
+      if (type === 'meeting_join_request' && active.isHost && data.userId) {
+        const reqUser = {
+          userId: String(data.userId),
+          userName: String(data.userName || 'Staff Member'),
+          userEmail: data.userEmail ? String(data.userEmail) : undefined,
+        };
+        setPendingRequests((prev) =>
+          prev.some((r) => r.userId === reqUser.userId) ? prev : [...prev, reqUser],
+        );
+        return;
+      }
+
+      if (type === 'meeting_approval_updated' && data.userId) {
+        setPendingRequests((prev) => prev.filter((r) => r.userId !== String(data.userId)));
         return;
       }
 
@@ -571,12 +775,73 @@ export const MeetingOverlay: React.FC<{
     }
   };
 
-  const toggleCamera = () => {
-    if (!localStreamRef.current) return;
+  const toggleCamera = async () => {
     const next = !camOff;
-    localStreamRef.current.getVideoTracks().forEach((t) => {
-      t.enabled = !next;
-    });
+    if (!next) {
+      const existingTracks = localStreamRef.current?.getVideoTracks() || [];
+      const hasLiveTrack = existingTracks.some((t) => t.readyState === 'live');
+      if (!hasLiveTrack && typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+        try {
+          const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const newTrack = camStream.getVideoTracks()[0];
+          if (newTrack) {
+            if (!localStreamRef.current) {
+              localStreamRef.current = new MediaStream([newTrack]);
+            } else {
+              existingTracks.forEach((t) => {
+                localStreamRef.current?.removeTrack(t);
+                t.stop();
+              });
+              localStreamRef.current.addTrack(newTrack);
+            }
+            if (localVideoRef.current && localStreamRef.current) {
+              localVideoRef.current.srcObject = localStreamRef.current;
+              localVideoRef.current.play().catch(() => {});
+            }
+            if (lobbyVideoRef.current && localStreamRef.current) {
+              lobbyVideoRef.current.srcObject = localStreamRef.current;
+              lobbyVideoRef.current.play().catch(() => {});
+            }
+            for (const [sid, pc] of pcsRef.current.entries()) {
+              const videoSender = pc.getSenders().find((s) => s.track?.kind === 'video');
+              if (videoSender) {
+                await videoSender.replaceTrack(newTrack);
+              } else if (localStreamRef.current) {
+                pc.addTrack(newTrack, localStreamRef.current);
+                if (meeting && socket) {
+                  const offer = await pc.createOffer();
+                  await pc.setLocalDescription(offer);
+                  socket.emit('meeting_signal', {
+                    roomId: meeting.roomId,
+                    targetSocketId: sid,
+                    signal: { type: 'offer', sdp: { type: offer.type, sdp: offer.sdp } },
+                  });
+                }
+              }
+            }
+          }
+        } catch {
+          onToast({
+            title: 'Camera Unavailable',
+            message: 'Could not access camera. Check browser permissions or HTTPS.',
+            type: 'error',
+          });
+          return;
+        }
+      } else {
+        existingTracks.forEach((t) => {
+          t.enabled = true;
+        });
+        if (localVideoRef.current && localStreamRef.current) {
+          localVideoRef.current.srcObject = localStreamRef.current;
+          localVideoRef.current.play().catch(() => {});
+        }
+      }
+    } else {
+      localStreamRef.current?.getVideoTracks().forEach((t) => {
+        t.enabled = false;
+      });
+    }
     setCamOff(next);
     if (meeting && socket) {
       socket.emit('meeting_state', { roomId: meeting.roomId, camOff: next });
@@ -725,7 +990,82 @@ export const MeetingOverlay: React.FC<{
     );
   }
 
-  if (!meeting) return null;
+  if (!meeting) {
+    if (incomingGroupCall) {
+      return (
+        <div className="fixed bottom-5 right-5 sm:top-5 sm:bottom-auto z-[310] w-[calc(100vw-2rem)] max-w-sm rounded-2xl bg-[#111827] text-white border border-emerald-500/30 shadow-2xl p-4 animate-in fade-in slide-in-from-top-3">
+          <div className="flex items-center gap-3.5">
+            {incomingGroupCall.groupAvatarUrl || incomingGroupCall.fromAvatarUrl ? (
+              <img
+                src={getSharpAvatarUrl(incomingGroupCall.groupAvatarUrl || incomingGroupCall.fromAvatarUrl || '', 128)}
+                alt={incomingGroupCall.groupName}
+                className="w-12 h-12 rounded-full object-cover border-2 border-emerald-400 shrink-0"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-[#166534] text-white font-bold text-base flex items-center justify-center border-2 border-emerald-400 shrink-0">
+                {incomingGroupCall.groupName.slice(0, 2).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span>
+                  Incoming Group {incomingGroupCall.callType === 'audio' ? 'Voice' : 'Video'} Call
+                </span>
+              </p>
+              <h4 className="text-sm font-bold text-white truncate mt-0.5">{incomingGroupCall.groupName}</h4>
+              <p className="text-xs text-slate-300 truncate">{incomingGroupCall.fromName} is calling...</p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (socket) {
+                  socket.emit('group_call_decline', {
+                    callId: incomingGroupCall.callId,
+                    groupId: incomingGroupCall.groupId,
+                    toUserId: incomingGroupCall.fromUserId,
+                  });
+                }
+                setIncomingGroupCall(null);
+              }}
+              className="flex-1 h-10 rounded-xl bg-[#ea4335] hover:bg-[#d93025] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+            >
+              <PhoneOff className="w-4 h-4" />
+              <span>Decline</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const target = incomingGroupCall;
+                setIncomingGroupCall(null);
+                window.dispatchEvent(
+                  new CustomEvent('hrms_start_meeting', {
+                    detail: {
+                      roomId: target.roomId,
+                      title: target.groupName,
+                      skipLobby: true,
+                      callType: target.callType,
+                      groupId: target.groupId,
+                      callId: target.callId,
+                      isCaller: false,
+                    },
+                  }),
+                );
+              }}
+              className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition shadow-md"
+            >
+              {incomingGroupCall.callType === 'audio' ? <Phone className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+              <span>Join Call</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return null;
+  }
 
   if (minimized) {
     return (
@@ -825,8 +1165,141 @@ export const MeetingOverlay: React.FC<{
           ? 'grid-cols-1 sm:grid-cols-2'
           : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
 
+  const isGroupCall = meeting.roomId.startsWith('group-');
+
+  if (isGroupCall) {
+    return (
+      <div className="fixed inset-0 z-[300] bg-gradient-to-b from-[#0b1f17] via-[#0f291e] to-[#081711] flex flex-col text-white">
+        {/* WhatsApp-style Group Call Top Bar */}
+        <div className="px-4 sm:px-6 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
+              {meeting.callType === 'audio' ? <Phone className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-bold text-white truncate">{meeting.title}</h3>
+              <p className="text-xs text-emerald-300/80 font-mono">
+                {peers.length === 0 ? 'Calling...' : `${peers.length + 1} in call · ${fmtDuration(elapsedSec)}`}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMinimized(true)}
+            className="p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white cursor-pointer transition"
+            title="Minimize"
+          >
+            <Minimize2 className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Participant Video / Avatar Grid */}
+        <div className="flex-1 min-h-0 p-4 sm:p-6 overflow-y-auto">
+          <div className={`grid ${gridCols} gap-3.5 h-full content-center`}>
+            {localTile(false)}
+            {peers.map((peer) => (
+              <RemoteVideoTile
+                key={peer.socketId}
+                peer={peer}
+                isPinned={false}
+                onTogglePin={() => setPinnedId((prev) => (prev === peer.socketId ? null : peer.socketId))}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* WhatsApp-style Bottom Call Bar */}
+        <div className="pb-6 pt-2 px-4 flex items-center justify-center shrink-0">
+          <div className="inline-flex items-center gap-4 px-6 py-3 rounded-full bg-[#132c22]/95 border border-white/10 shadow-2xl">
+            <button
+              type="button"
+              onClick={toggleMute}
+              className={`w-12 h-12 rounded-full flex items-center justify-center transition cursor-pointer ${
+                muted ? 'bg-white text-slate-900' : 'bg-white/15 hover:bg-white/25 text-white'
+              }`}
+              title={muted ? 'Unmute' : 'Mute'}
+            >
+              {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void toggleCamera()}
+              className={`w-12 h-12 rounded-full flex items-center justify-center transition cursor-pointer ${
+                camOff ? 'bg-white/15 hover:bg-white/25 text-white' : 'bg-emerald-500 text-white'
+              }`}
+              title={camOff ? 'Turn on camera' : 'Turn off camera'}
+            >
+              {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={leaveMeeting}
+              className="w-14 h-12 rounded-full bg-[#ea4335] hover:bg-[#d93025] text-white flex items-center justify-center cursor-pointer transition shadow-lg"
+              title="End call"
+            >
+              <PhoneOff className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-[300] bg-[#202124] flex flex-col text-white">
+      {/* Host Join Request Banner */}
+      {meeting.isHost && meeting.meetingId && pendingRequests.length > 0 && (
+        <div className="mx-3 sm:mx-4 mt-3 rounded-2xl bg-[#292a2d] border border-emerald-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+            <div className="text-xs min-w-0">
+              <p className="font-bold text-white truncate">
+                {pendingRequests[0].userName} wants to join this meeting
+                {pendingRequests.length > 1 ? ` (+${pendingRequests.length - 1} more)` : ''}
+              </p>
+              {pendingRequests[0].userEmail && (
+                <p className="text-[11px] text-slate-300 truncate">{pendingRequests[0].userEmail}</p>
+              )}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={async () => {
+                const target = pendingRequests[0];
+                try {
+                  await api.decideMeetingParticipant(meeting.meetingId!, target.userId, 'REJECTED');
+                  setPendingRequests((prev) => prev.filter((r) => r.userId !== target.userId));
+                } catch (err: any) {
+                  onToast({ title: 'Error', message: err?.message || 'Could not deny request.', type: 'error' });
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-rose-600 text-xs font-semibold text-white cursor-pointer transition"
+            >
+              Deny
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const target = pendingRequests[0];
+                try {
+                  await api.decideMeetingParticipant(meeting.meetingId!, target.userId, 'APPROVED');
+                  setPendingRequests((prev) => prev.filter((r) => r.userId !== target.userId));
+                } catch (err: any) {
+                  onToast({ title: 'Error', message: err?.message || 'Could not admit participant.', type: 'error' });
+                }
+              }}
+              className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-bold text-white cursor-pointer transition"
+            >
+              Admit
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Area + Optional Side Panel */}
       <div className="flex-1 min-h-0 flex gap-3 p-3 sm:p-4 overflow-hidden">
         {/* Video Stage */}
@@ -919,6 +1392,23 @@ export const MeetingOverlay: React.FC<{
                     <div className="flex items-center gap-1.5">
                       {p.handRaised && <Hand className="w-3.5 h-3.5 text-amber-500" />}
                       {p.muted ? <MicOff className="w-3.5 h-3.5 text-rose-500" /> : <Mic className="w-3.5 h-3.5 text-emerald-600" />}
+                      {meeting.isHost && meeting.meetingId && p.userId && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.decideMeetingParticipant(meeting.meetingId!, p.userId, 'REMOVED');
+                              onToast({ title: 'Removed', message: `${p.name} was removed from the meeting.`, type: 'info' });
+                            } catch (err: any) {
+                              onToast({ title: 'Error', message: err?.message || 'Could not remove participant.', type: 'error' });
+                            }
+                          }}
+                          className="ml-1 p-1 rounded hover:bg-rose-50 text-rose-600 cursor-pointer"
+                          title="Remove participant"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -926,13 +1416,14 @@ export const MeetingOverlay: React.FC<{
                 <button
                   type="button"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(meeting.roomId);
-                    onToast({ title: 'Copied', message: `Meeting ID "${meeting.roomId}" copied.`, type: 'success' });
+                    const link = `${window.location.origin}/meeting/${meeting.roomId}`;
+                    void navigator.clipboard?.writeText(link);
+                    onToast({ title: 'Copied', message: `Meeting link copied to clipboard.`, type: 'success' });
                   }}
                   className="w-full mt-2 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Copy className="w-3.5 h-3.5" />
-                  <span>Copy Meeting ID ({meeting.roomId})</span>
+                  <span>Copy Meeting Link ({meeting.roomId})</span>
                 </button>
               </div>
             ) : (
@@ -985,19 +1476,23 @@ export const MeetingOverlay: React.FC<{
         <div className="flex items-center gap-2.5 text-xs min-w-0">
           <span className="font-semibold text-white truncate max-w-[160px] sm:max-w-[220px]">{meeting.title}</span>
           <span className="text-slate-400">|</span>
-          <span className="text-slate-300 font-mono">{fmtDuration(elapsedSec)}</span>
-          <button
-            type="button"
-            onClick={() => {
-              void navigator.clipboard?.writeText(meeting.roomId);
-              onToast({ title: 'Copied', message: `Meeting ID "${meeting.roomId}" copied.`, type: 'success' });
-            }}
-            className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/15 text-[11px] font-mono text-emerald-300 cursor-pointer"
-            title="Copy Meeting ID"
-          >
-            <span>{meeting.roomId}</span>
-            <Copy className="w-3 h-3" />
-          </button>
+          <span className="text-slate-300 font-mono">
+            {meeting.roomId.startsWith('group-') && peers.length === 0 ? 'Calling...' : fmtDuration(elapsedSec)}
+          </span>
+          {!meeting.roomId.startsWith('group-') && (
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(meeting.roomId);
+                onToast({ title: 'Copied', message: `Meeting ID "${meeting.roomId}" copied.`, type: 'success' });
+              }}
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/10 hover:bg-white/15 text-[11px] font-mono text-emerald-300 cursor-pointer"
+              title="Copy Meeting ID"
+            >
+              <span>{meeting.roomId}</span>
+              <Copy className="w-3 h-3" />
+            </button>
+          )}
         </div>
 
         {/* Center: Main Google Meet Controls */}
@@ -1024,16 +1519,18 @@ export const MeetingOverlay: React.FC<{
             {camOff ? <VideoOff className="w-4 h-4 sm:w-5 sm:h-5" /> : <Video className="w-4 h-4 sm:w-5 sm:h-5" />}
           </button>
 
-          <button
-            type="button"
-            onClick={toggleRaiseHand}
-            className={`p-3 rounded-full transition cursor-pointer ${
-              handRaised ? 'bg-amber-400 text-slate-950' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
-            }`}
-            title={handRaised ? 'Lower hand' : 'Raise hand'}
-          >
-            <Hand className="w-4 h-4 sm:w-5 sm:h-5" />
-          </button>
+          {!meeting.roomId.startsWith('group-') && (
+            <button
+              type="button"
+              onClick={toggleRaiseHand}
+              className={`p-3 rounded-full transition cursor-pointer ${
+                handRaised ? 'bg-amber-400 text-slate-950' : 'bg-[#3c4043] hover:bg-[#4c5054] text-white'
+              }`}
+              title={handRaised ? 'Lower hand' : 'Raise hand'}
+            >
+              <Hand className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
+          )}
 
           <button
             type="button"
@@ -1066,6 +1563,41 @@ export const MeetingOverlay: React.FC<{
             <PhoneOff className="w-4 h-4 sm:w-5 sm:h-5" />
             <span className="hidden sm:inline">Leave</span>
           </button>
+
+          {meeting.isHost && meeting.meetingId && (
+            <>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api.extendMeeting(meeting.meetingId!, 15);
+                  } catch (err: any) {
+                    onToast({ title: 'Extend Failed', message: err?.message || 'Could not extend meeting.', type: 'error' });
+                  }
+                }}
+                className="px-3.5 py-2.5 rounded-full bg-[#3c4043] hover:bg-[#4c5054] text-white font-semibold text-xs cursor-pointer transition"
+                title="Extend meeting by 15 minutes"
+              >
+                +15m
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await api.endMeeting(meeting.meetingId!);
+                    cleanupAll();
+                    setMeeting(null);
+                  } catch (err: any) {
+                    onToast({ title: 'End Failed', message: err?.message || 'Could not end meeting.', type: 'error' });
+                  }
+                }}
+                className="px-4 py-2.5 rounded-full bg-rose-800 hover:bg-rose-900 text-white font-semibold text-xs cursor-pointer transition"
+                title="End meeting for all participants"
+              >
+                End All
+              </button>
+            </>
+          )}
         </div>
 
         {/* Right: People, Chat, Minimize */}

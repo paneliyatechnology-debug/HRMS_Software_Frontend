@@ -3118,7 +3118,14 @@ async function getSalaryRevisions(idOrUserId: string) {
 
 // 77. POST /payroll/runs (Generate payroll)
 async function generatePayroll(
-  payload: { year: number; month: number; periodStart?: string; periodEnd?: string; userIds?: string[] } | string,
+  payload: {
+    year: number;
+    month: number;
+    periodStart?: string;
+    periodEnd?: string;
+    userIds?: string[];
+    calculationBasis?: 'HOURS' | 'DAYS';
+  } | string,
 ) {
   try {
     const body = typeof payload === 'string'
@@ -3139,7 +3146,14 @@ async function generatePayroll(
   }
 }
 
-async function previewPayroll(payload: { year: number; month: number; periodStart?: string; periodEnd?: string; userIds?: string[] }) {
+async function previewPayroll(payload: {
+  year: number;
+  month: number;
+  periodStart?: string;
+  periodEnd?: string;
+  userIds?: string[];
+  calculationBasis?: 'HOURS' | 'DAYS';
+}) {
   try {
     const res = await http.post('/payroll/preview', payload, { headers: { 'Content-Type': 'application/json' } });
     return res.data;
@@ -4353,6 +4367,77 @@ async function getMyCompany() {
 }
 
 /* ==========================================================================
+   MEETINGS MODULE
+   ========================================================================== */
+
+async function createMeeting(payload: Record<string, unknown>) {
+  const res = await http.post('/meetings', payload);
+  return res.data;
+}
+
+async function getMeetings(status?: string) {
+  const res = await http.get('/meetings', { params: status ? { status } : undefined });
+  return res.data;
+}
+
+async function getMeetingDetails(codeOrId: string) {
+  const res = await http.get(`/meetings/${encodeURIComponent(codeOrId)}`);
+  return res.data;
+}
+
+async function validateMeetingLink(code: string) {
+  const res = await http.get(`/meetings/validate/${encodeURIComponent(code)}`);
+  return res.data;
+}
+
+async function updateMeeting(id: string, payload: Record<string, unknown>) {
+  const res = await http.patch(`/meetings/${encodeURIComponent(id)}`, payload);
+  return res.data;
+}
+
+async function joinMeeting(idOrCode: string) {
+  const res = await http.post(`/meetings/${encodeURIComponent(idOrCode)}/join`);
+  return res.data;
+}
+
+async function startMeeting(id: string) {
+  const res = await http.post(`/meetings/${encodeURIComponent(id)}/start`);
+  return res.data;
+}
+
+async function endMeeting(id: string) {
+  const res = await http.post(`/meetings/${encodeURIComponent(id)}/end`);
+  return res.data;
+}
+
+async function cancelMeeting(id: string) {
+  const res = await http.post(`/meetings/${encodeURIComponent(id)}/cancel`);
+  return res.data;
+}
+
+async function extendMeeting(id: string, extraMinutes = 15) {
+  const res = await http.post(`/meetings/${encodeURIComponent(id)}/extend`, { extraMinutes });
+  return res.data;
+}
+
+async function inviteMeetingParticipants(id: string, participants: string[]) {
+  const res = await http.post(`/meetings/${encodeURIComponent(id)}/participants`, { participants });
+  return res.data;
+}
+
+async function decideMeetingParticipant(
+  id: string,
+  userId: string,
+  decision: 'APPROVED' | 'REJECTED' | 'REMOVED',
+) {
+  const res = await http.post(
+    `/meetings/${encodeURIComponent(id)}/participants/${encodeURIComponent(userId)}/decision`,
+    { decision },
+  );
+  return res.data;
+}
+
+/* ==========================================================================
    CENTRAL EXPORTED PROXY
    ========================================================================== */
 
@@ -4636,6 +4721,20 @@ export const api = new Proxy({
   getSupportRequests: listSupportRequests,
   getSupportRequest,
   updateSupportRequest,
+
+  // Meetings (12)
+  createMeeting,
+  getMeetings,
+  getMeetingDetails,
+  validateMeetingLink,
+  updateMeeting,
+  joinMeeting,
+  startMeeting,
+  endMeeting,
+  cancelMeeting,
+  extendMeeting,
+  inviteMeetingParticipants,
+  decideMeetingParticipant,
 } as Record<string, (...args: any[]) => Promise<any>>, {
   get(target, prop) {
     if (typeof prop !== 'string') return undefined;

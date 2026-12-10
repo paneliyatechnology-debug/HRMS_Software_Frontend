@@ -15,9 +15,12 @@ import {
   Mail,
   MessageSquare,
   Phone,
+  ArrowRight,
   Search,
   User,
+  UserRound,
   Users,
+  UsersRound,
 } from 'lucide-react';
 import { Employee } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
@@ -38,6 +41,7 @@ interface DirectoryPerson {
   designation: string;
   department: string;
   teamName: string;
+  teamNames: string[];
   reportingManagerName: string;
   status: string;
   employeeCode?: string;
@@ -164,16 +168,24 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           memberIds: new Set<string>(),
           memberNames: new Set<string>(),
         };
+        const leaderIds = [t?.leaderId, t?.leader?.userId, t?.leader?.employeeId, t?.leader?.id]
+          .filter(Boolean)
+          .map((v) => String(v).trim());
+        leaderIds.forEach((lid) => existing.memberIds.add(lid));
+        if (existing.leaderName) existing.memberNames.add(existing.leaderName.trim().toLowerCase());
+
         const members = Array.isArray(t?.members) ? t.members : [];
         for (const m of members) {
           registerAvatar(m);
-          const mid = String(m?.userId || m?.employeeId || m?.id || '').trim();
+          const mIds = [m?.userId, m?.employeeId, m?.id, m?.user?.id, m?.employee?.id]
+            .filter(Boolean)
+            .map((v) => String(v).trim());
           const mName = String(
             m?.name || `${m?.firstName || m?.user?.firstName || ''} ${m?.lastName || m?.user?.lastName || ''}`
           )
             .trim()
             .toLowerCase();
-          if (mid) existing.memberIds.add(mid);
+          mIds.forEach((mid) => existing.memberIds.add(mid));
           if (mName) existing.memberNames.add(mName);
         }
         teamMap.set(tName.toLowerCase(), existing);
@@ -205,15 +217,34 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
       directList.forEach(registerAvatar);
       staffList.forEach(registerAvatar);
 
-      const findTeamForPerson = (ids: string[], fullName: string, fallbackTeam?: string) => {
-        if (fallbackTeam) return { teamName: fallbackTeam, leaderName: '' };
+      const findTeamsForPerson = (ids: string[], fullName: string, fallbackTeam?: string) => {
         const lowerName = fullName.trim().toLowerCase();
+        const matched: Array<{ name: string; leaderName: string }> = [];
+        const seen = new Set<string>();
+
+        if (fallbackTeam && String(fallbackTeam).trim() && String(fallbackTeam).trim() !== 'Unassigned') {
+          const clean = String(fallbackTeam).trim();
+          seen.add(clean.toLowerCase());
+          matched.push({ name: clean, leaderName: '' });
+        }
+
         for (const tm of parsedTeams) {
           if (ids.some((id) => tm.memberIds.has(id)) || (lowerName && tm.memberNames.has(lowerName))) {
-            return { teamName: tm.name, leaderName: tm.leaderName || '' };
+            const key = tm.name.toLowerCase();
+            if (!seen.has(key)) {
+              seen.add(key);
+              matched.push({ name: tm.name, leaderName: tm.leaderName || '' });
+            }
           }
         }
-        return { teamName: '', leaderName: '' };
+
+        const primary =
+          matched.find((m) => m.name.toLowerCase() !== 'company chat') || matched[0] || null;
+        return {
+          teamName: primary?.name || '',
+          teamNames: matched.map((m) => m.name),
+          leaderName: primary?.leaderName || matched.find((m) => m.leaderName)?.leaderName || '',
+        };
       };
 
       const byKey = new Map<string, DirectoryPerson>();
@@ -237,7 +268,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         const existing = matchedEntry ? matchedEntry[1] : byKey.get(key);
         const roleLabel = normalizeRoleLabel(raw.role || raw.user?.role);
 
-        const teamMatch = findTeamForPerson(ids, name, raw.teamName || raw.team?.name);
+        const teamMatch = findTeamsForPerson(ids, name, raw.teamName || raw.team?.name);
         const designation =
           String(raw.designationTitle || raw.designation?.title || raw.designation || raw.jobTitle || existing?.designation || '').trim() ||
           roleLabel;
@@ -246,7 +277,16 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         const reportingManagerName =
           String(raw.reportingManagerName || existing?.reportingManagerName || teamMatch.leaderName || '').trim() ||
           'Not assigned';
-        const teamName = teamMatch.teamName || existing?.teamName || 'Unassigned';
+        const mergedTeamNames = Array.from(
+          new Set([...(existing?.teamNames || []), ...teamMatch.teamNames].filter(Boolean))
+        );
+        const primaryTeam =
+          mergedTeamNames.find((t) => t.toLowerCase() !== 'company chat') ||
+          mergedTeamNames[0] ||
+          teamMatch.teamName ||
+          existing?.teamName ||
+          'Unassigned';
+        const teamName = primaryTeam;
         const status = String(raw.status || existing?.status || 'Active').trim();
         const resolvedAvatar =
           pickAvatar(raw) ||
@@ -261,6 +301,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           designation,
           department,
           teamName,
+          teamNames: mergedTeamNames,
           reportingManagerName,
           status,
           employeeCode: raw.employeeCode || raw.employee?.employeeCode || raw.user?.employeeCode || existing?.employeeCode,
@@ -369,18 +410,28 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
 
   const filteredPeople = useMemo(() => {
     const q = appliedSearch.trim().toLowerCase();
+    const deptQ = deptFilter.trim().toLowerCase();
+    const desigQ = desigFilter.trim().toLowerCase();
+    const teamQ = teamFilter.trim().toLowerCase();
+    const statusQ = statusFilter.trim().toLowerCase();
     return people
       .filter((p) => {
-        if (deptFilter !== 'All' && p.department !== deptFilter) return false;
-        if (desigFilter !== 'All' && p.designation !== desigFilter) return false;
-        if (teamFilter !== 'All' && p.teamName !== teamFilter) return false;
-        if (statusFilter !== 'All' && p.status.toLowerCase() !== statusFilter.toLowerCase()) return false;
+        if (deptFilter !== 'All' && p.department.trim().toLowerCase() !== deptQ) return false;
+        if (desigFilter !== 'All' && p.designation.trim().toLowerCase() !== desigQ) return false;
+        if (teamFilter !== 'All') {
+          const matchesTeam =
+            p.teamName.trim().toLowerCase() === teamQ ||
+            p.teamNames.some((t) => t.trim().toLowerCase() === teamQ);
+          if (!matchesTeam) return false;
+        }
+        if (statusFilter !== 'All' && p.status.trim().toLowerCase() !== statusQ) return false;
         if (!q) return true;
         return (
           p.name.toLowerCase().includes(q) ||
           p.designation.toLowerCase().includes(q) ||
           p.department.toLowerCase().includes(q) ||
           p.teamName.toLowerCase().includes(q) ||
+          p.teamNames.some((t) => t.toLowerCase().includes(q)) ||
           p.reportingManagerName.toLowerCase().includes(q)
         );
       })
@@ -415,10 +466,15 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   const teamBreakdown = useMemo(() => {
     return teamOptions.map((tm) => {
       const meta = teamsMeta.find((t) => t.name === tm);
+      const tmLower = tm.trim().toLowerCase();
       return {
         name: tm,
         leaderName: meta?.leaderName || 'Not assigned',
-        count: people.filter((p) => p.teamName === tm).length,
+        count: people.filter(
+          (p) =>
+            p.teamName.trim().toLowerCase() === tmLower ||
+            p.teamNames.some((t) => t.trim().toLowerCase() === tmLower)
+        ).length,
       };
     });
   }, [teamOptions, teamsMeta, people]);
@@ -869,42 +925,57 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   }
 
   return (
-    <div className="space-y-4 w-full animate-in fade-in">
-      {/* 1. Top Header Banner */}
-      <div className="relative rounded-2xl border border-slate-200/80 bg-white overflow-hidden shadow-2xs">
+    <div className="relative p-6 space-y-5 w-full rounded-[20px] bg-[#F0F9F4] overflow-hidden animate-in fade-in">
+      {/* Decorative Wave Background */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/images/team-directory/directory-wave.svg"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none select-none absolute top-0 right-0 w-[320px] sm:w-[420px] max-w-[60%] h-auto opacity-90"
+      />
+
+      {/* 1. Compact Page Header */}
+      <div className="relative z-10 flex items-center gap-3.5 pr-4">
+        <div className="w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0 border border-[#166534]/10">
+          <Users className="w-5 h-5" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-[24px] sm:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
+            Team &amp; Directory
+          </h1>
+          <p className="text-sm text-[#64748B] mt-0.5">
+            Browse, search and manage your organisation&apos;s employees, departments and teams.
+          </p>
+        </div>
+      </div>
+
+      {/* 2. Breadcrumb Banner */}
+      <div className="relative z-10 h-[64px] rounded-[18px] border border-[#E2EAE5] bg-white overflow-hidden shadow-xs flex items-center justify-between">
+        <div className="relative z-10 px-5 flex items-center gap-2 text-xs font-medium text-[#64748B]">
+          <span>HRMS</span>
+          <ChevronRight className="w-3.5 h-3.5 text-[#64748B]" />
+          <span className="text-[#111827] font-semibold">Team &amp; Directory</span>
+        </div>
         <div
-          className="absolute inset-0 pointer-events-none"
+          className="hidden sm:block relative h-full w-[240px] md:w-[320px] shrink-0 pointer-events-none select-none overflow-hidden"
           style={{
-            background:
-              'linear-gradient(105deg, rgba(255,255,255,1) 42%, rgba(216,243,220,0.65) 75%, rgba(45,106,79,0.28) 100%)',
-          }}
-        />
-        <div
-          className="hidden sm:block absolute inset-y-0 right-0 w-[44%] max-w-[460px] pointer-events-none select-none overflow-hidden"
-          style={{
-            WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,0.92) 30%, transparent 98%)',
-            maskImage: 'linear-gradient(to left, rgba(0,0,0,0.92) 30%, transparent 98%)',
+            WebkitMaskImage: 'linear-gradient(to left, rgba(0,0,0,0.95) 45%, transparent 100%)',
+            maskImage: 'linear-gradient(to left, rgba(0,0,0,0.95) 45%, transparent 100%)',
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/directory-building.jpg"
+            src="/images/team-directory/directory-office.png"
             alt=""
             aria-hidden="true"
-            className="w-full h-full object-cover object-center opacity-85"
+            className="w-full h-full object-cover object-center"
           />
-        </div>
-        <div className="relative px-5 py-4 sm:px-6 sm:py-5 space-y-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-            <span>HRMS</span>
-            <ChevronRight className="w-3 h-3 text-slate-400" />
-            <span className="text-slate-800 font-semibold">Team &amp; Directory</span>
-          </div>
         </div>
       </div>
 
-      {/* 2. Three Summary Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+      {/* 3. Three Summary Stat Cards */}
+      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-4">
         <button
           type="button"
           onClick={() => {
@@ -913,67 +984,67 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
             setDesigFilter('All');
             setTeamFilter('All');
           }}
-          className="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-emerald-200 hover:shadow-sm transition cursor-pointer flex items-center gap-3.5"
+          className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 min-h-[104px]"
         >
-          <div className="w-11 h-11 rounded-full bg-[#d8f3dc]/70 text-[#1b4332] flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
+          <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+            <Users className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="text-xs font-medium text-slate-500 block">Total Employees</span>
-            <p className="text-2xl font-extrabold text-slate-900 leading-tight mt-0.5 tabular-nums">
+            <span className="text-xs font-medium text-[#64748B] block">Total Employees</span>
+            <p className="text-[30px] font-extrabold text-[#111827] leading-tight mt-0.5 tabular-nums">
               {activeCount}
             </p>
-            <span className="text-[11px] text-slate-400 block">Active Employees</span>
+            <span className="text-xs text-[#64748B] block">Active Employees</span>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('department')}
-          className="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-emerald-200 hover:shadow-sm transition cursor-pointer flex items-center gap-3.5"
+          className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 min-h-[104px]"
         >
-          <div className="w-11 h-11 rounded-full bg-[#d8f3dc]/70 text-[#1b4332] flex items-center justify-center shrink-0">
-            <Building2 className="w-5 h-5" />
+          <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+            <Building2 className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="text-xs font-medium text-slate-500 block">Departments</span>
-            <p className="text-2xl font-extrabold text-slate-900 leading-tight mt-0.5 tabular-nums">
+            <span className="text-xs font-medium text-[#64748B] block">Departments</span>
+            <p className="text-[30px] font-extrabold text-[#111827] leading-tight mt-0.5 tabular-nums">
               {departmentOptions.length}
             </p>
-            <span className="text-[11px] text-slate-400 block">Total Departments</span>
+            <span className="text-xs text-[#64748B] block">Total Departments</span>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('team')}
-          className="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-emerald-200 hover:shadow-sm transition cursor-pointer flex items-center gap-3.5"
+          className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 min-h-[104px]"
         >
-          <div className="w-11 h-11 rounded-full bg-[#d8f3dc]/70 text-[#1b4332] flex items-center justify-center shrink-0">
-            <Users className="w-5 h-5" />
+          <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+            <UsersRound className="w-6 h-6" />
           </div>
           <div className="min-w-0 flex-1">
-            <span className="text-xs font-medium text-slate-500 block">Teams</span>
-            <p className="text-2xl font-extrabold text-slate-900 leading-tight mt-0.5 tabular-nums">
+            <span className="text-xs font-medium text-[#64748B] block">Teams</span>
+            <p className="text-[30px] font-extrabold text-[#111827] leading-tight mt-0.5 tabular-nums">
               {teamOptions.length}
             </p>
-            <span className="text-[11px] text-slate-400 block">Total Teams</span>
+            <span className="text-xs text-[#64748B] block">Total Teams</span>
           </div>
-          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" />
         </button>
       </div>
 
-      {/* 3. Filter Pills & Export Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* 4. Category Tabs & Export Row */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('all')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-4 h-[40px] rounded-full text-xs font-semibold border transition cursor-pointer ${
               activeTab === 'all'
-                ? 'bg-[#1b4332] text-white border-[#1b4332] shadow-2xs'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
             }`}
           >
             <Users className="w-3.5 h-3.5" />
@@ -983,10 +1054,10 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('department')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-4 h-[40px] rounded-full text-xs font-semibold border transition cursor-pointer ${
               activeTab === 'department'
-                ? 'bg-[#1b4332] text-white border-[#1b4332] shadow-2xs'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
             }`}
           >
             <Building2 className="w-3.5 h-3.5" />
@@ -996,13 +1067,13 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('team')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-4 h-[40px] rounded-full text-xs font-semibold border transition cursor-pointer ${
               activeTab === 'team'
-                ? 'bg-[#1b4332] text-white border-[#1b4332] shadow-2xs'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
             }`}
           >
-            <Users className="w-3.5 h-3.5" />
+            <UsersRound className="w-3.5 h-3.5" />
             <span>By Team ({teamOptions.length})</span>
           </button>
         </div>
@@ -1011,17 +1082,17 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           type="button"
           onClick={handleExportCsv}
           disabled={filteredPeople.length === 0}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-2xs transition cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-4 h-[40px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] shadow-xs transition cursor-pointer disabled:opacity-50"
         >
-          <Download className="w-3.5 h-3.5 text-[#1b4332]" />
+          <Download className="w-4 h-4 text-[#166534]" />
           <span>Export</span>
         </button>
       </div>
 
-      {/* 4. Search & Dropdown Filter Bar */}
-      <form onSubmit={applySearchNow} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
+      {/* 5. Search & Dropdown Filter Bar */}
+      <form onSubmit={applySearchNow} className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
         <div className="relative lg:col-span-5">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchInput}
@@ -1030,7 +1101,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               setAppliedSearch(e.target.value);
             }}
             placeholder="Search employees by name..."
-            className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2d6a4f]"
+            className="w-full h-[44px] pl-10 pr-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-sm text-[#111827] placeholder:text-[#64748B] focus:outline-none focus:border-[#166534]"
           />
         </div>
 
@@ -1041,7 +1112,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               setDeptFilter(e.target.value);
               setActiveTab('all');
             }}
-            className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:border-[#2d6a4f] cursor-pointer"
+            className="w-full h-[44px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
           >
             <option value="All">All Departments</option>
             {departmentOptions.map((d) => (
@@ -1059,7 +1130,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               setTeamFilter(e.target.value);
               setActiveTab('all');
             }}
-            className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:border-[#2d6a4f] cursor-pointer"
+            className="w-full h-[44px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
           >
             <option value="All">All Teams</option>
             {teamOptions.map((t) => (
@@ -1077,7 +1148,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               setStatusFilter(e.target.value);
               setActiveTab('all');
             }}
-            className="w-full h-10 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:border-[#2d6a4f] cursor-pointer"
+            className="w-full h-[44px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
           >
             <option value="All">All Status</option>
             <option value="Active">Active</option>
@@ -1088,9 +1159,9 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         <div className="lg:col-span-1">
           <button
             type="submit"
-            className="w-full h-10 px-3 rounded-xl bg-[#1b4332] hover:bg-[#2d6a4f] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer"
+            className="w-full h-[44px] px-3 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
           >
-            <Search className="w-3.5 h-3.5" />
+            <Search className="w-4 h-4" />
             <span>Search</span>
           </button>
         </div>
@@ -1107,9 +1178,9 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           <span>Loading company directory...</span>
         </div>
       ) : activeTab === 'department' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {departmentBreakdown.length === 0 ? (
-            <div className="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">
+            <div className="col-span-full bg-white rounded-[18px] border border-[#E2EAE5] p-10 text-center text-xs text-[#64748B]">
               No departments found.
             </div>
           ) : (
@@ -1121,26 +1192,26 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                   setDeptFilter(dept.name);
                   setActiveTab('all');
                 }}
-                className="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-emerald-300 hover:shadow-sm transition cursor-pointer flex items-center justify-between gap-3"
+                className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-[#d8f3dc]/70 text-[#1b4332] flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
                     <Building2 className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900 truncate">{dept.name}</p>
-                    <p className="text-xs text-slate-500">{dept.count} {dept.count === 1 ? 'Employee' : 'Employees'}</p>
+                    <p className="text-[15px] font-semibold text-[#111827] truncate">{dept.name}</p>
+                    <p className="text-xs text-[#64748B]">{dept.count} {dept.count === 1 ? 'Employee' : 'Employees'}</p>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" />
               </button>
             ))
           )}
         </div>
       ) : activeTab === 'team' ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {teamBreakdown.length === 0 ? (
-            <div className="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">
+            <div className="col-span-full bg-white rounded-[18px] border border-[#E2EAE5] p-10 text-center text-xs text-[#64748B]">
               No teams configured yet.
             </div>
           ) : (
@@ -1152,28 +1223,28 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                   setTeamFilter(tm.name);
                   setActiveTab('all');
                 }}
-                className="text-left bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-emerald-300 hover:shadow-sm transition cursor-pointer flex items-center justify-between gap-3"
+                className="text-left bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center justify-between gap-3"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-[#d8f3dc]/70 text-[#1b4332] flex items-center justify-center shrink-0">
-                    <Users className="w-5 h-5" />
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                    <UsersRound className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900 truncate">{tm.name}</p>
-                    <p className="text-xs text-slate-500 truncate">
+                    <p className="text-[15px] font-semibold text-[#111827] truncate">{tm.name}</p>
+                    <p className="text-xs text-[#64748B] truncate">
                       Lead: {tm.leaderName} • {tm.count} {tm.count === 1 ? 'Member' : 'Members'}
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[#64748B] shrink-0" />
               </button>
             ))
           )}
         </div>
       ) : filteredPeople.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-12 text-center space-y-2">
-          <p className="text-sm font-semibold text-slate-700">No matching employees found</p>
-          <p className="text-xs text-slate-400">Try clearing your search or filter selections.</p>
+        <div className="relative z-10 bg-white rounded-[18px] border border-[#E2EAE5] p-12 text-center space-y-2">
+          <p className="text-sm font-semibold text-[#111827]">No matching employees found</p>
+          <p className="text-xs text-[#64748B]">Try clearing your search or filter selections.</p>
           {(appliedSearch || deptFilter !== 'All' || desigFilter !== 'All' || teamFilter !== 'All' || statusFilter !== 'All') && (
             <button
               type="button"
@@ -1185,7 +1256,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 setTeamFilter('All');
                 setStatusFilter('All');
               }}
-              className="mt-2 px-3.5 py-1.5 rounded-lg bg-[#d8f3dc] text-[#1b4332] text-xs font-semibold cursor-pointer"
+              className="mt-2 px-4 py-2 rounded-[12px] bg-[#E5F5EB] text-[#166534] text-xs font-semibold cursor-pointer"
             >
               Reset Filters
             </button>
@@ -1193,7 +1264,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {paginatedPeople.map((person) => {
               const initials =
                 person.name
@@ -1208,68 +1279,71 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               return (
                 <div
                   key={`${person.id}-${person.name}`}
-                  className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs hover:border-emerald-200 hover:shadow-sm transition flex flex-col justify-between gap-3.5"
+                  className="bg-white rounded-[18px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition flex flex-col justify-between gap-4"
                 >
                   {/* Top: Avatar + Name + Status */}
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3.5 min-w-0">
                       {person.avatarUrl ? (
                         <img
                           src={getSharpAvatarUrl(person.avatarUrl, 128)}
                           alt={person.name}
-                          className="w-12 h-12 rounded-full object-cover border border-slate-200 shrink-0"
+                          className="w-[54px] h-[54px] rounded-full object-cover border border-[#E2EAE5] shrink-0"
                         />
                       ) : (
-                        <div className="w-12 h-12 rounded-full bg-[#d8f3dc]/70 border border-[#b7e4c7] text-[#1b4332] text-sm font-bold flex items-center justify-center shrink-0">
+                        <div className="w-[54px] h-[54px] rounded-full bg-[#DCFCE7] border border-[#166534]/15 text-[#166534] text-base font-bold flex items-center justify-center shrink-0">
                           {initials}
                         </div>
                       )}
                       <div className="min-w-0">
-                        <h4 className="text-sm font-bold text-slate-900 truncate">{person.name}</h4>
-                        <p className="text-xs text-slate-500 truncate">{person.designation}</p>
+                        <h4 className="text-[16px] font-semibold text-[#111827] truncate">{person.name}</h4>
+                        <p className="text-[13px] text-[#64748B] truncate mt-0.5">{person.designation}</p>
                       </div>
                     </div>
 
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
                         isActive
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          ? 'bg-[#E5F5EB] text-[#166534]'
+                          : 'bg-slate-100 text-[#64748B]'
                       }`}
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-[#166534]' : 'bg-[#64748B]'}`} />
                       <span>{person.status || 'Active'}</span>
                     </span>
                   </div>
 
                   {/* Middle: Department & Team */}
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-600 pt-1 border-t border-slate-100">
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate font-medium text-slate-700">{person.department}</span>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] text-[#64748B] pt-3 border-t border-[#E2EAE5]/70">
+                    <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                      <Building2 className="w-4 h-4 text-[#64748B] shrink-0" />
+                      <span className="truncate font-medium text-[#111827]">{person.department}</span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate font-medium text-slate-700">{person.teamName}</span>
+                    <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                      <Users className="w-4 h-4 text-[#64748B] shrink-0" />
+                      <span className="truncate font-medium text-[#111827]">{person.teamName || 'Unassigned'}</span>
                     </span>
                   </div>
 
                   {/* Bottom: Reports To + View Profile */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 min-w-0 truncate">
-                      <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <div className="flex items-center justify-between gap-3 pt-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs text-[#64748B] min-w-0 truncate">
+                      <UserRound className="w-4 h-4 text-[#64748B] shrink-0" />
                       <span className="truncate">
-                        Reports To: <strong className="text-slate-700 font-semibold">{person.reportingManagerName}</strong>
+                        Reports To:{' '}
+                        <strong className="text-[#111827] font-semibold">
+                          {person.reportingManagerName || 'Not assigned'}
+                        </strong>
                       </span>
                     </span>
 
                     <button
                       type="button"
                       onClick={() => openProfile(person)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 hover:text-[#1b4332] text-xs font-semibold text-slate-700 transition shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB] hover:border-[#166534]/30 hover:text-[#166534] text-xs font-semibold text-[#111827] transition shrink-0 cursor-pointer"
                     >
                       <span>View Profile</span>
-                      <span>&rarr;</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -1278,17 +1352,17 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           </div>
 
           {/* 6. Pagination Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-xs text-slate-500">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-1">
+            <span className="text-xs text-[#64748B]">
               Showing {startIdx} – {endIdx} of {filteredPeople.length} employees
             </span>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                className="w-8 h-8 rounded-lg border border-[#E2EAE5] bg-white flex items-center justify-center text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -1299,8 +1373,8 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                   onClick={() => setPage(num)}
                   className={`w-8 h-8 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                     num === safePage
-                      ? 'bg-[#1b4332] text-white border-[#1b4332]'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-[#166534] text-white border-[#166534]'
+                      : 'bg-white text-[#64748B] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
                   }`}
                 >
                   {num}

@@ -970,32 +970,54 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="space-y-4 w-full overflow-x-clip">
       {/* Welcome & Section Head (Admin Only) */}
       {officeDashboard && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#e9ecef]">
-          <div>
-            <h1 className="text-2xl sm:text-[28px] font-bold leading-tight tracking-[-0.025em] text-[#0f172a] flex items-baseline gap-1.5 flex-wrap">
-              <span>Hello,</span>
-              <span className="text-[#1b4332]">{user.firstName || 'Admin'}!</span>
-            </h1>
-          </div>
+        <div className="relative rounded-[20px] border border-[#E2EAE5] bg-white px-5 py-4 sm:px-6 sm:py-5 shadow-xs overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/admin-dashboard/admin-dashboard-wave.svg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute top-0 right-0 h-full w-auto max-w-[50%] opacity-90"
+          />
+          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4 min-w-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/admin-dashboard/admin-welcome.png"
+                alt="Welcome"
+                className="w-14 h-14 sm:w-16 sm:h-16 object-contain shrink-0"
+              />
+              <div className="min-w-0">
+                <h1 className="text-[22px] sm:text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#111827] flex items-baseline gap-1.5 flex-wrap">
+                  <span>Hello,</span>
+                  <span className="text-[#166534]">{user.firstName || 'Admin'}!</span>
+                </h1>
+                <p className="text-sm text-[#64748B] mt-0.5">
+                  Here&apos;s what&apos;s happening in your organisation today.
+                </p>
+              </div>
+            </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            {isSuperAdmin ? (
-              <button
-                onClick={() => onNavigateModule('companies')}
-                className="btn-primary"
-              >
-                All Companies
-              </button>
-            ) : (
-              isModuleAllowedForUser('announcements', user) && (
+            <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+              {isSuperAdmin ? (
                 <button
-                  onClick={() => onNavigateModule('announcements')}
-                  className="btn-primary"
+                  onClick={() => onNavigateModule('companies')}
+                  className="inline-flex items-center gap-2 px-4 h-[42px] rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
                 >
-                  View Announcements
+                  <Building2 className="w-4 h-4" />
+                  <span>All Companies</span>
                 </button>
-              )
-            )}
+              ) : (
+                isModuleAllowedForUser('announcements', user) && (
+                  <button
+                    onClick={() => onNavigateModule('announcements')}
+                    className="inline-flex items-center gap-2 px-4 h-[42px] rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
+                  >
+                    <Megaphone className="w-4 h-4" />
+                    <span>View Announcements</span>
+                  </button>
+                )
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -1499,10 +1521,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* KPI Stats Row */}
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 animate-pulse">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
               {[0, 1, 2, 3].map((idx) => (
-                <div key={idx} className="stat h-24 bg-white/70 border border-slate-200/70 rounded-2xl p-4 flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-200/80 shrink-0" />
+                <div key={idx} className="h-[108px] bg-white border border-[#E2EAE5] rounded-[20px] p-5 flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-slate-200/80 shrink-0" />
                   <div className="space-y-2 flex-1">
                     <div className="h-3 w-20 bg-slate-200/70 rounded" />
                     <div className="h-6 w-14 bg-slate-200/80 rounded" />
@@ -1512,19 +1534,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {isModuleAllowedForUser('employees', user) && (
                 <div
                   onClick={() => onNavigateModule('employees')}
-                  className="stat cursor-pointer hover:border-[#95d5b2] transition-colors h-full"
+                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
                 >
-                  <div className="stat-icon">
-                    <Users className="w-5 h-5" />
+                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                    <Users className="w-6 h-6" />
                   </div>
-                  <div>
-                    <small>Total Employees</small>
-                    <strong>{employees.length}</strong>
-                    <small>Active workforce</small>
+                  <div className="min-w-0">
+                    <span className="text-xs font-medium text-[#64748B] block">Total Employees</span>
+                    <strong className="text-[28px] font-extrabold text-[#111827] leading-tight block tabular-nums">
+                      {employees.length}
+                    </strong>
+                    <span className="text-xs text-[#64748B] block">Active workforce</span>
                   </div>
                 </div>
               )}
@@ -1532,15 +1556,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {isModuleAllowedForUser('attendance', user) && (
                 <div
                   onClick={() => onNavigateModule('attendance')}
-                  className="stat cursor-pointer hover:border-[#95d5b2] transition-colors h-full"
+                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
                 >
-                  <div className="stat-icon">
-                    <Clock className="w-5 h-5" />
+                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                    <Clock className="w-6 h-6" />
                   </div>
-                  <div>
-                    <small>Present Today</small>
-                    <strong>{todayRecords.length}</strong>
-                    <small>{activeWorkingCount} working, {onBreakCount} break</small>
+                  <div className="min-w-0">
+                    <span className="text-xs font-medium text-[#64748B] block">Present Today</span>
+                    <strong className="text-[28px] font-extrabold text-[#111827] leading-tight block tabular-nums">
+                      {todayRecords.length}
+                    </strong>
+                    <span className="text-xs text-[#64748B] block">
+                      {activeWorkingCount} working, {onBreakCount} break
+                    </span>
                   </div>
                 </div>
               )}
@@ -1548,15 +1576,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {canApproveRejectLeave(user) && isModuleAllowedForUser('leaves', user) && (
                 <div
                   onClick={() => onNavigateModule('leaves')}
-                  className="stat cursor-pointer hover:border-[#95d5b2] transition-colors h-full"
+                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
                 >
-                  <div className="stat-icon">
-                    <Shield className="w-5 h-5" />
+                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                    <Shield className="w-6 h-6" />
                   </div>
-                  <div>
-                    <small>Pending Leaves</small>
-                    <strong>{pendingLeaves.length}</strong>
-                    <small>Need review</small>
+                  <div className="min-w-0">
+                    <span className="text-xs font-medium text-[#64748B] block">Pending Leaves</span>
+                    <strong className="text-[28px] font-extrabold text-[#111827] leading-tight block tabular-nums">
+                      {pendingLeaves.length}
+                    </strong>
+                    <span className="text-xs text-[#64748B] block">Need review</span>
                   </div>
                 </div>
               )}
@@ -1564,15 +1594,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {isModuleAllowedForUser('chat', user) && (
                 <div
                   onClick={() => onNavigateModule('chat')}
-                  className="stat cursor-pointer hover:border-[#95d5b2] transition-colors h-full"
+                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
                 >
-                  <div className="stat-icon">
-                    <MessageSquare className="w-5 h-5" />
+                  <div className="w-12 h-12 rounded-2xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                    <MessageSquare className="w-6 h-6" />
                   </div>
-                  <div>
-                    <small>Team Hub</small>
-                    <strong>{employees.length > 0 ? 'Active' : '—'}</strong>
-                    <small>Real-time collaboration</small>
+                  <div className="min-w-0">
+                    <span className="text-xs font-medium text-[#64748B] block">Team Hub</span>
+                    <strong className="text-[24px] font-extrabold text-[#111827] leading-tight block">
+                      {employees.length > 0 ? 'Active' : '—'}
+                    </strong>
+                    <span className="text-xs text-[#64748B] block">Real-time collaboration</span>
                   </div>
                 </div>
               )}
@@ -1580,35 +1612,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
 
           {/* Main Dashboard Grid */}
-          <div className="dashboard-grid">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 col-span-full">
-              <section className="panel flex flex-col">
-                <h3>
-                  <span className="flex items-center gap-2">
-                    <Megaphone className="w-4 h-4 text-[#2d6a4f] shrink-0" /> Announcements
-                  </span>
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
+                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                      <Megaphone className="w-4 h-4" />
+                    </div>
+                    <h3 className="text-sm font-bold text-[#111827] m-0">Announcements</h3>
+                  </div>
                   <button
                     onClick={() => onNavigateModule('announcements')}
-                    className="btn-ghost text-xs"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
                   >
-                    View all
+                    <span>View all</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
-                </h3>
+                </div>
                 {announcements.length === 0 ? (
-                  <div className="py-8 text-center text-slate-400 text-xs">
-                    No company announcements published yet.
+                  <div className="py-6 flex flex-col items-center justify-center text-center gap-2.5 flex-1">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/admin-dashboard/announcements-empty.png"
+                      alt="No announcements"
+                      className="w-[150px] max-w-full h-auto object-contain"
+                    />
+                    <p className="text-xs font-medium text-[#64748B]">
+                      No company announcements published yet.
+                    </p>
                   </div>
                 ) : (
-                  <div className="space-y-1">
+                  <div className="space-y-2.5">
                     {announcements.slice(0, 3).map((item) => (
-                      <div key={item.id} className="item">
+                      <div key={item.id} className="rounded-[14px] border border-[#E2EAE5] bg-[#F8FAF9] p-3.5">
                         <div className="flex items-center justify-between gap-2">
-                          <strong className="text-xs text-[#343a40] truncate">{item.title}</strong>
-                          <span className={`tag ${item.priority === 'High' || item.priority === 'Urgent' ? 'orange' : 'green'}`}>
+                          <strong className="text-xs font-semibold text-[#111827] truncate">{item.title}</strong>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
+                              item.priority === 'High' || item.priority === 'Urgent'
+                                ? 'bg-amber-50 text-amber-700'
+                                : 'bg-[#E5F5EB] text-[#166534]'
+                            }`}
+                          >
                             {item.priority || 'Notice'}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#6c757d] mt-1 leading-relaxed line-clamp-2">
+                        <div className="text-xs text-[#64748B] mt-1 leading-relaxed line-clamp-2">
                           {item.content}
                         </div>
                       </div>
@@ -1618,50 +1668,61 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </section>
 
               {canApproveRejectLeave(user) && (
-                <section className="panel flex flex-col">
-                  <h3>
-                    <span className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#2d6a4f] shrink-0" /> Pending leave approvals ({pendingLeaves.length})
-                    </span>
+                <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
+                  <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-4 h-4" />
+                      </div>
+                      <h3 className="text-sm font-bold text-[#111827] m-0">
+                        Pending leave approvals ({pendingLeaves.length})
+                      </h3>
+                    </div>
                     <button
                       onClick={() => onNavigateModule('leaves')}
-                      className="btn-ghost text-xs"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
                     >
-                      Review all
+                      <span>Review all</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
                     </button>
-                  </h3>
+                  </div>
 
                   {pendingLeaves.length === 0 ? (
-                    <div className="p-6 text-center text-[#6c757d] text-xs">
-                      No leave requests currently pending review.
+                    <div className="py-6 flex flex-col items-center justify-center text-center gap-2.5 flex-1">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src="/images/admin-dashboard/leave-approvals-empty.png"
+                        alt="No pending leave requests"
+                        className="w-[150px] max-w-full h-auto object-contain"
+                      />
+                      <p className="text-xs font-medium text-[#64748B]">
+                        No leave requests currently pending review.
+                      </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-[#E2EAE5]/70">
                       {pendingLeaves.slice(0, 3).map((leave, leaveIdx) => {
                         const isProcessing = processingLeaveId === leave.id;
                         return (
                           <div
                             key={leave.id ? `${leave.id}-${leaveIdx}` : leaveIdx}
-                            className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                            className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                           >
                             <div className="space-y-0.5 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <strong className="text-xs text-[#343a40]">
+                                <strong className="text-xs font-semibold text-[#111827]">
                                   {leave.employeeName}
                                 </strong>
-                                <span className="tag orange text-[11px]">
+                                <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">
                                   {leave.leaveType}
                                 </span>
-                                <span className="text-[11px] text-[#6c757d]">
+                                <span className="text-[11px] text-[#64748B]">
                                   {formatDisplayDate(leave.startDate)} {leave.endDate !== leave.startDate ? `to ${formatDisplayDate(leave.endDate)}` : ''} ({leave.daysCount}d)
-                                </span>
-                                <span className="text-[11px] font-semibold text-amber-700">
-                                  Pending
                                 </span>
                               </div>
                               {leave.reason && (
-                                <p className="text-[11px] text-[#6c757d] truncate max-w-md">
-                                  Reason: <span className="text-[#343a40] font-medium">&ldquo;{leave.reason}&rdquo;</span>
+                                <p className="text-[11px] text-[#64748B] truncate max-w-md">
+                                  Reason: <span className="text-[#111827] font-medium">&ldquo;{leave.reason}&rdquo;</span>
                                 </p>
                               )}
                             </div>
@@ -1672,14 +1733,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   <button
                                     onClick={() => handleDashboardOpenApproveModal(leave)}
                                     disabled={isProcessing}
-                                    className="btn-primary !text-[11px] !py-1 !px-2.5 !rounded-lg"
+                                    className="px-3 py-1.5 rounded-[10px] bg-[#166534] hover:bg-[#14532D] text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
                                   >
                                     Approve
                                   </button>
                                   <button
                                     onClick={() => handleDashboardRejectLeave(leave.id, leave.employeeName, leave.employeeId)}
                                     disabled={isProcessing}
-                                    className="btn-danger !text-[11px] !py-1 !px-2.5 !rounded-lg"
+                                    className="px-3 py-1.5 rounded-[10px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
                                   >
                                     Reject
                                   </button>
@@ -1696,26 +1757,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             {isModuleAllowedForUser('employees', user) && (
-              <div className="panel space-y-3 col-span-full">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#f8f9fa]">
-                  <div>
-                    <h3 className="text-sm font-bold text-[#343a40] m-0">
+              <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-[#DCFCE7] text-[#166534] flex items-center justify-center shrink-0">
+                      <Users className="w-4 h-4" />
+                    </div>
+                    <h3 className="text-sm font-bold text-[#111827] m-0">
                       Staff Directory &amp; Live Time Tracking
                     </h3>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <button
                       onClick={() => onNavigateModule('attendance')}
-                      className="btn-ghost text-xs"
+                      className="inline-flex items-center gap-1.5 px-3.5 h-[40px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] transition cursor-pointer"
                     >
-                      <Clock className="w-3.5 h-3.5 text-[#6c757d]" />
+                      <Clock className="w-3.5 h-3.5 text-[#166534]" />
                       <span>Timesheets</span>
                     </button>
                     {canCreateUser(user) && (
                       <button
                         onClick={onOpenAddEmployeeModal}
-                        className="btn-primary text-xs"
+                        className="inline-flex items-center gap-1.5 px-4 h-[40px] rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
                       >
                         <UserPlus className="w-3.5 h-3.5" />
                         <span>Add Employee</span>
@@ -1724,21 +1788,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </div>
                 </div>
 
-                <div className="tablewrap">
-                  <table className="data">
+                <div className="overflow-x-auto rounded-[14px] border border-[#E2EAE5]">
+                  <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr>
-                        <th>EMPLOYEE</th>
-                        <th>ID</th>
-                        <th>DESIGNATION</th>
-                        <th>TODAY&apos;S SHIFT</th>
-                        <th>WORKED TIME</th>
-                        <th>BREAK</th>
-                        <th>STATUS</th>
-                        <th className="text-right">ACTION</th>
+                      <tr className="bg-[#E5F5EB] text-[#166534] text-[11px] font-bold uppercase tracking-wider">
+                        <th className="py-3 px-4">EMPLOYEE</th>
+                        <th className="py-3 px-4">ID</th>
+                        <th className="py-3 px-4">DESIGNATION</th>
+                        <th className="py-3 px-4">TODAY&apos;S SHIFT</th>
+                        <th className="py-3 px-4">WORKED TIME</th>
+                        <th className="py-3 px-4">BREAK</th>
+                        <th className="py-3 px-4">STATUS</th>
+                        <th className="py-3 px-4 text-right">ACTION</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="divide-y divide-[#E2EAE5]/70 text-sm">
                       {employees.length === 0 ? (
                         <tr>
                           <td colSpan={8} className="py-10 text-center text-xs text-[#6c757d]">
@@ -1767,42 +1831,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <tr
                               key={emp.id ? `${emp.id}-${index}` : index}
                               onClick={() => onSelectEmployee(emp)}
-                              className="hover:bg-[#f8f9fa] cursor-pointer transition-colors"
+                              className="hover:bg-[#F0F9F4]/60 cursor-pointer transition-colors"
                             >
-                              <td className="font-semibold text-[#343a40]">
+                              <td className="py-3 px-4 font-semibold text-[#111827]">
                                 <div className="flex items-center gap-2.5">
                                   {emp.avatarUrl ? (
                                     <img
                                       src={getSharpAvatarUrl(emp.avatarUrl, 80)}
                                       alt={`${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Employee'}
-                                      className="w-7 h-7 rounded-full object-cover border border-emerald-200 shrink-0"
+                                      className="w-8 h-8 rounded-full object-cover border border-[#E2EAE5] shrink-0"
                                     />
                                   ) : (
-                                    <div className="w-7 h-7 rounded-full bg-[#d8f3dc] text-[#1b4332] font-bold text-xs flex items-center justify-center shrink-0">
+                                    <div className="w-8 h-8 rounded-full bg-[#DCFCE7] text-[#166534] font-bold text-xs flex items-center justify-center shrink-0">
                                       {emp.firstName?.[0] || 'E'}
                                     </div>
                                   )}
                                   <span className="truncate">{emp.firstName} {emp.lastName}</span>
                                 </div>
                               </td>
-                              <td className="text-[#6c757d] font-mono text-xs">{emp.employeeCode}</td>
-                              <td className="text-[#343a40] truncate">{emp.designationTitle || 'Staff'}</td>
-                              <td className="text-[#6c757d] font-mono text-xs">
+                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs">{emp.employeeCode}</td>
+                              <td className="py-3 px-4 text-[#111827] text-xs truncate">{emp.designationTitle || 'Staff'}</td>
+                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs">
                                 {todayRec?.checkIn ? (
                                   <span>
                                     {todayRec.checkIn} {todayRec.checkOut ? `– ${todayRec.checkOut}` : '– Active'}
                                   </span>
                                 ) : (
-                                  <span className="text-[#dee2e6]">—</span>
+                                  <span className="text-slate-300">—</span>
                                 )}
                               </td>
-                              <td className="font-mono font-bold text-[#343a40] text-xs">
+                              <td className="py-3 px-4 font-mono font-bold text-[#111827] text-xs tabular-nums">
                                 {todayRec ? formatSecondsToWords(liveSecs) : '—'}
                               </td>
-                              <td className="text-[#6c757d] font-mono text-xs">
+                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs tabular-nums">
                                 {breakSecs > 0 ? formatSecondsToWords(breakSecs) : '0s'}
                               </td>
-                              <td>
+                              <td className="py-3 px-4">
                                 {isWorking ? (
                                   <span className="tag green">
                                     <span className="w-1.5 h-1.5 rounded-full bg-[#52b788] animate-pulse" />
@@ -1824,7 +1888,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   </span>
                                 )}
                               </td>
-                              <td className="text-right">
+                              <td className="py-3 px-4 text-right">
                                 <div
                                   className="flex items-center justify-end gap-1.5"
                                   onClick={(e) => e.stopPropagation()}

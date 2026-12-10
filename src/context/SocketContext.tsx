@@ -768,8 +768,35 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       });
     }
 
-    for (const meetingEvent of ['meeting_peer_joined', 'meeting_signal', 'meeting_peer_left', 'meeting_chat', 'meeting_hand', 'meeting_state'] as const) {
+    for (const groupCallEvent of ['group_call_ring', 'group_call_decline', 'group_call_cancel'] as const) {
+      s.on(groupCallEvent, (payload: Record<string, unknown>) => {
+        window.dispatchEvent(new CustomEvent('hrms_group_call_event', { detail: { type: groupCallEvent, ...payload } }));
+      });
+    }
+
+    for (const meetingEvent of [
+      'meeting_peer_joined',
+      'meeting_signal',
+      'meeting_peer_left',
+      'meeting_chat',
+      'meeting_hand',
+      'meeting_state',
+      'meeting_ended',
+      'meeting_expired',
+      'meeting_kicked',
+      'meeting_extended',
+      'meeting_approval_updated',
+      'meeting_join_request',
+    ] as const) {
       s.on(meetingEvent, (payload: Record<string, unknown>) => {
+        if (meetingEvent === 'meeting_join_request') {
+          showToast({
+            title: 'Meeting Join Request',
+            message: `${String(payload?.userName || 'Someone')} wants to join "${String(payload?.title || payload?.roomId || 'Meeting')}"`,
+            type: 'info',
+            module: 'chat',
+          });
+        }
         window.dispatchEvent(new CustomEvent('hrms_meeting_event', { detail: { type: meetingEvent, ...payload } }));
       });
     }

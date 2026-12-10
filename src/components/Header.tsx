@@ -15,6 +15,7 @@ import {
   UserPlus,
   Building2,
   MessageSquare,
+  Video,
   AlertTriangle,
   Smartphone,
   Receipt,
@@ -296,6 +297,9 @@ export const Header: React.FC<HeaderProps> = ({
       case 'chat':
         icon = <MessageSquare className="w-3.5 h-3.5" />;
         break;
+      case 'meetings':
+        icon = <Video className="w-3.5 h-3.5" />;
+        break;
       case 'reports':
         icon = <BarChart3 className="w-3.5 h-3.5" />;
         break;
@@ -375,6 +379,8 @@ export const Header: React.FC<HeaderProps> = ({
         return { title: 'Notice Board & Circulars', icon };
       case 'chat':
         return { title: 'Team Chat', icon };
+      case 'meetings':
+        return { title: 'Meetings', icon };
       case 'reports':
         return { title: 'Reports & Analytics', icon };
       case 'recruitment':

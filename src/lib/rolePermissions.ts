@@ -24,6 +24,7 @@ export type HrmsModuleId =
   | 'announcements'
   | 'documents'
   | 'chat'
+  | 'meetings'
   | 'calendar'
   | 'notifications'
   | 'reports'
@@ -62,6 +63,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'announcements',
     'documents',
     'chat',
+    'meetings',
     'calendar',
     'reports',
     'settings',
@@ -79,6 +81,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'announcements',
     'documents',
     'chat',
+    'meetings',
     'calendar',
     'reports',
     'profile',
@@ -95,6 +98,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'announcements',
     'documents',
     'chat',
+    'meetings',
     'calendar',
     'reports',
     'profile',
@@ -111,6 +115,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'announcements',
     'documents',
     'chat',
+    'meetings',
     'calendar',
     'profile',
   ],
@@ -125,6 +130,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'announcements',
     'documents',
     'chat',
+    'meetings',
     'calendar',
     'profile',
   ],
@@ -139,6 +145,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'announcements',
     'documents',
     'chat',
+    'meetings',
     'calendar',
     'profile',
   ],
@@ -169,6 +176,7 @@ const SHARED_MODULES = new Set([
   'documents',
   'team-directory',
   'chat',
+  'meetings',
   'calendar',
   'notifications',
   'resignations',
@@ -297,6 +305,7 @@ export function isModuleAllowedForUser(moduleId: string, user?: User | null): bo
   if (Array.isArray(customModules)) {
     const normalized = customModules.map((m) => String(m).toLowerCase().trim());
     if (normalized.includes(moduleId.toLowerCase())) return true;
+    if (moduleId === 'meetings' && normalized.includes('chat')) return true;
     if (moduleId === 'leaves' && userHasPermissionKey(user, 'leave.apply') === true) return true;
     if (moduleId === 'attendance' && userHasPermissionKey(user, 'attendance.own') === true) return true;
     if (moduleId === 'payslips' && userHasPermissionKey(user, 'payroll.own') === true) return true;
@@ -340,6 +349,8 @@ export function isModuleAllowedForUser(moduleId: string, user?: User | null): bo
       if (moduleId === 'announcements' && (m === 'notices' || m === 'noticeboard' || m === 'board' || m === 'notice')) return true;
       if (moduleId === 'documents' && (m === 'document' || m === 'files')) return true;
       if (moduleId === 'chat' && (m === 'messages' || m === 'messaging')) return true;
+      if (moduleId === 'meetings' && (m === 'chat' || m === 'meeting' || m === 'meet' || m === 'video')) return true;
+      if (moduleId === 'meetings' && (m === 'meeting' || m === 'meet' || m === 'video')) return true;
       if (moduleId === 'calendar' && (m === 'holidays' || m === 'holiday')) return true;
       if (moduleId === 'reports' && (m === 'analytics' || m === 'reporting')) return true;
       if (moduleId === 'settings' && (m === 'config' || m === 'preferences')) return true;

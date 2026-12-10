@@ -39,6 +39,7 @@ import {
   Play,
   Square,
   RotateCcw,
+  RefreshCw,
   Loader2,
   ArrowRight,
   ScanFace,
@@ -1933,43 +1934,68 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   return (
-    <div className="space-y-5 w-full select-none animate-in fade-in">
+    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-6 space-y-5 w-full select-none animate-in fade-in">
+      {/* Subtle decorative top-right wave */}
+      <img
+        src="/images/attendance/attendance-wave.svg"
+        alt=""
+        aria-hidden="true"
+        className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-85"
+      />
+
       {!detailEmp && (
         <>
+      {/* 1. Compact Page Header */}
+      <div className="relative z-10 flex items-center gap-3.5">
+        <div className="w-11 h-11 rounded-xl bg-[#E8F7ED] border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
+          <Clock className="w-5 h-5" />
+        </div>
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
+            Attendance
+          </h1>
+          <p className="text-xs text-[#64748B] mt-0.5 truncate">
+            Track, manage, and monitor employee attendance, working hours and shifts.
+          </p>
+        </div>
+      </div>
+
       {/* Compact Daily Shift Clock Banner (same as Dashboard) */}
       {resolvedTab === 'today' && canUserPunch(user) && (
-        <DailyShiftConsole variant="banner" clockSize="sm" showHeaderClock={false} />
+        <div className="relative z-10">
+          <DailyShiftConsole variant="banner" clockSize="sm" showHeaderClock={false} />
+        </div>
       )}
 
-      {/* Top Action / Filter Bar */}
+      {/* 2. Attendance Filter Toolbar */}
       {(resolvedTab === 'today' || (resolvedTab as string) === 'summary') && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            {/* Quick Attendance Employee Search */}
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            {/* Face Clock Navigation */}
             {!isEmployeeView && planStatus.premium && planStatus.features.includes('face_clock') && (
               <button
                 type="button"
                 onClick={() => { window.location.href = '/face-clock'; }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1b4332] text-white text-xs font-semibold shadow-2xs cursor-pointer shrink-0"
+                className="h-[42px] inline-flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
               >
-                <ScanFace className="w-3.5 h-3.5" />
-                Face clock
+                <ScanFace className="w-4 h-4" />
+                <span>Face Clock</span>
               </button>
             )}
             {!isEmployeeView && (
-              <div className="relative min-w-[210px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <div className="relative min-w-[220px] flex-1 sm:flex-initial sm:w-60">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={attendanceSearch}
                   onChange={(e) => setAttendanceSearch(e.target.value)}
                   placeholder="Filter staff by name/ID..."
-                  className="w-full pl-8 pr-7 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  className="w-full h-[42px] pl-10 pr-8 rounded-[12px] border border-[#E2EAE5] bg-white text-xs text-[#111827] placeholder-[#64748B] focus:outline-none focus:border-[#166534] shadow-2xs"
                 />
                 {attendanceSearch && (
                   <button
                     onClick={() => setAttendanceSearch('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
                     title="Clear"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1978,8 +2004,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               </div>
             )}
             {resolvedTab === 'today' && isEmployeeView && (
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
-                <span className="text-[11px] font-bold text-slate-500">From:</span>
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                <span className="text-xs font-semibold text-[#64748B]">From:</span>
                 <ThemedDateInput
                   value={empStartDate}
                   max={empEndDate || getTodayDateString()}
@@ -1993,10 +2019,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       setTimeout(() => setEmpEndDateOpenSignal((n) => n + 1), 60);
                     }
                   }}
-                  className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  className="w-[150px] h-[42px] shrink-0 px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="Start date"
                 />
-                <span className="text-[11px] font-bold text-slate-400">to</span>
+                <span className="text-xs font-semibold text-[#64748B]">to</span>
                 <ThemedDateInput
                   value={empEndDate}
                   min={empStartDate || undefined}
@@ -2009,17 +2035,32 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       setEmpStartDate(nextEnd);
                     }
                   }}
-                  className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  className="w-[150px] h-[42px] shrink-0 px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="End date"
                 />
+<<<<<<< HEAD
+=======
+                {(empStartDate || empEndDate) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmpStartDate('');
+                      setEmpEndDate('');
+                    }}
+                    className="h-[42px] px-3 rounded-[12px] border border-[#CFEAD8] bg-[#E8F7ED] text-xs font-semibold text-[#166534] hover:bg-[#d8f1e1] transition-colors cursor-pointer"
+                  >
+                    All Days
+                  </button>
+                )}
+>>>>>>> ed003ec31813d4e47401eeabd52bf307475fccf1
                 {dateLoading && (
-                  <span className="text-[11px] font-medium text-slate-400">Loading...</span>
+                  <span className="text-xs font-medium text-[#64748B]">Loading...</span>
                 )}
               </div>
             )}
             {resolvedTab === 'today' && !isEmployeeView && (
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
-                <span className="text-[11px] font-bold text-slate-500">From:</span>
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                <span className="text-xs font-semibold text-[#64748B]">From:</span>
                 <ThemedDateInput
                   value={startDate}
                   max={endDate || getTodayDateString()}
@@ -2036,10 +2077,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       setTimeout(() => setEndDateOpenSignal((n) => n + 1), 60);
                     }
                   }}
-                  className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  className="w-[150px] h-[42px] shrink-0 px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="Start date"
                 />
-                <span className="text-[11px] font-bold text-slate-400">to</span>
+                <span className="text-xs font-semibold text-[#64748B]">to</span>
                 <ThemedDateInput
                   value={endDate}
                   min={startDate}
@@ -2053,7 +2094,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     }
                     setSelectedDate(nextEnd);
                   }}
-                  className="w-[140px] shrink-0 py-1.5 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
+                  className="w-[150px] h-[42px] shrink-0 px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="End date"
                 />
                 {(startDate !== getTodayDateString() || endDate !== getTodayDateString()) && (
@@ -2065,13 +2106,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       setEndDate(todayStr);
                       setSelectedDate(todayStr);
                     }}
-                    className="py-1.5 px-2.5 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
+                    className="h-[42px] px-3 rounded-[12px] border border-[#CFEAD8] bg-[#E8F7ED] text-xs font-semibold text-[#166534] hover:bg-[#d8f1e1] transition-colors cursor-pointer"
                   >
                     Today
                   </button>
                 )}
                 {dateLoading && (
-                  <span className="text-[11px] font-medium text-slate-400">Loading...</span>
+                  <span className="text-xs font-medium text-[#64748B]">Loading...</span>
                 )}
               </div>
             )}
@@ -2120,74 +2161,76 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         const completedCount = todayRecords.filter(isRecDone).length;
 
         return (
-          <div className="space-y-4">
-            {/* KPI Metrics for Admin */}
+          <div className="relative z-10 space-y-5">
+            {/* 3. Attendance Statistics Cards */}
             {!isEmployeeView && (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-                <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-start justify-between gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="p-5 rounded-[20px] bg-white border border-[#E2EAE5] shadow-2xs flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Punched Today</span>
+                    <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">Punched Today</span>
                     {isDataLoading ? (
-                      <div className="h-7 w-20 bg-slate-200/80 animate-pulse rounded-md mt-1.5" />
+                      <div className="h-8 w-20 bg-slate-200/80 animate-pulse rounded-md mt-2" />
                     ) : (
-                      <p className="text-2xl font-extrabold tracking-tight text-slate-900 mt-1">{todayRecords.length} / {employees.length}</p>
+                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 tabular-nums">
+                        {todayRecords.length} / {employees.length}
+                      </p>
                     )}
-                    <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Total registered</p>
+                    <p className="text-xs text-[#64748B] mt-1 font-medium">Total registered</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-                    <Users className="w-4 h-4" />
+                  <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5" />
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-start justify-between gap-2">
+                <div className="p-5 rounded-[20px] bg-white border border-[#E2EAE5] shadow-2xs flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Working Now</span>
+                    <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">Working Now</span>
                     {isDataLoading ? (
-                      <div className="h-7 w-12 bg-slate-200/80 animate-pulse rounded-md mt-1.5" />
+                      <div className="h-8 w-12 bg-slate-200/80 animate-pulse rounded-md mt-2" />
                     ) : (
-                      <p className="text-2xl font-extrabold tracking-tight text-slate-900 mt-1 flex items-center gap-2">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 flex items-center gap-2 tabular-nums">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#15803D]" />
                         {workingCount}
                       </p>
                     )}
-                    <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Active timers</p>
+                    <p className="text-xs text-[#64748B] mt-1 font-medium">Active timers</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-                    <Clock className="w-4 h-4" />
+                  <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                    <Clock className="w-5 h-5" />
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-start justify-between gap-2">
+                <div className="p-5 rounded-[20px] bg-white border border-[#E2EAE5] shadow-2xs flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">On Break</span>
+                    <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">On Break</span>
                     {isDataLoading ? (
-                      <div className="h-7 w-12 bg-slate-200/80 animate-pulse rounded-md mt-1.5" />
+                      <div className="h-8 w-12 bg-slate-200/80 animate-pulse rounded-md mt-2" />
                     ) : (
-                      <p className="text-2xl font-extrabold tracking-tight text-slate-900 mt-1 flex items-center gap-1.5">
+                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 tabular-nums">
                         {onBreakCount}
                       </p>
                     )}
-                    <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Timer paused</p>
+                    <p className="text-xs text-[#64748B] mt-1 font-medium">Timer paused</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-                    <Pause className="w-4 h-4" />
+                  <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                    <Pause className="w-5 h-5" />
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex items-start justify-between gap-2">
+                <div className="p-5 rounded-[20px] bg-white border border-[#E2EAE5] shadow-2xs flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Shift Completed</span>
+                    <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">Shift Completed</span>
                     {isDataLoading ? (
-                      <div className="h-7 w-12 bg-slate-200/80 animate-pulse rounded-md mt-1.5" />
+                      <div className="h-8 w-12 bg-slate-200/80 animate-pulse rounded-md mt-2" />
                     ) : (
-                      <p className="text-2xl font-extrabold tracking-tight text-slate-900 mt-1 flex items-center gap-1.5">
+                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 tabular-nums">
                         {completedCount}
                       </p>
                     )}
-                    <p className="text-[11px] text-slate-400 mt-0.5 font-medium">Clocked out</p>
+                    <p className="text-xs text-[#64748B] mt-1 font-medium">Clocked out</p>
                   </div>
-                  <div className="w-9 h-9 rounded-xl border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-                    <Check className="w-4 h-4" />
+                  <div className="w-10 h-10 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                    <Check className="w-5 h-5" />
                   </div>
                 </div>
               </div>
@@ -2211,15 +2254,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               </div>
             )}
 
-            {/* Daily Attendance & Live Shift Log */}
-            <div className="bg-white border border-[#d6ece0] rounded-[20px] overflow-hidden shadow-sm">
-              <div className="px-5 py-4 border-b border-[#eef4f0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-[#E8F5EC] text-[#087A50] flex items-center justify-center shrink-0">
-                    <CalendarCheck className="w-4 h-4" />
+            {/* 4. Attendance Log Container */}
+            <div className="bg-white border border-[#E2EAE5] rounded-[20px] overflow-hidden shadow-2xs">
+              <div className="px-5 py-4 border-b border-[#EEF4F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-[#E8F7ED] text-[#166534] flex items-center justify-center shrink-0">
+                    <CalendarCheck className="w-5 h-5" />
                   </div>
-                  <div className="flex items-center gap-2.5">
-                    <h3 className="text-[15px] sm:text-base font-bold text-[#17251F] tracking-tight">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h3 className="text-base font-bold text-[#111827] tracking-tight">
                       {isEmployeeView
                         ? 'Daily Attendance Records'
                         : isDateRangeMode
@@ -2228,10 +2271,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             ? `Attendance Log (${startDate})`
                             : "Today's log"}
                     </h3>
-                    <span className="text-xs font-semibold text-[#087A50]">
+                    <span className="text-xs font-semibold text-[#166534]">
                       {isDataLoading || dateLoading ? (
-                        <span className="inline-flex items-center gap-1.5 text-slate-500 font-medium">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#087A50] animate-ping" />
+                        <span className="inline-flex items-center gap-1.5 text-[#64748B] font-medium">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#166534] animate-ping" />
                           Loading...
                         </span>
                       ) : isEmployeeView ? (
@@ -2249,10 +2292,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   <button
                     type="button"
                     onClick={exportCSV}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#17251F] bg-white border border-slate-200 hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    className="h-[38px] px-3.5 rounded-[12px] text-xs font-semibold text-[#111827] bg-white border border-[#E2EAE5] hover:bg-[#F6F8F7] transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     title={isEmployeeView ? 'Export Attendance' : 'Export CSV'}
                   >
-                    <Download className="w-3.5 h-3.5 text-slate-500" />
+                    <Download className="w-4 h-4 text-[#64748B]" />
                     <span>{isEmployeeView ? 'Export Attendance' : 'Export CSV'}</span>
                   </button>
 
@@ -2268,10 +2311,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       ]);
                       onRefresh?.();
                     }}
-                    className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-[#17251F] bg-white border border-slate-200 hover:bg-slate-50 transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    className="h-[38px] px-3.5 rounded-[12px] text-xs font-semibold text-[#111827] bg-white border border-[#E2EAE5] hover:bg-[#F6F8F7] transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     title="Refresh attendance records"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                    <RefreshCw className="w-4 h-4 text-[#64748B]" />
                     <span className="hidden sm:inline">Refresh</span>
                   </button>
                 </div>
@@ -2419,7 +2462,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       {/* Desktop Table View (Visible on >= md) */}
                       <div className="hidden md:block overflow-x-auto w-full [scrollbar-width:thin]">
                         <table className="w-full text-left text-xs min-w-[760px]">
-                          <thead className="bg-[#fcfdfd] border-b border-[#eef4f0] text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                          <thead className="bg-[#E5F5EB] border-b border-[#D5E9DD] text-[12px] font-semibold text-[#111827] uppercase tracking-wider">
                             <tr>
                               {!isEmployeeView && <th className="py-3 px-4 font-bold text-slate-500">EMPLOYEE</th>}
                               <th className="py-3 px-4 font-bold text-slate-500">DATE &amp; DAY</th>
@@ -2669,21 +2712,21 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         }))}
                   </div>
 
-                  <div className="hidden md:block max-h-[540px] overflow-y-auto overflow-x-auto w-full [scrollbar-width:thin]">
-                    <table className="w-full text-left text-[13px] min-w-[780px] border-collapse">
-                      <thead className="sticky top-0 z-10 bg-white/95 backdrop-blur-sm border-b border-slate-200/80 text-[13px] font-semibold text-slate-900">
+                  <div className="hidden md:block max-h-[540px] overflow-y-auto overflow-x-auto w-full px-4 pt-3 [scrollbar-width:thin]">
+                    <table className="w-full text-left text-[14px] min-w-[780px] border-collapse">
+                      <thead className="sticky top-0 z-10 bg-[#E5F5EB] text-[13px] font-semibold text-[#111827]">
                         <tr>
-                          <th className="py-3.5 px-5 font-semibold">Employee Name</th>
+                          <th className="py-3.5 px-5 font-semibold rounded-l-xl">Employee Name</th>
                           {isDateRangeMode && <th className="py-3.5 px-4 font-semibold">Date</th>}
                           <th className="py-3.5 px-4 font-semibold">Clock In - Out</th>
                           <th className="py-3.5 px-4 font-semibold">Hours</th>
                           <th className="py-3.5 px-4 font-semibold">Break</th>
                           <th className="py-3.5 px-4 font-semibold">Type</th>
                           <th className="py-3.5 px-4 font-semibold">Status</th>
-                          <th className="py-3.5 px-5 font-semibold text-right">Activity Logs</th>
+                          <th className="py-3.5 px-5 font-semibold text-right rounded-r-xl">Activity Logs</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
+                      <tbody className="divide-y divide-[#EEF2F0]">
                         {isDataLoading || dateLoading ? (
                           Array.from({ length: 6 }).map((_, idx) => (
                             <tr key={`skel-d-${idx}`} className="animate-pulse">
@@ -2838,25 +2881,25 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         <span>Office</span>
                                       )}
                                     </td>
-                                    <td className="py-4 px-4 whitespace-nowrap font-normal">
+                                    <td className="py-4 px-4 whitespace-nowrap font-medium">
                                       {isWorking ? (
-                                        <span className="text-xs font-normal text-emerald-700">
+                                        <span className="text-xs font-semibold text-[#15803D]">
                                           Working
                                         </span>
                                       ) : isOnBreak ? (
-                                        <span className="text-xs font-normal text-[#b45309]">
+                                        <span className="text-xs font-semibold text-amber-700">
                                           On Break
                                         </span>
                                       ) : isDone ? (
-                                        <span className="text-xs font-normal text-emerald-700">
+                                        <span className="text-xs font-semibold text-[#15803D]">
                                           Completed
                                         </span>
                                       ) : isMissingOut ? (
-                                        <span className="text-xs font-normal text-[#b45309]">
+                                        <span className="text-xs font-semibold text-amber-700">
                                           Missing Out
                                         </span>
                                       ) : (
-                                        <span className="text-xs font-normal text-rose-600">
+                                        <span className="text-xs font-semibold text-[#DC2626]">
                                           Not Punched
                                         </span>
                                       )}
@@ -2869,7 +2912,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                           setDetailModalTab('logs');
                                           setDetailEmp(emp);
                                         }}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border bg-white text-slate-700 border-slate-200 hover:bg-[#d8f3dc]/50 hover:text-[#1b4332] hover:border-[#95d5b2]"
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]"
                                       >
                                         <span>Logs</span>
                                         <ArrowRight className="w-3.5 h-3.5" />

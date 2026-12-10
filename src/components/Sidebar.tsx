@@ -21,6 +21,7 @@ import {
   BarChart3,
   LogOut,
   MessageSquare,
+  Video,
   ShieldCheck,
   Briefcase,
   Layers,
@@ -534,6 +535,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     </span>
                   ) : undefined
                 )}
+                {navItem('meetings', 'Meetings', <Video className="w-4 h-4" />)}
                 {navItem('calendar', 'Calendar & Holidays', <Calendar className="w-4 h-4" />)}
                 {navItem(
                   'notifications',

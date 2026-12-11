@@ -2366,7 +2366,7 @@ async function listNotices() {
     const rows = Array.isArray(res.data?.data) ? res.data.data : [];
     return rows.map((row: any) => ({
       id: String(row.id || ''),
-      kind: row.kind === 'leave' || row.kind === 'task' ? row.kind : 'message',
+      kind: String(row.kind || 'message'),
       title: String(row.title || ''),
       message: String(row.message || ''),
       module: String(row.module || ''),

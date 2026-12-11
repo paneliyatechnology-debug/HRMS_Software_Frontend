@@ -10,6 +10,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { useCompanyLive } from '../../lib/useCompanyLive';
 import { useSocket } from '../../context/SocketContext';
 
 export const OrdersModule: React.FC = () => {
@@ -41,6 +42,10 @@ export const OrdersModule: React.FC = () => {
   useEffect(() => {
     void loadOrders();
   }, [loadOrders]);
+
+  useCompanyLive(['settings', 'all'], () => {
+    void loadOrders();
+  });
 
   const handleUpdateOrder = async (orderId: string, status: 'Active' | 'Cancelled') => {
     setBusyId(orderId);

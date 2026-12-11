@@ -248,7 +248,7 @@ export const CompaniesModule: React.FC = () => {
     <div className="p-6 space-y-5 w-full bg-[#F0F9F4] rounded-[20px]">
       {/* 1. Companies Header Banner */}
       <div
-        className="relative min-h-[140px] rounded-[16px] p-6 border border-[#D5EBDD] overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        className="relative min-h-[140px] lg:h-[160px] rounded-[16px] p-6 border border-[#D5EBDD] overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4"
         style={{
           background: 'linear-gradient(120deg, #E8F7EF 0%, #DCF2E6 60%, #D2EDE0 100%)',
         }}
@@ -257,47 +257,54 @@ export const CompaniesModule: React.FC = () => {
         <svg
           viewBox="0 0 800 180"
           preserveAspectRatio="none"
-          className="pointer-events-none select-none absolute inset-0 w-full h-full opacity-50"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full opacity-55"
           aria-hidden="true"
         >
           <path d="M0 130 C220 70, 480 170, 800 40 L800 180 L0 180 Z" fill="#FFFFFF" fillOpacity="0.45" />
           <path d="M360 180 C520 105, 650 60, 800 95 L800 180 Z" fill="#C7EBD7" fillOpacity="0.55" />
         </svg>
 
-        <div className="relative z-10 space-y-1.5 min-w-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-white/80 border border-[#C6E6D4] text-[#086B43] flex items-center justify-center shrink-0">
-              <Building2 className="w-5 h-5" />
-            </div>
-            <h1 className="text-[24px] sm:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
+        {/* Left Section: Icon, Divider, Heading & Subtitle */}
+        <div className="relative z-10 flex items-center gap-4 min-w-0">
+          <div className="w-[52px] h-[52px] rounded-2xl bg-[#E1F3E8] border border-[#C6E6D4] text-[#086B43] flex items-center justify-center shrink-0">
+            <Building2 className="w-6 h-6" />
+          </div>
+          <div className="hidden sm:block w-px h-10 bg-[#C2E2CF] shrink-0" aria-hidden="true" />
+          <div className="min-w-0 space-y-0.5">
+            <h1 className="text-[26px] sm:text-[28px] lg:text-[30px] font-bold text-[#111827] leading-tight tracking-tight truncate">
               Companies
             </h1>
+            <p className="text-[14px] sm:text-[15px] text-[#475569] leading-snug">
+              Manage and monitor all registered companies.
+            </p>
           </div>
-          <p className="text-sm text-[#475569]">
-            Manage and monitor all registered companies
-          </p>
         </div>
 
-        <div className="relative z-10 flex items-center gap-4 shrink-0">
+        {/* Middle Section: Transparent Building Illustration aligned to bottom */}
+        <div className="relative z-10 hidden lg:flex items-end justify-center self-end -mb-6 shrink-0 pointer-events-none select-none">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/companies/company-banner.png"
+            src="/images/companies/company-building.svg"
             alt="Registered companies"
-            className="hidden md:block h-[108px] w-auto object-contain select-none pointer-events-none"
+            className="w-[280px] xl:w-[320px] h-auto max-h-[144px] object-contain"
           />
+        </div>
+
+        {/* Right Section: Action Buttons */}
+        <div className="relative z-10 flex flex-wrap items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={() => void loadCompanies()}
             disabled={loading}
-            className="h-[40px] px-4 rounded-xl bg-white border border-[#DCE6E0] text-[#111827] hover:bg-[#F8FAF9] text-xs font-semibold inline-flex items-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-50"
+            className="h-[44px] px-4 rounded-xl bg-white border border-[#DCE6E0] text-[#111827] hover:bg-[#F8FAF9] text-sm font-semibold inline-flex items-center gap-2 shadow-2xs transition cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#086B43] ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-4 h-4 text-[#086B43] ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </button>
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="h-[40px] px-4 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+            className="h-[44px] px-4 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-2xs transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>Add Company</span>

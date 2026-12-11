@@ -26,7 +26,7 @@ import { MeetingOverlay } from '../components/chat/MeetingOverlay';
 
 export interface AppNotice {
   id: string;
-  kind: 'message' | 'leave' | 'task';
+  kind: 'message' | 'leave' | 'task' | 'company' | 'order' | 'support' | string;
   title: string;
   message: string;
   module: string;
@@ -742,6 +742,23 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       if (!notice?.id || !notice.title) return;
       setNotices((prev) => (prev.some((item) => item.id === notice.id) ? prev : [notice, ...prev].slice(0, 40)));
       showToast({ title: notice.title, message: notice.message, type: 'info', module: notice.module });
+      if (
+        typeof document !== 'undefined' &&
+        document.hidden &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted' &&
+        !fcmEnabled
+      ) {
+        try {
+          new Notification(notice.title, {
+            body: notice.message,
+            icon: '/icon-192.png',
+            tag: notice.id,
+          });
+        } catch {
+          // Ignore browser notification errors
+        }
+      }
     };
 
     s.on('company_data', (payload: { scope?: string; companyId?: string }) => {
@@ -812,6 +829,36 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       pushNotice(payload);
       if (payload?.module === 'leaves') window.dispatchEvent(new CustomEvent('hrms_leaves_updated', { detail: payload }));
       if (payload?.module === 'tasks') window.dispatchEvent(new CustomEvent('hrms_tasks_updated', { detail: payload }));
+      if (payload?.module === 'companies') {
+        window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
+        window.dispatchEvent(new CustomEvent('hrms_companies_updated', { detail: payload }));
+      }
+      if (payload?.module === 'orders') {
+        window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
+        window.dispatchEvent(new CustomEvent('hrms_orders_updated', { detail: payload }));
+      }
+      if (payload?.module === 'support') {
+        window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
+        window.dispatchEvent(new CustomEvent('hrms_support_updated', { detail: payload }));
+      }
+    });
+
+    s.on('company_updated', (payload: any) => {
+      clearApiCache();
+      window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
+      window.dispatchEvent(new CustomEvent('hrms_companies_updated', { detail: payload }));
+    });
+
+    s.on('order_updated', (payload: any) => {
+      clearApiCache();
+      window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
+      window.dispatchEvent(new CustomEvent('hrms_orders_updated', { detail: payload }));
+    });
+
+    s.on('support_updated', (payload: any) => {
+      clearApiCache();
+      window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
+      window.dispatchEvent(new CustomEvent('hrms_support_updated', { detail: payload }));
     });
 
     s.on('group_chat_message', (incomingMessage: any) => {

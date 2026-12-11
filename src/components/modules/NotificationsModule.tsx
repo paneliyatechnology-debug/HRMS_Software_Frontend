@@ -14,6 +14,8 @@ import {
   Trash2,
   UserCheck,
   X,
+  Building2,
+  LifeBuoy,
 } from 'lucide-react';
 import { AppNotice, useSocket } from '../../context/SocketContext';
 import { ThemedDatePicker } from '../modals/LeaveModal';
@@ -85,8 +87,14 @@ function getNoticeIcon(notice: AppNotice) {
   if (notice.kind === 'task' || mod.includes('task')) {
     return <ClipboardList className="w-5 h-5 text-[#166534]" />;
   }
-  if (mod.includes('payroll') || mod.includes('payslip')) {
+  if (notice.kind === 'company' || mod.includes('compan')) {
+    return <Building2 className="w-5 h-5 text-[#166534]" />;
+  }
+  if (notice.kind === 'order' || mod.includes('order') || mod.includes('payroll') || mod.includes('payslip')) {
     return <CircleDollarSign className="w-5 h-5 text-[#166534]" />;
+  }
+  if (notice.kind === 'support' || mod.includes('support')) {
+    return <LifeBuoy className="w-5 h-5 text-[#166534]" />;
   }
   if (mod.includes('recruit')) {
     return <UserCheck className="w-5 h-5 text-[#166534]" />;

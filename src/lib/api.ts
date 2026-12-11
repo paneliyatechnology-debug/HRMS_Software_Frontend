@@ -290,7 +290,7 @@ async function createUser(data: CreateUserInput) {
       photo: data.photo || undefined,
       faceDescriptor: data.faceDescriptor || undefined,
       role: data.role || undefined,
-      roles: data.roles?.length ? JSON.stringify(data.roles) : undefined,
+      roles: Array.isArray(data.roles) && data.roles.length ? data.roles : undefined,
       status: data.status || undefined,
       companyId: data.companyId || undefined,
     };

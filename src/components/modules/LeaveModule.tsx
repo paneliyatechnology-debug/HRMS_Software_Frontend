@@ -1148,9 +1148,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
                     Leave Requests
                   </h1>
-                  <p className="text-[14px] text-[#64748B] mt-0.5">
-                    Review, approve and manage employee leave requests.
-                  </p>
+              
                 </div>
               </div>
             </div>

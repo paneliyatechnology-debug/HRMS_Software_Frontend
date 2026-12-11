@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { io, Socket } from 'socket.io-client';
 import { Bell, CheckCircle2, AlertCircle, Info, X, MessageSquare } from 'lucide-react';
 import { getSocketBaseUrl } from '../lib/config';
@@ -115,6 +116,7 @@ const SocketContext = createContext<SocketContextType>({
 
 export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { isAuthenticated, user, role, planStatus } = useAuth();
+  const [mounted, setMounted] = useState(false);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -130,6 +132,10 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [fcmBusy, setFcmBusy] = useState(false);
   const [fcmError, setFcmError] = useState<string | null>(null);
   const fcmConfigured = hasFirebaseWebConfig();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const unreadNoticesCount = notices.filter((n) => !readNoticeIds.includes(n.id)).length;
 
@@ -958,21 +964,23 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     >
       {children}
 
-      {/* Floating Real-Time Toast Notifications Container (Compact Glassmorphic Top-Right) */}
-      <div className="fixed top-[72px] sm:top-[76px] right-4 z-50 flex flex-col gap-2 max-w-[300px] w-[calc(100vw-2rem)] pointer-events-none">
-        {toasts.map((toast) => {
-          const isSuccess = toast.type === 'success';
-          const isWarning = toast.type === 'warning';
-          const isError = toast.type === 'error';
+      {/* Floating Real-Time Toast Notifications Container (Always above modals) */}
+      {mounted &&
+        createPortal(
+          <div className="fixed top-[72px] sm:top-[76px] right-4 z-[100000] flex flex-col gap-2 max-w-[300px] w-[calc(100vw-2rem)] pointer-events-none">
+            {toasts.map((toast) => {
+              const isSuccess = toast.type === 'success';
+              const isWarning = toast.type === 'warning';
+              const isError = toast.type === 'error';
 
-          return (
-            <div
-              key={toast.id}
-              className={`pointer-events-auto pl-3 pr-2.5 py-2.5 rounded-xl bg-white/60 backdrop-blur-xl shadow-[0_8px_24px_-6px_rgba(6,45,31,0.18)] border border-white/70 ring-1 ring-black/5 border-l-4 animate-in slide-in-from-top-3 transition-all duration-200 flex items-start gap-2.5 ${isSuccess
-                ? 'border-l-emerald-600'
-                : isWarning
-                  ? 'border-l-amber-500'
-                  : isError
+              return (
+                <div
+                  key={toast.id}
+                  className={`pointer-events-auto pl-3 pr-2.5 py-2.5 rounded-xl bg-white/85 backdrop-blur-xl shadow-[0_8px_24px_-6px_rgba(6,45,31,0.18)] border border-white/70 ring-1 ring-black/5 border-l-4 animate-in slide-in-from-top-3 transition-all duration-200 flex items-start gap-2.5 ${isSuccess
+                    ? 'border-l-emerald-600'
+                    : isWarning
+                      ? 'border-l-amber-500'
+                      : isError
                     ? 'border-l-rose-600'
                     : 'border-l-emerald-600'
                 }`}
@@ -1020,7 +1028,9 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
             </div>
           );
         })}
-      </div>
+      </div>,
+          document.body
+        )}
       <ChatCallOverlay
         socket={socket}
         onToast={(t) => showToast({ ...t, module: 'chat' })}

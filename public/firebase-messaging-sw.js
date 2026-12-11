@@ -76,3 +76,32 @@ self.addEventListener('notificationclick', (event) => {
     }),
   );
 });
+
+// PWA lifecycle handlers (non-intrusive network pass-through so installability works without stale caches)
+self.addEventListener('install', () => {
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  try {
+    const url = new URL(req.url);
+    if (url.origin !== self.location.origin) return;
+    if (
+      url.pathname.startsWith('/api/') ||
+      url.pathname.startsWith('/hrms-api/') ||
+      url.pathname.startsWith('/socket.io/') ||
+      url.pathname.startsWith('/_next/webpack-hmr')
+    ) {
+      return;
+    }
+    event.respondWith(fetch(req));
+  } catch {
+    // Let browser handle request normally
+  }
+});

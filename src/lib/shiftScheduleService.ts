@@ -12,6 +12,7 @@ export interface WorkScheduleConfig {
   shiftEndTime: string; // e.g. "06:00 PM"
   gracePeriodMinutes: number; // e.g. 15 (Buffer after shift start)
   earlyBufferMinutes: number; // e.g. 30 (Buffer before shift start)
+  breakMinutes?: number; // e.g. 60 (Scheduled break minutes deducted from shift span)
   enforceShiftWindow: boolean; // default true for company that enables it, false for others
   halfDayHours?: number;
   weekendDays?: number[]; // [0] = Sunday, [6] = Saturday, etc. (0 - 6)
@@ -26,6 +27,7 @@ const DEFAULT_SCHEDULE_CONFIG: WorkScheduleConfig = {
   shiftEndTime: '06:00 PM',
   gracePeriodMinutes: 15,
   earlyBufferMinutes: 30,
+  breakMinutes: 0,
   enforceShiftWindow: true,
   halfDayHours: 4,
   weekendDays: [0], // Default Sunday only (Admin must select Saturday for it to be weekend)

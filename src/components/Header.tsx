@@ -35,7 +35,9 @@ import {
   Plus,
   Play,
   Wallet,
+  Download,
 } from 'lucide-react';
+import { triggerPwaInstall, isStandaloneMode } from './common/PwaInstallPrompt';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { LiveClock } from './common/LiveClock';
@@ -117,7 +119,17 @@ export const Header: React.FC<HeaderProps> = ({
     showToast,
   } = useSocket();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [canInstallPwa, setCanInstallPwa] = useState(false);
   const [payrollTab, setPayrollTab] = useState<'runs' | 'salaries' | 'advances' | 'reports' | 'my-payslips'>('runs');
+
+  useEffect(() => {
+    const syncInstall = () => {
+      setCanInstallPwa(Boolean(window.__hrmsDeferredInstallPrompt) && !isStandaloneMode());
+    };
+    syncInstall();
+    window.addEventListener('hrms:pwa-availability-change', syncInstall);
+    return () => window.removeEventListener('hrms:pwa-availability-change', syncInstall);
+  }, []);
 
   useEffect(() => {
     const onPayrollTabChanged = (e: Event) => {
@@ -845,6 +857,19 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <Settings className="w-3.5 h-3.5 text-[#343a40]" />
                   Settings
+                </button>
+              )}
+
+              {canInstallPwa && (
+                <button
+                  onClick={async () => {
+                    setProfileMenuOpen(false);
+                    await triggerPwaInstall();
+                  }}
+                  className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#166534] hover:bg-[#f0f9f4] flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#166534]" />
+                  Install Web App
                 </button>
               )}
 

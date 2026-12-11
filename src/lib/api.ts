@@ -1083,6 +1083,7 @@ async function saveAttendanceSettings(data: {
   shiftStart?: string;
   shiftEnd?: string;
   graceMinutes?: number;
+  breakMinutes?: number;
   weeklyOffs?: string;
 }) {
   try {
@@ -1090,6 +1091,7 @@ async function saveAttendanceSettings(data: {
       shiftStart: data.shiftStart || '09:30',
       shiftEnd: data.shiftEnd || '18:30',
       graceMinutes: data.graceMinutes !== undefined ? data.graceMinutes : 15,
+      breakMinutes: data.breakMinutes !== undefined ? data.breakMinutes : 0,
       weeklyOffs: data.weeklyOffs !== undefined ? String(data.weeklyOffs) : '0',
     }, {
       headers: { 'Content-Type': 'application/json' },

@@ -134,6 +134,21 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'calendar',
     'profile',
   ],
+  TEAM_LEADER: [
+    'dashboard',
+    'attendance',
+    'leaves',
+    'tasks',
+    'payslips',
+    'resignations',
+    'team-directory',
+    'announcements',
+    'documents',
+    'chat',
+    'meetings',
+    'calendar',
+    'profile',
+  ],
   EMPLOYEE: [
     'dashboard',
     'attendance',
@@ -160,7 +175,8 @@ export function normalizeRoleKey(role?: string): string {
   if (r === 'SUPER_ADMIN' || r === 'SUPERADMIN') return 'SUPER_ADMIN';
   if (r === 'ADMIN' || r === 'COMPANY_ADMIN' || r === 'ORG_ADMIN') return 'ADMIN';
   if (r === 'HR' || r === 'HR_ADMIN') return 'HR';
-  if (r === 'MANAGER' || r === 'TEAM_LEAD' || r === 'LEAD') return 'MANAGER';
+  if (r === 'MANAGER') return 'MANAGER';
+  if (r === 'TEAM_LEADER' || r === 'TEAM_LEAD' || r === 'LEAD') return 'TEAM_LEADER';
   if (r === 'SUPERVISOR') return 'SUPERVISOR';
   return 'EMPLOYEE';
 }
@@ -258,6 +274,9 @@ export const ROLE_PERMISSION_DEFAULTS: Record<string, string[]> = {
   SUPERVISOR: [
     'workspace.employee', 'profile.view', 'leave.apply', 'leave.manage', 'attendance.own', 'attendance.manage', 'team.manage',
   ],
+  TEAM_LEADER: [
+    'workspace.employee', 'profile.view', 'leave.apply', 'leave.manage', 'attendance.own', 'payroll.own', 'task.manage', 'task.own', 'team.manage',
+  ],
   EMPLOYEE: ['workspace.employee', 'profile.view', 'leave.apply', 'attendance.own', 'payroll.own', 'task.own'],
 };
 
@@ -273,7 +292,7 @@ export function getEffectiveRoles(user?: User | null): string[] {
 
 export function pickPrimaryRole(roles: string[]): Role {
   const normalized = roles.map((r) => normalizeRoleKey(r));
-  for (const r of ['SUPER_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'SUPERVISOR', 'EMPLOYEE']) {
+  for (const r of ['SUPER_ADMIN', 'ADMIN', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR', 'EMPLOYEE']) {
     if (normalized.includes(r)) return r as Role;
   }
   return 'EMPLOYEE';
@@ -389,7 +408,7 @@ export function canUserPunch(user?: User | null): boolean {
   if (role === 'ADMIN' || role === 'SUPER_ADMIN') return false;
   const perm = userHasPermissionKey(user, 'attendance.own');
   if (perm !== null) return perm;
-  return role === 'EMPLOYEE' || role === 'HR' || role === 'MANAGER';
+  return role === 'EMPLOYEE' || role === 'HR' || role === 'MANAGER' || role === 'TEAM_LEADER' || role === 'SUPERVISOR';
 }
 
 export function canApplyOwnLeave(user?: User | null): boolean {
@@ -431,7 +450,7 @@ export function canApproveRejectLeave(user?: User | null): boolean {
   const perm = userHasPermissionKey(user, 'leave.manage');
   if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR';
+  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR' || role === 'TEAM_LEADER' || role === 'SUPERVISOR';
 }
 
 /**

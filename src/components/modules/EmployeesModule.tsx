@@ -1486,9 +1486,10 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               </div>
               <div className="sm:col-span-2">
                 <label className="block font-semibold text-slate-700 mb-1.5">Roles (Select one or more)</label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {[
                     { value: 'EMPLOYEE', label: 'Employee' },
+                    { value: 'TEAM_LEADER', label: 'Team Leader' },
                     { value: 'MANAGER', label: 'Manager' },
                     { value: 'HR', label: 'HR' },
                     { value: 'ADMIN', label: 'Admin' },

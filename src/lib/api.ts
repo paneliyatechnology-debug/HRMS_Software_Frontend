@@ -1305,6 +1305,10 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
   else if (rawStatus.includes('leave')) status = 'On Leave';
   else status = 'Present';
 
+  const lastPunchType = punches.length > 0 ? String(punches[punches.length - 1]?.type || '').toUpperCase() : '';
+  const isOnBreak = Boolean(a.isOnBreak) || lastPunchType === 'BREAK';
+  const isCompleted = Boolean(a.isCompleted || checkOut) || lastPunchType === 'OUT';
+
   return {
     id: a.id || `att-${Date.now()}`,
     companyId: a.companyId || '',
@@ -1316,6 +1320,8 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
     date: String(a.workDate || a.date || '').slice(0, 10) || new Date().toISOString().split('T')[0],
     checkIn: checkIn && checkIn !== '--:--' ? checkIn : undefined,
     checkOut: checkOut && checkOut !== '--:--' ? checkOut : undefined,
+    isOnBreak,
+    isCompleted,
     breakDurationMinutes: a.breakDurationMinutes || a.breakMinutes || 0,
     workingHours: a.workingHours || a.workHours || (a.totalMinutes ? Math.round((Number(a.totalMinutes) / 60) * 100) / 100 : 0),
     overtimeHours: a.overtimeHours || 0,
@@ -1704,6 +1710,8 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     reason: l.reason || '',
     status: status,
     appliedDate: l.createdAt ? new Date(l.createdAt).toISOString().split('T')[0] : (l.appliedDate || new Date().toISOString().split('T')[0]),
+    assignedTo: l.assignedTo || null,
+    assignedToName: l.assignedToName || null,
     comments: adminResponse,
     response: adminResponse,
   };
@@ -1712,6 +1720,7 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
 // 35. POST /leaves (Apply leave)
 export interface ApplyLeaveInput {
   userId?: string;
+  assignedTo?: string;
   leaveType: string;
   reason: string;
   days?: Array<{ date: string; portion: string }>;
@@ -1765,6 +1774,7 @@ async function applyLeave(data: ApplyLeaveInput) {
 
     const payload = {
       userId: data.userId || undefined,
+      assignedTo: data.assignedTo || undefined,
       leaveType: data.leaveType,
       reason: data.reason,
       days: daysArray,
@@ -1783,6 +1793,24 @@ async function applyLeave(data: ApplyLeaveInput) {
         ? error.message
         : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Leave application failed.');
+  }
+}
+
+// 36b. GET /leaves/approvers (List Team Leaders / Approvers)
+async function listLeaveApprovers(): Promise<Array<{
+  id: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  role: string;
+  avatarUrl: string | null;
+  isMyTeamLeader: boolean;
+}>> {
+  try {
+    const data = await deduplicatedGet('/leaves/approvers');
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
   }
 }
 
@@ -4592,6 +4620,7 @@ export const api = new Proxy({
 
   // Leaves (5)
   applyLeave,
+  listLeaveApprovers,
   listLeaves,
   listLeavesPaginated,
   getLeaves,

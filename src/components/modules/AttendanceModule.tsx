@@ -251,6 +251,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [dateLoading, setDateLoading] = useState(false);
   const [attendancePage, setAttendancePage] = useState(1);
   const [attendancePageSize, setAttendancePageSize] = useState(10);
+  const [liveNowMs, setLiveNowMs] = useState<number>(() => Date.now());
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const mNames = [
       'January', 'February', 'March', 'April', 'May', 'June',
@@ -1693,7 +1694,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     };
 
     tick();
-    const interval = setInterval(tick, 1000);
+    const interval = setInterval(() => {
+      setLiveNowMs(Date.now());
+      tick();
+    }, 1000);
     const handleUpdate = () => tick();
     window.addEventListener('hrms_attendance_updated', handleUpdate);
 
@@ -2789,17 +2793,77 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             .map(({ emp, rec, rowKey }) => {
                               const isRecToday = !rec?.date || rec.date === getTodayDateString();
                               const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '—') || (rec as any).status === 'Completed');
-                              const isOnBreak = rec && isRecToday && !isDone && Boolean(rec.isOnBreak);
-                              const isWorking = rec && isRecToday && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '—');
-                              const isMissingOut = rec && !isRecToday && !isDone && Boolean(rec.checkIn && rec.checkIn !== '—');
+                              const rawPunches: Array<{ type?: string; punchedAt?: string; time?: string }> = Array.isArray((rec as any)?.punches) ? (rec as any).punches : [];
+                              const sortedPunches = [...rawPunches]
+                                .map((p) => ({
+                                  type: String(p.type || '').toUpperCase(),
+                                  ms: p.punchedAt ? new Date(p.punchedAt).getTime() : NaN,
+                                }))
+                                .filter((p) => Number.isFinite(p.ms))
+                                .sort((a, b) => a.ms - b.ms);
+                              const lastPunchType = sortedPunches.length > 0 ? sortedPunches[sortedPunches.length - 1].type : '';
+                              const isOnBreak = Boolean(rec && isRecToday && !isDone && (rec.isOnBreak || lastPunchType === 'BREAK'));
+                              const isWorking = Boolean(rec && isRecToday && !isDone && !isOnBreak && (lastPunchType === 'IN' || lastPunchType === 'RESUME' || (rec.checkIn && rec.checkIn !== '—')));
+                              const isMissingOut = Boolean(rec && !isRecToday && !isDone && rec.checkIn && rec.checkIn !== '—');
+
+                              let computedWorkMs = 0;
+                              let computedBreakMs = 0;
+                              if (sortedPunches.length > 0) {
+                                let activeStart: number | null = null;
+                                let breakStart: number | null = null;
+                                for (const p of sortedPunches) {
+                                  if (p.type === 'IN' || p.type === 'RESUME') {
+                                    if (breakStart !== null) {
+                                      computedBreakMs += Math.max(0, p.ms - breakStart);
+                                      breakStart = null;
+                                    }
+                                    if (activeStart === null) activeStart = p.ms;
+                                  } else if (p.type === 'BREAK') {
+                                    if (activeStart !== null) {
+                                      computedWorkMs += Math.max(0, p.ms - activeStart);
+                                      activeStart = null;
+                                    }
+                                    if (breakStart === null) breakStart = p.ms;
+                                  } else if (p.type === 'OUT') {
+                                    if (activeStart !== null) {
+                                      computedWorkMs += Math.max(0, p.ms - activeStart);
+                                      activeStart = null;
+                                    }
+                                    if (breakStart !== null) {
+                                      computedBreakMs += Math.max(0, p.ms - breakStart);
+                                      breakStart = null;
+                                    }
+                                  }
+                                }
+                                if (isRecToday && !isDone) {
+                                  if (activeStart !== null) computedWorkMs += Math.max(0, liveNowMs - activeStart);
+                                  if (breakStart !== null) computedBreakMs += Math.max(0, liveNowMs - breakStart);
+                                }
+                              } else if (rec && isRecToday && !isDone && (rec as any).checkInAt) {
+                                const inMs = new Date((rec as any).checkInAt).getTime();
+                                if (Number.isFinite(inMs)) {
+                                  computedWorkMs = Math.max(0, liveNowMs - inMs);
+                                }
+                              }
+
+                              const formatCompactHm = (ms: number) => {
+                                const totalMins = Math.floor(ms / 60000);
+                                const hrs = Math.floor(totalMins / 60);
+                                const mins = totalMins % 60;
+                                return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
+                              };
 
                               const backendWorkTime = rec
-                                ? (rec as any).durationFormatted ||
-                                  (rec.workingHours ? `${rec.workingHours} hrs` : '—')
+                                ? (sortedPunches.length > 0 || (isRecToday && !isDone && (rec as any).checkInAt)) && computedWorkMs >= 0
+                                  ? formatCompactHm(computedWorkMs)
+                                  : (rec as any).durationFormatted ||
+                                    (rec.workingHours ? `${rec.workingHours} hrs` : '—')
                                 : '—';
                               const backendBreakTime = rec
-                                ? (rec as any).formattedTotalBreak ||
-                                  (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0s')
+                                ? sortedPunches.length > 0
+                                  ? (computedBreakMs > 0 ? formatSecondsToWords(Math.floor(computedBreakMs / 1000)) : '0s')
+                                  : (rec as any).formattedTotalBreak ||
+                                    (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0s')
                                 : '0s';
                               const isWfhActive = Boolean(wfhMap[emp.id] || wfhMap[emp.id.toLowerCase()]);
                               const isExpanded = expandedAdminEmpId === rowKey;

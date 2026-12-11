@@ -712,6 +712,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { value: 'EMPLOYEE' as Role, label: 'Employee', desc: 'Standard Staff' },
+                    { value: 'TEAM_LEADER' as Role, label: 'Team Leader', desc: 'Team Leaves & Tasks' },
                     { value: 'MANAGER' as Role, label: 'Manager', desc: 'Teams & Tasks' },
                     { value: 'HR' as Role, label: 'HR', desc: 'People & Payroll' },
                     { value: 'ADMIN' as Role, label: 'Admin', desc: 'Full Admin' },

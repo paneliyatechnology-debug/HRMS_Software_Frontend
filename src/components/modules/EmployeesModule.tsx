@@ -985,20 +985,20 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       <td className="py-3 px-4 text-slate-600 font-medium">
                         {emp.email}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4 whitespace-nowrap">
                         {(() => {
                           const roleList = Array.isArray(emp.roles) && emp.roles.length
                             ? emp.roles
                             : [emp.role || 'EMPLOYEE'];
                           const hasCustomAccess = Array.isArray(emp.customModules) || Array.isArray(emp.customPermissions);
                           return (
-                            <div className="inline-flex items-center gap-1.5 flex-wrap">
+                            <div className="inline-flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
                               {roleList.map((r) => {
                                 const roleDef = getRoleDefinition(r);
                                 return (
                                   <span
                                     key={r}
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${roleDef.badgeClass}`}
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap ${roleDef.badgeClass}`}
                                     title={roleDef.description}
                                   >
                                     <Shield className="w-3 h-3 shrink-0" />

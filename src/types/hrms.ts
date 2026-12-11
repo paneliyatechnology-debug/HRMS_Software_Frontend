@@ -341,6 +341,10 @@ export interface LeaveRequest {
   appliedDate: string;
   assignedTo?: string | null;
   assignedToName?: string | null;
+  assignedToRole?: string | null;
+  reviewedBy?: string | null;
+  reviewedByName?: string | null;
+  reviewedByRole?: string | null;
   managerApproverId?: string;
   managerApproverName?: string;
   managerApprovedAt?: string;

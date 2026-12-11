@@ -19,6 +19,7 @@ import {
   Home,
 } from 'lucide-react';
 import { useAuth, isUserAdminRole } from '../../context/AuthContext';
+import { canUseFaceSelfie } from '../../lib/rolePermissions';
 import { useSocket } from '../../context/SocketContext';
 import { useWorkSession } from '../../context/WorkSessionContext';
 import { api } from '../../lib/api';
@@ -85,7 +86,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       active = false;
     };
   }, [isOpen]);
-  const needsFace = (rawRole === 'EMPLOYEE' || rawRole === 'HR' || rawRole === 'MANAGER') && hasFaceSelfie;
+  const needsFace = canUseFaceSelfie(user) && hasFaceSelfie;
   const isAdminUser =
     rawRole === 'ADMIN' ||
     rawRole === 'HR_ADMIN' ||

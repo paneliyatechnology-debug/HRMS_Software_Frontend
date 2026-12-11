@@ -37,7 +37,7 @@ import { useAuth, isUserAdminRole } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { getAllCompanies, resolveCompanyBrandAvatar } from '../lib/companyService';
 import { api } from '../lib/api';
-import { isModuleAllowedForUser, canManageResignations, canManagePayroll } from '../lib/rolePermissions';
+import { isModuleAllowedForUser, canManageResignations, canManagePayroll, canApproveRejectLeave, canUseFaceClock } from '../lib/rolePermissions';
 
 interface SidebarProps {
   activeModule: string;
@@ -465,7 +465,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {navItem('orders', 'Orders', <Receipt className="w-4 h-4" />)}
                 {navItem('support', 'Support Inquiries', <MessageSquare className="w-4 h-4" />)}
                 {navItem('attendance', 'Attendance', <Clock className="w-4 h-4" />)}
-                {['ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
+                {canUseFaceClock(user) && (
                   effectiveCollapsed ? (
                     <button
                       type="button"
@@ -510,9 +510,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 )}
                 {navItem(
                   'leaves',
-                  portalMode === 'admin' ? 'Leave Requests' : 'My Leaves',
+                  canApproveRejectLeave(user) ? 'Leave Requests' : 'My Leave',
                   <CalendarOff className="w-4 h-4" />,
-                  portalMode === 'admin' && pendingLeavesCount > 0 ? (
+                  canApproveRejectLeave(user) && pendingLeavesCount > 0 ? (
                     <span
                       className={`w-2 h-2 rounded-full shrink-0 ${
                         activeModule === 'leaves' ? 'bg-[#74c69d]' : 'bg-[#2d6a4f]'
@@ -521,8 +521,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   ) : undefined
                 )}
                 {navItem('tasks', 'Tasks & Projects', <CheckSquare className="w-4 h-4" />)}
-                {!canManagePayroll(user) && navItem('payslips', 'My Payslips', <Receipt className="w-4 h-4" />)}
-                {(user?.role === 'EMPLOYEE' || user?.role === 'MANAGER') && (
+                {!canManagePayroll(user) && navItem('payslips', 'My Payroll & Slips', <Receipt className="w-4 h-4" />)}
+                {!canManageResignations(user) &&
+                  ['EMPLOYEE', 'MANAGER', 'HR', 'TEAM_LEADER', 'SUPERVISOR'].includes(String(user?.role || '').toUpperCase()) && (
                   navItem('resignations', 'My Resignation', <LogOut className="w-4 h-4" />)
                 )}
                 {navItem(
@@ -716,7 +717,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {portalMode === 'employee' && (
                 navItem('team-directory', 'Team & Directory', <Users className="w-4 h-4" />)
               )}
-              {isModuleAllowedForUser('organization', user) && (
+              {['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(String(user?.role || '').toUpperCase()) &&
+                isModuleAllowedForUser('organization', user) && (
                 navItem('organization', 'About Organisation', <Building2 className="w-4 h-4" />, undefined, 'about')
               )}
               {navItem('documents', 'Documents', <FolderLock className="w-4 h-4" />)}

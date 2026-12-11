@@ -46,6 +46,7 @@ import { api } from '../../lib/api';
 import { resolveCompanyBrandAvatar } from '../../lib/companyService';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth, isUserAdminRole } from '../../context/AuthContext';
+import { canManageOrganization, normalizeRoleKey } from '../../lib/rolePermissions';
 import { ASSIGNABLE_ROLE_DEFINITIONS, getRoleDefinition } from '../../lib/roleConfig';
 import { ThemedSelect } from '../common/ThemedControls';
 
@@ -91,14 +92,34 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   initialTab = 'departments',
   onRefresh,
   portalMode = 'admin',
-  employees = [],
+  employees: propEmployees = [],
   company: propCompany,
 }) => {
   const { user } = useAuth();
   const { showToast } = useSocket();
   const isAdmin = isUserAdminRole(user?.role);
+  const roleUpper = normalizeRoleKey(user?.role);
+  const isTeamLeaderOnly = roleUpper === 'TEAM_LEADER' || roleUpper === 'SUPERVISOR';
+  const canManageOrg = portalMode === 'admin' || canManageOrganization(user);
+  const canCreateOrEditTeams = canManageOrg && !isTeamLeaderOnly;
+  const canManageMembers = canManageOrg || isTeamLeaderOnly;
+  const [localCandidates, setLocalCandidates] = useState<Employee[]>([]);
+  const employees = propEmployees.length > 0 ? propEmployees : localCandidates;
   const [departments, setDepartments] = useState<Department[]>(propDepartments || []);
   const [loadingDepartments, setLoadingDepartments] = useState(false);
+
+  useEffect(() => {
+    if (propEmployees.length > 0) return;
+    let active = true;
+    void api.getTeamCandidates().then((list) => {
+      if (active && Array.isArray(list) && list.length > 0) {
+        setLocalCandidates(list as Employee[]);
+      }
+    }).catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [propEmployees.length]);
 
   const loadDepartments = useCallback(async () => {
     setLoadingDepartments(true);
@@ -1220,7 +1241,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <RotateCcw className={`w-3.5 h-3.5 ${loadingDepartments ? 'animate-spin text-emerald-600' : ''}`} />
               </button>
             </div>
-            {portalMode === 'admin' && (
+            {canManageOrg && (
               <div className="flex items-center gap-2">
                 <button
                   id="btn-add-dept-modal"
@@ -1279,7 +1300,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       </div>
 
                       {/* Action Button: Add Employee to this Department */}
-                      {portalMode === 'admin' && (
+                      {canManageOrg && (
                         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end gap-1.5">
                           <button
                             type="button"
@@ -1317,7 +1338,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
             <div>
               <p className="text-sm text-slate-500 font-normal">{teams.length} teams registered</p>
             </div>
-            {portalMode === 'admin' && (
+            {canCreateOrEditTeams && (
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1391,7 +1412,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       <h3 className="text-base font-bold text-slate-900">{team.name}</h3>
 
                       {/* Team Card Actions */}
-                      {portalMode === 'admin' && (
+                      {canCreateOrEditTeams && (
                         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-end gap-1.5">
                           <button
                             type="button"
@@ -2443,7 +2464,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         Team Members ({Array.isArray(viewingTeam?.members) ? viewingTeam.members.length : 0})
                       </span>
-                      {portalMode === 'admin' && (
+                      {canManageMembers && (
                         <button
                           type="button"
                           onClick={() => {

@@ -351,7 +351,13 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
 
     let matchesRole = true;
     if (selectedRole !== 'All') {
-      matchesRole = (emp.role || 'EMPLOYEE').toUpperCase() === selectedRole.toUpperCase();
+      const targetRole = selectedRole.toUpperCase();
+      const empRolesList = Array.isArray(emp.roles) && emp.roles.length
+        ? emp.roles.map((r) => String(r).toUpperCase())
+        : [String(emp.role || 'EMPLOYEE').toUpperCase()];
+      matchesRole = targetRole === 'TEAM_LEADER'
+        ? empRolesList.includes('TEAM_LEADER') || empRolesList.includes('SUPERVISOR')
+        : empRolesList.includes(targetRole);
     }
 
     return matchesSearch && matchesStatus && matchesRole;
@@ -650,6 +656,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="ADMIN">Admin</option>
               <option value="HR">HR</option>
               <option value="MANAGER">Manager</option>
+              <option value="TEAM_LEADER">Team Leader</option>
               <option value="EMPLOYEE">Employee</option>
             </ThemedSelect>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />

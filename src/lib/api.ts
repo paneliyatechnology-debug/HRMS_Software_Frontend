@@ -1712,6 +1712,10 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     appliedDate: l.createdAt ? new Date(l.createdAt).toISOString().split('T')[0] : (l.appliedDate || new Date().toISOString().split('T')[0]),
     assignedTo: l.assignedTo || null,
     assignedToName: l.assignedToName || null,
+    assignedToRole: l.assignedToRole || null,
+    reviewedBy: l.reviewedBy || null,
+    reviewedByName: l.reviewedByName || null,
+    reviewedByRole: l.reviewedByRole || null,
     comments: adminResponse,
     response: adminResponse,
   };
@@ -2591,6 +2595,33 @@ async function listMyTeams() {
         ? error.message
         : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load your teams.');
+  }
+}
+
+// 46b. GET /teams/candidates (Employees & Team Leaders list for Team management)
+async function getTeamCandidates() {
+  try {
+    const data = await deduplicatedGet('/teams/candidates');
+    const rows = Array.isArray(data) ? data : (data?.data || []);
+    return rows.map((u: any) => ({
+      id: String(u.id || ''),
+      employeeCode: '',
+      firstName: String(u.firstName || ''),
+      lastName: String(u.lastName || ''),
+      email: String(u.email || ''),
+      phone: '',
+      avatarUrl: u.avatarUrl || '',
+      role: u.role || 'EMPLOYEE',
+      roles: Array.isArray(u.roles) ? u.roles : [u.role || 'EMPLOYEE'],
+      departmentId: u.departmentId || '',
+      departmentName: u.departmentName || 'General',
+      designationId: '',
+      designationTitle: '',
+      status: u.status || 'Active',
+      joiningDate: '',
+    }));
+  } catch {
+    return [];
   }
 }
 
@@ -4648,6 +4679,7 @@ export const api = new Proxy({
   createTeam,
   listTeams,
   getTeams: listTeams,
+  getTeamCandidates,
   listMyTeams,
   listChatGroups,
   createChatGroup,

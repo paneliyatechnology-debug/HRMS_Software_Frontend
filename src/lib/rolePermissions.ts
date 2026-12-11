@@ -12,6 +12,7 @@ export type HrmsModuleId =
   | 'orders'
   | 'support'
   | 'attendance'
+  | 'face-clock'
   | 'leaves'
   | 'employees'
   | 'team-directory'
@@ -53,6 +54,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
   ADMIN: [
     'dashboard',
     'attendance',
+    'face-clock',
     'leaves',
     'employees',
     'organization',
@@ -73,41 +75,28 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'dashboard',
     'attendance',
     'leaves',
-    'employees',
-    'payroll',
-    'payslips',
-    'recruitment',
     'resignations',
-    'announcements',
-    'documents',
     'chat',
-    'meetings',
+    'payslips',
     'calendar',
-    'reports',
+    'notifications',
     'profile',
   ],
   HR_ADMIN: [
     'dashboard',
     'attendance',
     'leaves',
-    'employees',
-    'payroll',
-    'payslips',
-    'recruitment',
     'resignations',
-    'announcements',
-    'documents',
     'chat',
-    'meetings',
+    'payslips',
     'calendar',
-    'reports',
+    'notifications',
     'profile',
   ],
   MANAGER: [
     'dashboard',
     'attendance',
     'leaves',
-    'employees',
     'organization',
     'tasks',
     'payslips',
@@ -236,6 +225,7 @@ export const CUSTOMIZABLE_MODULES: { id: HrmsModuleId; label: string; descriptio
   { id: 'chat', label: 'Chat', description: 'Direct & group messaging' },
   { id: 'calendar', label: 'Calendar', description: 'Holidays & events' },
   { id: 'reports', label: 'Reports', description: 'Analytics & exports' },
+  { id: 'face-clock', label: 'Face Clock & Recognition', description: 'Kiosk face scan & recognition punch' },
   { id: 'profile', label: 'Profile', description: 'Own profile & account' },
 ];
 
@@ -254,6 +244,8 @@ export const CUSTOMIZABLE_PERMISSIONS: { key: string; label: string; category: s
   { key: 'department.manage', label: 'Manage Departments', category: 'Organization' },
   { key: 'team.manage', label: 'Manage Teams & Group Chats', category: 'Organization' },
   { key: 'recruitment.manage', label: 'Manage Jobs & Candidates', category: 'Recruitment' },
+  { key: 'face.clock', label: 'Use Face Clock Kiosk (Face Scan)', category: 'Attendance' },
+  { key: 'face.recognition', label: 'Use Face Recognition Attendance', category: 'Attendance' },
   { key: 'profile.view', label: 'View Own Profile', category: 'Account' },
 ];
 
@@ -261,14 +253,14 @@ export const ROLE_PERMISSION_DEFAULTS: Record<string, string[]> = {
   ADMIN: [
     'platform.manage', 'company.manage', 'users.manage', 'workspace.admin', 'workspace.hr', 'workspace.employee',
     'profile.view', 'leave.apply.other', 'leave.manage', 'leave.type.manage', 'payroll.manage',
-    'task.manage', 'department.manage', 'team.manage', 'recruitment.manage', 'premium.manage',
+    'task.manage', 'department.manage', 'team.manage', 'recruitment.manage', 'face.clock', 'face.recognition', 'premium.manage',
   ],
   HR: [
-    'users.manage', 'workspace.hr', 'workspace.employee', 'profile.view', 'attendance.manage', 'attendance.own',
-    'leave.apply', 'leave.manage', 'leave.type.manage', 'payroll.manage', 'payroll.own', 'task.own', 'recruitment.manage', 'premium.manage',
+    'workspace.hr', 'workspace.employee', 'profile.view', 'attendance.own',
+    'leave.apply', 'payroll.own', 'task.own',
   ],
   MANAGER: [
-    'users.manage', 'workspace.employee', 'profile.view', 'leave.apply', 'attendance.own', 'payroll.own',
+    'workspace.employee', 'profile.view', 'leave.apply', 'attendance.own', 'payroll.own',
     'task.manage', 'task.own', 'department.manage', 'team.manage',
   ],
   SUPERVISOR: [
@@ -402,6 +394,19 @@ function userHasPermissionKey(user: User | null | undefined, ...keys: string[]):
  * Returns whether user is permitted to punch in/out (Clock or break: Employee, HR, Manager).
  * Admin and Super Admin cannot punch as per backend API collection.
  */
+export function canUseFaceSelfie(user?: User | null): boolean {
+  if (!user) return false;
+  return userHasPermissionKey(user, 'face.recognition') === true;
+}
+
+export function canUseFaceClock(user?: User | null): boolean {
+  if (!user) return false;
+  const role = normalizeRoleKey(user.role);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return true;
+  if (Array.isArray(user.customModules) && user.customModules.includes('face-clock')) return true;
+  return userHasPermissionKey(user, 'face.clock') === true;
+}
+
 export function canUserPunch(user?: User | null): boolean {
   if (!user) return false;
   const role = normalizeRoleKey(user.role);
@@ -428,7 +433,7 @@ export function canCreateUser(user?: User | null): boolean {
   const perm = userHasPermissionKey(user, 'users.manage');
   if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR' || role === 'MANAGER';
+  return role === 'ADMIN' || role === 'SUPER_ADMIN';
 }
 
 /**
@@ -484,7 +489,7 @@ export function canManageNotices(user?: User | null): boolean {
   const perm = userHasPermissionKey(user, 'users.manage', 'team.manage', 'company.manage');
   if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR' || role === 'MANAGER';
+  return role === 'ADMIN' || role === 'SUPER_ADMIN';
 }
 
 /**
@@ -552,7 +557,7 @@ export function canManageChatGroups(user?: User | null): boolean {
   const perm = userHasPermissionKey(user, 'team.manage', 'users.manage');
   if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR' || role === 'MANAGER';
+  return role === 'ADMIN' || role === 'SUPER_ADMIN';
 }
 
 /**

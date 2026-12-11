@@ -40,8 +40,18 @@ function industryModuleKeys(industry: { modules?: { key?: string }[] } | null | 
 export function portalFromPermissions(permissions?: { key: string }[]): PortalMode | null {
   const keys = new Set((permissions || []).map((permission) => permission.key));
   if (keys.has('workspace.admin')) return 'admin';
-  if (keys.has('workspace.hr')) return 'admin';
+  if (
+    keys.has('workspace.hr') &&
+    (keys.has('users.manage') ||
+      keys.has('attendance.manage') ||
+      keys.has('leave.manage') ||
+      keys.has('payroll.manage') ||
+      keys.has('recruitment.manage'))
+  ) {
+    return 'admin';
+  }
   if (keys.has('workspace.employee')) return 'employee';
+  if (keys.has('workspace.hr')) return 'employee';
   return null;
 }
 

@@ -22,6 +22,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { canUseFaceClock } from '../../lib/rolePermissions';
 import { useSocket } from '../../context/SocketContext';
 import { api } from '../../lib/api';
 import {
@@ -66,7 +67,8 @@ async function captureKioskFrame(video: HTMLVideoElement): Promise<{ blob: Blob;
   return blob ? { blob, scale } : null;
 }
 
-function canOpenKiosk(role?: string) {
+function canOpenKiosk(role?: string, userObj?: any) {
+  if (userObj && canUseFaceClock(userObj)) return true;
   const normalized = String(role || '').trim().toUpperCase();
   return ['ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(normalized);
 }
@@ -220,7 +222,7 @@ export default function FaceClockPage() {
 
   // 24x7 Screen Wake Lock (prevents screen from turning off on mobile, tablet, and desktop)
   useEffect(() => {
-    if (!isAuthenticated || !canOpenKiosk(user?.role)) return;
+    if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
     let cancelled = false;
 
     const acquireWakeLock = async () => {
@@ -316,7 +318,7 @@ export default function FaceClockPage() {
   }, [voiceGender]);
 
   useEffect(() => {
-    if (!isAuthenticated || !canOpenKiosk(user?.role)) return;
+    if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
     let cancelled = false;
     api.getKioskVoice()
       .then((res: any) => {
@@ -371,7 +373,7 @@ export default function FaceClockPage() {
   };
 
   useEffect(() => {
-    if (!isAuthenticated || !canOpenKiosk(user?.role)) {
+    if (!isAuthenticated || !canOpenKiosk(user?.role, user)) {
       setPremiumState({ loading: false, premium: false, message: '' });
       return;
     }
@@ -416,7 +418,7 @@ export default function FaceClockPage() {
 
   // Start / restart camera when authenticated as Admin with active Premium
   useEffect(() => {
-    if (!ready || !isAuthenticated || !canOpenKiosk(user?.role) || !premiumState.premium) return;
+    if (!ready || !isAuthenticated || !canOpenKiosk(user?.role, user) || !premiumState.premium) return;
     let stopped = false;
     setCameraReady(false);
     const video = videoRef.current;

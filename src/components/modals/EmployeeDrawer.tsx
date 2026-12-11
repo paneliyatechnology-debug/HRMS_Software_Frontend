@@ -716,7 +716,13 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                     { value: 'MANAGER' as Role, label: 'Manager', desc: 'Teams & Tasks' },
                     { value: 'HR' as Role, label: 'HR', desc: 'People & Payroll' },
                     { value: 'ADMIN' as Role, label: 'Admin', desc: 'Full Admin' },
-                  ].map((opt) => {
+                  ]
+                    .filter((opt) =>
+                      String(user?.role || '').toUpperCase() === 'MANAGER'
+                        ? opt.value === 'EMPLOYEE' || opt.value === 'TEAM_LEADER'
+                        : true,
+                    )
+                    .map((opt) => {
                     const safeRoles = Array.isArray(formData.roles) && formData.roles.length
                       ? formData.roles
                       : [formData.role || ('EMPLOYEE' as Role)];

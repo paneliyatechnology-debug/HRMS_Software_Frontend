@@ -87,7 +87,7 @@ import { TrackedHoursChart } from '../attendance/TrackedHoursChart';
 import { ModernDigitClock } from '../common/ModernDigitClock';
 import { DailyShiftConsole } from '../common/DailyShiftConsole';
 import { isDateWeekend, getWorkScheduleConfig } from '../../lib/shiftScheduleService';
-import { canManageAttendanceSettings, canUserPunch } from '../../lib/rolePermissions';
+import { canManageAttendanceSettings, canUserPunch, canUseFaceClock } from '../../lib/rolePermissions';
 
 interface AttendanceModuleProps {
   records: AttendanceRecord[];
@@ -1980,7 +1980,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             {/* Face Clock Navigation */}
-            {!isEmployeeView && planStatus.premium && planStatus.features.includes('face_clock') && (
+            {!isEmployeeView && canUseFaceClock(user) && planStatus.premium && planStatus.features.includes('face_clock') && (
               <button
                 type="button"
                 onClick={() => { window.location.href = '/face-clock'; }}

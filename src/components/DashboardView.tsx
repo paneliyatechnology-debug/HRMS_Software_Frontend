@@ -2536,7 +2536,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                               </svg>
                             </span>
-                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Check In</span>
+                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Clock In</span>
                             <span className="text-[11.5px] text-[#64736B] mt-0.5 tabular-nums break-words">
                               {checkInStr || 'Not clocked in yet'}
                             </span>
@@ -2568,7 +2568,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             >
                               <span className="w-2 h-2 rounded-full bg-current" />
                             </span>
-                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Check Out</span>
+                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Clock Out</span>
                             <span
                               className={`text-[11.5px] mt-0.5 tabular-nums break-words ${checkOutStr === 'Pending' ? 'text-[#64736B] font-medium' : 'text-[#64736B]'
                                 }`}

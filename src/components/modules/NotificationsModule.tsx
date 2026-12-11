@@ -190,19 +190,6 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
         className="hidden sm:block absolute top-0 right-0 w-[400px] max-w-none h-auto pointer-events-none select-none opacity-85"
       />
 
-      {/* 2. Compact Page Header */}
-      <div className="relative z-10 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-          <Bell className="w-5 h-5" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-[24px] sm:text-[26px] font-bold text-[#111827] tracking-tight leading-tight truncate">
-            Notifications
-          </h1>
-         
-        </div>
-      </div>
-
       {/* Push Notification Settings Bar (hidden once enabled) */}
       {!(fcmEnabled && fcmPermission === 'granted') && (
         <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
@@ -272,49 +259,62 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
         </div>
 
         {/* Right: Date Filters + Clear */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="h-[42px] inline-flex items-center gap-1 px-1.5 rounded-[14px] border border-[#E2EAE5] bg-white shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setSelectedDate(selectedDate === todayDateKey ? '' : todayDateKey)}
-              className={`h-[32px] px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                selectedDate === todayDateKey
-                  ? 'bg-[#166534] text-white'
-                  : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
-              }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedDate(selectedDate === yesterdayDateKey ? '' : yesterdayDateKey)}
-              className={`h-[32px] px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                selectedDate === yesterdayDateKey
-                  ? 'bg-[#166534] text-white'
-                  : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
-              }`}
-            >
-              Yesterday
-            </button>
-            <ThemedDatePicker
-              id="notifications-date-picker"
-              value={selectedDate && selectedDate !== todayDateKey && selectedDate !== yesterdayDateKey ? selectedDate : ''}
-              maxDate={todayDateKey}
-              onChange={setSelectedDate}
-              placeholder="Pick Date"
-              align="right"
-              compact
-            />
-            {selectedDate && (
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-2 flex-1 sm:flex-initial min-w-0">
+            <div className="h-[42px] inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 rounded-[14px] border border-[#E2EAE5] bg-white shadow-2xs min-w-0">
               <button
                 type="button"
-                onClick={() => setSelectedDate('')}
-                title="Clear date filter"
-                className="p-1 rounded-lg text-[#64748B] hover:text-[#111827] hover:bg-[#F6F8F7] cursor-pointer"
+                onClick={() => setSelectedDate(selectedDate === todayDateKey ? '' : todayDateKey)}
+                className={`h-[32px] px-2.5 sm:px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  selectedDate === todayDateKey
+                    ? 'bg-[#166534] text-white'
+                    : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
+                }`}
               >
-                <X className="w-3.5 h-3.5" />
+                Today
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() => setSelectedDate(selectedDate === yesterdayDateKey ? '' : yesterdayDateKey)}
+                className={`h-[32px] px-2.5 sm:px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  selectedDate === yesterdayDateKey
+                    ? 'bg-[#166534] text-white'
+                    : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
+                }`}
+              >
+                Yesterday
+              </button>
+              <ThemedDatePicker
+                id="notifications-date-picker"
+                value={selectedDate && selectedDate !== todayDateKey && selectedDate !== yesterdayDateKey ? selectedDate : ''}
+                maxDate={todayDateKey}
+                onChange={setSelectedDate}
+                placeholder="Pick Date"
+                align="right"
+                compact
+              />
+              {selectedDate && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate('')}
+                  title="Clear date filter"
+                  className="p-1 rounded-lg text-[#64748B] hover:text-[#111827] hover:bg-[#F6F8F7] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={clearNotices}
+              disabled={notices.length === 0}
+              title="Clear all notifications"
+              aria-label="Clear all notifications"
+              className="h-[42px] w-[42px] shrink-0 inline-flex items-center justify-center rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#F6F8F7] text-[#111827] disabled:text-[#9CA3AF] shadow-2xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4 text-current" />
+            </button>
           </div>
 
           {unreadNoticesCount > 0 && (
@@ -327,16 +327,6 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
               <span>Mark all read</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={clearNotices}
-            disabled={notices.length === 0}
-            className="h-[42px] inline-flex items-center gap-1.5 px-4 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#F6F8F7] text-[#111827] disabled:text-[#9CA3AF] font-semibold text-xs shadow-2xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4 text-current" />
-            <span>Clear</span>
-          </button>
         </div>
       </div>
 

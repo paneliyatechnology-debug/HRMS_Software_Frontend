@@ -976,21 +976,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* ========================================================================= */}
           {(!canManageLeaves || portalMode === 'employee') && (
             <div className="space-y-6 shrink-0">
-              {/* Clean Minimal Page Header */}
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] flex items-center justify-center shrink-0">
-                    <CalendarDays className="w-5 h-5 text-[#086B43]" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900 tracking-tight leading-snug">
-                      Leave Management
-                    </h2>
-                    
-                  </div>
-                </div>
-              </div>
-
               {/* Error State */}
               {quotaError && (
                 <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-3">
@@ -1020,11 +1005,11 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
               {/* Dynamic Leave Balance & Consumption Cards */}
               {quotaLoading ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
                   {[0, 1, 2].map((idx) => (
                     <div
                       key={idx}
-                      className="min-h-[132px] h-full p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-3.5 animate-pulse"
+                      className="min-h-[110px] sm:min-h-[132px] h-full p-3 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2.5 sm:gap-3.5 animate-pulse"
                     >
                       <div className="flex items-center justify-between gap-2.5">
                         <div className="flex items-center gap-2.5">
@@ -1042,7 +1027,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   ))}
                 </div>
               ) : dynamicLeaveCards.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
                   {dynamicLeaveCards.map((card: any) => {
                     const visual = getLeaveCardStyle(card.name);
                     const CardIcon = visual.Icon;
@@ -1066,36 +1051,36 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     return (
                       <div
                         key={card.id}
-                        className={`min-h-[132px] h-full p-5 rounded-2xl border ${visual.card} shadow-2xs transition-colors flex flex-col justify-between gap-3.5`}
+                        className={`min-h-[110px] sm:min-h-[132px] h-full p-3 sm:p-5 rounded-2xl border ${visual.card} shadow-2xs transition-colors flex flex-col justify-between gap-2.5 sm:gap-3.5 min-w-0`}
                       >
-                        <div className="flex items-center justify-between gap-2.5 min-w-0">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <span className={`w-9 h-9 rounded-xl ${visual.iconBox} flex items-center justify-center shrink-0`}>
-                              <CardIcon className="w-4 h-4" />
+                        <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
+                          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                            <span className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl ${visual.iconBox} flex items-center justify-center shrink-0`}>
+                              <CardIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </span>
-                            <span className="text-[14px] font-bold text-slate-900 truncate">
+                            <span className="text-xs sm:text-[14px] font-bold text-slate-900 truncate">
                               {card.name}
                             </span>
                           </div>
-                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase shrink-0 ${visual.badge}`}>
+                          <span className={`px-1.5 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wider uppercase shrink-0 ${visual.badge}`}>
                             {visual.badgeLabel}
                           </span>
                         </div>
 
-                        <div className="flex items-baseline justify-between gap-2">
-                          <div className="flex items-baseline gap-1">
-                            <span className="text-xl font-extrabold tracking-tight text-slate-900">{card.taken}</span>
-                            <span className="text-xs font-semibold text-slate-500">/ {card.quota}</span>
-                            <span className="text-xs font-medium text-slate-500 ml-0.5">Used</span>
+                        <div className="flex flex-wrap items-baseline justify-between gap-1 sm:gap-2">
+                          <div className="flex items-baseline gap-0.5 sm:gap-1">
+                            <span className="text-base sm:text-xl font-extrabold tracking-tight text-slate-900">{card.taken}</span>
+                            <span className="text-[11px] sm:text-xs font-semibold text-slate-500">/ {card.quota}</span>
+                            <span className="text-[10px] sm:text-xs font-medium text-slate-500 ml-0.5">Used</span>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-1.5 sm:gap-2">
                             {card.pending > 0 && (
-                              <span className="text-[10px] font-semibold text-amber-600 flex items-center gap-1 whitespace-nowrap">
-                                <Clock className="w-3 h-3 shrink-0" />
+                              <span className="text-[9px] sm:text-[10px] font-semibold text-amber-600 flex items-center gap-0.5 sm:gap-1 whitespace-nowrap">
+                                <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
                                 <span>{card.pending} pending</span>
                               </span>
                             )}
-                            <span className="text-xs font-bold text-[#086B43] whitespace-nowrap">
+                            <span className="text-[10px] sm:text-xs font-bold text-[#086B43] whitespace-nowrap">
                               {card.available} Available
                             </span>
                           </div>
@@ -1125,32 +1110,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <p className="text-[11px] text-slate-400 mt-1">Once Admin configures leave types in the Leave Types modal, the top leave categories and balances will appear here automatically.</p>
                 </div>
               )}
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* ADMIN PORTAL VIEW: COMPACT PAGE HEADER */}
-          {/* ========================================================================= */}
-          {!isEmployeePortalView && (
-            <div className="relative min-h-[100px] rounded-[20px] border border-[#E2EAE5] bg-white px-6 py-5 shadow-xs overflow-hidden flex items-center justify-between gap-4 shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/admin-leave/admin-leave-wave.svg"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[46%] opacity-90"
-              />
-              <div className="relative z-10 flex items-center gap-4 min-w-0">
-                <div className="w-[56px] h-[56px] rounded-2xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                  <CalendarOff className="w-6 h-6" />
-                </div>
-                <div className="min-w-0">
-                  <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
-                    Leave Requests
-                  </h1>
-              
-                </div>
-              </div>
             </div>
           )}
 
@@ -1315,7 +1274,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     <span>Leave Types</span>
                   </button>
                 )}
-                <div className="relative flex-1 min-w-[120px] lg:max-w-[185px]">
+                <div className="relative w-full sm:w-[220px] lg:w-[250px]">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
@@ -1335,24 +1294,26 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   )}
                 </div>
 
-                <button
-                  onClick={exportCSV}
-                  className="h-[42px] flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
-                  title="Export CSV"
-                >
-                  <Download className="w-3.5 h-3.5 text-slate-600" />
-                  <span>Export</span>
-                </button>
-
-                {canApplyLeave && !adminHasNoLeave && (
+                <div className="flex items-center gap-2 w-full sm:w-auto">
                   <button
-                    onClick={onOpenApplyModal}
-                    className="h-[42px] flex items-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    onClick={exportCSV}
+                    className="flex-1 sm:flex-initial h-[42px] flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                    title="Export CSV"
                   >
-                    <Plus className="w-4 h-4 stroke-[2.5]" />
-                    <span>{portalMode === 'employee' ? 'Apply for Leave' : 'Apply Leave'}</span>
+                    <Download className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Export</span>
                   </button>
-                )}
+
+                  {canApplyLeave && !adminHasNoLeave && (
+                    <button
+                      onClick={onOpenApplyModal}
+                      className="flex-1 sm:flex-initial h-[42px] flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Plus className="w-4 h-4 stroke-[2.5]" />
+                      <span>{portalMode === 'employee' ? 'Apply for Leave' : 'Apply Leave'}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -1391,10 +1352,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     {canManageLeaves ? 'All Employee Leave Records' : 'My Leave Applications'} ({displayedLeaves.length})
                   </span>
                 </div>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#086B43]">
-                  <History className="w-4 h-4 text-[#086B43]" />
-                  <span>{canManageLeaves ? 'Admin controls enabled' : 'My Leave History'}</span>
-                </span>
               </div>
             )}
 

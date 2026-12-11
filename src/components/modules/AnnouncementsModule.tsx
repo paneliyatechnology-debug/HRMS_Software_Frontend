@@ -306,19 +306,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         </div>
       )}
 
-      {/* 1. Compact Page Header */}
-      <div className="relative z-10 flex items-center gap-3.5 shrink-0">
-        <div className="w-11 h-11 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-          <Megaphone className="w-5 h-5" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-[#111827] tracking-tight truncate">
-            Notice Board &amp; Circulars
-          </h1>
-          
-        </div>
-      </div>
-
       {/* 2. Notice Control Card */}
       <div className="relative z-10 bg-white rounded-[18px] border border-[#E2E8E5] p-4 sm:p-5 shadow-2xs shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EEF2F0]">
@@ -352,44 +339,44 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
 
         {/* Second Row: Tabs + Search & Priority Filter */}
         <div className="mt-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setActiveTab('board')}
-              className={`h-[42px] px-4 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+              className={`h-[40px] sm:h-[42px] px-2.5 sm:px-4 rounded-[12px] text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap min-w-0 ${
                 activeTab === 'board'
                   ? 'bg-[#DCFCE7] text-[#166534] border border-[#BCEAD0]'
                   : 'bg-[#F3F4F6] text-[#4B5563] border border-transparent hover:bg-slate-200/70'
               }`}
             >
-              <Megaphone className="w-4 h-4" />
-              <span>Company Board ({boardNotices.length})</span>
+              <Megaphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="truncate">Company Board ({boardNotices.length})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('alerts')}
-              className={`h-[42px] px-4 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+              className={`h-[40px] sm:h-[42px] px-2.5 sm:px-4 rounded-[12px] text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap min-w-0 ${
                 activeTab === 'alerts'
                   ? 'bg-[#DCFCE7] text-[#166534] border border-[#BCEAD0]'
                   : 'bg-[#F3F4F6] text-[#4B5563] border border-transparent hover:bg-slate-200/70'
               }`}
             >
-              <Bell className="w-4 h-4" />
-              <span>Personal Alerts ({userAlerts.length})</span>
+              <Bell className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="truncate">Personal Alerts ({userAlerts.length})</span>
             </button>
           </div>
 
           {activeTab === 'board' && (
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full lg:w-auto">
-              <div className="relative flex-1 sm:w-64 min-w-[160px]">
-                <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <div className="flex flex-nowrap items-center gap-2 w-full lg:w-auto">
+              <div className="relative flex-1 min-w-0 sm:w-64">
+                <Search className="w-4 h-4 text-[#64748B] absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search notices..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-[42px] pl-10 pr-3 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] text-[#111827] placeholder-[#64748B] focus:bg-white focus:outline-hidden focus:border-[#166534]"
+                  className="w-full h-[42px] pl-9 sm:pl-10 pr-3 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] text-[#111827] placeholder-[#64748B] focus:bg-white focus:outline-hidden focus:border-[#166534]"
                 />
               </div>
 
@@ -397,7 +384,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 <ThemedSelect
                   value={selectedPriority}
                   onChange={(e) => setSelectedPriority(e.target.value)}
-                  className="h-[42px] w-[150px] pl-3.5 pr-8 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] font-medium text-[#111827] cursor-pointer"
+                  className="h-[42px] w-[128px] sm:w-[150px] pl-3 sm:pl-3.5 pr-7 sm:pr-8 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] font-medium text-[#111827] cursor-pointer"
                 >
                   <option value="ALL">All Priorities</option>
                   <option value="URGENT">Urgent Only</option>

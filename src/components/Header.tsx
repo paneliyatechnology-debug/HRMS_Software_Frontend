@@ -424,7 +424,7 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div className={`flex items-center gap-2 lg:hidden min-w-0 transition-all duration-300 ${(!isDashboard || isScrolled) ? 'max-w-[32px]' : 'max-w-[130px] min-[400px]:max-w-[180px] sm:max-w-none'}`}>
+        <div className={`flex items-center gap-2 lg:hidden min-w-0 transition-all duration-300 ${isScrolled ? 'max-w-[32px]' : 'max-w-[140px] min-[400px]:max-w-[190px] sm:max-w-none'}`}>
           <div className={`w-7 h-7 rounded-[8px] bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800 text-xs shadow-xs shrink-0 overflow-hidden ${companyLogo ? '' : 'p-0.5'}`}>
             {companyLogo ? (
               <img
@@ -436,7 +436,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="text-[11px] font-bold text-slate-700">{companyInitial}</span>
             )}
           </div>
-          <div className={`min-w-0 ${(!isDashboard || isScrolled) ? 'hidden' : 'hidden min-[340px]:block'}`}>
+          <div className={`min-w-0 ${isScrolled ? 'hidden' : 'hidden min-[340px]:block'}`}>
             {!displayCompanyName || /^(my\s*own\s*hrms|my\s*organization)$/i.test(displayCompanyName.trim()) ? (
               <img src="/brand-name.png" alt="myown hrms" className="h-3.5 w-auto object-contain" />
             ) : (
@@ -454,7 +454,7 @@ export const Header: React.FC<HeaderProps> = ({
               <LiveClock showIndicator={false} showTimezone={false} />
             </div>
           ) : (
-            <div className="flex items-center shrink-0">
+            <div className="hidden sm:flex items-center shrink-0">
               <button
                 type="button"
                 onClick={onScrollToTop}
@@ -475,7 +475,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Actions, Notifications, Profile */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {activeModule === 'tasks' && (
+        {activeModule === 'tasks' && portalMode !== 'employee' && (
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('hrms_open_add_task_modal'))}

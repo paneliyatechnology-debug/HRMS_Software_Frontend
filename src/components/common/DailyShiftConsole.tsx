@@ -155,32 +155,32 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
           </div>
 
           {/* Center: Dual Timers in sleek compact badges */}
-          <div className="flex items-center gap-3 shrink-0 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-3 w-full sm:w-auto shrink-0">
             {/* Work Timer Badge */}
-            <div className="px-4 py-2 rounded-full border flex items-center gap-2 bg-[#E8F5EC] border-[#bde4cc] text-[#087A50]">
-              <Play className="w-3.5 h-3.5 fill-[#087A50] text-[#087A50] shrink-0" />
-              <span className="text-xs font-bold uppercase tracking-wider text-[#087A50]">WORK</span>
-              <span className="font-mono font-bold text-sm text-[#17251F]">
+            <div className="px-2.5 sm:px-4 py-2 rounded-full border flex items-center justify-center gap-1.5 sm:gap-2 bg-[#E8F5EC] border-[#bde4cc] text-[#087A50] min-w-0">
+              <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#087A50] text-[#087A50] shrink-0" />
+              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#087A50] shrink-0">WORK</span>
+              <span className="font-mono font-bold text-xs sm:text-sm text-[#17251F] tabular-nums truncate">
                 {status === 'completed'
                   ? '00:00:00'
                   : liveWorkedHMS || '00:00:00'}
               </span>
               {status === 'working' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#087A50] animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#087A50] animate-pulse shrink-0" />
               )}
             </div>
 
             {/* Break Timer Badge */}
-            <div className="px-4 py-2 rounded-full border flex items-center gap-2 bg-slate-50/90 border-slate-200/90 text-slate-700">
-              <Coffee className="w-3.5 h-3.5 text-[#5c6b63] shrink-0" />
-              <span className="text-xs font-bold uppercase tracking-wider text-[#5c6b63]">BREAK</span>
-              <span className="font-mono font-bold text-sm text-[#17251F]">
+            <div className="px-2.5 sm:px-4 py-2 rounded-full border flex items-center justify-center gap-1.5 sm:gap-2 bg-slate-50/90 border-slate-200/90 text-slate-700 min-w-0">
+              <Coffee className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#5c6b63] shrink-0" />
+              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#5c6b63] shrink-0">BREAK</span>
+              <span className="font-mono font-bold text-xs sm:text-sm text-[#17251F] tabular-nums truncate">
                 {status === 'completed'
                   ? '00:00:00'
                   : liveBreakHMS || '00:00:00'}
               </span>
               {status === 'on_break' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
               )}
             </div>
           </div>

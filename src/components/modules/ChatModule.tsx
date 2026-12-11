@@ -1172,30 +1172,8 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   };
 
   return (
-    <div className="p-4 sm:p-6 space-y-4 flex flex-col h-[calc(100dvh-135px)] sm:h-[calc(100dvh-105px)] min-h-[540px] w-full bg-[#F0F9F4] rounded-[20px]">
-      {/* Compact Page Header */}
-      <div className="relative rounded-[16px] border border-[#E2EAE5] bg-white px-5 py-3.5 shadow-xs overflow-hidden shrink-0">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/team-chat/chat-wave.svg"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[45%] opacity-90"
-        />
-        <div className="relative z-10 flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-            <MessageSquare className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-[22px] sm:text-[26px] font-bold text-[#111827] leading-tight tracking-tight">
-              Team Chat
-            </h1>
-
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-[16px] border border-[#E2EAE5] shadow-xs flex flex-1 h-full min-h-0 w-full overflow-hidden">
+    <div className="flex flex-col h-full min-h-0 w-full bg-white">
+      <div className="bg-white border-t border-[#E2EAE5] flex flex-1 h-full min-h-0 w-full overflow-hidden">
         {/* LEFT COLUMN: Conversation List */}
         <div
           className={`w-full md:w-[37%] md:min-w-[300px] md:max-w-[420px] border-r border-[#E2EAE5] flex flex-col min-h-0 bg-white shrink-0 ${mobileShowThread ? 'hidden md:flex' : 'flex'
@@ -2151,6 +2129,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               {/* Input Bar */}
               <form
                 onSubmit={handleSendMessage}
+                autoComplete="off"
                 className="px-4 py-3 bg-white border-t border-[#E2EAE5] flex items-center gap-2.5 shrink-0"
               >
                 {/* Hidden File Input for Real Attachments */}
@@ -2232,6 +2211,8 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       ref={inputRef}
                       id="input-chat-message"
                       type="text"
+                      autoComplete="off"
+                      aria-autocomplete="none"
                       value={inputText}
                       onChange={(e) => {
                         const val = e.target.value;

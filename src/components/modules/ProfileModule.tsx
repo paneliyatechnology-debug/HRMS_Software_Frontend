@@ -359,7 +359,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
       {/* ==================================================================== */}
       {/* 2-COLUMN DETAILS LAYOUT (User & Company)                             */}
       {/* ==================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div className={`grid grid-cols-1 ${company ? 'lg:grid-cols-2' : 'lg:grid-cols-1'} gap-6 items-start`}>
         {/* ================================================================== */}
         {/* CARD A: USER DETAILS                                               */}
         {/* ================================================================== */}
@@ -468,31 +468,25 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
         </div>
 
         {/* ================================================================== */}
-        {/* CARD B: COMPANY DETAILS                                            */}
+        {/* CARD B: COMPANY DETAILS (only shown when company profile exists)   */}
         {/* ================================================================== */}
-        <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl text-teal-700 border border-teal-200 flex items-center justify-center font-bold">
-                <Building2 className="w-4 h-4" />
+        {company && (
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl text-teal-700 border border-teal-200 flex items-center justify-center font-bold">
+                  <Building2 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm sm:text-base font-bold text-slate-900">Company Information</h2>
+                  <p className="text-[11px] text-slate-500">Associated tenant workspace &amp; organization profile</p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900">Company Information</h2>
-                <p className="text-[11px] text-slate-500">Associated tenant workspace &amp; organization profile</p>
-              </div>
-            </div>
-            {company ? (
               <span className="text-[10px] font-bold uppercase bg-teal-50 text-teal-700 border border-teal-200 px-2 py-0.5 rounded-md">
                 {company.status || 'Active'}
               </span>
-            ) : (
-              <span className="text-[10px] font-bold uppercase bg-slate-100 text-slate-500 border border-slate-200 px-2 py-0.5 rounded-md">
-                Not Associated
-              </span>
-            )}
-          </div>
+            </div>
 
-          {company ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
               {/* Company Name */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
@@ -585,16 +579,8 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 <span className="font-semibold text-slate-700 text-xs block">{formatDate(company.updatedAt)}</span>
               </div>
             </div>
-          ) : (
-            <div className="py-8 px-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-2">
-              <Building2 className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-xs font-bold text-slate-700">No Company Profile Linked</p>
-              <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
-                {user?.companyName ? `Linked organization: ${user.companyName}` : 'This user account is not linked to a company organization profile.'}
-              </p>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* ==================================================================== */}

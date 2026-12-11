@@ -478,9 +478,9 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   return (
     <div className="space-y-5 w-full select-none overflow-x-hidden">
       {/* ── Metric Cards ─────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {/* Total Tasks */}
-        <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-white to-[#f4f6f5] border border-[#E1E8E4] shadow-xs flex flex-col justify-between min-h-[118px]">
+        <div className="relative overflow-hidden p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-white to-[#f4f6f5] border border-[#E1E8E4] shadow-xs flex flex-col justify-between min-h-[104px] sm:min-h-[118px]">
           <svg className="pointer-events-none absolute right-0 bottom-0 w-32 h-14 opacity-70" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 80 C60 80 95 45 140 25 S180 5 200 0 V80 Z" fill="#e5e9e7" />
             <path d="M40 80 C100 80 130 60 165 38 S188 22 200 16 V80 Z" fill="#d5dcd8" opacity="0.6" />
@@ -498,7 +498,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         </div>
 
         {/* In Progress */}
-        <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-white to-[#eef9f2] border border-[#cdebd9] shadow-xs flex flex-col justify-between min-h-[118px]">
+        <div className="relative overflow-hidden p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-white to-[#eef9f2] border border-[#cdebd9] shadow-xs flex flex-col justify-between min-h-[104px] sm:min-h-[118px]">
           <svg className="pointer-events-none absolute right-0 bottom-0 w-32 h-14 opacity-80" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 80 C60 80 95 45 140 25 S180 5 200 0 V80 Z" fill="#d9f3e4" />
             <path d="M40 80 C100 80 130 60 165 38 S188 22 200 16 V80 Z" fill="#bde9cf" opacity="0.7" />
@@ -516,7 +516,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         </div>
 
         {/* Pending Review */}
-        <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-white to-[#fffbeb] border border-[#f5e3aa] shadow-xs flex flex-col justify-between min-h-[118px]">
+        <div className="relative overflow-hidden p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-white to-[#fffbeb] border border-[#f5e3aa] shadow-xs flex flex-col justify-between min-h-[104px] sm:min-h-[118px]">
           <svg className="pointer-events-none absolute right-0 bottom-0 w-32 h-14 opacity-80" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 80 C60 80 95 45 140 25 S180 5 200 0 V80 Z" fill="#fef3c7" />
             <path d="M40 80 C100 80 130 60 165 38 S188 22 200 16 V80 Z" fill="#fde68a" opacity="0.7" />
@@ -534,7 +534,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         </div>
 
         {/* Completed */}
-        <div className="relative overflow-hidden p-4 rounded-2xl bg-gradient-to-br from-white to-[#eef9f2] border border-[#cdebd9] shadow-xs flex flex-col justify-between min-h-[118px]">
+        <div className="relative overflow-hidden p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-white to-[#eef9f2] border border-[#cdebd9] shadow-xs flex flex-col justify-between min-h-[104px] sm:min-h-[118px]">
           <svg className="pointer-events-none absolute right-0 bottom-0 w-32 h-14 opacity-80" viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 80 C60 80 95 45 140 25 S180 5 200 0 V80 Z" fill="#d9f3e4" />
             <path d="M40 80 C100 80 130 60 165 38 S188 22 200 16 V80 Z" fill="#bde9cf" opacity="0.7" />
@@ -565,11 +565,11 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
           <ThemedSelect
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
+            className="w-full sm:w-auto px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
           >
             <option value="ALL">All Statuses</option>
             <option value="TODO">To Do</option>
@@ -580,7 +580,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           <ThemedSelect
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
+            className="w-full sm:w-auto px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
           >
             <option value="ALL">All Priorities</option>
             <option value="LOW">Low</option>

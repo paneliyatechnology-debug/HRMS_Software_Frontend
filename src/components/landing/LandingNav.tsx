@@ -25,15 +25,15 @@ export const LandingNav: React.FC<LandingNavProps> = ({ activePage = 'home', onO
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-gradient-to-r from-[#e8f4ec]/95 via-[#f3faf5]/95 to-[#e8f4ec]/95 backdrop-blur-md border-b border-[#95d5b2]/70 transition-all shadow-[0_4px_20px_-6px_rgba(27,67,50,0.14)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-2">
           {/* Brand Logo */}
-          <Link href="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-xl bg-white border border-[#95d5b2]/70 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform duration-200 p-1">
+          <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0 shrink">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-[#95d5b2]/70 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform duration-200 p-1 shrink-0">
               <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
             </div>
-            <div>
-              <img src="/brand-name.png" alt="myown hrms" className="h-6 w-auto object-contain mb-0.5" />
-              <span className="text-[10px] font-bold text-[#2d6a4f] uppercase tracking-wider block">
+            <div className="min-w-0">
+              <img src="/brand-name.png" alt="myown hrms" className="h-4 min-[380px]:h-5 sm:h-6 w-auto object-contain mb-0.5" />
+              <span className="hidden min-[400px]:block text-[9px] sm:text-[10px] font-bold text-[#2d6a4f] uppercase tracking-wider truncate">
                 Workforce Platform
               </span>
             </div>
@@ -89,20 +89,20 @@ export const LandingNav: React.FC<LandingNavProps> = ({ activePage = 'home', onO
           </div>
 
           {/* Mobile Hamburger Toggle & Actions */}
-          <div className="flex sm:hidden items-center gap-1.5">
+          <div className="flex sm:hidden items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setIsBookDemoOpen(true)}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#1b4332] bg-[#d8f3dc]/80 border border-[#95d5b2] flex items-center gap-1"
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-[#1b4332] bg-[#d8f3dc]/80 border border-[#95d5b2] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <CalendarDays className="w-3.5 h-3.5 text-[#2d6a4f]" />
+              <CalendarDays className="w-3.5 h-3.5 text-[#2d6a4f] shrink-0" />
               <span>Demo</span>
             </button>
 
             <Link
               href="/login"
               onClick={onOpenLogin}
-              className="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-700 border border-slate-200"
+              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-slate-700 bg-white/80 border border-slate-200 whitespace-nowrap shrink-0"
             >
               Sign In
             </Link>
@@ -110,7 +110,7 @@ export const LandingNav: React.FC<LandingNavProps> = ({ activePage = 'home', onO
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="p-1.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

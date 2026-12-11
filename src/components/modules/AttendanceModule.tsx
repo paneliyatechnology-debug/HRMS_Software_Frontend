@@ -463,56 +463,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       displayList = syn;
     }
 
-    const breakDisplay = rec ? getRecordBreakDisplay(rec) : '0s';
-    const workedDisplay = rec ? getRecordActiveWorkedDisplay(rec) : '00:00:00';
-
     return (
       <div className="bg-slate-50/90 rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
-        {/* Top Summary Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl text-emerald-800 border border-emerald-200 flex items-center justify-center font-bold shrink-0">
-              <Clock className="w-4 h-4" />
-            </div>
-            <div>
-              <h5 className="text-xs font-bold text-slate-800 flex items-center gap-2">
-                <span>Punch Activity Logs &amp; Audit Trail</span>
-                {titleDate && (
-                  <span className="text-[11px] font-semibold text-slate-500">• {titleDate}</span>
-                )}
-              </h5>
-              <p className="text-[11px] text-slate-400">
-                {displayList.length > 0
-                  ? `${displayList.length} punch ${displayList.length === 1 ? 'event' : 'events'} recorded in sequence`
-                  : 'No punch logs registered yet'}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs">
-              <span className="text-[10px] text-slate-400 block uppercase font-medium">Clock In</span>
-              <span className="font-mono font-bold text-slate-800 text-[11px]">
-                {rec?.checkIn && rec.checkIn !== '—' ? rec.checkIn : '—'}
-              </span>
-            </div>
-            <div className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs">
-              <span className="text-[10px] text-slate-400 block uppercase font-medium">Clock Out</span>
-              <span className="font-mono font-bold text-slate-800 text-[11px]">
-                {rec?.checkOut && rec.checkOut !== '—' ? rec.checkOut : isWorking ? 'Working...' : '—'}
-              </span>
-            </div>
-            <div className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs">
-              <span className="text-[10px] text-slate-400 block uppercase font-medium">Total Break</span>
-              <span className="font-mono font-bold text-amber-700 text-[11px]">{breakDisplay}</span>
-            </div>
-            <div className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs shadow-2xs">
-              <span className="text-[10px] text-slate-400 block uppercase font-medium">Active Worked</span>
-              <span className="font-mono font-bold text-emerald-700 text-[11px]">{workedDisplay}</span>
-            </div>
-          </div>
-        </div>
-
         {/* Visual Punch Logs - Clean Chronological List View */}
         {displayList.length === 0 ? (
           <div className="py-6 text-center space-y-1.5">
@@ -1941,29 +1893,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
   return (
     <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 w-full select-none animate-in fade-in">
-      {/* Subtle decorative top-right wave */}
-      <img
-        src="/images/attendance/attendance-wave.svg"
-        alt=""
-        aria-hidden="true"
-        className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-85"
-      />
-
       {!detailEmp && !viewingLogDetail && (
         <>
-      {/* 1. Compact Page Header */}
-      <div className="relative z-10 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-          <Clock className="w-5 h-5" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
-            Attendance
-          </h1>
-         
-        </div>
-      </div>
-
       {/* Compact Daily Shift Clock Banner (same as Dashboard) */}
       {resolvedTab === 'today' && canUserPunch(user) && (
         <div className="relative z-10">
@@ -2431,9 +2362,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                           : 'View Record Details'}
                                     </span>
                                   </div>
-                                  <div className="flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                                    <span>View Logs</span>
-                                    <ChevronRight className="w-3.5 h-3.5" />
+                                  <div className="flex items-center gap-1 text-xs font-normal text-[#166534]">
+                                    <span>View</span>
                                   </div>
                                 </div>
                               </div>
@@ -2520,11 +2450,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                           dateFormatted: dateInfo.formatted,
                                         });
                                       }}
-                                      className="px-3 py-1 rounded-xl bg-white border border-slate-200 hover:bg-[#E8F5EC] hover:border-[#bde4cc] text-xs font-semibold text-[#17251F] inline-flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
+                                      className="text-xs font-normal text-[#166534] hover:underline cursor-pointer"
                                     >
-                                      <Clock className="w-3.5 h-3.5 text-slate-500" />
-                                      <span>View Logs</span>
-                                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                                      View
                                     </button>
                                   </td>
                                 </tr>

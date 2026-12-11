@@ -600,8 +600,19 @@ export function WorkspaceApp() {
           unreadChatCount={unreadChatCount}
         />
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-5 lg:px-6 py-4 sm:py-5 pb-28 sm:pb-6 w-full min-w-0 [scrollbar-width:thin] bg-transparent relative z-10">
-          <div key={activeModule} className="max-w-[1700px] mx-auto animate-module-fade-in">
+        <main
+          className={`flex-1 overflow-x-hidden w-full min-w-0 [scrollbar-width:thin] bg-transparent relative z-10 ${
+            activeModule === 'chat'
+              ? 'overflow-hidden p-0 pb-[64px] sm:pb-0'
+              : 'overflow-y-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5 pb-28 sm:pb-6'
+          }`}
+        >
+          <div
+            key={activeModule}
+            className={`${
+              activeModule === 'chat' ? 'w-full h-full' : 'max-w-[1700px] mx-auto'
+            } animate-module-fade-in`}
+          >
             {activeModule === 'dashboard' && (
               <DashboardView
                 stats={stats}

@@ -404,58 +404,17 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
         </div>
       )}
 
-      {/* Top Header Card */}
-      <div className="relative overflow-hidden bg-white rounded-[20px] border border-[#E2EAE5] p-5 sm:p-6 shadow-xs">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/admin-leave/admin-leave-wave.svg"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[46%] opacity-90"
-        />
-        <div className={`relative z-10 flex flex-wrap items-center justify-between gap-4 ${isAdminOrHr ? 'pb-4 border-b border-[#EEF4F0]' : ''}`}>
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-2xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-              <LogOut className="w-5 h-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base sm:text-lg font-bold text-[#111827] tracking-tight truncate">
-                  {isAdminOrHr ? 'Resignation & Exit Management' : 'Resignation & Separation'}
-                </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E5F5EB] text-[#166534] border border-[#CFEAD8] shrink-0">
-                  {resignations.length} {resignations.length === 1 ? 'Record' : 'Records'}
-                </span>
-              </div>
-              
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 ml-auto shrink-0">
-            <button
-              type="button"
-              onClick={loadResignations}
-              disabled={isLoading}
-              className="h-[40px] w-[40px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#475569] flex items-center justify-center transition-colors cursor-pointer"
-              title="Refresh Resignations"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-[#166534]' : ''}`} />
-            </button>
-
-            <button
-              type="button"
-              onClick={openFileModal}
-              className="h-[40px] px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
-            >
-              <Plus className="w-4 h-4" />
-              <span>File Resignation</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Quick KPI Stat Bar for Admin/HR */}
-        {isAdminOrHr && (
-          <div className="relative z-10 mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* Quick KPI Stat Bar for Admin/HR */}
+      {isAdminOrHr && (
+        <div className="relative overflow-hidden bg-white rounded-[20px] border border-[#E2EAE5] p-4 sm:p-5 shadow-xs">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/admin-leave/admin-leave-wave.svg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[46%] opacity-90"
+          />
+          <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="p-3.5 rounded-2xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
               <div>
                 <span className="text-[10px] uppercase font-bold text-[#64748B] tracking-wider">Total Separations</span>
@@ -505,8 +464,8 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
               </div>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Main View Area */}
       {isLoading ? (
@@ -543,8 +502,8 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
               />
               </div>
 
-            <div className="flex items-center gap-2">
-                  <ThemedSelect
+            <div className="flex flex-wrap items-center gap-2">
+              <ThemedSelect
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
@@ -554,9 +513,28 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                 <option value="NOTICE PERIOD">Serving Notice</option>
                 <option value="CLEARANCE">Clearance In Progress</option>
                 <option value="APPROVED">Approved / Relieved</option>
-                  </ThemedSelect>
-                  </div>
-                </div>
+              </ThemedSelect>
+
+              <button
+                type="button"
+                onClick={loadResignations}
+                disabled={isLoading}
+                className="h-[34px] w-[34px] rounded-xl border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#475569] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                title="Refresh Resignations"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#166534]' : ''}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={openFileModal}
+                className="h-[34px] px-3.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>File Resignation</span>
+              </button>
+            </div>
+          </div>
 
           {filteredResignations.length === 0 ? (
             <div className="p-12 text-center space-y-3">
@@ -787,7 +765,26 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                   <span className="text-[10px] uppercase font-bold text-slate-400">Your Resignation Case</span>
                   <h3 className="text-base font-bold text-slate-900 mt-0.5">Separation Status &amp; Relieving</h3>
                 </div>
-                {getStatusBadge(myResignation.status)}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {getStatusBadge(myResignation.status)}
+                  <button
+                    type="button"
+                    onClick={loadResignations}
+                    disabled={isLoading}
+                    className="h-[34px] w-[34px] rounded-xl border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#475569] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    title="Refresh Resignations"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#166534]' : ''}`} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openFileModal}
+                    className="h-[34px] px-3.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>File Resignation</span>
+                  </button>
+                </div>
           </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

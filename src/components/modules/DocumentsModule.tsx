@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import {
   FileText,
@@ -241,25 +242,9 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
         className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-85"
       />
 
-      {/* 1. Page Header */}
-      <div className="relative z-10 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl border border-[#CFEAD9] text-[#166534] flex items-center justify-center shrink-0">
-          <FileText className="w-5 h-5" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-[24px] font-bold text-[#111827] tracking-tight leading-tight truncate">
-            Company Documents
-          </h1>
-        
-        </div>
-      </div>
-
       {/* 2. Document Action Toolbar */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-        <span className="px-3.5 py-2 rounded-full bg-[#E5F5EB] text-[#166534] text-xs font-semibold inline-flex items-center gap-2 border border-[#D1EAD9]">
-          <ShieldCheck className="w-4 h-4 text-[#166534]" />
-          <span>256-bit Encrypted Vault</span>
-        </span>
+        
         <button
           id="btn-add-document"
           type="button"
@@ -365,19 +350,19 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       )}
 
       {/* 3. Main Documents Container */}
-      <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] shadow-2xs p-6">
+      <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] shadow-2xs p-4 sm:p-6">
         {/* Filters & Search */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1 p-1 rounded-[14px] bg-[#F6F8F7] border border-[#E2EAE5] overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {['ALL', 'Identity', 'Tax', 'Offer Letter', 'Education', 'Other'].map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`px-3.5 py-1.5 rounded-full font-semibold text-xs transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-[10px] font-semibold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   category === cat
-                    ? 'bg-[#E5F5EB] text-[#166534]'
-                    : 'text-[#64748B] hover:text-[#111827] hover:bg-[#F6F8F7]'
+                    ? 'bg-white text-[#166534] shadow-2xs border border-[#DCEBE2]'
+                    : 'text-[#64748B] hover:text-[#111827]'
                 }`}
               >
                 {cat}
@@ -662,17 +647,19 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       </div>
 
       {/* Upload Modal Drawer */}
-      {isUploadOpen && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setIsUploadOpen(false);
-          }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
-        >
+      {typeof document !== 'undefined' &&
+        isUploadOpen &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsUploadOpen(false);
+            }}
+            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[calc(100dvh-2rem)] sm:max-h-[90vh] flex flex-col"
+            >
             {/* Header */}
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
@@ -698,7 +685,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleFileUpload} className="flex-1 flex flex-col overflow-hidden">
+            <form onSubmit={handleFileUpload} className="flex-1 min-h-0 flex flex-col overflow-hidden">
               <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
                 {portalMode === 'admin' ? (
                   <div>
@@ -811,8 +798,9 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
               </div>
             </form>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 };

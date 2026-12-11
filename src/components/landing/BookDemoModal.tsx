@@ -190,18 +190,18 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ isOpen, onClose })
       aria-modal="true"
       className="fixed inset-0 z-[100] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 md:p-6 overflow-y-auto animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-3xl bg-white rounded-2xl sm:rounded-3xl shadow-[0_28px_70px_-18px_rgba(27,67,50,0.28)] border border-[#95d5b2]/80 overflow-hidden my-auto animate-in zoom-in-95 duration-200 flex flex-col max-h-[92vh]">
-        {/* Forest-Emerald Top Header */}
-        <div className="px-5 sm:px-7 py-4 sm:py-5 bg-gradient-to-r from-[#1b4332] via-[#2d6a4f] to-[#1b4332] text-white flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/25 text-[#d8f3dc] flex items-center justify-center shrink-0 shadow-xs">
+      <div className="relative w-full max-w-2xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden my-auto animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
+        {/* Clean Modal Header */}
+        <div className="px-5 sm:px-6 py-4 bg-white border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">
+              <h2 className="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">
                 Book a Personalized Live Demo
               </h2>
-              <p className="text-[11px] sm:text-xs text-[#d8f3dc] truncate mt-0.5">
+              <p className="text-[11px] sm:text-xs text-slate-500 truncate mt-0.5">
                 See how MyOwn HRMS automates attendance, leaves &amp; payroll for your team
               </p>
             </div>
@@ -210,7 +210,7 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ isOpen, onClose })
           <button
             type="button"
             onClick={handleReset}
-            className="p-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white transition-colors cursor-pointer shrink-0"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
             aria-label="Close modal"
           >
             <X className="w-4 h-4" />
@@ -218,7 +218,7 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ isOpen, onClose })
         </div>
 
         {/* Content Body */}
-        <div className="p-5 sm:p-7 flex-1 overflow-y-auto space-y-4 bg-gradient-to-b from-[#f7fbf8] to-white" style={{ scrollbarWidth: 'thin' }}>
+        <div className="p-5 sm:p-6 flex-1 overflow-y-auto space-y-4 bg-white [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
           {successData ? (
             /* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
                SUCCESS CONFIRMATION SCREEN
@@ -380,19 +380,16 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ isOpen, onClose })
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-semibold text-slate-700 mb-1">
                     Preferred Demo Date <span className="text-red-500">*</span>
                   </label>
-                  <div className="relative">
-                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <ThemedDateInput
-                      required
-                      min={new Date().toISOString().split('T')[0]}
-                      value={preferredDate}
-                      onChange={(e) => setPreferredDate(e.target.value)}
-                      className="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 transition-all cursor-pointer"
-                    />
-                  </div>
+                  <ThemedDateInput
+                    required
+                    min={new Date().toISOString().split('T')[0]}
+                    value={preferredDate}
+                    onChange={(e) => setPreferredDate(e.target.value)}
+                    className="w-full h-11 px-3 rounded-xl border border-slate-200 bg-slate-50/60 focus:bg-white text-xs font-semibold text-slate-900 focus:outline-none focus:border-emerald-500 transition-all cursor-pointer"
+                  />
                 </div>
               </div>
 
@@ -421,14 +418,14 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ isOpen, onClose })
                         key={mod}
                         type="button"
                         onClick={() => toggleModule(mod)}
-                        className={`px-3 py-2 rounded-xl border text-[11px] font-bold text-left transition-all flex items-center justify-between cursor-pointer select-none ${
+                        className={`px-3 py-2 rounded-xl border text-[11px] font-semibold text-left transition-all flex items-center justify-between cursor-pointer select-none ${
                           isSelected
-                            ? 'bg-gradient-to-r from-[#1b4332] to-[#2d6a4f] border-[#1b4332] text-white shadow-xs'
+                            ? 'bg-[#E5F5EB] border-[#166534] text-[#166534]'
                             : 'bg-white border-slate-200 text-slate-600 hover:border-[#95d5b2] hover:bg-emerald-50/30'
                         }`}
                       >
                         <span className="truncate">{mod}</span>
-                        {isSelected && <Check className="w-3.5 h-3.5 text-[#d8f3dc] shrink-0 ml-1.5 stroke-[2.5]" />}
+                        {isSelected && <Check className="w-3.5 h-3.5 text-[#166534] shrink-0 ml-1.5 stroke-[2.5]" />}
                       </button>
                     );
                   })}
@@ -454,7 +451,7 @@ export const BookDemoModal: React.FC<BookDemoModalProps> = ({ isOpen, onClose })
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="group w-full h-12 rounded-xl bg-gradient-to-r from-[#1b4332] via-[#2d6a4f] to-[#1b4332] hover:from-[#2d6a4f] hover:to-[#1b4332] active:scale-[0.99] text-white font-bold text-xs uppercase tracking-wider shadow-lg shadow-emerald-900/20 hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="group w-full h-11 rounded-xl bg-[#166534] hover:bg-[#14532D] active:scale-[0.99] text-white font-semibold text-xs shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <>

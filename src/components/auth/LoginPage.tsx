@@ -41,6 +41,38 @@ const INDUSTRY_OPTIONS = [
   { value: 'Hospitality & Services', label: 'Hospitality & Services' },
   { value: 'General Corporate', label: 'General Corporate / Other' },
 ];
+
+const STATE_CITY_MAP: Record<string, string[]> = {
+  Gujarat: ['Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar', 'Jamnagar', 'Junagadh', 'Gandhinagar', 'Anand', 'Navsari', 'Bharuch', 'Vapi', 'Morbi', 'Mehsana', 'Nadiad', 'Porbandar', 'Valsad', 'Bhuj'],
+  Maharashtra: ['Mumbai', 'Pune', 'Nagpur', 'Nashik', 'Thane', 'Aurangabad', 'Solapur', 'Kolhapur', 'Navi Mumbai', 'Amravati'],
+  Delhi: ['New Delhi', 'North Delhi', 'South Delhi', 'East Delhi', 'West Delhi', 'Dwarka', 'Rohini'],
+  Karnataka: ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi', 'Belagavi', 'Kalaburagi'],
+  'Tamil Nadu': ['Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem', 'Tirunelveli', 'Vellore'],
+  Telangana: ['Hyderabad', 'Warangal', 'Nizamabad', 'Karimnagar', 'Khammam'],
+  'Andhra Pradesh': ['Visakhapatnam', 'Vijayawada', 'Guntur', 'Tirupati', 'Nellore', 'Kurnool'],
+  Rajasthan: ['Jaipur', 'Jodhpur', 'Udaipur', 'Kota', 'Ajmer', 'Bikaner', 'Alwar'],
+  'Uttar Pradesh': ['Lucknow', 'Noida', 'Ghaziabad', 'Kanpur', 'Agra', 'Varanasi', 'Prayagraj', 'Meerut'],
+  'Madhya Pradesh': ['Indore', 'Bhopal', 'Gwalior', 'Jabalpur', 'Ujjain', 'Sagar'],
+  'West Bengal': ['Kolkata', 'Howrah', 'Durgapur', 'Siliguri', 'Asansol'],
+  Punjab: ['Chandigarh', 'Ludhiana', 'Amritsar', 'Jalandhar', 'Patiala', 'Mohali'],
+  Haryana: ['Gurugram', 'Faridabad', 'Panipat', 'Ambala', 'Karnal', 'Hisar'],
+  Kerala: ['Kochi', 'Thiruvananthapuram', 'Kozhikode', 'Thrissur', 'Kollam'],
+  Bihar: ['Patna', 'Gaya', 'Bhagalpur', 'Muzaffarpur', 'Darbhanga'],
+  Odisha: ['Bhubaneswar', 'Cuttack', 'Rourkela', 'Puri', 'Sambalpur'],
+  Jharkhand: ['Ranchi', 'Jamshedpur', 'Dhanbad', 'Bokaro'],
+  Chhattisgarh: ['Raipur', 'Bhilai', 'Bilaspur', 'Korba'],
+  Assam: ['Guwahati', 'Silchar', 'Dibrugarh', 'Jorhat'],
+  Uttarakhand: ['Dehradun', 'Haridwar', 'Roorkee', 'Haldwani', 'Nainital'],
+  'Himachal Pradesh': ['Shimla', 'Dharamshala', 'Solan', 'Mandi'],
+  Goa: ['Panaji', 'Margao', 'Vasco da Gama', 'Mapusa'],
+  'Jammu & Kashmir': ['Srinagar', 'Jammu', 'Anantnag'],
+  Other: ['Other'],
+};
+
+const STATE_OPTIONS = Object.keys(STATE_CITY_MAP).map((st) => ({
+  value: st,
+  label: st,
+}));
 import {
   validateEmail,
   validatePhone,
@@ -1090,33 +1122,29 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
 
                   <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">City</label>
-                      <input
-                        id="input-company-city"
-                        name="reg_company_office_city"
-                        type="text"
-                        autoComplete="off"
-                        data-lpignore="true"
-                        data-1p-ignore="true"
-                        value={companyCity}
-                        onChange={(e) => setCompanyCity(e.target.value)}
-                        placeholder="e.g. Surat"
-                        className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 font-medium focus:outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 bg-slate-50/50 focus:bg-white transition-all"
+                      <label className="block text-xs font-bold text-slate-700 mb-1">State</label>
+                      <CustomSelect
+                        id="input-company-state"
+                        name="reg_company_office_state"
+                        value={companyState}
+                        onChange={(val) => {
+                          setCompanyState(val);
+                          setCompanyCity('');
+                        }}
+                        options={STATE_OPTIONS}
+                        placeholder="Select State"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">State</label>
-                      <input
-                        id="input-company-state"
-                        name="reg_company_office_state"
-                        type="text"
-                        autoComplete="off"
-                        data-lpignore="true"
-                        data-1p-ignore="true"
-                        value={companyState}
-                        onChange={(e) => setCompanyState(e.target.value)}
-                        placeholder="e.g. Gujarat"
-                        className="w-full h-11 px-3.5 rounded-xl border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 font-medium focus:outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10 bg-slate-50/50 focus:bg-white transition-all"
+                      <label className="block text-xs font-bold text-slate-700 mb-1">City</label>
+                      <CustomSelect
+                        id="input-company-city"
+                        name="reg_company_office_city"
+                        value={companyCity}
+                        onChange={(val) => setCompanyCity(val)}
+                        options={(STATE_CITY_MAP[companyState] || []).map((c) => ({ value: c, label: c }))}
+                        placeholder={companyState ? 'Select City' : 'Select State first'}
+                        disabled={!companyState}
                       />
                     </div>
                   </div>

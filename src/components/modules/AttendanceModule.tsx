@@ -2177,8 +2177,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     {isDataLoading ? (
                       <div className="h-8 w-12 bg-slate-200/80 animate-pulse rounded-md mt-2" />
                     ) : (
-                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 flex items-center gap-2 tabular-nums">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#15803D]" />
+                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 tabular-nums">
                         {workingCount}
                       </p>
                     )}

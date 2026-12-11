@@ -319,7 +319,11 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setSelectedModules(CUSTOMIZABLE_MODULES.map((m) => m.id))}
+                  onClick={() =>
+                    setSelectedModules(
+                      CUSTOMIZABLE_MODULES.filter((m) => m.id !== 'face-clock').map((m) => m.id),
+                    )
+                  }
                   className="text-xs font-semibold text-[#2d6a4f] hover:underline cursor-pointer"
                 >
                   Select All

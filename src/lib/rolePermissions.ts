@@ -403,8 +403,8 @@ export function canUseFaceClock(user?: User | null): boolean {
   if (!user) return false;
   const role = normalizeRoleKey(user.role);
   if (role === 'ADMIN' || role === 'SUPER_ADMIN') return true;
-  if (Array.isArray(user.customModules) && user.customModules.includes('face-clock')) return true;
-  return userHasPermissionKey(user, 'face.clock') === true;
+  const custom = (user as User & { customPermissions?: string[] | null }).customPermissions;
+  return Array.isArray(custom) && custom.includes('face.clock');
 }
 
 export function canUserPunch(user?: User | null): boolean {

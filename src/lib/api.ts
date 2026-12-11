@@ -539,6 +539,44 @@ export type CompanyRegisterInput = {
   lastName: string;
 };
 
+async function createCompany(payload: {
+  companyName: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  industry: string;
+  phone?: string;
+  gstNumber?: string;
+  state?: string;
+  city?: string;
+  address?: string;
+  password?: string;
+}) {
+  try {
+    const response = await http.post('/companies', payload, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/companies');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Company could not be created.');
+  }
+}
+
+async function listIndustries() {
+  try {
+    const res = await deduplicatedGet('/industries');
+    return Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+  } catch {
+    return [];
+  }
+}
+
 async function listCompanies(params?: { page?: number; limit?: number; search?: string; status?: string }) {
   try {
     return await deduplicatedGet('/companies', { params }, 0);
@@ -4476,6 +4514,8 @@ export const api = new Proxy({
 
   // Companies (1)
   registerCompany,
+  createCompany,
+  listIndustries,
   listCompanies,
   updateCompanyStatus,
   deleteCompany,

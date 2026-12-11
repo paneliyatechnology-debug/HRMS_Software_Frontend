@@ -1688,11 +1688,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div className="flex items-center justify-between gap-2">
                           <strong className="text-xs font-semibold text-[#111827] truncate">{item.title}</strong>
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                              item.priority === 'High' || item.priority === 'Urgent'
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${item.priority === 'High' || item.priority === 'Urgent'
                                 ? 'bg-amber-50 text-amber-700'
                                 : 'bg-[#E5F5EB] text-[#166534]'
-                            }`}
+                              }`}
                           >
                             {item.priority || 'Notice'}
                           </span>
@@ -1834,8 +1833,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <th className="py-3 px-4">EMPLOYEE</th>
                         <th className="py-3 px-4">ID</th>
                         <th className="py-3 px-4">DESIGNATION</th>
-                        <th className="py-3 px-4">TODAY&apos;S SHIFT</th>
-                        <th className="py-3 px-4">WORKED TIME</th>
+                        <th className="py-3 px-4">CLOCK IN</th>
+                        <th className="py-3 px-4">CLOCK OUT</th>
+                        <th className="py-3 px-4">TOTAL WORK TIME</th>
                         <th className="py-3 px-4">BREAK</th>
                         <th className="py-3 px-4">STATUS</th>
                         <th className="py-3 px-4 text-right">ACTION</th>
@@ -1882,8 +1882,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           const isOnBreak = todayRec && !isDone && Boolean(todayRec.isOnBreak);
                           const isWorking = todayRec && !isDone && !isOnBreak && Boolean(todayRec.checkIn && todayRec.checkIn !== '—');
 
-                          const liveSecs = todayRec ? getLiveActiveSeconds(todayRec) : 0;
-                          const breakSecs = todayRec ? getLiveBreakSeconds(todayRec) : 0;
+                          const backendWorkTime =
+                            (todayRec as any)?.durationFormatted ||
+                            (todayRec?.workingHours ? `${todayRec.workingHours} hrs` : '—');
+                          const backendBreakTime =
+                            (todayRec as any)?.formattedTotalBreak ||
+                            (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s');
 
                           return (
                             <tr
@@ -1909,20 +1913,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               </td>
                               <td className="py-3 px-4 text-[#64748B] font-mono text-xs">{emp.employeeCode}</td>
                               <td className="py-3 px-4 text-[#111827] text-xs truncate">{emp.designationTitle || 'Staff'}</td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs">
-                                {todayRec?.checkIn ? (
-                                  <span>
-                                    {todayRec.checkIn} {todayRec.checkOut ? `– ${todayRec.checkOut}` : '– Active'}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-300">—</span>
-                                )}
+                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
+                                {todayRec?.checkIn && todayRec.checkIn !== '—' ? todayRec.checkIn : <span className="text-slate-300">—</span>}
                               </td>
-                              <td className="py-3 px-4 font-mono font-bold text-[#111827] text-xs tabular-nums">
-                                {todayRec ? formatSecondsToWords(liveSecs) : '—'}
+                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
+                                {todayRec?.checkOut && todayRec.checkOut !== '—' ? todayRec.checkOut : <span className="text-slate-300">—</span>}
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs tabular-nums">
-                                {breakSecs > 0 ? formatSecondsToWords(breakSecs) : '0s'}
+                              <td className="py-3 px-4 font-mono font-bold text-[#111827] text-xs tabular-nums whitespace-nowrap">
+                                {todayRec ? backendWorkTime : '—'}
+                              </td>
+                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs tabular-nums whitespace-nowrap">
+                                {todayRec ? backendBreakTime : '0s'}
                               </td>
                               <td className="py-3 px-4">
                                 {isWorking ? (
@@ -2075,11 +2076,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               key={pageNum}
                               onClick={() => setStaffPage(pageNum)}
                               disabled={staffPageLoading}
-                              className={`w-8 h-8 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${
-                                isActive
+                              className={`w-8 h-8 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${isActive
                                   ? 'bg-[#166534] text-white shadow-xs'
                                   : 'bg-white border border-[#E2EAE5] text-[#64748B] hover:bg-[#E5F5EB]/60'
-                              }`}
+                                }`}
                             >
                               {pageNum}
                             </button>
@@ -2274,10 +2274,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               {attendanceHeadline}
                             </span>
                             <span className={`text-[11px] font-semibold whitespace-nowrap ${currentStatus === 'working' || currentStatus === 'completed'
-                                ? 'text-[#087A50]'
-                                : currentStatus === 'on_break'
-                                  ? 'text-[#b45309]'
-                                  : 'text-slate-500'
+                              ? 'text-[#087A50]'
+                              : currentStatus === 'on_break'
+                                ? 'text-[#b45309]'
+                                : 'text-slate-500'
                               }`}>
                               {attendanceStatusPill.label}
                             </span>
@@ -2688,7 +2688,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                               </svg>
                             </span>
-                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Check In</span>
+                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Clock In</span>
                             <span className="text-[11.5px] text-[#64736B] mt-0.5 tabular-nums break-words">
                               {checkInStr || 'Not clocked in yet'}
                             </span>
@@ -2720,7 +2720,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             >
                               <span className="w-2 h-2 rounded-full bg-current" />
                             </span>
-                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Check Out</span>
+                            <span className="text-[13px] font-bold text-[#17221D] leading-tight">Clock Out</span>
                             <span
                               className={`text-[11.5px] mt-0.5 tabular-nums break-words ${checkOutStr === 'Pending' ? 'text-[#64736B] font-medium' : 'text-[#64736B]'
                                 }`}
@@ -2767,8 +2767,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   }
                                 }}
                                 className={`px-3.5 py-1.5 rounded-full border text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${isOnBreak
-                                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
-                                    : 'bg-white hover:bg-[#f4f9f6] text-[#17221D] border-[#d6e2da] hover:border-[#b7dec7] shadow-2xs'
+                                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+                                  : 'bg-white hover:bg-[#f4f9f6] text-[#17221D] border-[#d6e2da] hover:border-[#b7dec7] shadow-2xs'
                                   }`}
                                 title={
                                   isOnBreak

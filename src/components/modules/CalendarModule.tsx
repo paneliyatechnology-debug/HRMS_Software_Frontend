@@ -1230,7 +1230,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       /* Main 2-Column Layout */
       <div className="flex flex-col lg:flex-row gap-5 items-start">
     {/* LEFT COLUMN: Compact Mini Month Calendar */}
-    <div className="w-full lg:w-[320px] shrink-0 rounded-2xl bg-[#f8f9fa] border border-[#e9ecef] p-5">
+    <div className="w-full lg:w-[320px] shrink-0 rounded-2xl bg-[#f8f9fa] border border-[#e9ecef] p-5 lg:sticky lg:top-0">
       <div className="flex items-center justify-between mb-4">
         <button
           type="button"
@@ -1474,7 +1474,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
             </div>
 
             {feedItems.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-3 lg:max-h-[calc(100dvh-290px)] lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
                 {feedItems.map((ev) => (
                   <div
                     key={ev.id}

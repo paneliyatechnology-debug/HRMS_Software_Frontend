@@ -1795,8 +1795,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <th className="py-3 px-4">EMPLOYEE</th>
                         <th className="py-3 px-4">ID</th>
                         <th className="py-3 px-4">DESIGNATION</th>
-                        <th className="py-3 px-4">TODAY&apos;S SHIFT</th>
-                        <th className="py-3 px-4">WORKED TIME</th>
+                        <th className="py-3 px-4">CLOCK IN</th>
+                        <th className="py-3 px-4">CLOCK OUT</th>
+                        <th className="py-3 px-4">TOTAL WORK TIME</th>
                         <th className="py-3 px-4">BREAK</th>
                         <th className="py-3 px-4">STATUS</th>
                         <th className="py-3 px-4 text-right">ACTION</th>
@@ -1805,7 +1806,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <tbody className="divide-y divide-[#E2EAE5]/70 text-sm">
                       {employees.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="py-10 text-center text-xs text-[#6c757d]">
+                          <td colSpan={9} className="py-10 text-center text-xs text-[#6c757d]">
                             <div className="flex flex-col items-center justify-center gap-1.5">
                               <Users className="w-8 h-8 text-emerald-500/50" />
                               <p className="font-bold text-[#343a40]">No employees in this company yet</p>
@@ -1824,8 +1825,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           const isOnBreak = todayRec && !isDone && Boolean(todayRec.isOnBreak);
                           const isWorking = todayRec && !isDone && !isOnBreak && Boolean(todayRec.checkIn && todayRec.checkIn !== '—');
 
-                          const liveSecs = todayRec ? getLiveActiveSeconds(todayRec) : 0;
-                          const breakSecs = todayRec ? getLiveBreakSeconds(todayRec) : 0;
+                          const backendWorkTime =
+                            (todayRec as any)?.durationFormatted ||
+                            (todayRec?.workingHours ? `${todayRec.workingHours} hrs` : '—');
+                          const backendBreakTime =
+                            (todayRec as any)?.formattedTotalBreak ||
+                            (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s');
 
                           return (
                             <tr
@@ -1851,20 +1856,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               </td>
                               <td className="py-3 px-4 text-[#64748B] font-mono text-xs">{emp.employeeCode}</td>
                               <td className="py-3 px-4 text-[#111827] text-xs truncate">{emp.designationTitle || 'Staff'}</td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs">
-                                {todayRec?.checkIn ? (
-                                  <span>
-                                    {todayRec.checkIn} {todayRec.checkOut ? `– ${todayRec.checkOut}` : '– Active'}
-                                  </span>
-                                ) : (
-                                  <span className="text-slate-300">—</span>
-                                )}
+                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
+                                {todayRec?.checkIn && todayRec.checkIn !== '—' ? todayRec.checkIn : <span className="text-slate-300">—</span>}
                               </td>
-                              <td className="py-3 px-4 font-mono font-bold text-[#111827] text-xs tabular-nums">
-                                {todayRec ? formatSecondsToWords(liveSecs) : '—'}
+                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
+                                {todayRec?.checkOut && todayRec.checkOut !== '—' ? todayRec.checkOut : <span className="text-slate-300">—</span>}
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs tabular-nums">
-                                {breakSecs > 0 ? formatSecondsToWords(breakSecs) : '0s'}
+                              <td className="py-3 px-4 font-mono font-bold text-[#111827] text-xs tabular-nums whitespace-nowrap">
+                                {todayRec ? backendWorkTime : '—'}
+                              </td>
+                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs tabular-nums whitespace-nowrap">
+                                {todayRec ? backendBreakTime : '0s'}
                               </td>
                               <td className="py-3 px-4">
                                 {isWorking ? (

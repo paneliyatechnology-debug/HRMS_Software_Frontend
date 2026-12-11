@@ -2711,8 +2711,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         <tr>
                           <th className="py-3.5 px-5 font-semibold rounded-l-xl">Employee Name</th>
                           {isDateRangeMode && <th className="py-3.5 px-4 font-semibold">Date</th>}
-                          <th className="py-3.5 px-4 font-semibold">Clock In - Out</th>
-                          <th className="py-3.5 px-4 font-semibold">Hours</th>
+                          <th className="py-3.5 px-4 font-semibold">Clock In</th>
+                          <th className="py-3.5 px-4 font-semibold">Clock Out</th>
+                          <th className="py-3.5 px-4 font-semibold">Total Work Time</th>
                           <th className="py-3.5 px-4 font-semibold">Break</th>
                           <th className="py-3.5 px-4 font-semibold">Type</th>
                           <th className="py-3.5 px-4 font-semibold">Status</th>
@@ -2752,7 +2753,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           ))
                         ) : adminRows.length === 0 ? (
                           <tr>
-                            <td colSpan={isDateRangeMode ? 8 : 7} className="py-12 text-center">
+                            <td colSpan={isDateRangeMode ? 9 : 8} className="py-12 text-center">
                               <div className="max-w-sm mx-auto space-y-3">
                                 <div className="w-10 h-10 rounded-xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                                   <Search className="w-5 h-5" />
@@ -2792,8 +2793,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               const isWorking = rec && isRecToday && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '—');
                               const isMissingOut = rec && !isRecToday && !isDone && Boolean(rec.checkIn && rec.checkIn !== '—');
 
-                              const liveSecs = rec ? getLiveActiveSeconds(rec) : 0;
-                              const breakSecs = rec ? getLiveBreakSeconds(rec) : 0;
+                              const backendWorkTime = rec
+                                ? (rec as any).durationFormatted ||
+                                  (rec.workingHours ? `${rec.workingHours} hrs` : '—')
+                                : '—';
+                              const backendBreakTime = rec
+                                ? (rec as any).formattedTotalBreak ||
+                                  (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0s')
+                                : '0s';
                               const isWfhActive = Boolean(wfhMap[emp.id] || wfhMap[emp.id.toLowerCase()]);
                               const isExpanded = expandedAdminEmpId === rowKey;
 
@@ -2837,34 +2844,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       </td>
                                     )}
                                     <td className="py-4 px-4 text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
-                                      {rec?.checkIn ? (
-                                        <span>
-                                          {rec.checkIn}
-                                          <span className="mx-1.5 text-slate-400">–</span>
-                                          {rec.checkOut ? (
-                                            <span>{rec.checkOut}</span>
-                                          ) : isWorking ? (
-                                            <span className="text-emerald-600 font-normal">Working</span>
-                                          ) : (
-                                            <span className="text-slate-400">—</span>
-                                          )}
-                                        </span>
-                                      ) : (
-                                        <span className="text-slate-400">—</span>
-                                      )}
+                                      {rec?.checkIn && rec.checkIn !== '—' ? rec.checkIn : <span className="text-slate-400">—</span>}
+                                    </td>
+                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
+                                      {rec?.checkOut && rec.checkOut !== '—' ? rec.checkOut : <span className="text-slate-400">—</span>}
                                     </td>
                                     <td className="py-4 px-4 text-[13px] font-normal text-slate-800 tabular-nums whitespace-nowrap">
-                                      {rec ? (
-                                        <span className={isWorking ? 'text-emerald-700' : 'text-slate-800'}>
-                                          {getRecordActiveWorkedDisplay(rec)}
-                                        </span>
-                                      ) : (
-                                        <span className="text-slate-400">—</span>
-                                      )}
+                                      <span className={isWorking ? 'text-emerald-700' : 'text-slate-800'}>
+                                        {backendWorkTime}
+                                      </span>
                                     </td>
                                     <td className="py-4 px-4 text-[13px] font-normal text-slate-600 tabular-nums whitespace-nowrap">
                                       <span className={isOnBreak ? 'text-amber-700 font-normal' : ''}>
-                                        {rec ? getRecordBreakDisplay(rec) : '0s'}
+                                        {backendBreakTime}
                                       </span>
                                     </td>
                                     <td className="py-4 px-4 text-[13px] font-normal text-slate-700 whitespace-nowrap">

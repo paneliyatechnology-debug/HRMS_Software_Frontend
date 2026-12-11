@@ -28,6 +28,18 @@ import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { Employee } from '../../types/hrms';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
+import { ThemedDateInput, ThemedSelect } from '../common/ThemedControls';
+
+const MEETING_TIME_SLOTS = Array.from({ length: 24 * 4 }, (_, idx) => {
+  const totalMins = idx * 15;
+  const hh24 = Math.floor(totalMins / 60);
+  const mm = totalMins % 60;
+  const value = `${String(hh24).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  const period = hh24 >= 12 ? 'PM' : 'AM';
+  const hh12 = hh24 % 12 === 0 ? 12 : hh24 % 12;
+  const label = `${String(hh12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${period}`;
+  return { value, label };
+});
 
 interface MeetingItem {
   id: string;
@@ -948,50 +960,63 @@ export const MeetingsModule: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
                       <label className="block font-semibold text-[#111827] mb-1">Date</label>
-                      <input
-                        type="date"
+                      <ThemedDateInput
                         required
                         value={formDate}
                         onChange={(e) => setFormDate(e.target.value)}
-                        className="w-full h-[40px] px-2.5 rounded-[10px] border border-[#E2E8E5] bg-[#F6F8F7]"
+                        className="w-full h-[40px] px-2.5 rounded-[10px] border-[#E2E8E5] bg-[#F6F8F7] text-xs font-medium text-[#111827]"
                       />
                     </div>
                     <div>
                       <label className="block font-semibold text-[#111827] mb-1">Start Time</label>
-                      <input
-                        type="time"
-                        required
+                      <ThemedSelect
                         value={formStartTime}
                         onChange={(e) => setFormStartTime(e.target.value)}
-                        className="w-full h-[40px] px-2.5 rounded-[10px] border border-[#E2E8E5] bg-[#F6F8F7]"
-                      />
+                        className="w-full h-[40px] px-2.5 rounded-[10px] border-[#E2E8E5] bg-[#F6F8F7] text-xs font-medium text-[#111827]"
+                      >
+                        {!MEETING_TIME_SLOTS.some((s) => s.value === formStartTime) && formStartTime && (
+                          <option value={formStartTime}>{formStartTime}</option>
+                        )}
+                        {MEETING_TIME_SLOTS.map((slot) => (
+                          <option key={`start-${slot.value}`} value={slot.value}>
+                            {slot.label}
+                          </option>
+                        ))}
+                      </ThemedSelect>
                     </div>
                     <div>
                       <label className="block font-semibold text-[#111827] mb-1">End Time</label>
-                      <input
-                        type="time"
-                        required
+                      <ThemedSelect
                         value={formEndTime}
                         onChange={(e) => setFormEndTime(e.target.value)}
-                        className="w-full h-[40px] px-2.5 rounded-[10px] border border-[#E2E8E5] bg-[#F6F8F7]"
-                      />
+                        className="w-full h-[40px] px-2.5 rounded-[10px] border-[#E2E8E5] bg-[#F6F8F7] text-xs font-medium text-[#111827]"
+                      >
+                        {!MEETING_TIME_SLOTS.some((s) => s.value === formEndTime) && formEndTime && (
+                          <option value={formEndTime}>{formEndTime}</option>
+                        )}
+                        {MEETING_TIME_SLOTS.map((slot) => (
+                          <option key={`end-${slot.value}`} value={slot.value}>
+                            {slot.label}
+                          </option>
+                        ))}
+                      </ThemedSelect>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className="block font-semibold text-[#111827] mb-1">Timezone</label>
-                      <select
+                      <ThemedSelect
                         value={formTimezone}
                         onChange={(e) => setFormTimezone(e.target.value)}
-                        className="w-full h-[40px] px-2.5 rounded-[10px] border border-[#E2E8E5] bg-[#F6F8F7]"
+                        className="w-full h-[40px] px-2.5 rounded-[10px] border-[#E2E8E5] bg-[#F6F8F7] text-xs font-medium text-[#111827]"
                       >
                         <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
                         <option value="UTC">UTC</option>
                         <option value="America/New_York">America/New_York</option>
                         <option value="Europe/London">Europe/London</option>
                         <option value="Asia/Dubai">Asia/Dubai</option>
-                      </select>
+                      </ThemedSelect>
                     </div>
                     <div>
                       <label className="block font-semibold text-[#111827] mb-1">Waiting Room (Mins Before)</label>

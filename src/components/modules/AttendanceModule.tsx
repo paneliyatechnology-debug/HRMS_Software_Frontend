@@ -370,9 +370,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     );
   };
 
-  const isDataLoading = Boolean(
-    loading || (!hasLoadedDataRef.current && portalMode === 'admin' && employees.length === 0)
-  );
+  const isDataLoading = Boolean(loading);
 
   const getPunchTypeBadge = (type: string) => {
     const t = String(type || '').toUpperCase();

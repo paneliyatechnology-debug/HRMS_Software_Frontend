@@ -441,7 +441,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Navigation list */}
         <div
           className={`flex-1 overflow-y-auto flex flex-col justify-between ${effectiveCollapsed ? 'px-2' : 'px-2.5'
-            } py-3 text-sm [scrollbar-width:thin] pb-24 lg:pb-3`}
+            } py-3 text-sm [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden pb-24 lg:pb-3`}
         >
           <div className="space-y-4">
           {/* Main workspace section */}

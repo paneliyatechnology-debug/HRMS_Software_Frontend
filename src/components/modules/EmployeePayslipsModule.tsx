@@ -415,12 +415,6 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
 
   return (
     <div className="space-y-5 w-full animate-in fade-in select-none">
-      {salaryReleaseDate && (
-        <div className="flex justify-end">
-          
-        </div>
-      )}
-
       {loadError && (
         <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">
           <span>{loadError}</span>

@@ -625,16 +625,6 @@ export const MeetingsModule: React.FC = () => {
                 <span className="truncate">Cancelled</span>
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={loadMeetings}
-              disabled={loading}
-              className="hidden sm:flex h-[40px] w-[40px] rounded-[12px] border border-[#E2E8E5] bg-white hover:bg-[#F6F8F7] text-[#64748B] items-center justify-center cursor-pointer"
-              title="Refresh"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
           </div>
 
           {/* Section Title & Filter Dropdown */}
@@ -642,15 +632,6 @@ export const MeetingsModule: React.FC = () => {
             <h2 className="text-base font-bold text-[#111827]">{tabHeadingMap[activeTab]}</h2>
 
             <div className="inline-flex items-center gap-2">
-              <button
-                type="button"
-                onClick={loadMeetings}
-                disabled={loading}
-                className="sm:hidden h-[38px] w-[38px] rounded-[10px] border border-[#E2E8E5] bg-white hover:bg-[#F6F8F7] text-[#64748B] flex items-center justify-center cursor-pointer"
-                title="Refresh"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              </button>
               <ThemedSelect
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value as any)}

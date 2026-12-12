@@ -31,7 +31,7 @@ import { ThemedSelect } from '../common/ThemedControls';
 
 interface TeamDirectoryModuleProps {
   employees?: Employee[];
-  onOpenChatWithEmployee?: (employeeId: string) => void;
+  onOpenChatWithEmployee?: (employeeId: string, meta?: { name?: string; email?: string }) => void;
 }
 
 interface DirectoryPerson {
@@ -649,7 +649,12 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                   {!isSelfPerson && onOpenChatWithEmployee && (
                     <button
                       type="button"
-                      onClick={() => onOpenChatWithEmployee(selectedPerson.id)}
+                      onClick={() =>
+                        onOpenChatWithEmployee(selectedPerson.id, {
+                          name: selectedPerson.name,
+                          email: selectedPerson.email,
+                        })
+                      }
                       title={`Chat with ${selectedPerson.name}`}
                       className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200 text-[#1b4332] hover:bg-emerald-50 hover:border-emerald-300 flex items-center justify-center transition cursor-pointer"
                     >
@@ -940,7 +945,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   }
 
   return (
-    <div className="relative p-6 space-y-5 w-full rounded-[20px] bg-[#F0F9F4] overflow-hidden animate-in fade-in">
+    <div className="relative px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 space-y-5 w-full rounded-[20px] bg-[#F0F9F4] overflow-hidden animate-in fade-in">
       {/* Decorative Wave Background */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -1016,44 +1021,18 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
 
       {/* 4. Category Tabs & Export Row */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('all')}
-            className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-4 h-[36px] sm:h-[40px] rounded-full text-[10.5px] sm:text-xs font-semibold border transition cursor-pointer whitespace-nowrap min-w-0 ${
+            className={`inline-flex items-center justify-center gap-1.5 px-4 h-[38px] sm:h-[40px] rounded-full text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
               activeTab === 'all'
                 ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
                 : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
             }`}
           >
-            <Users className="w-3.5 h-3.5 hidden sm:inline-block shrink-0" />
-            <span className="truncate">All Employees ({people.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('department')}
-            className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-4 h-[36px] sm:h-[40px] rounded-full text-[10.5px] sm:text-xs font-semibold border transition cursor-pointer whitespace-nowrap min-w-0 ${
-              activeTab === 'department'
-                ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
-            }`}
-          >
-            <Building2 className="w-3.5 h-3.5 hidden sm:inline-block shrink-0" />
-            <span className="truncate">By Department ({departmentOptions.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('team')}
-            className={`inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-4 h-[36px] sm:h-[40px] rounded-full text-[10.5px] sm:text-xs font-semibold border transition cursor-pointer whitespace-nowrap min-w-0 ${
-              activeTab === 'team'
-                ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
-            }`}
-          >
-            <UsersRound className="w-3.5 h-3.5 hidden sm:inline-block shrink-0" />
-            <span className="truncate">By Team ({teamOptions.length})</span>
+            <Users className="w-3.5 h-3.5 shrink-0" />
+            <span>All Employees ({people.length})</span>
           </button>
         </div>
 

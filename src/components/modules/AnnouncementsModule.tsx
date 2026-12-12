@@ -289,7 +289,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden flex flex-col flex-1 min-h-0 gap-4 sm:gap-5 w-full rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 select-none">
+    <div className="relative overflow-hidden flex flex-col flex-1 min-h-0 gap-4 sm:gap-5 w-full rounded-[20px] bg-[#F0F9F4] px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 select-none">
       {/* Subtle decorative top-right wave */}
       <img
         src="/images/notices/notice-wave.svg"
@@ -308,37 +308,8 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
 
       {/* 2. Notice Control Card */}
       <div className="relative z-10 bg-white rounded-[18px] border border-[#E2E8E5] p-4 sm:p-5 shadow-2xs shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EEF2F0]">
-          <span className="px-3 py-1.5 rounded-full text-xs font-bold bg-[#DCFCE7] text-[#166534]">
-            {boardNotices.length} Live {boardNotices.length === 1 ? 'Notice' : 'Notices'}
-          </span>
-
-          <div className="flex items-center gap-2.5 ml-auto">
-            <button
-              type="button"
-              onClick={loadNotices}
-              disabled={isLoading}
-              className="w-[42px] h-[42px] rounded-[12px] border border-[#E2E8E5] bg-white hover:bg-slate-50 text-[#64748B] transition-colors flex items-center justify-center cursor-pointer"
-              title="Refresh Notices"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            </button>
-
-            {canPublish && (
-              <button
-                type="button"
-                onClick={() => setIsCreateModalOpen(true)}
-                className="h-[42px] px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Publish Notice</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Second Row: Tabs + Search & Priority Filter */}
-        <div className="mt-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        {/* Tabs + Search, Priority Filter & Publish Notice */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
@@ -393,18 +364,43 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                   <option value="LOW">Low Priority</option>
                 </ThemedSelect>
               </div>
+
+              {canPublish && (
+                <button
+                  type="button"
+                  onClick={() => setIsCreateModalOpen(true)}
+                  className="h-[42px] px-3.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span className="hidden sm:inline">Publish Notice</span>
+                </button>
+              )}
             </div>
           )}
 
-          {activeTab === 'alerts' && userAlerts.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearAllAlerts}
-              className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline flex items-center gap-1 cursor-pointer self-start lg:self-center"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Clear All Alerts</span>
-            </button>
+          {activeTab === 'alerts' && (
+            <div className="flex items-center gap-2.5">
+              {userAlerts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearAllAlerts}
+                  className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Clear All Alerts</span>
+                </button>
+              )}
+              {canPublish && (
+                <button
+                  type="button"
+                  onClick={() => setIsCreateModalOpen(true)}
+                  className="h-[42px] px-3.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span className="hidden sm:inline">Publish Notice</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>

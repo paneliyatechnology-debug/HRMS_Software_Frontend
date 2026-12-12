@@ -106,7 +106,7 @@ const ChatAudioPlayer: React.FC<{
     <div
       className={`rounded-xl border p-2.5 min-w-[230px] sm:min-w-[265px] max-w-full ${
         isMe
-          ? 'bg-white/12 border-white/20 text-white'
+          ? 'bg-white/80 border-[#A7F3D0] text-[#111827]'
           : 'bg-[#f8f9fa] border-[#dee2e6] text-[#212529]'
       }`}
     >
@@ -142,7 +142,7 @@ const ChatAudioPlayer: React.FC<{
           disabled={!playableSrc || loadError}
           className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
             isMe
-              ? 'bg-white text-[#1b4332] hover:bg-[#d8f3dc]'
+              ? 'bg-[#166534] text-white hover:bg-[#14532D]'
               : 'bg-[#2d6a4f] text-white hover:bg-[#1b4332]'
           }`}
           title={isPlaying ? 'Pause voice note' : 'Play voice note'}
@@ -158,10 +158,10 @@ const ChatAudioPlayer: React.FC<{
           <div className="flex items-center justify-between gap-2">
             <span
               className={`inline-flex items-center gap-1 text-[11px] font-semibold truncate ${
-                isMe ? 'text-white' : 'text-[#212529]'
+                isMe ? 'text-[#111827]' : 'text-[#212529]'
               }`}
             >
-              <Mic className="w-3 h-3 shrink-0 opacity-85" />
+              <Mic className="w-3 h-3 shrink-0 text-[#166534]" />
               <span className="truncate">{attachment.name || 'Voice note'}</span>
             </span>
           </div>
@@ -170,12 +170,12 @@ const ChatAudioPlayer: React.FC<{
           <div className="relative flex items-center h-4">
             <div
               className={`w-full h-1.5 rounded-full overflow-hidden ${
-                isMe ? 'bg-white/25' : 'bg-[#dee2e6]'
+                isMe ? 'bg-[#BBF7D0]' : 'bg-[#dee2e6]'
               }`}
             >
               <div
                 className={`h-full rounded-full transition-all duration-100 ${
-                  isMe ? 'bg-[#d8f3dc]' : 'bg-[#2d6a4f]'
+                  isMe ? 'bg-[#166534]' : 'bg-[#2d6a4f]'
                 }`}
                 style={{ width: `${progressPercent}%` }}
               />
@@ -195,7 +195,7 @@ const ChatAudioPlayer: React.FC<{
 
           <div
             className={`flex items-center justify-between text-[10px] ${
-              isMe ? 'text-[#d8f3dc]' : 'text-[#6c757d]'
+              isMe ? 'text-[#475569]' : 'text-[#6c757d]'
             }`}
           >
             <span>
@@ -212,7 +212,7 @@ const ChatAudioPlayer: React.FC<{
           disabled={downloading}
           className={`p-2 rounded-full shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
             isMe
-              ? 'bg-white/15 hover:bg-white/25 text-white'
+              ? 'bg-white hover:bg-[#E5F5EB] text-[#166534] border border-[#BBF7D0]'
               : 'bg-white hover:bg-[#d8f3dc] text-[#1b4332] border border-[#dee2e6]'
           }`}
           title="Download audio"
@@ -226,7 +226,7 @@ const ChatAudioPlayer: React.FC<{
       </div>
 
       {loadError && (
-        <p className={`mt-1.5 text-[10px] flex items-center gap-1 ${isMe ? 'text-amber-200' : 'text-rose-600'}`}>
+        <p className="mt-1.5 text-[10px] flex items-center gap-1 text-rose-600">
           <AlertCircle className="w-3 h-3 shrink-0" />
           Unable to play this audio format in browser. Try downloading.
         </p>
@@ -327,19 +327,19 @@ export const ChatAttachmentCard: React.FC<ChatAttachmentCardProps> = ({
           </button>
         ) : (
           <div className="p-4 text-center space-y-1">
-            <ImageIcon className="w-6 h-6 mx-auto opacity-60" />
-            <p className={`text-[11px] opacity-85 ${isMe ? 'text-white' : 'text-[#495057]'}`}>Image preview could not load</p>
+            <ImageIcon className="w-6 h-6 mx-auto opacity-60 text-[#475569]" />
+            <p className="text-[11px] opacity-85 text-[#495057]">Image preview could not load</p>
           </div>
         )}
 
         <div
           className={`px-2.5 py-2 flex items-center justify-between gap-2 border-t ${
-            isMe ? 'border-white/15 bg-[#1b4332]/40' : 'border-[#dee2e6] bg-white'
+            isMe ? 'border-[#BBF7D0] bg-white/85' : 'border-[#dee2e6] bg-white'
           }`}
         >
           <div className="min-w-0 flex-1">
-            <p className={`truncate text-[11px] font-semibold ${isMe ? 'text-white' : 'text-[#212529]'}`}>{attachment.name}</p>
-            <p className={`text-[10px] ${isMe ? 'text-[#d8f3dc]' : 'text-[#6c757d]'}`}>
+            <p className="truncate text-[11px] font-semibold text-[#111827]">{attachment.name}</p>
+            <p className="text-[10px] text-[#475569]">
               {formatLabel} &middot; {attachment.size}
             </p>
           </div>
@@ -349,7 +349,7 @@ export const ChatAttachmentCard: React.FC<ChatAttachmentCardProps> = ({
               onClick={() => onPreview(attachment)}
               className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
                 isMe
-                  ? 'bg-white/15 hover:bg-white/25 text-white'
+                  ? 'bg-white hover:bg-[#E5F5EB] text-[#166534] border border-[#BBF7D0]'
                   : 'bg-[#f8f9fa] hover:bg-[#d8f3dc] text-[#1b4332] border border-[#dee2e6]'
               }`}
               title="View full photo"
@@ -361,11 +361,7 @@ export const ChatAttachmentCard: React.FC<ChatAttachmentCardProps> = ({
               type="button"
               onClick={handleDownload}
               disabled={downloading}
-              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
-                isMe
-                  ? 'bg-white text-[#1b4332] hover:bg-[#d8f3dc]'
-                  : 'bg-[#2d6a4f] text-white hover:bg-[#1b4332]'
-              }`}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 bg-[#166534] text-white hover:bg-[#14532D]"
               title="Download photo"
             >
               {downloading ? (
@@ -402,7 +398,7 @@ export const ChatAttachmentCard: React.FC<ChatAttachmentCardProps> = ({
     <div
       className={`rounded-xl border p-2.5 min-w-[230px] sm:min-w-[270px] max-w-[320px] space-y-2 ${
         isMe
-          ? 'bg-white/12 border-white/20 text-white'
+          ? 'bg-white/80 border-[#A7F3D0] text-[#111827]'
           : 'bg-[#f8f9fa] border-[#dee2e6] text-[#212529]'
       }`}
     >
@@ -410,12 +406,8 @@ export const ChatAttachmentCard: React.FC<ChatAttachmentCardProps> = ({
         <div
           className={`px-2 py-1.5 rounded-lg flex flex-col items-center justify-center shrink-0 min-w-[42px] border ${
             kind === 'pdf'
-              ? isMe
-                ? 'bg-rose-500/25 border-rose-300/40 text-white'
-                : 'bg-rose-50 border-rose-200 text-rose-700'
-              : isMe
-                ? 'bg-white/15 border-white/25 text-[#d8f3dc]'
-                : 'bg-[#d8f3dc] border-[#95d5b2] text-[#1b4332]'
+              ? 'bg-rose-50 border-rose-200 text-rose-700'
+              : 'bg-[#d8f3dc] border-[#95d5b2] text-[#1b4332]'
           }`}
         >
           <DocIcon className="w-4 h-4" />
@@ -423,10 +415,10 @@ export const ChatAttachmentCard: React.FC<ChatAttachmentCardProps> = ({
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className={`truncate text-xs font-semibold ${isMe ? 'text-white' : 'text-[#212529]'}`} title={attachment.name}>
+          <p className="truncate text-xs font-semibold text-[#111827]" title={attachment.name}>
             {attachment.name}
           </p>
-          <p className={`text-[10px] mt-0.5 ${isMe ? 'text-[#d8f3dc]' : 'text-[#6c757d]'}`}>
+          <p className="text-[10px] mt-0.5 text-[#475569]">
             {kind === 'pdf' ? 'PDF Document' : `${formatLabel} Document`} &middot; {attachment.size}
           </p>
         </div>
@@ -438,7 +430,7 @@ export const ChatAttachmentCard: React.FC<ChatAttachmentCardProps> = ({
           onClick={() => onPreview(attachment)}
           className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
             isMe
-              ? 'bg-white/15 hover:bg-white/25 text-white border border-white/20'
+              ? 'bg-white hover:bg-[#E5F5EB] text-[#166534] border border-[#BBF7D0]'
               : 'bg-white hover:bg-[#d8f3dc] text-[#1b4332] border border-[#dee2e6]'
           }`}
           title="View document"
@@ -451,11 +443,7 @@ export const ChatAttachmentCard: React.FC<ChatAttachmentCardProps> = ({
           type="button"
           onClick={handleDownload}
           disabled={downloading}
-          className={`flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
-            isMe
-              ? 'bg-white text-[#1b4332] hover:bg-[#d8f3dc]'
-              : 'bg-[#2d6a4f] text-white hover:bg-[#1b4332]'
-          }`}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 bg-[#166534] text-white hover:bg-[#14532D]"
           title="Download document"
         >
           {downloading ? (

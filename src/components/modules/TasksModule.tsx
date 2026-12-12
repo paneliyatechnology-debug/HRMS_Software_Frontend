@@ -26,6 +26,7 @@ import {
   AlertTriangle,
   RotateCcw,
   ClipboardList,
+  Play,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
@@ -64,6 +65,11 @@ export interface TaskItem {
     id: string;
     name: string;
   };
+  createdById?: string;
+  creatorId?: string;
+  assignedById?: string;
+  createdBy?: string | { id?: string; userId?: string; employeeId?: string };
+  assignedBy?: string | { id?: string; userId?: string; employeeId?: string };
   createdAt?: string;
   updatedAt?: string;
 }
@@ -166,6 +172,11 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     fetchTasks();
   });
 
+  const getTodayLocalDate = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
   // Open Create Modal
   const handleOpenCreateModal = () => {
     setFormTitle('');
@@ -174,7 +185,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     setFormStatus('TODO');
     setFormAssigneeId('');
     setFormTeamId(teams[0]?.id || '');
-    setFormStartDate(new Date().toISOString().split('T')[0]);
+    setFormStartDate(getTodayLocalDate());
     setFormEndDate('');
     setCreateModalOpen(true);
   };
@@ -190,7 +201,29 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   });
 
   // Open Edit Modal
+  const isTaskCreator = (task: TaskItem) => {
+    const myIds = new Set(
+      [user?.id, user?.employeeId, (user as any)?.userId].filter(Boolean).map((v) => String(v))
+    );
+    const rawCreators = [
+      task.createdById,
+      task.creatorId,
+      task.assignedById,
+      typeof task.createdBy === 'string' ? task.createdBy : task.createdBy?.id,
+      typeof task.createdBy === 'object' && task.createdBy !== null ? task.createdBy.userId : undefined,
+      typeof task.createdBy === 'object' && task.createdBy !== null ? task.createdBy.employeeId : undefined,
+      typeof task.assignedBy === 'string' ? task.assignedBy : task.assignedBy?.id,
+      typeof task.assignedBy === 'object' && task.assignedBy !== null ? task.assignedBy.userId : undefined,
+      typeof task.assignedBy === 'object' && task.assignedBy !== null ? task.assignedBy.employeeId : undefined,
+    ]
+      .filter(Boolean)
+      .map((v) => String(v));
+    if (rawCreators.length === 0) return canManageTasks(user);
+    return rawCreators.some((cid) => myIds.has(cid));
+  };
+
   const handleOpenEditModal = (task: TaskItem) => {
+    if (portalMode === 'employee' || !isTaskCreator(task)) return;
     setEditTaskData(task);
     setFormTitle(task.title || '');
     setFormDescription(task.description || '');
@@ -370,9 +403,13 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   // Inline Quick Status Change -> opens confirmation modal with all required fields
   const handleQuickStatusChange = (task: TaskItem, newStatus: string) => {
     if (!newStatus || newStatus === task.status) return;
-    const defaultStart = task.startDate
-      ? String(task.startDate).split('T')[0]
-      : new Date().toISOString().split('T')[0];
+    const todayStr = getTodayLocalDate();
+    const defaultStart =
+      newStatus === 'IN_PROGRESS'
+        ? todayStr
+        : task.startDate
+          ? String(task.startDate).split('T')[0]
+          : todayStr;
     const rawDue = task.dueDate || task.endDate || '';
     const defaultDue = rawDue ? String(rawDue).split('T')[0] : '';
     setStatusChangeModal({
@@ -389,17 +426,17 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   const handleConfirmStatusChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!statusChangeModal) return;
-    const { task, newStatus, priority, teamId, assigneeId, startDate, dueDate } = statusChangeModal;
+    const { task, newStatus, startDate, dueDate } = statusChangeModal;
     const resolvedStartDate = startDate || new Date().toISOString().split('T')[0];
-    const resolvedTeamId = teamId || task.teamId || (task.team as any)?.id || undefined;
-    const resolvedAssigneeId = assigneeId || task.assigneeId || (task.assignee as any)?.id || undefined;
+    const resolvedTeamId = task.teamId || (task.team as any)?.id || statusChangeModal.teamId || undefined;
+    const resolvedAssigneeId = task.assigneeId || (task.assignee as any)?.id || statusChangeModal.assigneeId || undefined;
     setStatusSubmitting(true);
     try {
       await api.editTask(task.id, {
         title: task.title,
         description: task.description || undefined,
         status: newStatus,
-        priority: priority || task.priority || 'MEDIUM',
+        priority: task.priority || 'MEDIUM',
         startDate: resolvedStartDate,
         dueDate: dueDate || undefined,
         endDate: dueDate || undefined,
@@ -414,7 +451,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             ? {
                 ...t,
                 status: newStatus,
-                priority: priority || t.priority,
+                priority: task.priority || t.priority,
                 teamId: resolvedTeamId,
                 team: matchedTeam ? { id: matchedTeam.id, name: matchedTeam.name } : t.team,
                 assigneeId: resolvedAssigneeId,
@@ -675,213 +712,187 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           </div>
         </div>
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          {/* Mobile Card View (< md) */}
-          <div className="md:hidden divide-y divide-slate-100">
-            {filteredTasks.map((task) => {
-              const pBadge = PRIORITY_BADGES[task.priority] || PRIORITY_BADGES.MEDIUM;
-              const sBadge = STATUS_CONFIG[task.status] || STATUS_CONFIG.TODO;
-              const matchedEmp = employees.find((e) => e.id === task.assigneeId);
-              const assigneeName =
-                task.assignee?.fullName ||
-                (task.assignee?.firstName ? `${task.assignee.firstName} ${task.assignee.lastName || ''}`.trim() : null) ||
-                (matchedEmp ? `${matchedEmp.firstName} ${matchedEmp.lastName}`.trim() : null) ||
-                'Unassigned';
-              return (
-                <div key={`mob-${task.id}`} className="p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h4 className="text-sm font-bold text-slate-900 break-words">{task.title}</h4>
-                      {task.description && (
-                        <p className="text-xs text-slate-500 line-clamp-2 mt-0.5">{task.description}</p>
-                      )}
-                    </div>
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${pBadge.bg} ${pBadge.text} ${pBadge.border}`}>
-                      {pBadge.label}
+        <div className={`grid grid-cols-1 ${statusFilter === 'ALL' ? 'lg:grid-cols-3' : 'max-w-xl'} gap-4 items-start`}>
+          {([
+            {
+              key: 'TODO',
+              title: 'To Do',
+              subtitle: 'Ready to start',
+              dotCls: 'bg-amber-500',
+              headerBg: 'bg-amber-50/70 border-amber-200/80 text-amber-900',
+              cardBg: 'bg-gradient-to-br from-white via-[#FFFCF5] to-[#FFF8EB] border-amber-200/70 hover:border-amber-300',
+              items: filteredTasks.filter((t) => t.status !== 'IN_PROGRESS' && t.status !== 'COMPLETED'),
+            },
+            {
+              key: 'IN_PROGRESS',
+              title: 'In Progress',
+              subtitle: 'Currently active tasks',
+              dotCls: 'bg-sky-500 animate-pulse',
+              headerBg: 'bg-sky-50/70 border-sky-200/80 text-sky-900',
+              cardBg: 'bg-gradient-to-br from-white via-[#F5FAFF] to-[#EBF4FF] border-sky-200/80 hover:border-sky-300',
+              items: filteredTasks.filter((t) => t.status === 'IN_PROGRESS'),
+            },
+            {
+              key: 'COMPLETED',
+              title: 'Completed',
+              subtitle: 'Finished deliverables',
+              dotCls: 'bg-emerald-600',
+              headerBg: 'bg-emerald-50/70 border-emerald-200/80 text-emerald-900',
+              cardBg: 'bg-gradient-to-br from-white via-[#F6FBF8] to-[#ECF7F0] border-emerald-200/80 hover:border-emerald-300',
+              items: filteredTasks.filter((t) => t.status === 'COMPLETED'),
+            },
+          ] as const).map((lane) => {
+            if (statusFilter !== 'ALL' && statusFilter !== lane.key) return null;
+
+            return (
+              <div
+                key={lane.key}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const taskId = e.dataTransfer.getData('text/plain');
+                  const dragged = filteredTasks.find((t) => t.id === taskId);
+                  if (dragged && dragged.status !== lane.key) {
+                    void handleQuickStatusChange(dragged, lane.key);
+                  }
+                }}
+                className="bg-white rounded-2xl border border-[#E2EAE5] shadow-2xs p-4 sm:p-5 space-y-3.5"
+              >
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#EEF4F0]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${lane.dotCls}`} />
+                    <h3 className="text-sm font-bold text-[#111827] truncate">{lane.title}</h3>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${lane.headerBg}`}>
+                      {lane.items.length}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-1.5 text-slate-700 font-medium">
-                      <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[9px] font-black shrink-0">
-                        {assigneeName[0]?.toUpperCase() || 'U'}
-                      </div>
-                      <span className="truncate max-w-[140px]">{assigneeName}</span>
-                    </div>
-                    <ThemedSelect
-                      value={task.status}
-                      onChange={(e) => handleQuickStatusChange(task, e.target.value)}
-                      className={`text-xs font-bold px-2.5 py-1.5 rounded-full border border-slate-200 cursor-pointer ${sBadge.bg} ${sBadge.text} focus:outline-hidden`}
-                    >
-                      <option value="TODO">To Do</option>
-                      <option value="IN_PROGRESS">In Progress</option>
-                      <option value="COMPLETED">Completed</option>
-                    </ThemedSelect>
-                  </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <span className="text-[11px] text-slate-500">
-                      {task.endDate || task.dueDate
-                        ? `Due: ${new Date(task.endDate || task.dueDate!).toLocaleDateString()}`
-                        : task.startDate
-                          ? `Start: ${new Date(task.startDate).toLocaleDateString()}`
-                          : 'No timeline'}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenViewModal(task)}
-                        className="min-h-[38px] px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 cursor-pointer active:scale-95"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>View</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditModal(task)}
-                        className="min-h-[38px] px-2.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold flex items-center gap-1 cursor-pointer active:scale-95"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                        <span>Edit</span>
-                      </button>
-                      {canManageTasks(user) && (
-                        <button
-                          type="button"
-                          onClick={() => setDeletingTaskId(task.id)}
-                          className="min-h-[38px] px-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-1 cursor-pointer active:scale-95"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
+                  <span className="text-[11px] text-[#64748B] hidden sm:inline">{lane.subtitle}</span>
                 </div>
-              );
-            })}
-          </div>
 
-          <div className="hidden md:block overflow-x-auto [scrollbar-width:thin]">
-            <table className="w-full text-left text-xs min-w-[700px]">
-              <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200/80 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
-                  <th className="py-3 px-4">Task Deliverable</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Priority</th>
-                  <th className="py-3 px-4">Assignee</th>
-                  <th className="py-3 px-4">Timeline</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredTasks.map((task) => {
-                  const pBadge = PRIORITY_BADGES[task.priority] || PRIORITY_BADGES.MEDIUM;
-                  const sBadge = STATUS_CONFIG[task.status] || STATUS_CONFIG.TODO;
+                {lane.items.length === 0 ? (
+                  <div className="py-6 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center text-xs text-slate-400">
+                    {lane.key === 'IN_PROGRESS'
+                      ? 'No tasks in progress. Click "Start Task" on a To Do card to begin.'
+                      : `No ${lane.title.toLowerCase()} tasks.`}
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 max-h-[calc(100dvh-330px)] min-h-[180px] overflow-y-auto pr-1 [scrollbar-width:thin]">
+                    {lane.items.map((task) => {
+                      const pBadge = PRIORITY_BADGES[task.priority] || PRIORITY_BADGES.MEDIUM;
+                      const matchedEmp = employees.find((e) => e.id === task.assigneeId);
+                      const assigneeName =
+                        task.assignee?.fullName ||
+                        (task.assignee?.firstName ? `${task.assignee.firstName} ${task.assignee.lastName || ''}`.trim() : null) ||
+                        (matchedEmp ? `${matchedEmp.firstName} ${matchedEmp.lastName}`.trim() : null) ||
+                        'Unassigned';
 
-                  const matchedEmp = employees.find((e) => e.id === task.assigneeId);
-                  const assigneeName =
-                    task.assignee?.fullName ||
-                    (task.assignee?.firstName ? `${task.assignee.firstName} ${task.assignee.lastName || ''}`.trim() : null) ||
-                    (matchedEmp ? `${matchedEmp.firstName} ${matchedEmp.lastName}`.trim() : null) ||
-                    'Unassigned';
-
-                  return (
-                    <tr key={task.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4 min-w-[220px]">
-                        <div className="font-bold text-slate-900 line-clamp-1">{task.title}</div>
-                        {task.description && (
-                          <div className="text-[11px] text-slate-400 line-clamp-1 mt-0.5">
-                            {task.description}
-                          </div>
-                        )}
-                        {task.team?.name && (
-                          <span className="inline-block mt-1 text-[9px] font-bold px-1.5 py-0.5 rounded-sm bg-slate-100 text-slate-600">
-                            Team: {task.team.name}
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <ThemedSelect
-                          value={task.status}
-                          onChange={(e) => handleQuickStatusChange(task, e.target.value)}
-                          className={`text-[11px] font-bold px-2 py-1 rounded-full border border-slate-200 cursor-pointer ${sBadge.bg} ${sBadge.text} focus:outline-hidden`}
+                      return (
+                        <div
+                          key={task.id}
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData('text/plain', task.id);
+                          }}
+                          className={`rounded-xl border p-3 shadow-2xs hover:shadow-sm transition-all flex flex-col justify-between gap-2 ${lane.cardBg}`}
                         >
-                          <option value="TODO">To Do</option>
-                          <option value="IN_PROGRESS">In Progress</option>
-                          <option value="COMPLETED">Completed</option>
-                        </ThemedSelect>
-                      </td>
+                          <div className="space-y-1.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="text-[13px] font-bold text-[#111827] leading-snug line-clamp-1">
+                                {task.title}
+                              </h4>
+                              <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-bold border shrink-0 ${pBadge.bg} ${pBadge.text} ${pBadge.border}`}>
+                                {pBadge.label}
+                              </span>
+                            </div>
 
-                      <td className="py-3.5 px-4">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${pBadge.bg} ${pBadge.text} ${pBadge.border}`}>
-                          {pBadge.label}
-                        </span>
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 text-slate-700 font-medium">
-                          <div className="w-5 h-5 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center text-[9px] font-black shrink-0">
-                            {assigneeName[0]?.toUpperCase() || 'U'}
-                          </div>
-                          <span className="truncate max-w-[120px]">{assigneeName}</span>
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-4 text-slate-500 font-medium">
-                        {(task.startDate || task.endDate || task.dueDate) ? (
-                          <div className="flex flex-col gap-0.5 text-[11px]">
-                            {task.startDate && (
-                              <div className="flex items-center gap-1 text-slate-600">
-                                <span className="text-[10px] text-slate-400 font-bold">Start:</span>
-                                <span>{new Date(task.startDate).toLocaleDateString()}</span>
-                              </div>
+                            {task.description && (
+                              <p className="text-[11px] text-[#64748B] line-clamp-1 leading-snug">
+                                {task.description}
+                              </p>
                             )}
-                            {(task.endDate || task.dueDate) && (
-                              <div className="flex items-center gap-1 text-slate-500">
-                                <span className="text-[10px] text-slate-400 font-bold">End:</span>
-                                <span>{new Date(task.endDate || task.dueDate!).toLocaleDateString()}</span>
-                              </div>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-slate-400 text-[11px]">No timeline</span>
-                        )}
-                      </td>
 
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenViewModal(task)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                            title="View details"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditModal(task)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition cursor-pointer"
-                            title="Edit task"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
-                          {canManageTasks(user) && (
-                            <button
-                              type="button"
-                              onClick={() => setDeletingTaskId(task.id)}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                              title="Delete task"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                            <div className="flex items-center justify-between gap-2 pt-0.5 text-[10.5px] text-[#475569]">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <div className="w-4 h-4 rounded-full bg-white border border-slate-200 text-slate-700 flex items-center justify-center text-[8px] font-black shrink-0">
+                                  {assigneeName[0]?.toUpperCase() || 'U'}
+                                </div>
+                                <span className="truncate font-medium">{assigneeName}</span>
+                              </div>
+                              <span className="text-[10.5px] text-[#64748B] shrink-0">
+                                {task.endDate || task.dueDate
+                                  ? `Due: ${new Date(task.endDate || task.dueDate!).toLocaleDateString()}`
+                                  : task.startDate
+                                    ? `Start: ${new Date(task.startDate).toLocaleDateString()}`
+                                    : 'No timeline'}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
+                            {lane.key !== 'IN_PROGRESS' && lane.key !== 'COMPLETED' ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleQuickStatusChange(task, 'IN_PROGRESS')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white text-[10.5px] font-semibold shadow-2xs transition cursor-pointer active:scale-95"
+                              >
+                                <Play className="w-2.5 h-2.5 fill-current" />
+                                <span>Start Task</span>
+                              </button>
+                            ) : lane.key === 'IN_PROGRESS' ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleQuickStatusChange(task, 'COMPLETED')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-semibold shadow-2xs transition cursor-pointer active:scale-95"
+                              >
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Complete</span>
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700">
+                                <CheckCircle2 className="w-3 h-3" />
+                                <span>Done</span>
+                              </span>
+                            )}
+
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenViewModal(task)}
+                                className="p-1 rounded-md text-slate-500 hover:text-slate-800 hover:bg-white/80 transition cursor-pointer"
+                                title="View details"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              {portalMode !== 'employee' && isTaskCreator(task) && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEditModal(task)}
+                                  className="p-1 rounded-md text-slate-500 hover:text-blue-600 hover:bg-white/80 transition cursor-pointer"
+                                  title="Edit task"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              {canManageTasks(user) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeletingTaskId(task.id)}
+                                  className="p-1 rounded-md text-slate-500 hover:text-rose-600 hover:bg-white/80 transition cursor-pointer"
+                                  title="Delete task"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -1285,20 +1296,9 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     Priority
                   </label>
-                  <ThemedSelect
-                    value={statusChangeModal.priority}
-                    onChange={(e) =>
-                      setStatusChangeModal((prev) =>
-                        prev ? { ...prev, priority: e.target.value } : null
-                      )
-                    }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
-                  >
-                    <option value="LOW">Low</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="HIGH">High</option>
-                    <option value="URGENT">Urgent</option>
-                  </ThemedSelect>
+                  <div className="w-full px-3 py-2 bg-slate-100/80 border border-slate-200 rounded-xl font-semibold text-slate-600 cursor-not-allowed select-none">
+                    {(PRIORITY_BADGES[statusChangeModal.task.priority] || PRIORITY_BADGES.MEDIUM).label}
+                  </div>
                 </div>
               </div>
 
@@ -1307,59 +1307,27 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     Team
                   </label>
-                  <ThemedSelect
-                    value={statusChangeModal.teamId}
-                    onChange={(e) => {
-                      const nextTeamId = e.target.value;
-                      const nextTeam = teams.find((t) => String(t.id) === String(nextTeamId));
-                      const nextMembers = Array.isArray(nextTeam?.members) ? nextTeam.members : [];
-                      setStatusChangeModal((prev) => {
-                        if (!prev) return null;
-                        const keepAssignee = nextMembers.some((m: any) => String(m.id) === String(prev.assigneeId));
-                        return {
-                          ...prev,
-                          teamId: nextTeamId,
-                          assigneeId: keepAssignee ? prev.assigneeId : (nextMembers[0]?.id || prev.assigneeId),
-                        };
-                      });
-                    }}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
-                  >
-                    <option value="">No Team</option>
-                    {teams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </ThemedSelect>
+                  <div className="w-full px-3 py-2 bg-slate-100/80 border border-slate-200 rounded-xl font-semibold text-slate-600 cursor-not-allowed select-none truncate">
+                    {teams.find((t) => String(t.id) === String(statusChangeModal.teamId))?.name ||
+                      statusChangeModal.task.team?.name ||
+                      'No Team'}
+                  </div>
                 </div>
 
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     Assignee
                   </label>
-                  <ThemedSelect
-                    value={statusChangeModal.assigneeId}
-                    onChange={(e) =>
-                      setStatusChangeModal((prev) =>
-                        prev ? { ...prev, assigneeId: e.target.value } : null
-                      )
-                    }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
-                  >
-                    <option value="">Select Assignee</option>
+                  <div className="w-full px-3 py-2 bg-slate-100/80 border border-slate-200 rounded-xl font-semibold text-slate-600 cursor-not-allowed select-none truncate">
                     {(() => {
-                      const chosenTeam = teams.find((t) => String(t.id) === String(statusChangeModal.teamId));
-                      const pool = chosenTeam && Array.isArray(chosenTeam.members) && chosenTeam.members.length > 0
-                        ? chosenTeam.members
-                        : employees;
-                      return pool.map((emp: any) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.firstName} {emp.lastName}
-                        </option>
-                      ));
+                      const emp = employees.find((e) => String(e.id) === String(statusChangeModal.assigneeId));
+                      if (emp) return `${emp.firstName} ${emp.lastName}`.trim();
+                      const a = statusChangeModal.task.assignee;
+                      if (a?.fullName) return a.fullName;
+                      if (a?.firstName) return `${a.firstName} ${a.lastName || ''}`.trim();
+                      return 'Unassigned';
                     })()}
-                  </ThemedSelect>
+                  </div>
                 </div>
               </div>
 

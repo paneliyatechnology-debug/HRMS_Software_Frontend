@@ -57,7 +57,7 @@ import { useCompanyLive } from '../../lib/useCompanyLive';
 interface LeaveModuleProps {
   leaves: LeaveRequest[];
   leaveTypes?: Array<{ id: string; name: string; daysPerYear?: number; daysAllowed?: number; code?: string; color?: string; isPaid?: boolean; usedDays?: number; remainingDays?: number }>;
-  onOpenApplyModal: () => void;
+  onOpenApplyModal: (leaveType?: string) => void;
   onRefresh: () => void;
   portalMode?: 'employee' | 'admin';
   loading?: boolean;
@@ -819,22 +819,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Leave List</span>
                 </button>
-
-                <span
-                  className={`inline-flex items-center gap-1 text-xs font-bold ${viewingLeave.status === 'Approved'
-                    ? 'text-emerald-700'
-                    : viewingLeave.status === 'Pending'
-                      ? 'text-amber-700'
-                      : viewingLeave.status === 'Cancelled'
-                        ? 'text-slate-600'
-                        : 'text-rose-700'
-                    }`}
-                >
-                  {viewingLeave.status === 'Approved' && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
-                  {viewingLeave.status === 'Pending' && <Clock className="w-3.5 h-3.5 stroke-[2]" />}
-                  {viewingLeave.status === 'Rejected' && <X className="w-3.5 h-3.5 stroke-[2.5]" />}
-                  <span>{viewingLeave.status}</span>
-                </span>
               </div>
 
               {/* Main Leave Summary Card */}
@@ -854,7 +838,22 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold ${viewingLeave.status === 'Approved'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : viewingLeave.status === 'Pending'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : viewingLeave.status === 'Cancelled'
+                            ? 'bg-slate-100 text-slate-600 border-slate-200'
+                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                        }`}
+                    >
+                      {viewingLeave.status === 'Approved' && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                      {viewingLeave.status === 'Pending' && <Clock className="w-3.5 h-3.5 stroke-[2]" />}
+                      {viewingLeave.status === 'Rejected' && <X className="w-3.5 h-3.5 stroke-[2.5]" />}
+                      <span>{viewingLeave.status}</span>
+                    </span>
                     {(portalMode === 'employee' || (myId && viewingLeave.employeeId === myId)) &&
                       (viewingLeave.status === 'Pending' || viewingLeave.status === 'Approved') &&
                       viewingLeave.endDate >= todayKey && (
@@ -1103,7 +1102,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     return (
                       <div
                         key={card.id}
-                        className={`min-h-[110px] sm:min-h-[132px] h-full p-3 sm:p-5 rounded-2xl border ${visual.card} shadow-2xs transition-colors flex flex-col justify-between gap-2.5 sm:gap-3.5 min-w-0`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => onOpenApplyModal(card.name)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onOpenApplyModal(card.name);
+                          }
+                        }}
+                        title={`Apply for ${card.name} leave`}
+                        className={`min-h-[110px] sm:min-h-[132px] h-full p-3 sm:p-5 rounded-2xl border ${visual.card} shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2.5 sm:gap-3.5 min-w-0`}
                       >
                         <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
                           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
@@ -1261,7 +1270,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 {canApplyLeave && !adminHasNoLeave && (
                   <button
                     type="button"
-                    onClick={onOpenApplyModal}
+                    onClick={() => onOpenApplyModal()}
                     className="h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1358,7 +1367,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
                   {canApplyLeave && !adminHasNoLeave && (
                     <button
-                      onClick={onOpenApplyModal}
+                      onClick={() => onOpenApplyModal()}
                       className="flex-1 sm:flex-initial h-[42px] flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1465,7 +1474,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     {canApplyLeave && !adminHasNoLeave && (
                       <button
                         type="button"
-                        onClick={onOpenApplyModal}
+                        onClick={() => onOpenApplyModal()}
                         className="h-[42px] px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1688,7 +1697,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             {canApplyLeave && !adminHasNoLeave && (
                               <button
                                 type="button"
-                                onClick={onOpenApplyModal}
+                                onClick={() => onOpenApplyModal()}
                                 className="h-[42px] px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                               >
                                 <Plus className="w-4 h-4 stroke-[2.5]" />

@@ -233,7 +233,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
   });
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 w-full animate-in fade-in select-none">
+    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 space-y-4 sm:space-y-5 w-full animate-in fade-in select-none">
       {/* Subtle decorative top-right wave */}
       <img
         src="/images/documents/documents-wave.png"
@@ -241,20 +241,6 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
         aria-hidden="true"
         className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-85"
       />
-
-      {/* 2. Document Action Toolbar */}
-      <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-        
-        <button
-          id="btn-add-document"
-          type="button"
-          onClick={() => setIsUploadOpen(true)}
-          className="h-[42px] flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
-        >
-          <UploadCloud className="w-4 h-4" />
-          <span>Add Document</span>
-        </button>
-      </div>
 
       {/* EMPLOYEE VIEW: Official Company Details & Owner Information Card */}
       {portalMode === 'employee' && (companySettings.name || companySettings.ownerName) && (
@@ -370,25 +356,37 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
             ))}
           </div>
 
-          <div className="relative w-full md:w-72">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by title or employee..."
-              className="w-full h-[42px] pl-10 pr-8 text-xs rounded-[12px] border border-[#E2EAE5] bg-[#F6F8F7] focus:bg-white text-[#111827] placeholder-[#64748B] focus:outline-hidden focus:border-[#166534]"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => setSearchTerm('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
-                title="Clear"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
+          <div className="flex items-center gap-2.5 w-full md:w-auto">
+            <div className="relative flex-1 min-w-0 md:w-64">
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search by title or employee..."
+                className="w-full h-[42px] pl-10 pr-8 text-xs rounded-[12px] border border-[#E2EAE5] bg-[#F6F8F7] focus:bg-white text-[#111827] placeholder-[#64748B] focus:outline-hidden focus:border-[#166534]"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
+                  title="Clear"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              id="btn-add-document"
+              type="button"
+              onClick={() => setIsUploadOpen(true)}
+              className="h-[42px] shrink-0 flex items-center gap-2 px-3.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <UploadCloud className="w-4 h-4" />
+              <span>Add Document</span>
+            </button>
           </div>
         </div>
 

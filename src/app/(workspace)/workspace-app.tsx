@@ -126,6 +126,7 @@ export function WorkspaceApp() {
   // Modals state
   const [clockModalOpen, setClockModalOpen] = useState(false);
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+  const [preselectedLeaveType, setPreselectedLeaveType] = useState<string>('');
   const [addEmployeeModalOpen, setAddEmployeeModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
@@ -133,6 +134,7 @@ export function WorkspaceApp() {
   // Chat integration state
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
   const [targetChatEmployeeId, setTargetChatEmployeeId] = useState<string | null>(null);
+  const [targetChatPersonMeta, setTargetChatPersonMeta] = useState<{ name?: string; email?: string } | null>(null);
 
   const pendingLeavesCount = leaves.filter((l) => (l.status || '').toLowerCase() === 'pending').length;
 
@@ -676,7 +678,10 @@ export function WorkspaceApp() {
             {activeModule === 'leaves' && (
               <LeaveModule
                 leaves={leaves}
-                onOpenApplyModal={() => setLeaveModalOpen(true)}
+                onOpenApplyModal={(leaveType) => {
+                  setPreselectedLeaveType(leaveType || '');
+                  setLeaveModalOpen(true);
+                }}
                 onRefresh={loadData}
                 portalMode={portalMode}
               />
@@ -754,7 +759,11 @@ export function WorkspaceApp() {
               <ChatModule
                 employees={employees}
                 initialEmployeeId={targetChatEmployeeId}
-                onClearInitialEmployee={() => setTargetChatEmployeeId(null)}
+                initialEmployeeMeta={targetChatPersonMeta}
+                onClearInitialEmployee={() => {
+                  setTargetChatEmployeeId(null);
+                  setTargetChatPersonMeta(null);
+                }}
                 portalMode={portalMode}
               />
             )}
@@ -776,8 +785,9 @@ export function WorkspaceApp() {
             {activeModule === 'team-directory' && (
               <TeamDirectoryModule
                 employees={employees}
-                onOpenChatWithEmployee={(empId) => {
+                onOpenChatWithEmployee={(empId, meta) => {
                   setTargetChatEmployeeId(empId);
+                  setTargetChatPersonMeta(meta || null);
                   navigateToModule('chat');
                 }}
               />
@@ -811,8 +821,12 @@ export function WorkspaceApp() {
 
       <LeaveModal
         isOpen={leaveModalOpen}
-        onClose={() => setLeaveModalOpen(false)}
+        onClose={() => {
+          setLeaveModalOpen(false);
+          setPreselectedLeaveType('');
+        }}
         onRefresh={loadData}
+        initialLeaveType={preselectedLeaveType}
       />
 
       <EmployeeDrawer

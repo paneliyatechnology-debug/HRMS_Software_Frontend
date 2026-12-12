@@ -517,16 +517,6 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
               <button
                 type="button"
-                onClick={loadResignations}
-                disabled={isLoading}
-                className="h-[34px] w-[34px] rounded-xl border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#475569] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                title="Refresh Resignations"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#166534]' : ''}`} />
-              </button>
-
-              <button
-                type="button"
                 onClick={openFileModal}
                 className="h-[34px] px-3.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-all inline-flex items-center gap-1.5 cursor-pointer active:scale-95 shrink-0"
               >
@@ -767,15 +757,6 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
                   {getStatusBadge(myResignation.status)}
-                  <button
-                    type="button"
-                    onClick={loadResignations}
-                    disabled={isLoading}
-                    className="h-[34px] w-[34px] rounded-xl border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#475569] flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                    title="Refresh Resignations"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin text-[#166534]' : ''}`} />
-                  </button>
                   <button
                     type="button"
                     onClick={openFileModal}

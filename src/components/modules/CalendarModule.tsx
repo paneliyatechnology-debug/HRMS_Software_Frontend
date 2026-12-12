@@ -1063,17 +1063,6 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 ml-auto">
-          {!isAdminCalendar && onOpenClockModal && (
-            <button
-              type="button"
-              onClick={onOpenClockModal}
-              className="px-3.5 py-2 rounded-xl border border-[#dee2e6] bg-white hover:bg-[#f8f9fa] text-xs font-semibold text-[#212529] flex items-center gap-1.5 transition cursor-pointer"
-            >
-              <Clock className="w-3.5 h-3.5 text-[#2d6a4f]" />
-              <span>Clock In &#47; Out</span>
-            </button>
-          )}
-
         {/* Quick Actions */}
         <div className="flex flex-wrap items-center gap-2">
           <button

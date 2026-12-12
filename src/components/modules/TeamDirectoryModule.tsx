@@ -78,6 +78,21 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   const [profileTab, setProfileTab] = useState<'overview' | 'team'>('overview');
   const [copiedId, setCopiedId] = useState(false);
 
+  useEffect(() => {
+    if (selectedPerson) {
+      window.dispatchEvent(
+        new CustomEvent('hrms_header_subroute', {
+          detail: {
+            title: selectedPerson.name || 'Employee Profile',
+            onBack: () => setSelectedPerson(null),
+          },
+        })
+      );
+    } else {
+      window.dispatchEvent(new CustomEvent('hrms_header_subroute', { detail: null }));
+    }
+  }, [selectedPerson]);
+
   const PAGE_SIZE = 10;
 
   const normalizeRoleLabel = (rawRole?: string) => {

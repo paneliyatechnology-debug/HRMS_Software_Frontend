@@ -279,6 +279,21 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   }, [fetchedLeaves, leaves, viewingLeave]);
 
   useEffect(() => {
+    if (viewingLeave) {
+      window.dispatchEvent(
+        new CustomEvent('hrms_header_subroute', {
+          detail: {
+            title: 'Leave Details',
+            onBack: () => setViewingLeave(null),
+          },
+        })
+      );
+    } else {
+      window.dispatchEvent(new CustomEvent('hrms_header_subroute', { detail: null }));
+    }
+  }, [viewingLeave]);
+
+  useEffect(() => {
     if (portalMode !== 'admin') return;
     let active = true;
     api
@@ -781,7 +796,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   return (
     <div
-      className={`p-3 sm:p-5 lg:p-6 w-full select-none ${
+      className={`px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 w-full select-none ${
         !isEmployeePortalView
           ? 'space-y-5 bg-[#F0F9F4] rounded-[20px]'
           : 'space-y-6 bg-[#F8FCFA] rounded-2xl'

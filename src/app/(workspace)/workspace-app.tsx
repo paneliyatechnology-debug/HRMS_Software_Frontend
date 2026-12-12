@@ -604,7 +604,7 @@ export function WorkspaceApp() {
           className={`flex-1 overflow-x-hidden w-full min-w-0 [scrollbar-width:thin] bg-transparent relative z-10 ${
             activeModule === 'chat'
               ? 'overflow-hidden p-0 pb-[64px] sm:pb-0'
-              : 'overflow-y-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5 pb-28 sm:pb-6'
+              : 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 sm:pb-6'
           }`}
         >
           <div

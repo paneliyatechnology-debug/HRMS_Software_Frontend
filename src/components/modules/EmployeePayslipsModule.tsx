@@ -33,6 +33,12 @@ import { useSocket } from '../../context/SocketContext';
 import {
   numberToWords,
 } from '../../lib/payrollService';
+import {
+  BankValidationErrors,
+  sanitizeAccountNumber,
+  sanitizeIfscCode,
+  validateBankDetails,
+} from '../../lib/bankValidation';
 import { getAllEmployees } from '../../lib/employeeService';
 import { api } from '../../lib/api';
 import { useCompanyLive } from '../../lib/useCompanyLive';
@@ -143,6 +149,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
     accountNumber: '',
     ifsc: '',
   });
+  const [bankFormErrors, setBankFormErrors] = useState<BankValidationErrors>({});
   const [salaryNote, setSalaryNote] = useState('');
   const [salaryReleaseDate, setSalaryReleaseDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -156,11 +163,23 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
       accountNumber: bank?.accountNumber || '',
       ifsc: bank?.ifsc || '',
     });
+    setBankFormErrors({});
     setIsBankModalOpen(true);
   };
 
   const handleSaveBank = async (e: React.FormEvent) => {
     e.preventDefault();
+    const validationErrors = validateBankDetails(bankForm);
+    if (validationErrors) {
+      setBankFormErrors(validationErrors);
+      showToast({
+        title: 'Invalid Bank Details',
+        message: validationErrors.accountNumber || validationErrors.ifsc || 'Please check the bank details.',
+        type: 'error',
+      });
+      return;
+    }
+    setBankFormErrors({});
     setBankSaving(true);
     try {
       const res = await api.saveBankDetails(bankForm);
@@ -1035,22 +1054,39 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                 <input
                   type="text"
                   required
+                  inputMode="numeric"
+                  minLength={9}
+                  maxLength={18}
                   value={bankForm.accountNumber}
-                  onChange={(e) => setBankForm((f) => ({ ...f, accountNumber: e.target.value }))}
-                  placeholder="Enter bank account number"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono"
+                  onChange={(e) => {
+                    setBankForm((f) => ({ ...f, accountNumber: sanitizeAccountNumber(e.target.value) }));
+                    if (bankFormErrors.accountNumber) setBankFormErrors((prev) => ({ ...prev, accountNumber: undefined }));
+                  }}
+                  placeholder="Enter 9-18 digit account number"
+                  className={`w-full px-3 py-2 rounded-xl border font-mono ${bankFormErrors.accountNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                 />
+                {bankFormErrors.accountNumber && (
+                  <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFormErrors.accountNumber}</p>
+                )}
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">IFSC Code *</label>
                 <input
                   type="text"
                   required
+                  minLength={11}
+                  maxLength={11}
                   value={bankForm.ifsc}
-                  onChange={(e) => setBankForm((f) => ({ ...f, ifsc: e.target.value.toUpperCase() }))}
+                  onChange={(e) => {
+                    setBankForm((f) => ({ ...f, ifsc: sanitizeIfscCode(e.target.value) }));
+                    if (bankFormErrors.ifsc) setBankFormErrors((prev) => ({ ...prev, ifsc: undefined }));
+                  }}
                   placeholder="e.g. HDFC0001234"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono uppercase"
+                  className={`w-full px-3 py-2 rounded-xl border font-mono uppercase ${bankFormErrors.ifsc ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                 />
+                {bankFormErrors.ifsc && (
+                  <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFormErrors.ifsc}</p>
+                )}
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setIsBankModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">

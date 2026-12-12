@@ -1227,37 +1227,37 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           )}
         </div>
       ) : (
-      /* Main 2-Column Layout */
-      <div className="flex flex-col lg:flex-row gap-5 items-start">
-    {/* LEFT COLUMN: Compact Mini Month Calendar */}
-    <div className="w-full lg:w-[320px] shrink-0 rounded-2xl bg-[#f8f9fa] border border-[#e9ecef] p-5 lg:sticky lg:top-0">
+      /* Main 2-Column Layout: Big Interactive Calendar (Left) + Day Inspector & Events (Right) */
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    {/* LEFT COLUMN: Full Big Month Calendar */}
+    <div className="lg:col-span-8 w-full rounded-2xl bg-white border border-[#e2eae5] p-4 sm:p-5 shadow-xs lg:sticky lg:top-0">
       <div className="flex items-center justify-between mb-4">
         <button
           type="button"
           onClick={handlePrevMonth}
           aria-label="Previous Month"
-          className="w-8 h-8 rounded-lg hover:bg-white border border-transparent hover:border-[#dee2e6] flex items-center justify-center text-[#495057] transition cursor-pointer"
+          className="w-9 h-9 rounded-xl bg-[#f8f9fa] hover:bg-[#e5f5eb] border border-[#e2eae5] flex items-center justify-center text-[#495057] hover:text-[#166534] transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <h2 className="text-[15px] font-bold text-[#212529] tracking-tight">
+        <h2 className="text-base sm:text-lg font-bold text-[#212529] tracking-tight">
           {monthNames[month]} {year}
         </h2>
         <button
           type="button"
           onClick={handleNextMonth}
           aria-label="Next Month"
-          className="w-8 h-8 rounded-lg hover:bg-white border border-transparent hover:border-[#dee2e6] flex items-center justify-center text-[#495057] transition cursor-pointer"
+          className="w-9 h-9 rounded-xl bg-[#f8f9fa] hover:bg-[#e5f5eb] border border-[#e2eae5] flex items-center justify-center text-[#495057] hover:text-[#166534] transition cursor-pointer"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 mb-1">
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-1.5">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((wd) => (
           <div
             key={wd}
-            className="text-center text-[11px] font-medium text-[#6c757d] py-1.5"
+            className="text-center text-[11px] sm:text-xs font-semibold text-[#6c757d] py-1.5"
           >
             {wd}
           </div>
@@ -1265,8 +1265,11 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       </div>
 
       <div
-        className="grid grid-cols-7 gap-1"
-        onMouseLeave={() => setHoveredDay(null)}
+        className="grid grid-cols-7 gap-1.5 sm:gap-2"
+        onMouseLeave={() => {
+          setHoveredDay(null);
+          handleCellMouseLeave();
+        }}
       >
         {miniCalendarDays.map((item, idx) => {
           const isSelected = item.isCurrentMonth && item.day === selectedDay;
@@ -1291,18 +1294,18 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           const hasEvent = Array.isArray(item.events) && item.events.some((ev: any) => ev.source !== 'birthday');
           const isBlocked = item.beforeJoining || item.isWeekend;
           const cellStyle = !item.isCurrentMonth
-            ? 'bg-transparent border-transparent opacity-40'
+            ? 'bg-slate-50/40 border-transparent opacity-35'
             : item.beforeJoining
               ? 'bg-slate-50 border-slate-200 opacity-60'
               : item.isWeekend
-                ? 'bg-slate-100 border-slate-200/80 opacity-55'
+                ? 'bg-slate-100/90 border-slate-200/80 opacity-60'
                 : isSelected
-                  ? 'bg-[#d8f3dc]/50 border-[#2d6a4f] ring-1 ring-[#2d6a4f]'
+                  ? 'bg-[#d8f3dc]/45 border-[#2d6a4f] ring-1 ring-[#2d6a4f]'
                   : isHovered
-                    ? 'bg-[#f8f9fa] border-[#95d5b2]'
+                    ? 'bg-[#f4fbf6] border-[#95d5b2] shadow-xs'
                     : hasHoliday
-                      ? 'bg-[#d8f3dc]/25 border-[#95d5b2]/70'
-                      : 'bg-white border-[#e9ecef] hover:border-[#ced4da]';
+                      ? 'bg-[#fff7ed]/70 border-[#fed7aa]'
+                      : 'bg-white border-[#e2eae5] hover:border-[#95d5b2] hover:bg-[#f8fcfa]';
 
           return (
             <button
@@ -1314,46 +1317,76 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                 setSelectedDay(item.day);
                 setListScope('day');
               }}
-              onMouseEnter={() => {
-                if (!item.isCurrentMonth || isBlocked) return;
+              onMouseEnter={(e) => {
+                if (!item.isCurrentMonth) return;
                 setHoveredDay(item.day);
+                handleCellMouseEnter(e as any, item);
               }}
               onMouseLeave={handleCellMouseLeave}
-              title={[
-                item.holiday ? `Holiday: ${item.holiday}` : '',
-                ...(Array.isArray(item.events) ? item.events.map((ev: any) => ev.title) : []),
-                item.beforeJoining ? 'Before joining date' : '',
-                item.isWeekend ? 'Weekend Blocked' : '',
-                item.attendance ? `${item.attendance.status}` : '',
-              ].filter(Boolean).join(' • ') || undefined}
-              className={`h-11 w-full p-1 rounded-xl border transition-all duration-150 flex flex-col items-center justify-center gap-0.5 group ${isBlocked ? 'cursor-not-allowed' : 'cursor-pointer'} ${cellStyle}`}
+              className={`min-h-[60px] sm:min-h-[80px] lg:min-h-[90px] w-full p-1.5 sm:p-2 rounded-xl border transition-all duration-150 flex flex-col items-start justify-between text-left group ${isBlocked ? 'cursor-not-allowed' : 'cursor-pointer'} ${cellStyle}`}
             >
-              <span
-                className={`text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full transition-all leading-none ${isToday
-                  ? 'bg-[#2d6a4f] text-white shadow-xs'
-                  : isSelected
-                    ? 'bg-[#1b4332] text-white shadow-xs'
-                    : !item.isCurrentMonth
-                      ? 'text-[#adb5bd]'
-                      : item.isWeekend
-                        ? 'text-slate-400'
-                        : 'text-[#212529] group-hover:bg-[#d8f3dc] group-hover:text-[#1b4332]'
-                  }`}
-              >
-                {item.day}
-              </span>
+              <div className="w-full flex items-center justify-between gap-1">
+                <span
+                  className={`text-xs font-bold w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full transition-all leading-none ${isToday
+                    ? 'bg-[#2d6a4f] text-white shadow-xs'
+                    : isSelected
+                      ? 'bg-[#1b4332] text-white shadow-xs'
+                      : !item.isCurrentMonth
+                        ? 'text-[#adb5bd]'
+                        : item.isWeekend
+                          ? 'text-slate-400'
+                          : 'text-[#212529] group-hover:bg-[#d8f3dc] group-hover:text-[#1b4332]'
+                    }`}
+                >
+                  {item.day}
+                </span>
 
-              {item.isCurrentMonth && !item.beforeJoining && (hasHoliday || hasBirthday || hasEvent || hasLeave || hasAttendance) && !item.isWeekend && (
-                <div className="flex items-center justify-center gap-0.5 h-2.5">
-                  {hasHoliday && <span className="w-1.5 h-1.5 rounded-full bg-[#f97316]" />}
-                  {(hasBirthday || hasEvent) && (
-                    <span className="text-[10px] leading-none" aria-label="Event or Birthday">🎉</span>
+                {item.isCurrentMonth && !item.beforeJoining && !item.isWeekend && (hasBirthday || hasEvent) && (
+                  <span className="text-xs leading-none" aria-label="Event or Birthday">🎉</span>
+                )}
+              </div>
+
+              {item.isCurrentMonth && !item.beforeJoining && !item.isWeekend && (
+                <div className="w-full space-y-1 mt-1">
+                  {hasHoliday && (
+                    <div className="hidden sm:block text-[10px] font-semibold text-orange-700 bg-orange-100/80 px-1.5 py-0.5 rounded truncate">
+                      {item.holiday}
+                    </div>
                   )}
-                  {hasLeave && <span className="w-1.5 h-1.5 rounded-full bg-[#0ea5e9]" />}
-                  {hasAttendance && !hasHoliday && (
-                    <span className={`w-1.5 h-1.5 rounded-full ${attendanceDotColor}`} />
+                  {!hasHoliday && Array.isArray(item.events) && item.events.length > 0 && (
+                    <div className="hidden sm:block text-[10px] font-semibold text-violet-700 bg-violet-100/70 px-1.5 py-0.5 rounded truncate">
+                      {item.events[0].title}
+                    </div>
+                  )}
+                  {!hasHoliday && hasLeave && (
+                    <div className="hidden sm:block text-[10px] font-semibold text-sky-700 bg-sky-100/70 px-1.5 py-0.5 rounded truncate">
+                      {item.leaves.length} on leave
+                    </div>
+                  )}
+                  {(hasHoliday || hasLeave || hasAttendance) && (
+                    <div className="flex items-center gap-1 pt-0.5">
+                      {hasHoliday && <span className="w-1.5 h-1.5 rounded-full bg-[#f97316]" />}
+                      {hasLeave && <span className="w-1.5 h-1.5 rounded-full bg-[#0ea5e9]" />}
+                      {hasAttendance && !hasHoliday && (
+                        <span className={`w-1.5 h-1.5 rounded-full ${attendanceDotColor}`} />
+                      )}
+                      {hasAttendance && !hasHoliday && item.attendance?.status && (
+                        <span className="hidden md:inline text-[10px] font-medium text-[#64748B] truncate">
+                          {item.attendance.status}
+                        </span>
+                      )}
+                      {(item.staffCount ?? 0) > 0 && !item.attendance && !hasHoliday && (
+                        <span className="hidden md:inline text-[10px] font-medium text-emerald-700 truncate">
+                          {item.staffCount} present
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
+              )}
+
+              {item.isCurrentMonth && item.isWeekend && (
+                <span className="hidden sm:inline text-[9px] font-medium text-slate-400">Weekend</span>
               )}
             </button>
           );
@@ -1361,19 +1394,19 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       </div>
 
       {/* Color-coded Dot Legend */}
-      <div className="mt-4 pt-3 border-t border-[#e9ecef] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[10px] font-medium text-[#6c757d]">
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500" />Present</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-500" />Absent</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-400" />Late</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#0ea5e9]" />Leave</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-[#f97316]" />Holiday</span>
-        <span className="inline-flex items-center gap-1"><span>🎉</span>Event / Birthday</span>
-        <span className="inline-flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-slate-300" />Weekend (Blocked)</span>
+      <div className="mt-4 pt-3 border-t border-[#e9ecef] flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[11px] font-medium text-[#6c757d]">
+        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" />Present</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500" />Absent</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-yellow-400" />Late</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#0ea5e9]" />Leave</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#f97316]" />Holiday</span>
+        <span className="inline-flex items-center gap-1.5"><span>🎉</span>Event / Birthday</span>
+        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-300" />Weekend (Blocked)</span>
       </div>
     </div>
 
     {/* RIGHT COLUMN: Selected Day Inspector + Upcoming Events & Holidays */}
-    <div className="flex-1 min-w-0 w-full space-y-4">
+    <div className="lg:col-span-4 min-w-0 w-full space-y-4">
     {/* =========================================================================
           SELECTED DAY INSPECTOR / DETAILS CARD
           ========================================================================= */}

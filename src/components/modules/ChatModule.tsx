@@ -1027,7 +1027,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
           if (groupId) {
             await api.clearGroupChat(groupId);
           } else if (directId) {
-            await api.clearDirectChat(directId);
+            await api.deleteDirectChat(directId);
           }
           clearConversationMessages(convId);
           clearChatUnread(convId);
@@ -1039,7 +1039,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 : c,
             ),
           );
-          loadConversations();
+          if (!teamMode) loadConversations();
           showToast({ title: 'Chat', message: 'Chat cleared.', type: 'success', module: 'chat' });
         } catch (err: any) {
           showToast({ title: 'Chat', message: err?.message || 'Could not clear chat.', type: 'error', module: 'chat' });
@@ -1068,7 +1068,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               lastSenderId: undefined,
             })),
           );
-          loadConversations();
+          if (!teamMode) loadConversations();
           showToast({ title: 'Chat', message: 'All chats cleared.', type: 'success', module: 'chat' });
         } catch (err: any) {
           showToast({ title: 'Chat', message: err?.message || 'Could not clear all chats.', type: 'error', module: 'chat' });

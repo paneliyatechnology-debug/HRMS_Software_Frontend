@@ -282,6 +282,31 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [selectedRecordKey, setSelectedRecordKey] = useState<string | null>(null);
   const [isPunchLogsExpanded, setIsPunchLogsExpanded] = useState(false);
 
+  useEffect(() => {
+    if (viewingLogDetail) {
+      window.dispatchEvent(
+        new CustomEvent('hrms_header_subroute', {
+          detail: {
+            title: `Punch Logs (${viewingLogDetail.dateFormatted || 'Details'})`,
+            onBack: () => setViewingLogDetail(null),
+          },
+        })
+      );
+    } else if (detailEmp) {
+      const empName = `${detailEmp.firstName || ''} ${detailEmp.lastName || ''}`.trim();
+      window.dispatchEvent(
+        new CustomEvent('hrms_header_subroute', {
+          detail: {
+            title: empName || 'Employee Logs',
+            onBack: () => setDetailEmp(null),
+          },
+        })
+      );
+    } else {
+      window.dispatchEvent(new CustomEvent('hrms_header_subroute', { detail: null }));
+    }
+  }, [viewingLogDetail, detailEmp]);
+
   const hasLoadedDataRef = useRef(false);
   useEffect(() => {
     if (employees.length > 0 || records.length > 0) {
@@ -1892,7 +1917,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 w-full select-none animate-in fade-in">
+    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 space-y-4 sm:space-y-5 w-full select-none animate-in fade-in">
       {!detailEmp && !viewingLogDetail && (
         <>
       {/* Compact Daily Shift Clock Banner (same as Dashboard) */}
@@ -1938,12 +1963,24 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 )}
               </div>
             )}
-            {resolvedTab === 'today' && isEmployeeView && (
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            {resolvedTab === 'today' && isEmployeeView && (() => {
+              const todayStr = getTodayDateString();
+              const baseDate = new Date(`${todayStr}T00:00:00`);
+              const weekStartDate = new Date(baseDate);
+              weekStartDate.setDate(baseDate.getDate() - ((baseDate.getDay() + 6) % 7));
+              const weekStartStr = `${weekStartDate.getFullYear()}-${String(weekStartDate.getMonth() + 1).padStart(2, '0')}-${String(weekStartDate.getDate()).padStart(2, '0')}`;
+              const monthStartStr = `${todayStr.slice(0, 7)}-01`;
+              const presets: Array<{ id: 'today' | 'week' | 'month'; label: string; from: string; to: string }> = [
+                { id: 'today', label: 'Today', from: todayStr, to: todayStr },
+                { id: 'week', label: 'This Week', from: weekStartStr, to: todayStr },
+                { id: 'month', label: 'This Month', from: monthStartStr, to: todayStr },
+              ];
+              return (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <span className="text-xs font-semibold text-[#64748B]">From:</span>
                 <ThemedDateInput
                   value={empStartDate}
-                  max={empEndDate || getTodayDateString()}
+                  max={empEndDate || todayStr}
                   onChange={(e) => {
                     const nextStart = e.target.value || '';
                     setEmpStartDate(nextStart);
@@ -1961,7 +1998,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 <ThemedDateInput
                   value={empEndDate}
                   min={empStartDate || undefined}
-                  max={getTodayDateString()}
+                  max={todayStr}
                   openSignal={empEndDateOpenSignal}
                   onChange={(e) => {
                     const nextEnd = e.target.value || '';
@@ -1973,19 +2010,54 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   className="w-[130px] sm:w-[150px] h-[42px] shrink-0 px-2.5 sm:px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="End date"
                 />
+                <div className="inline-flex items-center gap-1.5">
+                  {presets.map((p) => {
+                    const isActive = empStartDate === p.from && empEndDate === p.to;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setEmpStartDate(p.from);
+                          setEmpEndDate(p.to);
+                        }}
+                        className={`h-[42px] px-3 rounded-[12px] border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          isActive
+                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                            : 'bg-white text-[#334155] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
                 {dateLoading && (
                   <span className="text-xs font-medium text-[#64748B]">Loading...</span>
                 )}
               </div>
-            )}
-            {resolvedTab === 'today' && !isEmployeeView && (
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+              );
+            })()}
+            {resolvedTab === 'today' && !isEmployeeView && (() => {
+              const todayStr = getTodayDateString();
+              const baseDate = new Date(`${todayStr}T00:00:00`);
+              const weekStartDate = new Date(baseDate);
+              weekStartDate.setDate(baseDate.getDate() - ((baseDate.getDay() + 6) % 7));
+              const weekStartStr = `${weekStartDate.getFullYear()}-${String(weekStartDate.getMonth() + 1).padStart(2, '0')}-${String(weekStartDate.getDate()).padStart(2, '0')}`;
+              const monthStartStr = `${todayStr.slice(0, 7)}-01`;
+              const presets: Array<{ id: 'today' | 'week' | 'month'; label: string; from: string; to: string }> = [
+                { id: 'today', label: 'Today', from: todayStr, to: todayStr },
+                { id: 'week', label: 'This Week', from: weekStartStr, to: todayStr },
+                { id: 'month', label: 'This Month', from: monthStartStr, to: todayStr },
+              ];
+              return (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <span className="text-xs font-semibold text-[#64748B]">From:</span>
                 <ThemedDateInput
                   value={startDate}
-                  max={endDate || getTodayDateString()}
+                  max={endDate || todayStr}
                   onChange={(e) => {
-                    const nextStart = e.target.value || getTodayDateString();
+                    const nextStart = e.target.value || todayStr;
                     setStartDate(nextStart);
                     if (nextStart > endDate) {
                       setEndDate(nextStart);
@@ -2004,10 +2076,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 <ThemedDateInput
                   value={endDate}
                   min={startDate}
-                  max={getTodayDateString()}
+                  max={todayStr}
                   openSignal={endDateOpenSignal}
                   onChange={(e) => {
-                    const nextEnd = e.target.value || getTodayDateString();
+                    const nextEnd = e.target.value || todayStr;
                     setEndDate(nextEnd);
                     if (nextEnd < startDate) {
                       setStartDate(nextEnd);
@@ -2017,25 +2089,35 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   className="w-[130px] sm:w-[150px] h-[42px] shrink-0 px-2.5 sm:px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] focus:outline-none focus:border-[#166534] shadow-2xs"
                   title="End date"
                 />
-                {(startDate !== getTodayDateString() || endDate !== getTodayDateString()) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const todayStr = getTodayDateString();
-                      setStartDate(todayStr);
-                      setEndDate(todayStr);
-                      setSelectedDate(todayStr);
-                    }}
-                    className="h-[42px] px-3 rounded-[12px] border border-[#CFEAD8] bg-[#E8F7ED] text-xs font-semibold text-[#166534] hover:bg-[#d8f1e1] transition-colors cursor-pointer"
-                  >
-                    Today
-                  </button>
-                )}
+                <div className="inline-flex items-center gap-1.5">
+                  {presets.map((p) => {
+                    const isActive = startDate === p.from && endDate === p.to;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setStartDate(p.from);
+                          setEndDate(p.to);
+                          setSelectedDate(p.to);
+                        }}
+                        className={`h-[42px] px-3 rounded-[12px] border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          isActive
+                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                            : 'bg-white text-[#334155] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]'
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
                 {dateLoading && (
                   <span className="text-xs font-medium text-[#64748B]">Loading...</span>
                 )}
               </div>
-            )}
+              );
+            })()}
           </div>
 
           {/* Filters dropdowns for Summary */}
@@ -2217,25 +2299,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     <Download className="w-4 h-4 text-[#64748B]" />
                     <span>{isEmployeeView ? 'Export Attendance' : 'Export CSV'}</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      clearApiCache('/attendance/logic');
-                      await Promise.all([
-                        fetchWorkStatus(),
-                        loadWorkHistory(),
-                        refreshWorkSession(),
-                        fetchDateRangeRecords(startDate, endDate),
-                      ]);
-                      onRefresh?.();
-                    }}
-                    className="h-[38px] px-3.5 rounded-[12px] text-xs font-semibold text-[#111827] bg-white border border-[#E2EAE5] hover:bg-[#F6F8F7] transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                    title="Refresh attendance records"
-                  >
-                    <RefreshCw className="w-4 h-4 text-[#64748B]" />
-                    <span className="hidden sm:inline">Refresh</span>
-                  </button>
                 </div>
               </div>
 
@@ -2362,8 +2425,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                           : 'View Record Details'}
                                     </span>
                                   </div>
-                                  <div className="flex items-center gap-1 text-xs font-normal text-[#166534]">
-                                    <span>View</span>
+                                  <div
+                                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E2EAE5] bg-white group-hover:bg-[#E8F7ED] group-hover:border-[#CFEAD8] text-[#166534] transition-colors"
+                                    title="View Logs"
+                                    aria-label="View Logs"
+                                  >
+                                    <Eye className="w-4 h-4" />
                                   </div>
                                 </div>
                               </div>
@@ -2450,9 +2517,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                           dateFormatted: dateInfo.formatted,
                                         });
                                       }}
-                                      className="text-xs font-normal text-[#166534] hover:underline cursor-pointer"
+                                      className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E2EAE5] bg-white hover:bg-[#E8F7ED] hover:border-[#CFEAD8] text-[#166534] transition-colors cursor-pointer"
+                                      title="View Logs"
+                                      aria-label="View Logs"
                                     >
-                                      View
+                                      <Eye className="w-4 h-4" />
                                     </button>
                                   </td>
                                 </tr>
@@ -2842,281 +2911,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 })()
               )}
             </div>
-
-            {/* VIEW 1 Bottom: Punch Logs & Attendance Summary (Employee Self-Service View) */}
-            {isEmployeeView && (() => {
-              const selectedRec = (selectedRecordKey
-                ? employeeDailyRecords.find((r, idx) => `${r.id || r.date}-d-${idx}` === selectedRecordKey || r.id === selectedRecordKey || r.date === selectedRecordKey)
-                : employeeDailyRecords[0]) || employeeDailyRecords[0] || null;
-
-              const isSelectedRecToday = selectedRec?.date === getTodayDateString();
-              const selectedDateInfo = selectedRec ? formatDailyDate(selectedRec.date) : null;
-              const selectedDateSubtitle = selectedDateInfo && selectedDateInfo.formatted !== '—'
-                ? `${selectedDateInfo.formatted} (${selectedDateInfo.dayName})`
-                : getTodayDateString();
-
-              const isRecWorking = Boolean(
-                selectedRec &&
-                isSelectedRecToday &&
-                !selectedRec.isCompleted &&
-                !selectedRec.isOnBreak &&
-                !selectedRec.checkOut &&
-                Boolean(selectedRec.checkIn && selectedRec.checkIn !== '—')
-              );
-
-              const selectedStatusText = isRecWorking
-                ? 'Present'
-                : selectedRec?.isOnBreak
-                  ? 'On Break'
-                  : selectedRec?.status || 'Present';
-
-              const selectedWorkSecs = selectedRec ? getRecordWorkedSeconds(selectedRec) : 0;
-              const selectedBreakSecs = selectedRec ? getRecordBreakSeconds(selectedRec) : 0;
-              const workDurationStr = formatSecondsToHhMm(selectedWorkSecs);
-              const breakDurationStr = formatSecondsToHhMm(selectedBreakSecs);
-              const totalDurationStr = formatSecondsToHhMm(selectedWorkSecs + selectedBreakSecs);
-
-              const punchesSrc: any[] = Array.isArray(selectedRec?.punches) && selectedRec.punches.length > 0
-                ? selectedRec.punches
-                : isSelectedRecToday && Array.isArray(sessionPunches) && sessionPunches.length > 0
-                  ? sessionPunches
-                  : [];
-
-              let punchListItems: any[] = [];
-              if (punchesSrc.length > 0) {
-                punchListItems = punchesSrc.map((p: any, idx: number) => {
-                  const t = String(p?.type || '').toUpperCase().replace(/[-\s]+/g, '_');
-                  const isClockIn = ['IN', 'CLOCK_IN', 'START', 'SHIFT_START'].includes(t);
-                  const isBreak = ['BREAK', 'BREAK_START', 'BREAK_IN', 'START_BREAK'].includes(t);
-                  const isResume = ['RESUME', 'BREAK_END', 'BREAK_OUT', 'END_BREAK', 'RESUME_WORK'].includes(t);
-                  const isClockOut = ['OUT', 'CLOCK_OUT', 'END', 'SHIFT_END'].includes(t);
-
-                  const typeLabel = isClockIn
-                    ? 'Clock In'
-                    : isBreak
-                      ? 'Break'
-                      : isResume
-                        ? 'Resume'
-                        : isClockOut
-                          ? 'Clock Out'
-                          : p.type || 'Punch';
-
-                  const typeColor = isClockIn || isResume
-                    ? 'text-emerald-700'
-                    : isBreak
-                      ? 'text-blue-600'
-                      : isClockOut
-                        ? 'text-rose-700'
-                        : 'text-slate-700';
-
-                  const icon = isClockIn || isResume ? (
-                    <Play className="w-3.5 h-3.5 fill-current text-emerald-600 shrink-0" />
-                  ) : isBreak ? (
-                    <Coffee className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                  ) : isClockOut ? (
-                    <Square className="w-3.5 h-3.5 fill-current text-rose-600 shrink-0" />
-                  ) : (
-                    <Clock className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                  );
-
-                  const rawTime = p.punchedAt || p.punchTime || p.time || p.timestamp || p.createdAt;
-                  const timeFormatted = formatIsoTo12HourTime(rawTime) || (p.time && !p.time.includes('T') ? p.time : '—');
-
-                  const defaultNote = isClockIn
-                    ? 'Shift Started'
-                    : isBreak
-                      ? 'Tea Break'
-                      : isResume
-                        ? 'Back to Work'
-                        : isClockOut
-                          ? 'Shift Completed'
-                          : 'Shift Log';
-
-                  return {
-                    id: p.id || `punch-${idx}`,
-                    timeFormatted,
-                    typeLabel,
-                    typeColor,
-                    icon,
-                    note: p.note || p.description || p.remarks || defaultNote,
-                  };
-                });
-              } else if (selectedRec) {
-                if (selectedRec.checkIn && selectedRec.checkIn !== '—') {
-                  punchListItems.push({
-                    id: 'syn-in',
-                    timeFormatted: selectedRec.checkIn,
-                    typeLabel: 'Clock In',
-                    typeColor: 'text-emerald-700',
-                    icon: <Play className="w-3.5 h-3.5 fill-current text-emerald-600 shrink-0" />,
-                    note: 'Shift Started',
-                  });
-                }
-                if (isSelectedRecToday && selectedRec.isOnBreak) {
-                  punchListItems.push({
-                    id: 'syn-break',
-                    timeFormatted: sessionBreakHMS ? 'Active Break' : '—',
-                    typeLabel: 'Break',
-                    typeColor: 'text-blue-600',
-                    icon: <Coffee className="w-3.5 h-3.5 text-blue-500 shrink-0" />,
-                    note: 'Tea Break',
-                  });
-                } else if ((Number(selectedRec.breakSeconds) || 0) > 0) {
-                  punchListItems.push({
-                    id: 'syn-break',
-                    timeFormatted: '—',
-                    typeLabel: 'Break',
-                    typeColor: 'text-blue-600',
-                    icon: <Coffee className="w-3.5 h-3.5 text-blue-500 shrink-0" />,
-                    note: 'Tea Break',
-                  });
-                  punchListItems.push({
-                    id: 'syn-resume',
-                    timeFormatted: '—',
-                    typeLabel: 'Resume',
-                    typeColor: 'text-emerald-700',
-                    icon: <Play className="w-3.5 h-3.5 fill-current text-emerald-600 shrink-0" />,
-                    note: 'Back to Work',
-                  });
-                }
-                if (selectedRec.checkOut && selectedRec.checkOut !== '—') {
-                  punchListItems.push({
-                    id: 'syn-out',
-                    timeFormatted: selectedRec.checkOut,
-                    typeLabel: 'Clock Out',
-                    typeColor: 'text-rose-700',
-                    icon: <Square className="w-3.5 h-3.5 fill-current text-rose-600 shrink-0" />,
-                    note: 'Shift Ended',
-                  });
-                }
-              }
-
-              const displayedPunchItems = isPunchLogsExpanded
-                ? punchListItems
-                : punchListItems.slice(0, 5);
-
-              return (
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pt-1">
-                  {/* Left Card: Punch Logs */}
-                  <div className="lg:col-span-7 xl:col-span-8 bg-white rounded-[20px] border border-[#d6ece0] shadow-sm p-5 flex flex-col">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-2">
-                        <List className="w-5 h-5 text-[#087A50]" />
-                        <h4 className="text-[15px] font-bold text-[#17251F]">Punch Logs</h4>
-                      </div>
-                      {punchListItems.length > 0 && (
-                        <span className="text-xs font-semibold text-[#087A50]">
-                          {punchListItems.length} {punchListItems.length === 1 ? 'Log' : 'Logs'}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="overflow-x-auto w-full [scrollbar-width:thin]">
-                      <table className="w-full text-left text-xs min-w-[420px]">
-                        <thead className="bg-[#f8faf9] text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                          <tr>
-                            <th className="py-2.5 px-4 font-bold text-slate-500">#</th>
-                            <th className="py-2.5 px-4 font-bold text-slate-500">TIME</th>
-                            <th className="py-2.5 px-4 font-bold text-slate-500">TYPE</th>
-                            <th className="py-2.5 px-4 font-bold text-slate-500">NOTE</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#f0f6f2]">
-                          {punchListItems.length === 0 ? (
-                            <tr>
-                              <td colSpan={4} className="py-8 text-center text-slate-400">
-                                No punch logs recorded for this day.
-                              </td>
-                            </tr>
-                          ) : (
-                            displayedPunchItems.map((punch, idx) => (
-                              <tr key={punch.id || idx} className="hover:bg-slate-50/60 transition-colors">
-                                <td className="py-3 px-4 font-normal text-slate-800">{idx + 1}</td>
-                                <td className="py-3 px-4 font-mono font-normal text-slate-800">{punch.timeFormatted}</td>
-                                <td className="py-3 px-4">
-                                  <span className={`inline-flex items-center gap-1.5 font-normal ${punch.typeColor}`}>
-                                    {punch.icon}
-                                    {punch.typeLabel}
-                                  </span>
-                                </td>
-                                <td className="py-3 px-4 font-normal text-slate-600">{punch.note || '—'}</td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {punchListItems.length > 5 && (
-                      <div className="pt-3 border-t border-[#f0f6f2] flex items-center justify-center">
-                        <button
-                          type="button"
-                          onClick={() => setIsPunchLogsExpanded(!isPunchLogsExpanded)}
-                          className="px-4 py-1.5 rounded-xl text-xs font-semibold text-[#087A50] bg-[#E8F5EC] hover:bg-[#d6ece0] border border-[#bde4cc] transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                        >
-                          <span>
-                            {isPunchLogsExpanded
-                              ? 'Show Less'
-                              : `View More (${punchListItems.length - 5} More)`}
-                          </span>
-                          {isPunchLogsExpanded ? (
-                            <ChevronUp className="w-3.5 h-3.5" />
-                          ) : (
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Right Card: Attendance Summary */}
-                  <div className="lg:col-span-5 xl:col-span-4 bg-white rounded-[20px] border border-[#d6ece0] shadow-sm p-5 flex flex-col">
-                    <div className="flex items-center gap-2 mb-3">
-                      <BarChart2 className="w-5 h-5 text-[#087A50]" />
-                      <h4 className="text-[15px] font-bold text-[#17251F]">Attendance Summary</h4>
-                    </div>
-
-                    {/* Center Status Card */}
-                    <div className="rounded-2xl bg-[#f0f9f3] border border-[#ddf2e5] p-5 text-center flex flex-col items-center justify-center mb-4">
-                      <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-tr from-[#10b981] to-[#34d399] text-white flex items-center justify-center shadow-[0_6px_20px_rgba(16,185,129,0.35)] mb-3">
-                        <Check className="w-7 h-7 sm:w-8 sm:h-8 stroke-[3]" />
-                      </div>
-                      <h3 className="text-xl sm:text-2xl font-extrabold text-[#17251F] leading-tight">
-                        {selectedStatusText}
-                      </h3>
-                      <p className="text-xs text-[#5c6b63] font-medium mt-1">
-                        {selectedDateSubtitle}
-                      </p>
-                    </div>
-
-                    {/* Metrics right below the status card */}
-                    <div className="grid grid-cols-3 gap-2 pt-4 border-t border-[#e2efe7] text-center">
-                      <div>
-                        <CalendarIcon className="w-4 h-4 text-[#5c6b63] mx-auto mb-1" />
-                        <span className="text-[11px] text-[#5c6b63] font-medium block">Work Hours</span>
-                        <span className="text-sm font-extrabold text-[#17251F] font-mono mt-0.5 block">
-                          {workDurationStr}
-                        </span>
-                      </div>
-                      <div>
-                        <Coffee className="w-4 h-4 text-[#5c6b63] mx-auto mb-1" />
-                        <span className="text-[11px] text-[#5c6b63] font-medium block">Break Time</span>
-                        <span className="text-sm font-extrabold text-[#17251F] font-mono mt-0.5 block">
-                          {breakDurationStr}
-                        </span>
-                      </div>
-                      <div>
-                        <Clock className="w-4 h-4 text-[#5c6b63] mx-auto mb-1" />
-                        <span className="text-[11px] text-[#5c6b63] font-medium block">Total Time</span>
-                        <span className="text-sm font-extrabold text-[#17251F] font-mono mt-0.5 block">
-                          {totalDurationStr}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
           </div>
         );
       })()}

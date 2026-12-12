@@ -2539,6 +2539,36 @@ async function unblockDirectUser(userId: string) {
   }
 }
 
+async function deleteDirectMessage(userId: string, messageId: string) {
+  try {
+    const res = await http.delete(`/chat/direct/${userId}/messages/${messageId}`);
+    clearApiCache('/chat/direct');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete message.');
+  }
+}
+
+async function deleteGroupMessage(groupId: string, messageId: string) {
+  try {
+    const res = await http.delete(`/chat/groups/${groupId}/messages/${messageId}`);
+    clearApiCache('/chat/groups');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to delete message.');
+  }
+}
+
 async function deleteDirectChat(userId: string) {
   try {
     const res = await http.delete(`/chat/direct/${userId}`);
@@ -4745,6 +4775,8 @@ export const api = new Proxy({
   sendDirectChat,
   blockDirectUser,
   unblockDirectUser,
+  deleteDirectMessage,
+  deleteGroupMessage,
   deleteDirectChat,
   deleteAllDirectChats,
   listStaffThreads,

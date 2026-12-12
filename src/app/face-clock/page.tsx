@@ -270,7 +270,7 @@ export default function FaceClockPage() {
         }
         employeesMapRef.current = next;
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       cancelled = true;
     };
@@ -389,7 +389,7 @@ export default function FaceClockPage() {
         }
         employeesMapRef.current = next;
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       cancelled = true;
     };
@@ -611,11 +611,11 @@ export default function FaceClockPage() {
       const inv = captured.scale > 0 ? 1 / captured.scale : 1;
       const scaledBox = analysis.box
         ? {
-            x: analysis.box.x * inv,
-            y: analysis.box.y * inv,
-            width: analysis.box.width * inv,
-            height: analysis.box.height * inv,
-          }
+          x: analysis.box.x * inv,
+          y: analysis.box.y * inv,
+          width: analysis.box.width * inv,
+          height: analysis.box.height * inv,
+        }
         : undefined;
       paintScan(overlayRef.current, video, scaledBox ? { box: scaledBox } : null, scanToneRef.current);
 
@@ -1095,19 +1095,19 @@ export default function FaceClockPage() {
 
   const activeEmployee: RecognizedEmployeeMeta | null = pendingChoice
     ? (() => {
-        const empId = pendingChoice.employee.id || '';
-        const meta = empId ? employeesMapRef.current.get(empId) : undefined;
-        return {
-          id: empId,
-          name: `${pendingChoice.employee.firstName || ''} ${pendingChoice.employee.lastName || ''}`.trim() || 'Employee',
-          designation: meta?.designation || pendingChoice.employee.role || 'Staff',
-          employeeCode: meta?.employeeCode || (empId ? `EMP-${empId.slice(0, 6).toUpperCase()}` : 'EMP'),
-          photo: pendingChoice.employee.avatarUrl || null,
-          clockInTime: pendingChoice.clockInTime || clockText,
-          dateText,
-          statusLabel: pendingChoice.state === 'on_break' ? 'Currently On Break' : 'Currently Clocked In',
-        };
-      })()
+      const empId = pendingChoice.employee.id || '';
+      const meta = empId ? employeesMapRef.current.get(empId) : undefined;
+      return {
+        id: empId,
+        name: `${pendingChoice.employee.firstName || ''} ${pendingChoice.employee.lastName || ''}`.trim() || 'Employee',
+        designation: meta?.designation || pendingChoice.employee.role || 'Staff',
+        employeeCode: meta?.employeeCode || (empId ? `EMP-${empId.slice(0, 6).toUpperCase()}` : 'EMP'),
+        photo: pendingChoice.employee.avatarUrl || null,
+        clockInTime: pendingChoice.clockInTime || clockText,
+        dateText,
+        statusLabel: pendingChoice.state === 'on_break' ? 'Currently On Break' : 'Currently Clocked In',
+      };
+    })()
     : result?.employee || null;
 
   const isErrorTone = result?.tone === 'error';
@@ -1271,11 +1271,10 @@ export default function FaceClockPage() {
 
                 {!isErrorTone && (
                   <div
-                    className={`absolute inset-x-3 h-0.5 rounded-full ${
-                      isWarnTone
-                        ? 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]'
-                        : 'bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.95)]'
-                    }`}
+                    className={`absolute inset-x-3 h-0.5 rounded-full ${isWarnTone
+                      ? 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]'
+                      : 'bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.95)]'
+                      }`}
                     style={{ animation: 'faceScanLine 2.4s ease-in-out infinite' }}
                   />
                 )}
@@ -1286,15 +1285,14 @@ export default function FaceClockPage() {
           {/* Bottom Camera Instruction Pill */}
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
             <div
-              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-medium backdrop-blur-md border shadow-md ${
-                isErrorTone
-                  ? 'bg-rose-950/85 border-rose-500/50 text-rose-100'
-                  : isSuccessTone
-                    ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-100'
-                    : isWarnTone
-                      ? 'bg-amber-950/85 border-amber-400/50 text-amber-100'
-                      : 'bg-slate-900/80 border-white/15 text-white'
-              }`}
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-medium backdrop-blur-md border shadow-md ${isErrorTone
+                ? 'bg-rose-950/85 border-rose-500/50 text-rose-100'
+                : isSuccessTone
+                  ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-100'
+                  : isWarnTone
+                    ? 'bg-amber-950/85 border-amber-400/50 text-amber-100'
+                    : 'bg-slate-900/80 border-white/15 text-white'
+                }`}
             >
               <ScanFace className="w-4 h-4 shrink-0" />
               <span>{status}</span>
@@ -1370,29 +1368,26 @@ export default function FaceClockPage() {
                     <img
                       src={activeEmployee.photo}
                       alt={activeEmployee.name}
-                      className={`w-24 h-24 rounded-full object-cover border-4 ${
-                        isWarnTone || pendingChoice?.state === 'on_break'
-                          ? 'border-amber-400'
-                          : 'border-[#166534]'
-                      }`}
+                      className={`w-24 h-24 rounded-full object-cover border-4 ${isWarnTone || pendingChoice?.state === 'on_break'
+                        ? 'border-amber-400'
+                        : 'border-[#166534]'
+                        }`}
                     />
                   ) : (
                     <div
-                      className={`w-24 h-24 rounded-full flex items-center justify-center text-2xl font-bold border-4 ${
-                        isWarnTone || pendingChoice?.state === 'on_break'
-                          ? 'bg-amber-50 text-amber-700 border-amber-400'
-                          : 'bg-[#E5F5EB] text-[#166534] border-[#166534]'
-                      }`}
+                      className={`w-24 h-24 rounded-full flex items-center justify-center text-2xl font-bold border-4 ${isWarnTone || pendingChoice?.state === 'on_break'
+                        ? 'bg-amber-50 text-amber-700 border-amber-400'
+                        : 'bg-[#E5F5EB] text-[#166534] border-[#166534]'
+                        }`}
                     >
                       {(activeEmployee.name[0] || 'E').toUpperCase()}
                     </div>
                   )}
                   <span
-                    className={`absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-xs ${
-                      isWarnTone || pendingChoice?.state === 'on_break'
-                        ? 'bg-amber-500 text-white'
-                        : 'bg-[#166534] text-white'
-                    }`}
+                    className={`absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-xs ${isWarnTone || pendingChoice?.state === 'on_break'
+                      ? 'bg-amber-500 text-white'
+                      : 'bg-[#166534] text-white'
+                      }`}
                   >
                     <CheckCircle2 className="w-4 h-4" />
                   </span>
@@ -1400,15 +1395,14 @@ export default function FaceClockPage() {
 
                 {/* Status Badge */}
                 <div
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
-                    pendingChoice
-                      ? pendingChoice.state === 'on_break'
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
-                        : 'bg-[#E5F5EB] text-[#166534] dark:bg-emerald-900/40 dark:text-emerald-200'
-                      : isWarnTone
-                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
-                        : 'bg-[#166534] text-white'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold ${pendingChoice
+                    ? pendingChoice.state === 'on_break'
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                      : 'bg-[#E5F5EB] text-[#166534] dark:bg-emerald-900/40 dark:text-emerald-200'
+                    : isWarnTone
+                      ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                      : 'bg-[#166534] text-white'
+                    }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                   <span>{result?.title || activeEmployee.statusLabel || 'Verified'}</span>
@@ -1537,11 +1531,10 @@ export default function FaceClockPage() {
             <div className="flex flex-col h-full justify-between gap-6 py-2">
               <div className="flex-1 flex flex-col items-center justify-center text-center gap-4">
                 <div
-                  className={`w-20 h-20 rounded-2xl flex items-center justify-center border transition-all ${
-                    scanPhase === 'verifying'
-                      ? 'bg-[#166534] text-white border-[#166534] animate-pulse'
-                      : 'bg-[#E5F5EB] dark:bg-emerald-950/60 text-[#166534] dark:text-emerald-400 border-[#166534]/20'
-                  }`}
+                  className={`w-20 h-20 rounded-2xl flex items-center justify-center border transition-all ${scanPhase === 'verifying'
+                    ? 'bg-[#166534] text-white border-[#166534] animate-pulse'
+                    : 'bg-[#E5F5EB] dark:bg-emerald-950/60 text-[#166534] dark:text-emerald-400 border-[#166534]/20'
+                    }`}
                 >
                   <ScanFace className="w-10 h-10" />
                 </div>

@@ -333,7 +333,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     if (nameKey && avatarByEmployee[nameKey]) {
       return avatarByEmployee[nameKey];
     }
-    if (portalMode === 'employee' && user?.avatarUrl) {
+    if (user?.avatarUrl && myId && (leave.employeeId === myId || anyLeave.userId === myId)) {
       return user.avatarUrl;
     }
     return undefined;
@@ -573,16 +573,14 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   }, [portalMode, loadQuotaData]);
 
   const sourceLeaves = fetchedLeaves ?? leaves;
-  const relevantLeaves =
-    !canManageLeaves || portalMode === 'employee'
-      ? sourceLeaves.filter((l) => {
-        if (myId && l.employeeId === myId) return true;
-        if (myEmail && (l as any).employeeEmail?.toLowerCase() === myEmail) return true;
-        if (myCode && (l as any).employeeCode?.toLowerCase() === myCode) return true;
-        if (myName && l.employeeName?.toLowerCase() === myName) return true;
-        return false;
-      })
-      : sourceLeaves;
+  const myOwnLeaves = sourceLeaves.filter((l) => {
+    if (myId && l.employeeId === myId) return true;
+    if (myEmail && (l as any).employeeEmail?.toLowerCase() === myEmail) return true;
+    if (myCode && (l as any).employeeCode?.toLowerCase() === myCode) return true;
+    if (myName && l.employeeName?.toLowerCase() === myName) return true;
+    return false;
+  });
+  const relevantLeaves = !canManageLeaves ? myOwnLeaves : sourceLeaves;
 
   const pendingLeaves = relevantLeaves.filter((l) => l.status === 'Pending');
   const approvedLeaves = relevantLeaves.filter((l) => l.status === 'Approved');
@@ -593,18 +591,18 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const quotaSummary = resolveLeaveQuotaSummary(
     quotaData?.settings ?? null,
     quotaData?.balances ?? null,
-    relevantLeaves,
+    myOwnLeaves,
     leaveTypesList
   );
 
   const empLeaveResult = useMemo(() => {
     return calculateEmployeeLeaveBalances(
       leaveTypesList,
-      relevantLeaves,
+      myOwnLeaves,
       quotaData?.settings ?? null,
       quotaData?.balances ?? null
     );
-  }, [leaveTypesList, relevantLeaves, quotaData]);
+  }, [leaveTypesList, myOwnLeaves, quotaData]);
 
   const dynamicLeaveCards = empLeaveResult.cards;
   const TOTAL_QUOTA = empLeaveResult.totalQuota;
@@ -792,7 +790,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     link.click();
   };
 
-  const isEmployeePortalView = !canManageLeaves || portalMode === 'employee';
+  const isEmployeePortalView = !canManageLeaves;
 
   return (
     <div
@@ -854,7 +852,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       {viewingLeave.status === 'Rejected' && <X className="w-3.5 h-3.5 stroke-[2.5]" />}
                       <span>{viewingLeave.status}</span>
                     </span>
-                    {(portalMode === 'employee' || (myId && viewingLeave.employeeId === myId)) &&
+                    {myId && viewingLeave.employeeId === myId &&
                       (viewingLeave.status === 'Pending' || viewingLeave.status === 'Approved') &&
                       viewingLeave.endDate >= todayKey && (
                         <button
@@ -1025,7 +1023,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* ========================================================================= */}
           {/* EMPLOYEE PORTAL VIEW: HEADER BANNER & PERSONAL LEAVE BALANCES */}
           {/* ========================================================================= */}
-          {(!canManageLeaves || portalMode === 'employee') && (
+          {!canManageLeaves && (
             <div className="space-y-6 shrink-0">
               {/* Error State */}
               {quotaError && (
@@ -1987,16 +1985,16 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       )}
 
       {/* Approval Confirmation Modal Dialog */}
-      {approvingLeave && (
+      {approvingLeave && typeof document !== 'undefined' && createPortal(
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget) setApprovingLeave(null);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col"
+            className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all max-h-[88dvh] flex flex-col"
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
@@ -2117,19 +2115,20 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {cancellingLeave && (
+      {cancellingLeave && typeof document !== 'undefined' && createPortal(
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget) setCancellingLeave(null);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default my-auto max-h-[90vh] flex flex-col"
+            className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default max-h-[88dvh] flex flex-col"
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
               <div>
@@ -2164,20 +2163,21 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Rejection Modal Dialog */}
-      {rejectingLeave && (
+      {rejectingLeave && typeof document !== 'undefined' && createPortal(
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget) setRejectingLeave(null);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col"
+            className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all max-h-[88dvh] flex flex-col"
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
@@ -2241,7 +2241,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       {/* Leave Types Management Modal (Accessible by Admin, HR, Employee, Manager) */}
       {isLeaveTypesModalOpen && typeof document !== 'undefined' && createPortal(

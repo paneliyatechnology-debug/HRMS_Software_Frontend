@@ -47,7 +47,7 @@ import { useSocket } from '../context/SocketContext';
 import { useWorkSession } from '../context/WorkSessionContext';
 import { LiveClock } from './common/LiveClock';
 import { getAllCompanies, resolveCompanyBrandAvatar } from '../lib/companyService';
-import { isModuleAllowedForUser, canCreateUser } from '../lib/rolePermissions';
+import { isModuleAllowedForUser, canCreateUser, canManageTasks } from '../lib/rolePermissions';
 import { api } from '../lib/api';
 import { getSharpAvatarUrl } from '../lib/imageUtils';
 

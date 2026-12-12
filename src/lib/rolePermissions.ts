@@ -58,7 +58,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'leaves',
     'employees',
     'organization',
-    'tasks',
+    // 'tasks',
     'payroll',
     'recruitment',
     'resignations',
@@ -253,7 +253,7 @@ export const ROLE_PERMISSION_DEFAULTS: Record<string, string[]> = {
   ADMIN: [
     'platform.manage', 'company.manage', 'users.manage', 'workspace.admin', 'workspace.hr', 'workspace.employee',
     'profile.view', 'leave.apply.other', 'leave.manage', 'leave.type.manage', 'payroll.manage',
-    'task.manage', 'department.manage', 'team.manage', 'recruitment.manage', 'face.clock', 'face.recognition', 'premium.manage',
+    /* 'task.manage', */ 'department.manage', 'team.manage', 'recruitment.manage', 'face.clock', 'face.recognition', 'premium.manage',
   ],
   HR: [
     'workspace.hr', 'workspace.employee', 'profile.view', 'attendance.own',
@@ -452,10 +452,16 @@ export function canDeleteUser(user?: User | null): boolean {
  */
 export function canApproveRejectLeave(user?: User | null): boolean {
   if (!user) return false;
+  const role = normalizeRoleKey(user.role);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'TEAM_LEADER' || role === 'SUPERVISOR') return true;
+  const custom = (user as User & { customPermissions?: string[] | null }).customPermissions;
+  if (Array.isArray(custom) && custom.length > 0) {
+    return custom.includes('leave.manage');
+  }
+  if (role === 'HR') return true;
   const perm = userHasPermissionKey(user, 'leave.manage');
   if (perm !== null) return perm;
-  const role = normalizeRoleKey(user.role);
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR' || role === 'TEAM_LEADER' || role === 'SUPERVISOR';
+  return false;
 }
 
 /**
@@ -498,10 +504,16 @@ export function canManageNotices(user?: User | null): boolean {
  */
 export function canManageTasks(user?: User | null): boolean {
   if (!user) return false;
+  const role = normalizeRoleKey(user.role);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'TEAM_LEADER' || role === 'SUPERVISOR') return true;
+  const custom = (user as User & { customPermissions?: string[] | null }).customPermissions;
+  if (Array.isArray(custom) && custom.length > 0) {
+    return custom.includes('task.manage');
+  }
+  if (role === 'MANAGER') return true;
   const perm = userHasPermissionKey(user, 'task.manage');
   if (perm !== null) return perm;
-  const role = normalizeRoleKey(user.role);
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'MANAGER';
+  return false;
 }
 
 /**
@@ -512,7 +524,7 @@ export function canManageOrganization(user?: User | null): boolean {
   const perm = userHasPermissionKey(user, 'department.manage', 'team.manage');
   if (perm !== null) return perm;
   const role = normalizeRoleKey(user.role);
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'MANAGER';
+  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'MANAGER' || role === 'TEAM_LEADER' || role === 'SUPERVISOR';
 }
 
 /**

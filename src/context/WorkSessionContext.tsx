@@ -238,6 +238,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const statusRef = useRef<WorkPunchStatus>('not_started');
   const isFetchingRef = useRef<boolean>(false);
   const punchBlockRef = useRef<string | null>(null);
+  const wfhApprovedTodayRef = useRef<boolean>(false);
   const userIdRef = useRef<string | undefined>(undefined);
   const serverOffsetRef = useRef<number>(0);
 
@@ -571,6 +572,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     isFetchingRef.current = true;
     try {
       const data: any = await api.getAttendanceLogic();
+      wfhApprovedTodayRef.current = Boolean(data?.wfhApprovedToday);
       if (data?.logic) {
         applyAttendanceLogic(data);
         return;
@@ -668,8 +670,9 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
       const roleUpper = String(user?.role || '').toUpperCase();
       const requiresFaceOrGeo =
-        (canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
-        (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence'));
+        !wfhApprovedTodayRef.current &&
+        ((canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
+          (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence')));
       if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
         if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
         return false;
@@ -734,7 +737,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         tick();
 
         const res = await api.clockIn({
-          workMode: options?.workMode || 'Office',
+          workMode: options?.workMode || (wfhApprovedTodayRef.current ? 'Work From Home' : 'Office'),
           note: options?.note ?? 'Work shift start',
         });
 
@@ -936,8 +939,9 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     async (options?: { workMode?: 'Office' | 'Work From Home' | string; note?: string }): Promise<boolean> => {
       const roleUpper = String(user?.role || '').toUpperCase();
       const requiresFaceOrGeo =
-        (canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
-        (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence'));
+        !wfhApprovedTodayRef.current &&
+        ((canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
+          (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence')));
       if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
         if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
         return false;
@@ -999,7 +1003,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         tick();
 
         const res = await api.clockOut({
-          workMode: options?.workMode || 'Office',
+          workMode: options?.workMode || (wfhApprovedTodayRef.current ? 'Work From Home' : 'Office'),
           note: options?.note ?? '',
         });
 

@@ -64,29 +64,26 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   const rawRole = (user?.role || role || '').toUpperCase();
   const [hasFaceSelfie, setHasFaceSelfie] = useState(false);
   const [hasGeofence, setHasGeofence] = useState(false);
+  const [wfhApprovedToday, setWfhApprovedToday] = useState(false);
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
-    api.getCompanyFeatures()
-      .then((res: any) => {
-        if (!active) return;
-        const data = res?.data || res;
-        const feats = Array.isArray(data?.features) ? data.features : [];
-        const isActivePlan = Boolean(data?.premium);
-        setHasFaceSelfie(isActivePlan && feats.includes('face_selfie'));
-        setHasGeofence(isActivePlan && feats.includes('geofence'));
-      })
-      .catch(() => {
-        if (active) {
-          setHasFaceSelfie(false);
-          setHasGeofence(false);
-        }
-      });
+    Promise.all([
+      api.getCompanyFeatures().catch(() => null),
+      api.getMyWfhToday().catch(() => ({ isWfhToday: false })),
+    ]).then(([res, wfhRes]: any[]) => {
+      if (!active) return;
+      const data = res?.data || res;
+      const feats = Array.isArray(data?.features) ? data.features : [];
+      const isActivePlan = Boolean(data?.premium);
+      setHasFaceSelfie(isActivePlan && feats.includes('face_selfie'));
+      setHasGeofence(isActivePlan && feats.includes('geofence'));
+      setWfhApprovedToday(Boolean(wfhRes?.isWfhToday));
+    });
     return () => {
       active = false;
     };
   }, [isOpen]);
-  const needsFace = canUseFaceSelfie(user) && hasFaceSelfie;
   const isAdminUser =
     rawRole === 'ADMIN' ||
     rawRole === 'HR_ADMIN' ||
@@ -130,6 +127,9 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     window.addEventListener('hrms_wfh_status_updated', handleWFHUpdate);
     return () => window.removeEventListener('hrms_wfh_status_updated', handleWFHUpdate);
   }, [currentEmpId]);
+
+  const effectiveWfh = isWFH || wfhApprovedToday;
+  const needsFace = !effectiveWfh && canUseFaceSelfie(user) && hasFaceSelfie;
 
   // Shift Timing Window & Buffer Verification state (Scoped strictly to employee's company)
   const userCompanyId = user.companyId || (user as any).companyId || 'comp-paneliya';
@@ -471,7 +471,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   // Step 1: Direct Check In (Selfie/Photo feature temporarily disabled per user request)
   const handleInitiateCheckIn = async () => {
     if (needsFace) requestCameraNow();
-    const locationRequest = hasGeofence && rawRole === 'EMPLOYEE' && !isWFH ? getCurrentGPSLocation().catch(() => null) : null;
+    const locationRequest = hasGeofence && rawRole === 'EMPLOYEE' && !effectiveWfh ? getCurrentGPSLocation().catch(() => null) : null;
     if (punchBlockMessage) {
       notifyPunchError('Clock in blocked', punchBlockMessage);
       return;
@@ -536,7 +536,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       }
       const fullRemarks = remarks || 'Morning shift clock-in';
       const res = await api.startWork({
-        workMode: isWFH ? 'Work From Home' : 'Office',
+        workMode: effectiveWfh ? 'Work From Home' : 'Office',
         note: fullRemarks,
         latitude,
         longitude,
@@ -567,7 +567,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   // Step 1: Direct Clock Out (Selfie/Photo feature temporarily disabled per user request)
   const handleInitiateCheckOut = async () => {
     if (needsFace) requestCameraNow();
-    const locationRequest = hasGeofence && rawRole === 'EMPLOYEE' && !isWFH ? getCurrentGPSLocation().catch(() => null) : null;
+    const locationRequest = hasGeofence && rawRole === 'EMPLOYEE' && !effectiveWfh ? getCurrentGPSLocation().catch(() => null) : null;
     if (punchState.status === 'on_break') {
       notifyPunchError('Clock out blocked', 'Cannot clock out while on break. Please click Resume Work first.');
       return;
@@ -624,7 +624,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       }
       const fullRemarks = remarks && remarks !== 'Morning shift clock-in' ? remarks : 'Evening clock-out';
       const res = await api.stopWork({
-        workMode: isWFH ? 'Work From Home' : 'Office',
+        workMode: effectiveWfh ? 'Work From Home' : 'Office',
         note: fullRemarks,
         latitude,
         longitude,
@@ -1227,17 +1227,17 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
               </p>
             </div>
 
-            {/* WFH Indicator (if enabled) */}
-            {isWFH && (
-              <div className="my-3 p-3 rounded-xl bg-purple-50 border border-purple-200 shadow-xs flex items-center justify-between">
+            {/* WFH Indicator (if enabled or approved today) */}
+            {effectiveWfh && (
+              <div className="my-3 p-3 rounded-xl bg-emerald-50 border border-emerald-200 shadow-xs flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Home className="w-4 h-4 text-purple-700 shrink-0" />
+                  <Home className="w-4 h-4 text-emerald-700 shrink-0" />
                   <div>
-                    <span className="text-xs font-bold text-purple-950 block">Work From Home (WFH) Active</span>
-                    <span className="text-[11px] text-purple-800">Remote attendance punch mode enabled</span>
+                    <span className="text-xs font-bold text-emerald-950 block">Work From Home (WFH) Active</span>
+                    <span className="text-[11px] text-emerald-800">Direct clock-in enabled (no face or location check)</span>
                   </div>
                 </div>
-                <span className="text-[10px] font-bold uppercase text-purple-900 bg-purple-200 px-2.5 py-0.5 rounded-full">Remote</span>
+                <span className="text-[10px] font-bold uppercase text-emerald-900 bg-emerald-200 px-2.5 py-0.5 rounded-full">WFH</span>
               </div>
             )}
 

@@ -1025,6 +1025,40 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* ADMIN PORTAL VIEW: COMPACT PAGE HEADER */}
+          {/* ========================================================================= */}
+          {!isEmployeePortalView && (
+            <div className="relative min-h-[100px] rounded-[20px] border border-[#E2EAE5] bg-white px-6 py-5 shadow-xs overflow-hidden flex items-center justify-between gap-4 shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/admin-leave/admin-leave-wave.svg"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[46%] opacity-90"
+              />
+              <div className="relative z-10 flex items-center gap-4 min-w-0">
+                <div className="w-[56px] h-[56px] rounded-2xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                  <CalendarOff className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
+                    Leave Requests
+                  </h1>
+              
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* PERSONAL LEAVE BALANCES (Shown for Employee, Team Leader, HR, Manager) */}
+          {/* ========================================================================= */}
+          {canApplyLeave && !adminHasNoLeave && (
+            <div className="space-y-4 shrink-0">
 
               {/* Error State */}
               {quotaError && (
@@ -1160,32 +1194,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <p className="text-[11px] text-slate-400 mt-1">Once Admin configures leave types in the Leave Types modal, the top leave categories and balances will appear here automatically.</p>
                 </div>
               )}
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* ADMIN PORTAL VIEW: COMPACT PAGE HEADER */}
-          {/* ========================================================================= */}
-          {!isEmployeePortalView && (
-            <div className="relative min-h-[100px] rounded-[20px] border border-[#E2EAE5] bg-white px-6 py-5 shadow-xs overflow-hidden flex items-center justify-between gap-4 shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/admin-leave/admin-leave-wave.svg"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[46%] opacity-90"
-              />
-              <div className="relative z-10 flex items-center gap-4 min-w-0">
-                <div className="w-[56px] h-[56px] rounded-2xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                  <CalendarOff className="w-6 h-6" />
-                </div>
-                <div className="min-w-0">
-                  <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
-                    Leave Requests
-                  </h1>
-              
-                </div>
-              </div>
             </div>
           )}
 
@@ -1876,7 +1884,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   </span>
                                 </button>
                               )}
-                              {canApproveRejectLeave(user) && leave.status === 'Pending' && (
+                              {canApproveRejectLeave(user) && (!myId || leave.employeeId !== myId) && leave.status === 'Pending' && (
                                 <>
                                   <button
                                     type="button"

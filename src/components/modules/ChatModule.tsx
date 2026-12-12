@@ -1000,19 +1000,35 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     setMessages(getMessagesForConversation(activeConversation.id));
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!activeConversation || !deletingMessageId) return;
+    const msgId = deletingMessageId;
+    const convId = activeConversation.id;
+    const directId = staffEmployeeId(convId);
+    const groupId = groupIdOf(convId);
 
-    const success = deleteChatMessage(activeConversation.id, deletingMessageId, currentUserId);
-    if (success) {
+    try {
+      if (teamMode) {
+        if (groupId) {
+          await api.deleteGroupMessage(groupId, msgId);
+        } else if (directId) {
+          await api.deleteDirectMessage(directId, msgId);
+        }
+      } else {
+        deleteChatMessage(convId, msgId, currentUserId);
+      }
       emitChatDelete({
-        conversationId: activeConversation.id,
-        messageId: deletingMessageId,
+        conversationId: convId,
+        messageId: msgId,
         deleterUserId: currentUserId,
       });
+      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      setDeletingMessageId(null);
+      showToast({ title: 'Chat', message: 'Message deleted.', type: 'success', module: 'chat' });
+    } catch (err: any) {
+      setDeletingMessageId(null);
+      showToast({ title: 'Chat', message: err?.message || 'Could not delete message.', type: 'error', module: 'chat' });
     }
-    setDeletingMessageId(null);
-    setMessages(getMessagesForConversation(activeConversation.id));
   };
 
   const handleClearActiveConversation = () => {
@@ -1875,7 +1891,9 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       msg.senderId === user?.id ||
                       msg.senderId === user?.employeeId ||
                       (portalMode === 'admin' && msg.senderId === ADMIN_USER_ID);
-                    const canManage = !teamMode && (isMe || currentUserRole === 'admin');
+                    const canEditMsg = !teamMode && (isMe || currentUserRole === 'admin');
+                    const canDeleteMsg = isMe || currentUserRole === 'admin';
+                    const canManage = canEditMsg || canDeleteMsg;
                     const isEditingThis = editingMessageId === msg.id;
 
                     return (
@@ -1913,6 +1931,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                   className={`absolute top-6 z-30 w-36 rounded-xl border border-[#dee2e6] bg-white py-1 shadow-lg ${isMe ? 'right-0' : 'left-0'}`}
                                   onClick={(event) => event.stopPropagation()}
                                 >
+                                  {canEditMsg && (
                                   <button
                                     id={`btn-edit-msg-${msg.id}`}
                                     type="button"
@@ -1924,6 +1943,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                   >
                                     Edit
                                   </button>
+                                  )}
                                   <button
                                     id={`btn-delete-msg-${msg.id}`}
                                     type="button"

@@ -245,7 +245,7 @@ export const CompaniesModule: React.FC = () => {
   const rejectedCount = companies.filter((c) => c.status === 'Rejected' || c.status === 'Inactive').length;
 
   return (
-    <div className="p-6 space-y-5 w-full bg-[#F0F9F4] rounded-[20px]">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5">
       {/* 1. Companies Header Banner */}
       <div
         className="relative min-h-[140px] lg:h-[160px] rounded-[16px] p-6 border border-[#D5EBDD] overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4"

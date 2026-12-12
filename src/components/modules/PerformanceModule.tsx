@@ -109,7 +109,7 @@ export const PerformanceModule: React.FC<PerformanceModuleProps> = ({
   };
 
   return (
-    <div className="space-y-5 w-full animate-in fade-in select-none">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 animate-in fade-in select-none">
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>

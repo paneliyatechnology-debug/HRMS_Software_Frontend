@@ -151,6 +151,17 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener('hrms_header_subroute', onSubRoute);
     return () => window.removeEventListener('hrms_header_subroute', onSubRoute);
   }, []);
+
+  useEffect(() => {
+    const onConfirmBreak = (e: Event) => {
+      const action = (e as CustomEvent).detail;
+      if (action === 'start_break' || action === 'resume_work') {
+        setBreakConfirmAction(action);
+      }
+    };
+    window.addEventListener('hrms_confirm_break_action', onConfirmBreak);
+    return () => window.removeEventListener('hrms_confirm_break_action', onConfirmBreak);
+  }, []);
   const [canInstallPwa, setCanInstallPwa] = useState(false);
   const [payrollTab, setPayrollTab] = useState<'runs' | 'salaries' | 'advances' | 'reports' | 'my-payslips'>('runs');
 
@@ -1032,7 +1043,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => {
               if (!punchActionLoading) setBreakConfirmAction(null);
             }}
-            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/20 animate-in fade-in duration-150"
+            className="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-150"
           >
             <div
               onClick={(e) => e.stopPropagation()}

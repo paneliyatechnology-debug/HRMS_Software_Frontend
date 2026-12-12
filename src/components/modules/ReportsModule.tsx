@@ -569,7 +569,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
   const hoveredMonth = hoveredMonthIdx !== null ? dynMonths[hoveredMonthIdx] : null;
 
   return (
-    <div className="space-y-5 w-full animate-in fade-in select-none">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 animate-in fade-in select-none">
       {/* Top Right Action Bar */}
       <div className="flex items-center justify-end gap-2">
         <button

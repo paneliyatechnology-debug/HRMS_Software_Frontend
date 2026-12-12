@@ -631,7 +631,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   };
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-6">
       {/* Dashboard KPIs */}
       {canManage && dashboard && activeTab !== 'my-payslips' && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">

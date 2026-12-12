@@ -203,7 +203,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
               <>
                 <button
                   id="btn-shift-take-break-banner"
-                  onClick={() => takeBreak()}
+                  onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'start_break' }))}
                   disabled={actionLoading}
                   className="px-4 py-2 rounded-xl bg-white hover:bg-[#E8F5EC] text-[#087A50] font-semibold text-xs border border-[#087A50] transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
                 >
@@ -226,7 +226,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
               <>
                 <button
                   id="btn-shift-resume-work-banner"
-                  onClick={() => resumeWork()}
+                  onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'resume_work' }))}
                   disabled={actionLoading}
                   className="px-5 py-2 rounded-xl bg-[#087A50] hover:bg-[#066140] text-white font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
                 >
@@ -451,7 +451,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
                 <div className="grid grid-cols-2 gap-2 pt-0.5">
                   <button
                     id="btn-shift-take-break"
-                    onClick={() => takeBreak()}
+                    onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'start_break' }))}
                     disabled={actionLoading}
                     className="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs border border-amber-200 transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-2xs min-w-0 cursor-pointer disabled:opacity-50"
                   >
@@ -535,7 +535,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
                 <div className="grid grid-cols-2 gap-2 pt-0.5">
                   <button
                     id="btn-shift-resume-work"
-                    onClick={() => resumeWork()}
+                    onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'resume_work' }))}
                     disabled={actionLoading}
                     className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-sm min-w-0 cursor-pointer disabled:opacity-50"
                   >

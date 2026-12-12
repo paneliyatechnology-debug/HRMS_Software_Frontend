@@ -187,18 +187,10 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-6 space-y-5 w-full animate-in fade-in select-none">
-      {/* Subtle decorative top-right wave */}
-      <img
-        src="/images/notifications/notifications-wave.svg"
-        alt=""
-        aria-hidden="true"
-        className="hidden sm:block absolute top-0 right-0 w-[400px] max-w-none h-auto pointer-events-none select-none opacity-85"
-      />
-
+    <div className="relative min-h-full w-full bg-white flex flex-col animate-in fade-in select-none">
       {/* Push Notification Settings Bar (hidden once enabled) */}
       {!(fcmEnabled && fcmPermission === 'granted') && (
-        <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+        <div className="relative z-10 bg-[#F4FAF6] border-b border-[#E2EAE5] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
               <BellRing className="w-4 h-4" />
@@ -233,7 +225,7 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
       )}
 
       {/* 3 & 4. Notification Filter Toolbar */}
-      <div className="relative z-30 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[#E2EAE5] bg-[#F8FBF9]">
         {/* Left: Category Tabs */}
         <div className="h-[42px] inline-flex items-center gap-1 px-1 rounded-[14px] bg-[#EAF1ED] border border-[#DDE7E1] overflow-x-auto max-w-full">
           {tabs.map((tab) => {
@@ -336,8 +328,8 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
         </div>
       </div>
 
-      {/* 5. Notification Content Container */}
-      <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] shadow-2xs p-6">
+      {/* 5. Notification Content Area (Flat Edge-to-Edge) */}
+      <div className="relative z-10 flex-1 bg-white">
         {noticesLoading && notices.length === 0 ? (
           <div className="min-h-[360px] flex items-center justify-center text-xs text-[#64748B]">
             Loading notifications...
@@ -383,10 +375,10 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
           </div>
         ) : (
           /* 7. Notification List Design */
-          <div className="rounded-[14px] border border-[#EEF2F0] overflow-hidden">
+          <div className="divide-y divide-[#EEF2F0]">
             {groupedNotices.map((group) => (
               <div key={group.dateKey || 'earlier'}>
-                <div className="px-4 sm:px-5 py-2.5 bg-[#F7FAF8] border-y first:border-t-0 border-[#EEF2F0] flex items-center justify-between">
+                <div className="px-4 sm:px-6 py-2.5 bg-[#F7FAF8] border-b border-[#EEF2F0] flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                     {group.heading}
                   </span>
@@ -401,7 +393,7 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                       <div
                         key={notice.id}
                         onClick={() => handleViewNotice(notice)}
-                        className={`flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 transition-colors cursor-pointer ${
+                        className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 transition-colors cursor-pointer ${
                           isUnread
                             ? 'bg-[#F3FAF6] hover:bg-[#EBF7F0]'
                             : 'bg-white hover:bg-[#F8FAF9]'

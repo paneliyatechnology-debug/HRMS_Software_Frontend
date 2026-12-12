@@ -793,13 +793,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const isEmployeePortalView = !canManageLeaves;
 
   return (
-    <div
-      className={`px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 w-full select-none ${
-        !isEmployeePortalView
-          ? 'space-y-5 bg-[#F0F9F4] rounded-[20px]'
-          : 'space-y-6 bg-[#F8FCFA] rounded-2xl'
-      }`}
-    >
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white px-4 sm:px-6 py-4 space-y-5 select-none">
       {viewingLeave ? (
         (() => {
           const dayDetails = getLeaveDayDetails(viewingLeave);

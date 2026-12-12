@@ -85,7 +85,7 @@ export const OrdersModule: React.FC = () => {
     .reduce((sum, o) => sum + (Number(o.price) || 0), 0);
 
   return (
-    <div className="space-y-5 w-full animate-in fade-in">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 animate-in fade-in">
       <div className="flex justify-end">
         <button
           type="button"

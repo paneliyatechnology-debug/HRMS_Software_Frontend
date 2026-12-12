@@ -610,13 +610,19 @@ export function WorkspaceApp() {
           className={`flex-1 overflow-x-hidden w-full min-w-0 [scrollbar-width:thin] bg-transparent relative z-10 ${
             activeModule === 'chat'
               ? 'overflow-hidden p-0 pb-[64px] sm:pb-0'
-              : 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 sm:pb-6'
+              : activeModule === 'dashboard'
+                ? 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 sm:pb-6'
+                : 'overflow-y-auto p-0 pb-[68px] sm:pb-0'
           }`}
         >
           <div
             key={activeModule}
             className={`${
-              activeModule === 'chat' ? 'w-full h-full' : 'max-w-[1700px] mx-auto'
+              activeModule === 'dashboard'
+                ? 'max-w-[1700px] mx-auto'
+                : activeModule === 'chat'
+                  ? 'w-full min-h-full h-full'
+                  : 'w-full min-h-full'
             } animate-module-fade-in`}
           >
             {activeModule === 'dashboard' && (

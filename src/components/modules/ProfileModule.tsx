@@ -277,7 +277,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
   const initials = `${user?.firstName?.[0] || 'U'}${user?.lastName?.[0] || ''}`.toUpperCase();
 
   return (
-    <div className="space-y-6 w-full animate-in fade-in duration-200 select-none pb-8">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-6 animate-in fade-in duration-200 select-none">
       {/* ==================================================================== */}
       {/* 1. TOP HERO PROFILE CARD                                             */}
       {/* ==================================================================== */}

@@ -233,14 +233,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
   });
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 space-y-4 sm:space-y-5 w-full animate-in fade-in select-none">
-      {/* Subtle decorative top-right wave */}
-      <img
-        src="/images/documents/documents-wave.png"
-        alt=""
-        aria-hidden="true"
-        className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-85"
-      />
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col animate-in fade-in select-none">
 
       {/* EMPLOYEE VIEW: Official Company Details & Owner Information Card */}
       {portalMode === 'employee' && (companySettings.name || companySettings.ownerName) && (
@@ -336,9 +329,9 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       )}
 
       {/* 3. Main Documents Container */}
-      <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] shadow-2xs p-4 sm:p-6">
+      <div className="flex-1 bg-white">
         {/* Filters & Search */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-1 p-1 rounded-[14px] bg-[#F6F8F7] border border-[#E2EAE5] overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {['ALL', 'Identity', 'Tax', 'Offer Letter', 'Education', 'Other'].map((cat) => (
               <button

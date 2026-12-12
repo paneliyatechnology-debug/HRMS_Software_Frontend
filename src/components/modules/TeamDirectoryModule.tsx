@@ -569,7 +569,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
     );
 
     return (
-      <div className="space-y-4 w-full animate-in fade-in">
+      <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-4 animate-in fade-in">
         {/* Back Button */}
         <div>
           <button
@@ -945,18 +945,9 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   }
 
   return (
-    <div className="relative px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 space-y-5 w-full rounded-[20px] bg-[#F0F9F4] overflow-hidden animate-in fade-in">
-      {/* Decorative Wave Background */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/images/team-directory/directory-wave.svg"
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none select-none absolute top-0 right-0 w-[320px] sm:w-[420px] max-w-[60%] h-auto opacity-90"
-      />
-
-      {/* 3. Three Summary Stat Cards */}
-      <div className="relative z-10 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col animate-in fade-in">
+      {/* Flat Top Summary Strip */}
+      <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={() => {
@@ -965,59 +956,41 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
             setDesigFilter('All');
             setTeamFilter('All');
           }}
-          className="relative overflow-hidden text-left bg-gradient-to-br from-white via-[#F6FBF8] to-[#E9F7EE] rounded-[18px] border border-[#CFEAD8] p-3.5 sm:p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-2.5 sm:gap-4 min-h-[92px] sm:min-h-[104px]"
+          className="text-left bg-white rounded-xl border border-[#E2EAE5] px-3.5 py-2.5 hover:border-[#166534]/40 transition cursor-pointer flex items-center justify-between gap-2"
         >
-          <div aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-5 w-24 h-24 rounded-full bg-[#166534]/[0.06]" />
-          <div className="relative z-10 w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl border border-[#CBEAD8] bg-white/80 text-[#166534] flex items-center justify-center shrink-0">
-            <Users className="w-4 h-4 sm:w-6 sm:h-6" />
+          <div className="min-w-0">
+            <span className="text-[11px] font-medium text-[#64748B] block truncate">Total Employees</span>
+            <p className="text-lg font-bold text-[#111827] tabular-nums">{activeCount}</p>
           </div>
-          <div className="relative z-10 min-w-0 flex-1">
-            <span className="text-[11px] sm:text-xs font-medium text-[#64748B] block truncate">Total Employees</span>
-            <p className="text-[22px] sm:text-[30px] font-extrabold text-[#111827] leading-tight mt-0.5 tabular-nums">
-              {activeCount}
-            </p>
-            <span className="text-[10px] sm:text-xs text-[#64748B] block truncate">Active Employees</span>
-          </div>
+          <Users className="w-4 h-4 text-[#166534] shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('department')}
-          className="relative overflow-hidden text-left bg-gradient-to-br from-white via-[#F5F9FF] to-[#EAF2FF] rounded-[18px] border border-blue-200/80 p-3.5 sm:p-5 shadow-xs hover:border-blue-400/60 hover:shadow-sm transition cursor-pointer flex items-center gap-2.5 sm:gap-4 min-h-[92px] sm:min-h-[104px]"
+          className="text-left bg-white rounded-xl border border-[#E2EAE5] px-3.5 py-2.5 hover:border-blue-400/60 transition cursor-pointer flex items-center justify-between gap-2"
         >
-          <div aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-5 w-24 h-24 rounded-full bg-blue-600/[0.06]" />
-          <div className="relative z-10 w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl border border-blue-200 bg-white/80 text-blue-700 flex items-center justify-center shrink-0">
-            <Building2 className="w-4 h-4 sm:w-6 sm:h-6" />
+          <div className="min-w-0">
+            <span className="text-[11px] font-medium text-[#64748B] block truncate">Departments</span>
+            <p className="text-lg font-bold text-[#111827] tabular-nums">{departmentOptions.length}</p>
           </div>
-          <div className="relative z-10 min-w-0 flex-1">
-            <span className="text-[11px] sm:text-xs font-medium text-[#64748B] block truncate">Departments</span>
-            <p className="text-[22px] sm:text-[30px] font-extrabold text-[#111827] leading-tight mt-0.5 tabular-nums">
-              {departmentOptions.length}
-            </p>
-            <span className="text-[10px] sm:text-xs text-[#64748B] block truncate">Total Departments</span>
-          </div>
-          <ChevronRight className="relative z-10 w-4 h-4 text-[#64748B] shrink-0 hidden sm:block" />
+          <Building2 className="w-4 h-4 text-blue-600 shrink-0" />
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('team')}
-          className="col-span-2 sm:col-span-1 relative overflow-hidden text-left bg-gradient-to-br from-white via-[#FAF7FF] to-[#F1EAFF] rounded-[18px] border border-violet-200/80 p-3.5 sm:p-5 shadow-xs hover:border-violet-400/60 hover:shadow-sm transition cursor-pointer flex items-center gap-2.5 sm:gap-4 min-h-[92px] sm:min-h-[104px]"
+          className="col-span-2 sm:col-span-1 text-left bg-white rounded-xl border border-[#E2EAE5] px-3.5 py-2.5 hover:border-violet-400/60 transition cursor-pointer flex items-center justify-between gap-2"
         >
-          <div aria-hidden="true" className="pointer-events-none absolute -right-5 -bottom-5 w-24 h-24 rounded-full bg-violet-600/[0.06]" />
-          <div className="relative z-10 w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl border border-violet-200 bg-white/80 text-violet-700 flex items-center justify-center shrink-0">
-            <UsersRound className="w-4 h-4 sm:w-6 sm:h-6" />
+          <div className="min-w-0">
+            <span className="text-[11px] font-medium text-[#64748B] block truncate">Teams</span>
+            <p className="text-lg font-bold text-[#111827] tabular-nums">{teamOptions.length}</p>
           </div>
-          <div className="relative z-10 min-w-0 flex-1">
-            <span className="text-[11px] sm:text-xs font-medium text-[#64748B] block truncate">Teams</span>
-            <p className="text-[22px] sm:text-[30px] font-extrabold text-[#111827] leading-tight mt-0.5 tabular-nums">
-              {teamOptions.length}
-            </p>
-            <span className="text-[10px] sm:text-xs text-[#64748B] block truncate">Total Teams</span>
-          </div>
-          <ChevronRight className="relative z-10 w-4 h-4 text-[#64748B] shrink-0" />
+          <UsersRound className="w-4 h-4 text-violet-600 shrink-0" />
         </button>
       </div>
+
+      <div className="p-4 sm:p-6 space-y-4 flex-1">
 
       {/* 4. Category Tabs & Export Row */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
@@ -1353,7 +1326,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           </div>
         </>
       )}
-
+      </div>
     </div>
   );
 };

@@ -1934,7 +1934,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 space-y-4 sm:space-y-5 w-full select-none animate-in fade-in">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white px-4 sm:px-6 py-4 space-y-4 select-none animate-in fade-in">
       {!detailEmp && !viewingLogDetail && (
         <>
       {/* Compact Daily Shift Clock Banner (same as Dashboard) */}

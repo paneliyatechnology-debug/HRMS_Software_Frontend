@@ -460,13 +460,13 @@ export const MeetingsModule: React.FC = () => {
   };
 
   return (
-    <div className="rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 w-full select-none animate-in fade-in">
-      {/* 2. Two-Column Layout (30% Left / 70% Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-10 gap-5 items-start">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none animate-in fade-in">
+      {/* 2. Two-Column Flat Layout */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-10 bg-white">
         {/* Left Section (30%) */}
-        <div className="lg:col-span-3 space-y-5 lg:sticky lg:top-0">
-          {/* 3. Meeting Actions Card */}
-          <div className="bg-white rounded-[20px] border border-[#E2E8E5] p-5 shadow-2xs space-y-4">
+        <div className="lg:col-span-3 p-4 sm:p-6 lg:border-r border-[#E2EAE5] space-y-5">
+          {/* 3. Meeting Actions */}
+          <div className="space-y-4">
             <img
               src="/images/meetings/video-meeting-illustration.png"
               alt="Video Meeting"
@@ -563,7 +563,7 @@ export const MeetingsModule: React.FC = () => {
         </div>
 
         {/* Right Section (70%) — 5. Meetings Dashboard */}
-        <div className="lg:col-span-7 bg-white rounded-[20px] border border-[#E2E8E5] p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="lg:col-span-7 p-4 sm:p-6 bg-white space-y-4 border-t lg:border-t-0 border-[#E2EAE5]">
           {/* Status Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EEF2F0]">
             <div className="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">

@@ -289,15 +289,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
   };
 
   return (
-    <div className="relative overflow-hidden flex flex-col flex-1 min-h-0 gap-4 sm:gap-5 w-full rounded-[20px] bg-[#F0F9F4] px-3 sm:px-5 lg:px-6 pt-0 pb-4 sm:pb-5 select-none">
-      {/* Subtle decorative top-right wave */}
-      <img
-        src="/images/notices/notice-wave.svg"
-        alt=""
-        aria-hidden="true"
-        className="hidden sm:block absolute top-0 right-0 w-[420px] max-w-none h-auto pointer-events-none select-none opacity-85"
-      />
-
+    <div className="min-h-[calc(100dvh-64px)] flex flex-col w-full bg-white select-none">
       {/* Toast Notification */}
       {successToast && (
         <div className="fixed top-5 right-5 z-50 p-4 rounded-2xl bg-[#14532D] text-white shadow-xl flex items-center gap-3 border border-emerald-700 animate-in fade-in slide-in-from-top-4">
@@ -306,8 +298,8 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         </div>
       )}
 
-      {/* 2. Notice Control Card */}
-      <div className="relative z-10 bg-white rounded-[18px] border border-[#E2E8E5] p-4 sm:p-5 shadow-2xs shrink-0">
+      {/* Flat Top Control Bar */}
+      <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] shrink-0">
         {/* Tabs + Search, Priority Filter & Publish Notice */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -451,7 +443,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
             )}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-[#EEF2F0] bg-white">
             {filteredBoardNotices.map((notice) => {
               const categoryLabel =
                 notice.departmentName ||
@@ -460,7 +452,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
               return (
                 <div
                   key={notice.id}
-                  className="bg-white rounded-[16px] border border-[#E2E8E5] px-5 py-4 shadow-2xs hover:border-[#CBEAD8] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4"
+                  className="px-4 sm:px-6 py-4 hover:bg-[#F8FBF9] transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4"
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">

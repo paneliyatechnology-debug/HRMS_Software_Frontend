@@ -1882,12 +1882,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           const isOnBreak = todayRec && !isDone && Boolean(todayRec.isOnBreak);
                           const isWorking = todayRec && !isDone && !isOnBreak && Boolean(todayRec.checkIn && todayRec.checkIn !== '—');
 
-                          const backendWorkTime =
-                            (todayRec as any)?.durationFormatted ||
-                            (todayRec?.workingHours ? `${todayRec.workingHours} hrs` : '—');
-                          const backendBreakTime =
-                            (todayRec as any)?.formattedTotalBreak ||
-                            (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s');
+                          const liveWorkSecs = todayRec ? getLiveActiveSeconds(todayRec) : 0;
+                          const liveBreakSecs = todayRec ? getLiveBreakSeconds(todayRec) : 0;
+                          const formatCompactHm = (secs: number) => {
+                            const totalMins = Math.floor(secs / 60);
+                            const hrs = Math.floor(totalMins / 60);
+                            const mins = totalMins % 60;
+                            return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
+                          };
+                          const backendWorkTime = todayRec
+                            ? liveWorkSecs > 0
+                              ? formatCompactHm(liveWorkSecs)
+                              : (todayRec as any)?.durationFormatted ||
+                                (todayRec?.workingHours ? formatCompactHm(Math.round(Number(todayRec.workingHours) * 3600)) : '—')
+                            : '—';
+                          const backendBreakTime = todayRec
+                            ? liveBreakSecs > 0
+                              ? formatSecondsToWords(liveBreakSecs)
+                              : (todayRec as any)?.formattedTotalBreak ||
+                                (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s')
+                            : '0s';
 
                           return (
                             <tr

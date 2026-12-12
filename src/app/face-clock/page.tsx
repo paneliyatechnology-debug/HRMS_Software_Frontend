@@ -20,6 +20,13 @@ import {
   VolumeX,
   Crown,
   Settings,
+  Building2,
+  CalendarDays,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  BadgeCheck,
+  X,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { canUseFaceClock } from '../../lib/rolePermissions';
@@ -35,21 +42,34 @@ import {
   type KioskVoiceLang,
 } from '../../lib/kioskVoice';
 
+type RecognizedEmployeeMeta = {
+  id?: string;
+  name: string;
+  designation?: string;
+  employeeCode?: string;
+  photo?: string | null;
+  clockInTime?: string;
+  dateText?: string;
+  statusLabel?: string;
+};
+
 type Result = {
   tone: 'ok' | 'warn' | 'error';
   title: string;
   detail: string;
   photo?: string | null;
   speech?: KioskSpeechEvent;
+  employee?: RecognizedEmployeeMeta;
 };
 
 type PendingChoice = {
-  employee: { id: string; firstName?: string; lastName?: string; avatarUrl?: string | null };
+  employee: { id: string; firstName?: string; lastName?: string; avatarUrl?: string | null; role?: string };
   state: 'working' | 'on_break';
   options: Array<'break-in' | 'break-out' | 'clock-out'>;
   photoBlob: Blob;
   photo?: string;
   message?: string;
+  clockInTime?: string;
 };
 
 async function captureKioskFrame(video: HTMLVideoElement): Promise<{ blob: Blob; scale: number } | null> {
@@ -178,6 +198,10 @@ export default function FaceClockPage() {
   const [wakeActive, setWakeActive] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [clockText, setClockText] = useState('');
+  const [dateText, setDateText] = useState('');
+  const [scanPhase, setScanPhase] = useState<'waiting' | 'scanning' | 'verifying'>('waiting');
+  const [cameraError, setCameraError] = useState('');
+  const employeesMapRef = useRef<Map<string, { designation?: string; employeeCode?: string }>>(new Map());
   const [soundOn, setSoundOn] = useState(true);
   const soundOnRef = useRef(true);
   const [voiceLang, setVoiceLang] = useState<KioskVoiceLang>('en-IN');
@@ -206,12 +230,20 @@ export default function FaceClockPage() {
   // Live clock display on kiosk
   useEffect(() => {
     const updateClock = () => {
+      const now = new Date();
       setClockText(
-        new Date().toLocaleTimeString('en-US', {
+        now.toLocaleTimeString('en-US', {
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
           hour12: true,
+        }),
+      );
+      setDateText(
+        now.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
         }),
       );
     };
@@ -221,6 +253,29 @@ export default function FaceClockPage() {
   }, []);
 
   // 24x7 Screen Wake Lock (prevents screen from turning off on mobile, tablet, and desktop)
+  useEffect(() => {
+    if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
+    let cancelled = false;
+    api.getEmployees()
+      .then((list: any[]) => {
+        if (cancelled || !Array.isArray(list)) return;
+        const next = new Map<string, { designation?: string; employeeCode?: string }>();
+        for (const emp of list) {
+          const info = {
+            designation: emp.designationTitle || emp.designation || emp.role || undefined,
+            employeeCode: emp.employeeCode || undefined,
+          };
+          if (emp.id) next.set(String(emp.id), info);
+          if (emp.userId) next.set(String(emp.userId), info);
+        }
+        employeesMapRef.current = next;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, user?.role]);
+
   useEffect(() => {
     if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
     let cancelled = false;
@@ -316,6 +371,29 @@ export default function FaceClockPage() {
   useEffect(() => {
     voiceGenderRef.current = voiceGender;
   }, [voiceGender]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
+    let cancelled = false;
+    api.getEmployees()
+      .then((list: any[]) => {
+        if (cancelled || !Array.isArray(list)) return;
+        const next = new Map<string, { designation?: string; employeeCode?: string }>();
+        for (const emp of list) {
+          const info = {
+            designation: emp.designationTitle || emp.designation || emp.role || undefined,
+            employeeCode: emp.employeeCode || undefined,
+          };
+          if (emp.id) next.set(String(emp.id), info);
+          if (emp.userId) next.set(String(emp.userId), info);
+        }
+        employeesMapRef.current = next;
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, user?.role]);
 
   useEffect(() => {
     if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
@@ -516,7 +594,7 @@ export default function FaceClockPage() {
           inFlight = false;
           return;
         }
-        analysis = await api.analyzeFaceFrame(captured.blob, true);
+        analysis = await api.analyzeFaceFrame(captured.blob, false);
       } catch (err: unknown) {
         inFlight = false;
         if (stopped) return;
@@ -561,39 +639,59 @@ export default function FaceClockPage() {
 
       missedRef.current = 0;
       checkingRef.current = true;
-      let challengeBlobs: Blob[] = [];
-      let challengeType = '';
+      setScanPhase('verifying');
+      updateStatus('Verifying identity...');
 
-      if (analysis.livenessStatus === 'challenge') {
-        challengeType = Math.random() < 0.5 ? 'head_turn' : 'blink';
-        updateStatus(
-          challengeType === 'blink'
-            ? 'Checking liveness. Please blink naturally.'
-            : 'Checking liveness. Turn head slightly.',
-        );
-        for (let i = 0; i < 2; i++) {
-          await new Promise((r) => setTimeout(r, 320));
-          if (stopped) {
-            checkingRef.current = false;
-            return;
+      const submitKiosk = async (
+        baseBlob: Blob,
+        challengeBlobs: Blob[] = [],
+        challengeType = '',
+      ): Promise<Awaited<ReturnType<typeof api.faceKioskClock>>> => {
+        const scanNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const res = await runFaceKiosk({
+          photoBlob: baseBlob,
+          challengeBlobs,
+          challengeType,
+          scanNonce,
+        });
+        if (!res.matched && res.code === 'CHALLENGE_REQUIRED' && challengeBlobs.length === 0 && !stopped) {
+          const pickedType = Math.random() < 0.5 ? 'head_turn' : 'blink';
+          updateStatus(pickedType === 'blink' ? 'Please blink naturally.' : 'Turn head slightly.');
+          const extra: Blob[] = [];
+          for (let i = 0; i < 2; i++) {
+            await new Promise((r) => setTimeout(r, 220));
+            if (stopped) return res;
+            const ch = await captureKioskFrame(video);
+            if (ch) extra.push(ch.blob);
           }
-          const ch = await captureKioskFrame(video);
-          if (ch) challengeBlobs.push(ch.blob);
+          if (extra.length > 0 && !stopped) {
+            const retryNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+            return runFaceKiosk({
+              photoBlob: baseBlob,
+              challengeBlobs: extra,
+              challengeType: pickedType,
+              scanNonce: retryNonce,
+            });
+          }
         }
-      } else {
-        updateStatus('Face detected.');
-      }
+        return res;
+      };
 
-      updateStatus('Verifying identity.');
-      const scanNonce = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      void runFaceKiosk({
-        photoBlob: captured.blob,
-        challengeBlobs,
-        challengeType,
-        scanNonce,
-      })
+      void submitKiosk(captured.blob)
+        .catch(async (firstErr: unknown) => {
+          const msg = firstErr instanceof Error ? firstErr.message : '';
+          if (!stopped && /not registered/i.test(msg)) {
+            await new Promise((r) => setTimeout(r, 120));
+            const fresh = !stopped ? await captureKioskFrame(video) : null;
+            if (fresh && !stopped) {
+              return submitKiosk(fresh.blob);
+            }
+          }
+          throw firstErr;
+        })
         .then((saved) => {
           checkingRef.current = false;
+          setScanPhase('waiting');
           if (stopped) return;
           if (!saved.matched && saved.code === 'CHALLENGE_REQUIRED') {
             updateStatus('Checking liveness.');
@@ -601,6 +699,24 @@ export default function FaceClockPage() {
           }
           const name = `${saved.employee?.firstName || ''} ${saved.employee?.lastName || ''}`.trim() || 'Employee';
           const avatar = saved.employee?.avatarUrl || null;
+          const empId = saved.employee?.id || '';
+          const meta = empId ? employeesMapRef.current.get(empId) : undefined;
+          const designation = meta?.designation || saved.employee?.role || 'Staff';
+          const employeeCode = meta?.employeeCode || (empId ? `EMP-${empId.slice(0, 6).toUpperCase()}` : 'EMP');
+          const rawCheckIn = (saved as any).attendance?.checkInAt;
+          const clockInTime = rawCheckIn
+            ? new Date(rawCheckIn).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })
+            : new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+          const todayFormatted = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+          const empMeta: RecognizedEmployeeMeta = {
+            id: empId,
+            name,
+            designation,
+            employeeCode,
+            photo: avatar,
+            clockInTime,
+            dateText: todayFormatted,
+          };
           if (saved.action === 'choose' && saved.employee && saved.state) {
             setResult(null);
             setPendingChoice({
@@ -609,10 +725,11 @@ export default function FaceClockPage() {
               options: saved.options || (saved.state === 'on_break' ? ['break-out'] : ['break-in', 'clock-out']),
               photoBlob: captured!.blob,
               message: saved.message,
+              clockInTime,
             });
             holdRef.current = true;
             holdUntilRef.current = Date.now() + 5000;
-            setStatus(saved.state === 'on_break' ? `${name}: End your break?` : `${name}: Choose Break or Check Out.`);
+            setStatus(saved.state === 'on_break' ? `${name}: End your break?` : `${name}: Choose Break In or Check Out.`);
             return;
           }
           if (saved.action === 'clock-in') {
@@ -624,29 +741,32 @@ export default function FaceClockPage() {
               scanToneRef.current = 'warn';
               setResult({
                 tone: 'warn',
-                title: `${name} — Attendance marked successfully.`,
-                detail: `Late by ${lateText}${saved.logic?.shiftStart ? ` (Shift: ${saved.logic.shiftStart})` : ''}`,
+                title: 'Clocked In (Late)',
+                detail: `Late by ${lateText}${saved.logic?.shiftStart ? ` · Shift ${saved.logic.shiftStart}` : ''}`,
                 photo: avatar,
                 speech: { kind: 'clock-in', name, lateText },
+                employee: { ...empMeta, statusLabel: 'Clocked In' },
               });
             } else {
               scanToneRef.current = 'ok';
               setResult({
                 tone: 'ok',
-                title: `${name} — Attendance marked successfully.`,
-                detail: saved.logic?.shiftStart ? `On time (Shift: ${saved.logic.shiftStart})` : (saved.message || 'Clock in saved.'),
+                title: 'You are Clocked In Successfully!',
+                detail: saved.logic?.shiftStart ? `On time · Shift ${saved.logic.shiftStart}` : (saved.message || 'Clock in saved.'),
                 photo: avatar,
                 speech: { kind: 'clock-in', name },
+                employee: { ...empMeta, statusLabel: 'Clocked In' },
               });
             }
           } else if (saved.action === 'clock-out') {
             scanToneRef.current = 'ok';
             setResult({
               tone: 'ok',
-              title: `${name} — Attendance marked successfully.`,
-              detail: saved.message || 'Clock out saved.',
+              title: 'Clocked Out Successfully!',
+              detail: saved.message || 'Clock out saved for today.',
               photo: avatar,
               speech: { kind: 'clock-out', name },
+              employee: { ...empMeta, statusLabel: 'Clocked Out' },
             });
           } else if (saved.action === 'break-in') {
             scanToneRef.current = 'warn';
@@ -656,6 +776,7 @@ export default function FaceClockPage() {
               detail: saved.message || 'Break started.',
               photo: avatar,
               speech: { kind: 'break-in', name },
+              employee: { ...empMeta, statusLabel: 'On Break' },
             });
           } else if (saved.action === 'break-out') {
             scanToneRef.current = 'ok';
@@ -665,22 +786,30 @@ export default function FaceClockPage() {
               detail: saved.message || 'Break ended.',
               photo: avatar,
               speech: { kind: 'break-out', name },
+              employee: { ...empMeta, statusLabel: 'Working' },
             });
           } else {
             scanToneRef.current = 'warn';
-            setResult({ tone: 'warn', title: name, detail: saved.message || 'Clock is not allowed right now.', photo: avatar });
+            setResult({
+              tone: 'warn',
+              title: name,
+              detail: saved.message || 'Clock is not allowed right now.',
+              photo: avatar,
+              employee: { ...empMeta, statusLabel: 'Notice' },
+            });
           }
           holdRef.current = true;
           holdUntilRef.current = Date.now() + 5000;
-          setStatus('Next person, position your face inside the frame.');
+          setStatus('Position your face inside the frame.');
         })
         .catch((error: unknown) => {
           checkingRef.current = false;
+          setScanPhase('waiting');
           if (stopped) return;
           const message = error instanceof Error ? error.message : 'Face not registered.';
           setResult({
             tone: 'error',
-            title: /fake/i.test(message) ? 'Fake face detected.' : 'Face not registered.',
+            title: /fake/i.test(message) ? 'Fake face detected.' : /network|unavailable|timeout/i.test(message) ? 'Verification failed.' : 'Face not registered.',
             detail: message,
             speech: { kind: 'not-matched' },
           });
@@ -730,36 +859,50 @@ export default function FaceClockPage() {
       const avatar = saved.employee?.avatarUrl ?? pendingChoice.employee.avatarUrl ?? null;
       holdRef.current = true;
       holdUntilRef.current = Date.now() + 5000;
+      const empId = pendingChoice.employee.id || '';
+      const meta = empId ? employeesMapRef.current.get(empId) : undefined;
+      const empMeta: RecognizedEmployeeMeta = {
+        id: empId,
+        name,
+        designation: meta?.designation || pendingChoice.employee.role || 'Staff',
+        employeeCode: meta?.employeeCode || (empId ? `EMP-${empId.slice(0, 6).toUpperCase()}` : 'EMP'),
+        photo: avatar,
+        clockInTime: pendingChoice.clockInTime || clockText,
+        dateText,
+      };
       setPendingChoice(null);
       if (action === 'break-in') {
         scanToneRef.current = 'warn';
         setResult({
           tone: 'warn',
-          title: `${name} is on break`,
+          title: 'Break Started',
           detail: saved.message || 'Break started.',
           photo: avatar,
           speech: { kind: 'break-in', name },
+          employee: { ...empMeta, statusLabel: 'On Break' },
         });
       } else if (action === 'break-out') {
         scanToneRef.current = 'ok';
         setResult({
           tone: 'ok',
-          title: `${name} is back from break`,
+          title: 'Back From Break',
           detail: saved.message || 'Break ended. Work resumed.',
           photo: avatar,
           speech: { kind: 'break-out', name },
+          employee: { ...empMeta, statusLabel: 'Working' },
         });
       } else {
         scanToneRef.current = 'ok';
         setResult({
           tone: 'ok',
-          title: `${name} clocked out`,
+          title: 'Clocked Out Successfully!',
           detail: saved.message || 'Clock out saved for today.',
           photo: avatar,
           speech: { kind: 'clock-out', name },
+          employee: { ...empMeta, statusLabel: 'Clocked Out' },
         });
       }
-      setStatus('Next person, look at the camera.');
+      setStatus('Position your face inside the frame.');
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Action failed.';
       setPendingChoice(null);
@@ -873,7 +1016,7 @@ export default function FaceClockPage() {
     );
   }
 
-  if (!canOpenKiosk(user?.role)) {
+  if (!canOpenKiosk(user?.role, user)) {
     return (
       <div className="h-[100dvh] w-full bg-[#0f172a] text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
         <ScanFace className="w-10 h-10 text-emerald-400" />
@@ -950,286 +1093,523 @@ export default function FaceClockPage() {
     );
   }
 
-  const banner = result?.tone === 'ok'
-    ? 'bg-emerald-500 text-white'
-    : result?.tone === 'warn'
-      ? 'bg-amber-400 text-slate-900'
-      : 'bg-rose-500 text-white';
+  const activeEmployee: RecognizedEmployeeMeta | null = pendingChoice
+    ? (() => {
+        const empId = pendingChoice.employee.id || '';
+        const meta = empId ? employeesMapRef.current.get(empId) : undefined;
+        return {
+          id: empId,
+          name: `${pendingChoice.employee.firstName || ''} ${pendingChoice.employee.lastName || ''}`.trim() || 'Employee',
+          designation: meta?.designation || pendingChoice.employee.role || 'Staff',
+          employeeCode: meta?.employeeCode || (empId ? `EMP-${empId.slice(0, 6).toUpperCase()}` : 'EMP'),
+          photo: pendingChoice.employee.avatarUrl || null,
+          clockInTime: pendingChoice.clockInTime || clockText,
+          dateText,
+          statusLabel: pendingChoice.state === 'on_break' ? 'Currently On Break' : 'Currently Clocked In',
+        };
+      })()
+    : result?.employee || null;
 
-  const screenRing = result?.tone === 'warn'
-    ? 'ring-8 ring-inset ring-amber-400'
-    : result?.tone === 'ok'
-      ? 'ring-8 ring-inset ring-emerald-500'
-      : '';
+  const isErrorTone = result?.tone === 'error';
+  const isWarnTone = result?.tone === 'warn';
+  const isSuccessTone = result?.tone === 'ok';
+
+  const frameCornerColor = isErrorTone
+    ? 'border-rose-500'
+    : isWarnTone
+      ? 'border-amber-400'
+      : 'border-emerald-400';
 
   return (
-    <div className={`fixed inset-0 h-[100dvh] w-full bg-black text-white select-none overflow-hidden ${screenRing}`}>
-      <video
-        ref={videoRef}
-        autoPlay
-        muted
-        playsInline
-        className={`absolute inset-0 h-full w-full object-cover ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
-      />
-      <canvas
-        ref={overlayRef}
-        className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
-      />
+    <div className="fixed inset-0 h-[100dvh] w-full flex flex-col bg-[#F0F9F4] dark:bg-[#0B1310] text-[#111827] dark:text-slate-100 select-none overflow-y-auto lg:overflow-hidden">
+      <style>{`
+        @keyframes faceScanLine {
+          0% { top: 8%; opacity: 0.2; }
+          50% { top: 88%; opacity: 0.95; }
+          100% { top: 8%; opacity: 0.2; }
+        }
+      `}</style>
 
-      {/* Top Bar */}
-      <div className="absolute inset-x-0 top-0 z-10 px-3 sm:px-5 pt-3 sm:pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur px-3 py-1.5 text-xs font-semibold truncate">
-              <span className={`w-2 h-2 rounded-full ${wakeActive ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
-              <span className="truncate">{user?.companyName || 'Face Clock Kiosk'}</span>
-            </span>
-            {clockText && (
-              <span className="hidden sm:inline-block rounded-full bg-black/55 backdrop-blur px-3 py-1.5 text-xs font-mono font-bold">
-                {clockText}
-              </span>
-            )}
-          </div>
-
+      {/* Top HRMS Header */}
+      <header className="h-14 sm:h-16 shrink-0 bg-[#14532D] dark:bg-[#0D2E1B] text-white border-b border-[#166534]/50 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const next = !soundOn;
-                setSoundOn(next);
-                if (next) {
-                  unlockKioskSpeech();
-                  speakKioskText({ kind: 'test' }, {
-                    enabled: true,
-                    lang: voiceLang,
-                    gender: voiceGender,
-                  });
-                } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                  window.speechSynthesis.cancel();
-                }
-              }}
-              aria-label={soundOn ? 'Voice' : 'Muted'}
-              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 backdrop-blur transition cursor-pointer"
-            >
-              {soundOn ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
-              <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
-                {soundOn ? 'Voice' : 'Muted'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                unlockKioskSpeech();
-                setShowVoiceModal(true);
-              }}
-              aria-label="Settings"
-              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 backdrop-blur transition cursor-pointer"
-            >
-              <Settings className="w-4 h-4 text-emerald-400" />
-              <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
-                Settings
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFacingMode((m) => (m === 'user' ? 'environment' : 'user'))}
-              aria-label="Flip"
-              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 backdrop-blur transition cursor-pointer"
-            >
-              <RefreshCw className="w-4 h-4" />
-              <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
-                Flip
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => void toggleFullscreen()}
-              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 backdrop-blur transition cursor-pointer"
-            >
-              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-              <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
-                {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => logout()}
-              aria-label="Logout"
-              className="group relative w-9 h-9 inline-flex items-center justify-center rounded-full bg-black/60 hover:bg-rose-600/85 backdrop-blur transition cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-              <span className="pointer-events-none absolute top-full right-0 mt-2 px-2.5 py-1 rounded-lg bg-slate-900/95 text-white text-[11px] font-semibold whitespace-nowrap opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-150 shadow-lg z-30">
-                Logout
-              </span>
-            </button>
+            <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center shadow-xs">
+              <img src="/logo.png" alt="MyOwn HRMS" className="w-full h-full object-contain" />
+            </div>
+            <span className="font-bold text-sm sm:text-base tracking-tight hidden sm:inline">MyOwn HRMS</span>
+          </div>
+          <span className="h-5 w-px bg-white/25 hidden sm:inline-block" />
+          <div className="flex items-center gap-2 min-w-0">
+            <ScanFace className="w-5 h-5 text-emerald-300 shrink-0" />
+            <h1 className="text-sm sm:text-base font-semibold truncate">Face Clock</h1>
           </div>
         </div>
 
-        <div className="mt-3 flex justify-center">
-          <p className="rounded-full bg-black/65 px-4 py-2 text-xs sm:text-sm font-medium text-white backdrop-blur shadow-lg text-center">
-            {status}
-          </p>
-        </div>
-      </div>
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-2.5 sm:px-3 py-1 text-xs font-medium">
+            <span className={`w-2 h-2 rounded-full ${isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+            <span>{isConnected ? 'Online' : 'Offline'}</span>
+          </span>
 
-      {/* Tap-to-Start / Opening Camera Overlay */}
-      {!needsHttps && !cameraReady && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
-          <div className="pointer-events-auto flex flex-col items-center gap-3 bg-black/70 backdrop-blur-md border border-white/15 rounded-3xl px-6 py-5 shadow-2xl max-w-xs w-full">
-            <ScanFace className="w-9 h-9 text-emerald-400 animate-pulse" />
-            <p className="text-xs text-slate-200 font-medium">
-              {needsTapToPlay ? status : 'Opening camera...'}
-            </p>
-            {needsTapToPlay && (
-              <button
-                type="button"
-                onClick={async () => {
-                  unlockKioskSpeech();
-                  if (videoRef.current) {
-                    try {
-                      await videoRef.current.play();
-                      setNeedsTapToPlay(false);
-                      setCameraReady(true);
-                      setStatus('Look at the camera. Your face clocks you in or out.');
-                      return;
-                    } catch {
-                      // fall through to re-request stream
-                    }
-                  }
-                  setCameraRetryTick((n) => n + 1);
-                }}
-                className="w-full py-3 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-sm transition cursor-pointer"
-              >
-                Start Live Camera
-              </button>
-            )}
-          </div>
-        </div>
-      )}
+          {dateText && (
+            <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-medium">
+              <CalendarDays className="w-3.5 h-3.5 text-emerald-300" />
+              <span>{dateText}</span>
+            </span>
+          )}
 
-      {/* Mobile HTTPS Prompt for Live Streaming Camera */}
-      {needsHttps && (
-        <div className="absolute inset-0 z-0 flex flex-col items-center justify-center px-6 text-center bg-slate-950">
-          <div className="w-20 h-20 rounded-3xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mb-5">
-            <ScanFace className="w-10 h-10" />
-          </div>
-          <h2 className="text-lg font-bold text-white mb-1.5">HTTPS Needed for Live Camera</h2>
-          <p className="text-xs text-slate-400 max-w-xs mb-6">
-            Mobile browsers require an <strong className="text-slate-200">https://</strong> connection to open the live face-scanning camera.
-          </p>
+          {clockText && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 border border-white/15 px-2.5 sm:px-3 py-1 text-xs font-mono font-semibold tabular-nums">
+              <Clock className="w-3.5 h-3.5 text-emerald-300 hidden sm:inline" />
+              <span>{clockText}</span>
+            </span>
+          )}
+
           <button
             type="button"
             onClick={() => {
-              window.location.href = `https://${window.location.hostname}:3443${window.location.pathname}`;
+              unlockKioskSpeech();
+              setShowVoiceModal(true);
             }}
-            className="w-full max-w-xs py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-xl transition cursor-pointer"
+            aria-label="Settings"
+            title="Voice Settings"
+            className="w-8 h-8 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 transition cursor-pointer"
           >
-            Open HTTPS Live Camera
+            <Settings className="w-4 h-4 text-white" />
           </button>
-          <p className="text-[11px] text-slate-500 mt-5 max-w-xs">
-            Opens <code className="text-slate-300">https://&lt;your-ip&gt;:3443/face-clock</code> for live mobile camera access.
-          </p>
         </div>
-      )}
+      </header>
 
-      {/* Employee Break / Check Out Choice Overlay */}
-      {pendingChoice && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/60 backdrop-blur-xs px-4">
-          <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-slate-900/95 p-6 shadow-2xl text-center space-y-5">
-            <div className="flex flex-col items-center gap-2.5">
-              {pendingChoice.employee.avatarUrl ? (
-                <img
-                  src={pendingChoice.employee.avatarUrl}
-                  alt=""
-                  className="h-16 w-16 rounded-full border-2 border-emerald-400 object-cover"
-                />
-              ) : (
-                <div className="h-16 w-16 rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center text-xl font-bold text-emerald-300">
-                  {(pendingChoice.employee.firstName?.[0] || 'E').toUpperCase()}
-                </div>
-              )}
-              <div>
-                <h2 className="text-lg font-bold text-white">
-                  {`${pendingChoice.employee.firstName || ''} ${pendingChoice.employee.lastName || ''}`.trim() || 'Employee'}
-                </h2>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  {pendingChoice.state === 'on_break'
-                    ? 'Your break is currently active. End break?'
-                    : 'You are clocked in. What would you like to do?'}
-                </p>
-              </div>
+      {/* Main Split Body: 68% Camera / 32% Employee Panel */}
+      <main className="flex-1 min-h-0 p-3 sm:p-5 flex flex-col lg:flex-row gap-4 sm:gap-5">
+        {/* Left Camera Section (68%) */}
+        <section className="relative w-full lg:w-[68%] min-h-[340px] sm:min-h-[420px] lg:min-h-0 lg:h-full rounded-2xl overflow-hidden bg-slate-950 border border-[#E2EAE5] dark:border-emerald-900/40 shadow-sm">
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            className={`absolute inset-0 h-full w-full object-cover ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
+          />
+          <canvas
+            ref={overlayRef}
+            className={`pointer-events-none absolute inset-0 h-full w-full object-cover ${facingMode === 'user' ? 'scale-x-[-1]' : ''}`}
+          />
+
+          {/* Top-Left Company Name & Top-Right Camera Controls */}
+          <div className="absolute inset-x-0 top-0 z-10 p-3 sm:p-4 flex items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2 rounded-xl bg-slate-900/75 backdrop-blur-md border border-white/15 px-3 py-1.5 text-xs font-semibold text-white max-w-[55%]">
+              <Building2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span className="truncate">{user?.companyName || 'MyOwn HRMS'}</span>
             </div>
 
-            {pendingChoice.state === 'on_break' ? (
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
-                disabled={actionBusy}
-                onClick={() => void handleChoiceAction('break-out')}
-                className="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                onClick={() => {
+                  const next = !soundOn;
+                  setSoundOn(next);
+                  if (next) {
+                    unlockKioskSpeech();
+                    speakKioskText({ kind: 'test' }, {
+                      enabled: true,
+                      lang: voiceLang,
+                      gender: voiceGender,
+                    });
+                  } else if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                  }
+                }}
+                aria-label={soundOn ? 'Voice' : 'Muted'}
+                title={soundOn ? 'Voice Enabled' : 'Muted'}
+                className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-900/75 hover:bg-slate-900/95 border border-white/15 text-white backdrop-blur-md transition cursor-pointer"
               >
-                <Play className="w-4 h-4 fill-current" />
-                <span>{actionBusy ? 'Saving...' : 'Break Out (Resume Work)'}</span>
+                {soundOn ? <Volume2 className="w-4 h-4 text-emerald-400" /> : <VolumeX className="w-4 h-4 text-slate-400" />}
               </button>
-            ) : (
+
+              <button
+                type="button"
+                onClick={() => setFacingMode((m) => (m === 'user' ? 'environment' : 'user'))}
+                aria-label="Flip Camera"
+                title="Flip / Refresh Camera"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-900/75 hover:bg-slate-900/95 border border-white/15 text-white backdrop-blur-md transition cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-900/75 hover:bg-slate-900/95 border border-white/15 text-white backdrop-blur-md transition cursor-pointer"
+              >
+                {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => router.push('/dashboard')}
+                aria-label="Back to Dashboard"
+                title="Back to Dashboard"
+                className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-900/75 hover:bg-[#166534] border border-white/15 text-white backdrop-blur-md transition cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Center Face Scanning Frame & Animated Scan Line */}
+          {cameraReady && !needsHttps && (
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+              <div className="relative w-52 h-56 sm:w-64 sm:h-72">
+                <span className={`absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 rounded-tl-2xl transition-colors ${frameCornerColor}`} />
+                <span className={`absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 rounded-tr-2xl transition-colors ${frameCornerColor}`} />
+                <span className={`absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 rounded-bl-2xl transition-colors ${frameCornerColor}`} />
+                <span className={`absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 rounded-br-2xl transition-colors ${frameCornerColor}`} />
+
+                {!isErrorTone && (
+                  <div
+                    className={`absolute inset-x-3 h-0.5 rounded-full ${
+                      isWarnTone
+                        ? 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]'
+                        : 'bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.95)]'
+                    }`}
+                    style={{ animation: 'faceScanLine 2.4s ease-in-out infinite' }}
+                  />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Bottom Camera Instruction Pill */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
+            <div
+              className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-medium backdrop-blur-md border shadow-md ${
+                isErrorTone
+                  ? 'bg-rose-950/85 border-rose-500/50 text-rose-100'
+                  : isSuccessTone
+                    ? 'bg-emerald-950/85 border-emerald-400/50 text-emerald-100'
+                    : isWarnTone
+                      ? 'bg-amber-950/85 border-amber-400/50 text-amber-100'
+                      : 'bg-slate-900/80 border-white/15 text-white'
+              }`}
+            >
+              <ScanFace className="w-4 h-4 shrink-0" />
+              <span>{status}</span>
+            </div>
+          </div>
+
+          {/* Tap-to-Start / Opening Camera Overlay */}
+          {!needsHttps && !cameraReady && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center bg-slate-950/80">
+              <div className="flex flex-col items-center gap-3 bg-slate-900/90 backdrop-blur-md border border-white/15 rounded-2xl px-6 py-5 shadow-xl max-w-xs w-full text-white">
+                <ScanFace className="w-9 h-9 text-emerald-400 animate-pulse" />
+                <p className="text-xs text-slate-200 font-medium">
+                  {needsTapToPlay ? status : 'Opening camera...'}
+                </p>
+                {needsTapToPlay && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      unlockKioskSpeech();
+                      if (videoRef.current) {
+                        try {
+                          await videoRef.current.play();
+                          setNeedsTapToPlay(false);
+                          setCameraReady(true);
+                          setStatus('Position your face inside the frame.');
+                          return;
+                        } catch {
+                          // fall through to re-request stream
+                        }
+                      }
+                      setCameraRetryTick((n) => n + 1);
+                    }}
+                    className="w-full py-2.5 px-5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-sm transition cursor-pointer"
+                  >
+                    Start Live Camera
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Mobile HTTPS Prompt */}
+          {needsHttps && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-center bg-slate-950 text-white">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mb-4">
+                <ScanFace className="w-8 h-8" />
+              </div>
+              <h2 className="text-base font-bold mb-1.5">HTTPS Needed for Live Camera</h2>
+              <p className="text-xs text-slate-400 max-w-xs mb-5">
+                Mobile browsers require an <strong className="text-slate-200">https://</strong> connection to open the live face-scanning camera.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = `https://${window.location.hostname}:3443${window.location.pathname}`;
+                }}
+                className="w-full max-w-xs py-3 px-6 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-sm shadow-lg transition cursor-pointer"
+              >
+                Open HTTPS Live Camera
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Right Employee Panel (32%) */}
+        <aside className="w-full lg:w-[32%] lg:h-full bg-white dark:bg-slate-900 rounded-2xl border border-[#E2EAE5] dark:border-emerald-900/40 shadow-sm p-5 sm:p-6 flex flex-col justify-between min-h-0 overflow-y-auto">
+          {activeEmployee ? (
+            /* Recognized Employee State (Clock In / Already Clocked In / Break / Check Out) */
+            <div className="flex flex-col h-full justify-between gap-5">
+              <div className="flex flex-col items-center text-center gap-3 pt-2">
+                <div className="relative">
+                  {activeEmployee.photo ? (
+                    <img
+                      src={activeEmployee.photo}
+                      alt={activeEmployee.name}
+                      className={`w-24 h-24 rounded-full object-cover border-4 ${
+                        isWarnTone || pendingChoice?.state === 'on_break'
+                          ? 'border-amber-400'
+                          : 'border-[#166534]'
+                      }`}
+                    />
+                  ) : (
+                    <div
+                      className={`w-24 h-24 rounded-full flex items-center justify-center text-2xl font-bold border-4 ${
+                        isWarnTone || pendingChoice?.state === 'on_break'
+                          ? 'bg-amber-50 text-amber-700 border-amber-400'
+                          : 'bg-[#E5F5EB] text-[#166534] border-[#166534]'
+                      }`}
+                    >
+                      {(activeEmployee.name[0] || 'E').toUpperCase()}
+                    </div>
+                  )}
+                  <span
+                    className={`absolute -bottom-1 -right-1 w-7 h-7 rounded-full flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-xs ${
+                      isWarnTone || pendingChoice?.state === 'on_break'
+                        ? 'bg-amber-500 text-white'
+                        : 'bg-[#166534] text-white'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                  </span>
+                </div>
+
+                {/* Status Badge */}
+                <div
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                    pendingChoice
+                      ? pendingChoice.state === 'on_break'
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                        : 'bg-[#E5F5EB] text-[#166534] dark:bg-emerald-900/40 dark:text-emerald-200'
+                      : isWarnTone
+                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                        : 'bg-[#166534] text-white'
+                  }`}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{result?.title || activeEmployee.statusLabel || 'Verified'}</span>
+                </div>
+
+                <div className="space-y-1">
+                  <h2 className="text-xl font-bold text-[#111827] dark:text-white leading-tight">
+                    {activeEmployee.name}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400 font-medium">
+                    {activeEmployee.designation}
+                  </p>
+                  <div className="pt-1">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#F0F9F4] dark:bg-emerald-950/60 border border-[#E2EAE5] dark:border-emerald-900/40 px-2.5 py-1 text-xs font-semibold text-[#166534] dark:text-emerald-300">
+                      <BadgeCheck className="w-3.5 h-3.5" />
+                      <span>{activeEmployee.employeeCode}</span>
+                    </span>
+                  </div>
+                </div>
+
+                {result?.detail && (
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 max-w-xs">{result.detail}</p>
+                )}
+              </div>
+
+              {/* Date & Clock-In Time Cards */}
               <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-[#F0F9F4] dark:bg-slate-800/70 border border-[#E2EAE5] dark:border-slate-700 p-3">
+                  <div className="flex items-center gap-1.5 text-[#166534] dark:text-emerald-400 text-xs font-semibold">
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    <span>{activeEmployee.dateText || dateText}</span>
+                  </div>
+                  <div className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">Date</div>
+                </div>
+
+                <div className="rounded-xl bg-[#F0F9F4] dark:bg-slate-800/70 border border-[#E2EAE5] dark:border-slate-700 p-3">
+                  <div className="flex items-center gap-1.5 text-[#166534] dark:text-emerald-400 text-xs font-semibold tabular-nums">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{activeEmployee.clockInTime || clockText}</span>
+                  </div>
+                  <div className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">Clock In Time</div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="space-y-2.5">
+                {pendingChoice ? (
+                  pendingChoice.state === 'on_break' ? (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => void handleChoiceAction('break-out')}
+                      className="w-full py-3 px-4 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                    >
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>{actionBusy ? 'Saving...' : 'Break Out (Resume Work)'}</span>
+                    </button>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => void handleChoiceAction('break-in')}
+                        className="py-3 px-3 rounded-xl bg-[#E5F5EB] hover:bg-[#D4EEDC] border border-[#166534]/25 text-[#166534] font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                      >
+                        <Coffee className="w-4 h-4" />
+                        <span>Break In</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={actionBusy}
+                        onClick={() => void handleChoiceAction('clock-out')}
+                        className="py-3 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
+                      >
+                        <Square className="w-4 h-4 fill-current" />
+                        <span>Check Out</span>
+                      </button>
+                    </div>
+                  )
+                ) : null}
+
                 <button
                   type="button"
                   disabled={actionBusy}
-                  onClick={() => void handleChoiceAction('break-in')}
-                  className="py-3.5 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  onClick={() => {
+                    setPendingChoice(null);
+                    setResult(null);
+                    holdRef.current = false;
+                    holdUntilRef.current = 0;
+                    setStatus('Position your face inside the frame.');
+                  }}
+                  className="w-full py-2.5 rounded-xl border border-[#E2EAE5] dark:border-slate-700 hover:bg-[#F0F9F4] dark:hover:bg-slate-800 text-xs font-semibold text-[#64748B] dark:text-slate-300 transition cursor-pointer"
                 >
-                  <Coffee className="w-4 h-4" />
-                  <span>Break In</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={actionBusy}
-                  onClick={() => void handleChoiceAction('clock-out')}
-                  className="py-3.5 px-4 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                >
-                  <Square className="w-4 h-4 fill-current" />
-                  <span>Check Out</span>
+                  {pendingChoice ? 'Cancel' : 'Done · Scan Next'}
                 </button>
               </div>
-            )}
+            </div>
+          ) : isErrorTone && result ? (
+            /* Error State (Face not registered / Verification failed / Fake face) */
+            <div className="flex flex-col h-full justify-center items-center text-center gap-4 py-6">
+              <div className="w-16 h-16 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-600 flex items-center justify-center">
+                <AlertCircle className="w-8 h-8" />
+              </div>
+              <div className="space-y-1.5 max-w-xs">
+                <span className="inline-flex items-center rounded-full bg-rose-100 dark:bg-rose-900/40 px-3 py-0.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                  Verification Error
+                </span>
+                <h2 className="text-lg font-bold text-[#111827] dark:text-white">{result.title}</h2>
+                <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">{result.detail}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setResult(null);
+                  holdRef.current = false;
+                  holdUntilRef.current = 0;
+                  setStatus('Position your face inside the frame.');
+                }}
+                className="px-5 py-2.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold transition cursor-pointer"
+              >
+                Try Again
+              </button>
+            </div>
+          ) : (
+            /* Idle / Scanning / Verifying State */
+            <div className="flex flex-col h-full justify-between gap-6 py-2">
+              <div className="flex-1 flex flex-col items-center justify-center text-center gap-4">
+                <div
+                  className={`w-20 h-20 rounded-2xl flex items-center justify-center border transition-all ${
+                    scanPhase === 'verifying'
+                      ? 'bg-[#166534] text-white border-[#166534] animate-pulse'
+                      : 'bg-[#E5F5EB] dark:bg-emerald-950/60 text-[#166534] dark:text-emerald-400 border-[#166534]/20'
+                  }`}
+                >
+                  <ScanFace className="w-10 h-10" />
+                </div>
 
-            <button
-              type="button"
-              disabled={actionBusy}
-              onClick={() => {
-                setPendingChoice(null);
-                setStatus('Look at the camera.');
-              }}
-              className="text-xs font-semibold text-slate-400 hover:text-white cursor-pointer"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
+                <div className="space-y-1.5 max-w-xs">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E5F5EB] dark:bg-emerald-950/60 px-3 py-1 text-[11px] font-semibold text-[#166534] dark:text-emerald-300">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#166534] dark:bg-emerald-400 animate-pulse" />
+                    <span>
+                      {scanPhase === 'verifying'
+                        ? 'Verifying Employee...'
+                        : cameraReady
+                          ? 'Scanning Face'
+                          : 'Waiting for Camera'}
+                    </span>
+                  </span>
+
+                  <h2 className="text-lg sm:text-xl font-bold text-[#111827] dark:text-white pt-1">
+                    {scanPhase === 'verifying' ? 'Identifying Employee' : 'Waiting for Face'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">
+                    {scanPhase === 'verifying'
+                      ? 'Matching biometric profile and checking attendance status...'
+                      : 'Stand in front of the camera to automatically mark Clock In, Break, or Check Out.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#F0F9F4] dark:bg-slate-800/70 border border-[#E2EAE5] dark:border-slate-700 p-4 space-y-2.5 text-left">
+                <div className="text-xs font-bold text-[#166534] dark:text-emerald-400 uppercase tracking-wider">
+                  Quick Guide
+                </div>
+                <div className="space-y-1.5 text-xs text-[#64748B] dark:text-slate-400">
+                  <div className="flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-full bg-[#E5F5EB] text-[#166534] font-bold text-[11px] flex items-center justify-center shrink-0">1</span>
+                    <span>Center your face inside the green frame</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-full bg-[#E5F5EB] text-[#166534] font-bold text-[11px] flex items-center justify-center shrink-0">2</span>
+                    <span>Ensure good lighting without glare</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="w-5 h-5 rounded-full bg-[#E5F5EB] text-[#166534] font-bold text-[11px] flex items-center justify-center shrink-0">3</span>
+                    <span>Attendance marks automatically in ~1s</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </aside>
+      </main>
 
       {/* Voice Language & Gender Customization Modal */}
       {showVoiceModal && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/70 backdrop-blur-xs px-4">
-          <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-slate-900 p-5 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-xs px-4">
+          <div className="w-full max-w-sm rounded-2xl border border-[#E2EAE5] dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-white">Voice Settings</h2>
+              <h2 className="text-base font-bold text-[#111827] dark:text-white">Voice Settings</h2>
               <button
                 type="button"
                 onClick={() => setShowVoiceModal(false)}
-                className="text-xs font-semibold text-slate-400 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg text-[#64748B] hover:bg-[#F0F9F4] dark:hover:bg-slate-800 cursor-pointer"
               >
-                Close
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-300 block">Language</label>
+              <label className="text-xs font-semibold text-[#111827] dark:text-slate-300 block">Language</label>
               <div className="grid grid-cols-2 gap-2">
                 {KIOSK_VOICE_LANGUAGES.map((item) => (
                   <button
@@ -1237,19 +1617,19 @@ export default function FaceClockPage() {
                     type="button"
                     onClick={() => setVoiceLang(item.code)}
                     className={`px-3 py-2 rounded-xl border text-left text-xs font-semibold transition cursor-pointer ${voiceLang === item.code
-                      ? 'bg-emerald-600/20 border-emerald-400 text-white'
-                      : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
+                      ? 'bg-[#E5F5EB] border-[#166534] text-[#166534] dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-[#F0F9F4] dark:bg-slate-800 border-[#E2EAE5] dark:border-slate-700 text-[#111827] dark:text-slate-300'
                       }`}
                   >
                     <div>{item.label}</div>
-                    <div className="text-[10px] text-slate-400">{item.native}</div>
+                    <div className="text-[10px] text-[#64748B] dark:text-slate-400">{item.native}</div>
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-300 block">Voice Type</label>
+              <label className="text-xs font-semibold text-[#111827] dark:text-slate-300 block">Voice Type</label>
               <div className="grid grid-cols-2 gap-2">
                 {(['female', 'male'] as const).map((g) => (
                   <button
@@ -1257,8 +1637,8 @@ export default function FaceClockPage() {
                     type="button"
                     onClick={() => setVoiceGender(g)}
                     className={`py-2.5 rounded-xl border text-xs font-bold capitalize transition cursor-pointer ${voiceGender === g
-                      ? 'bg-emerald-600/20 border-emerald-400 text-white'
-                      : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-slate-500'
+                      ? 'bg-[#E5F5EB] border-[#166534] text-[#166534] dark:bg-emerald-950/60 dark:text-emerald-300'
+                      : 'bg-[#F0F9F4] dark:bg-slate-800 border-[#E2EAE5] dark:border-slate-700 text-[#111827] dark:text-slate-300'
                       }`}
                   >
                     {g}
@@ -1278,7 +1658,7 @@ export default function FaceClockPage() {
                     gender: voiceGender,
                   });
                 }}
-                className="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold cursor-pointer"
+                className="py-2.5 rounded-xl border border-[#E2EAE5] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-[#F0F9F4] text-[#111827] dark:text-white text-xs font-bold cursor-pointer"
               >
                 Test Voice
               </button>
@@ -1299,25 +1679,10 @@ export default function FaceClockPage() {
                     setSavingVoice(false);
                   }
                 }}
-                className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="py-2.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {savingVoice ? 'Saving...' : 'Save'}
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Bottom Result Banner */}
-      {result && (
-        <div className="absolute inset-x-0 bottom-0 z-10 px-4 pb-6">
-          <div className={`mx-auto flex w-full max-w-md items-center gap-3 rounded-2xl px-4 py-3 shadow-xl ${banner}`}>
-            {result.photo ? (
-              <img src={result.photo} alt="" className="h-14 w-14 shrink-0 rounded-full border-2 border-white/80 object-cover" />
-            ) : null}
-            <div className="min-w-0">
-              <p className="text-base font-bold leading-tight">{result.title}</p>
-              <p className="mt-1 text-sm leading-snug opacity-95">{result.detail}</p>
             </div>
           </div>
         </div>

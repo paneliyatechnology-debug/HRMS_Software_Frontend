@@ -153,8 +153,10 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     const fetchTeams = async () => {
       if (!canManageTasks(user)) return;
       try {
-        const res = await api.listTeams().catch(() => api.getMyTeams());
-        const list = Array.isArray(res) ? res : res?.data || [];
+        const res = await api.listTeams().catch(() => api.listMyTeams());
+        const list = (Array.isArray(res) ? res : res?.data || []).filter(
+          (t: any) => String(t?.name || '').trim().toLowerCase() !== 'company chat'
+        );
         setTeams(list);
       } catch (err) {
         console.warn('Could not fetch teams for task form:', err);
@@ -232,6 +234,12 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         (Array.isArray(selectedFormTeam.members) && selectedFormTeam.members.some((m: any) => m.isLeader || m.role === 'LEADER' || m.role === 'MANAGER'))
       )
     : true;
+
+  useEffect(() => {
+    if (createModalOpen && !formTeamId && teams.length > 0) {
+      setFormTeamId(String(teams[0].id || ''));
+    }
+  }, [createModalOpen, formTeamId, teams]);
 
   useEffect(() => {
     if (!assigneeOptions.length) return;

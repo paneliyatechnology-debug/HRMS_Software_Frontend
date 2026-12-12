@@ -2509,6 +2509,36 @@ async function sendDirectChat(userId: string, payload: { text?: string; attachme
   }
 }
 
+async function blockDirectUser(userId: string) {
+  try {
+    const res = await http.post(`/chat/direct/${userId}/block`);
+    clearApiCache('/chat/direct');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to block user.');
+  }
+}
+
+async function unblockDirectUser(userId: string) {
+  try {
+    const res = await http.delete(`/chat/direct/${userId}/block`);
+    clearApiCache('/chat/direct');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to unblock user.');
+  }
+}
+
 async function deleteDirectChat(userId: string) {
   try {
     const res = await http.delete(`/chat/direct/${userId}`);
@@ -4712,6 +4742,8 @@ export const api = new Proxy({
   removeFcmToken,
   listDirectChat,
   sendDirectChat,
+  blockDirectUser,
+  unblockDirectUser,
   deleteDirectChat,
   deleteAllDirectChats,
   listStaffThreads,

@@ -29,6 +29,7 @@ import {
   Camera,
   Phone,
   Video,
+  Ban,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -105,7 +106,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const [groupPhotoFile, setGroupPhotoFile] = useState<File | null>(null);
   const [groupPhotoPreview, setGroupPhotoPreview] = useState('');
   const [groupPhotoUpdating, setGroupPhotoUpdating] = useState(false);
-  const [chatPeople, setChatPeople] = useState<Array<{ userId: string; name: string; role: string; avatarUrl?: string; avatar?: string; profilePhoto?: string; photoUrl?: string; image?: string }>>([]);
+  const [chatPeople, setChatPeople] = useState<Array<{ userId: string; name: string; role: string; avatarUrl?: string; avatar?: string; profilePhoto?: string; photoUrl?: string; image?: string; blockedByMe?: boolean; blockedMe?: boolean }>>([]);
   const [staffAvatarMap, setStaffAvatarMap] = useState<Record<string, string>>({});
   const [brokenAvatarUrls, setBrokenAvatarUrls] = useState<Record<string, boolean>>({});
   const [unreadMap, setUnreadMap] = useState<Record<string, number>>({});
@@ -222,7 +223,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     conversationId.startsWith('direct-') ? conversationId.slice('direct-'.length) : ''
   );
   const roleLabel = (role: string) => (
-    role === 'ADMIN' ? 'Admin' : role === 'HR' ? 'HR' : role === 'MANAGER' ? 'Manager' : 'Employee'
+    role === 'ADMIN' ? 'Admin' : role === 'HR' ? 'HR' : role === 'MANAGER' ? 'Manager' : role === 'TEAM_LEADER' ? 'Team Leader' : 'Employee'
   );
   const toDirectConversation = (person: { userId: string; name: string; role: string; avatarUrl?: string; avatar?: string; profilePhoto?: string; photoUrl?: string; image?: string; user?: { avatarUrl?: string }; employee?: { avatarUrl?: string }; lastMessage?: string; lastMessageAt?: string }): ChatConversation => {
     const rawAvatar =
@@ -1311,7 +1312,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
             {filteredConversations.length === 0 ? (
               <div className="p-8 text-center text-slate-400 space-y-2">
                 <Users className="w-8 h-8 mx-auto stroke-1" />
-                <p className="text-xs font-medium">{teamMode ? 'No Admin, HR, or Manager to message.' : 'No people to message.'}</p>
+                <p className="text-xs font-medium">No people to message.</p>
               </div>
             ) : (
               filteredConversations.map((conv) => {
@@ -1633,17 +1634,50 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                           </button>
                         </>
                       ) : (
-                        <button
-                          type="button"
-                          id="btn-clear-conversation-chat"
-                          onClick={() => {
-                            setHeaderMenu(null);
-                            handleClearActiveConversation();
-                          }}
-                          className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
-                        >
-                          Clear chat
-                        </button>
+                        <>
+                          {activeConversation.id.startsWith('direct-') && (() => {
+                            const targetUserId = activeConversation.id.replace('direct-', '');
+                            const person = chatPeople.find((p) => p.userId === targetUserId);
+                            const isBlocked = Boolean(person?.blockedByMe);
+                            return (
+                              <button
+                                type="button"
+                                id="btn-block-conversation-user"
+                                onClick={async () => {
+                                  setHeaderMenu(null);
+                                  try {
+                                    if (isBlocked) {
+                                      await api.unblockDirectUser(targetUserId);
+                                      setChatPeople((prev) => prev.map((p) => (p.userId === targetUserId ? { ...p, blockedByMe: false } : p)));
+                                      showToast({ title: 'Chat', message: `${activeOtherInfo.name} unblocked.`, type: 'success', module: 'chat' });
+                                    } else {
+                                      await api.blockDirectUser(targetUserId);
+                                      setChatPeople((prev) => prev.map((p) => (p.userId === targetUserId ? { ...p, blockedByMe: true } : p)));
+                                      showToast({ title: 'Chat', message: `${activeOtherInfo.name} blocked.`, type: 'warning', module: 'chat' });
+                                    }
+                                  } catch (err: any) {
+                                    showToast({ title: 'Chat', message: err?.message || 'Could not update block status.', type: 'error', module: 'chat' });
+                                  }
+                                }}
+                                className="w-full px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-2"
+                              >
+                                <Ban className="w-3.5 h-3.5 text-rose-600" />
+                                <span>{isBlocked ? 'Unblock user' : 'Block user'}</span>
+                              </button>
+                            );
+                          })()}
+                          <button
+                            type="button"
+                            id="btn-clear-conversation-chat"
+                            onClick={() => {
+                              setHeaderMenu(null);
+                              handleClearActiveConversation();
+                            }}
+                            className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                          >
+                            Clear chat
+                          </button>
+                        </>
                       )}
                     </div>
                   )}
@@ -2149,6 +2183,45 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               )}
 
               {/* Input Bar */}
+              {activeConversation.id.startsWith('direct-') && (() => {
+                const targetUserId = activeConversation.id.replace('direct-', '');
+                const person = chatPeople.find((p) => p.userId === targetUserId);
+                if (!person?.blockedByMe && !person?.blockedMe) return null;
+                return (
+                  <div className="px-4 py-3 bg-[#F6F8F7] border-t border-[#E2EAE5] flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#64748B]">
+                      <Ban className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>
+                        {person.blockedByMe
+                          ? `You blocked ${activeOtherInfo.name}. Unblock to send messages.`
+                          : `You cannot send messages to ${activeOtherInfo.name}.`}
+                      </span>
+                    </div>
+                    {person.blockedByMe && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await api.unblockDirectUser(targetUserId);
+                            setChatPeople((prev) => prev.map((p) => (p.userId === targetUserId ? { ...p, blockedByMe: false } : p)));
+                            showToast({ title: 'Chat', message: `${activeOtherInfo.name} unblocked.`, type: 'success', module: 'chat' });
+                          } catch (err: any) {
+                            showToast({ title: 'Chat', message: err?.message || 'Could not unblock user.', type: 'error', module: 'chat' });
+                          }
+                        }}
+                        className="px-3.5 py-1.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer shrink-0"
+                      >
+                        Unblock
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+              {!(activeConversation.id.startsWith('direct-') && (() => {
+                const targetUserId = activeConversation.id.replace('direct-', '');
+                const person = chatPeople.find((p) => p.userId === targetUserId);
+                return Boolean(person?.blockedByMe || person?.blockedMe);
+              })()) && (
               <form
                 onSubmit={handleSendMessage}
                 className="px-4 py-3 bg-white border-t border-[#E2EAE5] flex items-center gap-2.5 shrink-0"
@@ -2265,6 +2338,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                   </>
                 )}
               </form>
+              )}
             </>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 space-y-3">
@@ -2426,7 +2500,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                     />
                   </div>
                 )}
-                {chatPeople.filter((person) => String(user?.role || '').toUpperCase() === 'ADMIN' || person.role === 'ADMIN' || person.role === 'HR' || person.role === 'MANAGER').map((person) => (
+                {chatPeople.map((person) => (
                   <label key={person.userId} className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"

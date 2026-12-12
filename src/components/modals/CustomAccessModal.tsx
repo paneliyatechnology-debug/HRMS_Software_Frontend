@@ -209,6 +209,104 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {/* Quick Custom Features (All Employees Attendance, Leave Approve, Payroll, Recruitment) */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+            <div>
+              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                HR / Management Custom Features
+              </h4>
+              <p className="text-[11px] text-slate-500">
+                Quickly grant or revoke company-wide HR features for this user.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+              {[
+                {
+                  key: 'hr_attendance',
+                  label: 'All Employees Attendance',
+                  moduleId: 'attendance',
+                  perms: ['attendance.manage'],
+                },
+                {
+                  key: 'hr_leave_approve',
+                  label: 'Leave Approve',
+                  moduleId: 'leaves',
+                  perms: ['leave.manage', 'leave.type.manage'],
+                },
+                {
+                  key: 'hr_payroll',
+                  label: 'Payroll',
+                  moduleId: 'payroll',
+                  perms: ['payroll.manage'],
+                },
+                {
+                  key: 'hr_recruitment',
+                  label: 'Recruitment',
+                  moduleId: 'recruitment',
+                  perms: ['recruitment.manage'],
+                },
+                {
+                  key: 'custom_employees',
+                  label: 'Employees Directory',
+                  moduleId: 'employees',
+                  perms: ['users.manage'],
+                },
+                {
+                  key: 'custom_face_clock',
+                  label: 'Face Clock Kiosk',
+                  moduleId: 'face-clock',
+                  perms: ['face.clock'],
+                },
+                {
+                  key: 'custom_face_selfie',
+                  label: 'Selfie Face Punch',
+                  moduleId: 'attendance',
+                  perms: ['face.recognition'],
+                },
+              ].map((feat) => {
+                const active =
+                  selectedModules.includes(feat.moduleId) &&
+                  feat.perms.every((p) => selectedPermissions.includes(p));
+                return (
+                  <button
+                    key={feat.key}
+                    type="button"
+                    onClick={() => {
+                      if (active) {
+                        const toRemove = new Set(feat.perms);
+                        setSelectedPermissions((prev) => prev.filter((p) => !toRemove.has(p)));
+                        if (feat.moduleId === 'payroll' || feat.moduleId === 'recruitment') {
+                          setSelectedModules((prev) => prev.filter((m) => m !== feat.moduleId));
+                        }
+                      } else {
+                        setSelectedModules((prev) =>
+                          prev.includes(feat.moduleId) ? prev : [...prev, feat.moduleId],
+                        );
+                        setSelectedPermissions((prev) =>
+                          Array.from(new Set([...prev, ...feat.perms])),
+                        );
+                      }
+                    }}
+                    className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                        active ? 'bg-[#2d6a4f] border-[#2d6a4f] text-white' : 'bg-white border-slate-300'
+                      }`}
+                    >
+                      {active && <Check className="w-3 h-3" strokeWidth={3} />}
+                    </span>
+                    <span className="truncate">{feat.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Modules Section */}
           <div>
             <div className="flex items-center justify-between mb-3">
@@ -221,7 +319,11 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setSelectedModules(CUSTOMIZABLE_MODULES.map((m) => m.id))}
+                  onClick={() =>
+                    setSelectedModules(
+                      CUSTOMIZABLE_MODULES.filter((m) => m.id !== 'face-clock').map((m) => m.id),
+                    )
+                  }
                   className="text-xs font-semibold text-[#2d6a4f] hover:underline cursor-pointer"
                 >
                   Select All

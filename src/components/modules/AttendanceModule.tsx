@@ -87,7 +87,7 @@ import { TrackedHoursChart } from '../attendance/TrackedHoursChart';
 import { ModernDigitClock } from '../common/ModernDigitClock';
 import { DailyShiftConsole } from '../common/DailyShiftConsole';
 import { isDateWeekend, getWorkScheduleConfig } from '../../lib/shiftScheduleService';
-import { canManageAttendanceSettings, canUserPunch } from '../../lib/rolePermissions';
+import { canManageAttendanceSettings, canUserPunch, canUseFaceClock } from '../../lib/rolePermissions';
 
 interface AttendanceModuleProps {
   records: AttendanceRecord[];
@@ -251,6 +251,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [dateLoading, setDateLoading] = useState(false);
   const [attendancePage, setAttendancePage] = useState(1);
   const [attendancePageSize, setAttendancePageSize] = useState(10);
+  const [liveNowMs, setLiveNowMs] = useState<number>(() => Date.now());
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const mNames = [
       'January', 'February', 'March', 'April', 'May', 'June',
@@ -606,42 +607,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     );
   };
 
-  const fetchEmpWorkStatus = React.useCallback(async (empToLoad: Employee) => {
-    if (!empToLoad) return;
-    setDetailEmpLoading(true);
-    try {
-      // Hit attendance work status API per user requirement:
-      // curl --location 'http://192.168.1.105:4000/api/api/attendance/work/status' --header 'Authorization: Bearer <TOKEN>'
-      const res = await api.getWorkStatus();
-      if (!res) return;
-      setDetailEmpStatusData(res);
-      const extracted = extractRecordsFromWorkStatus(res, employees);
-
-      const bound = extracted.map((rec) => ({
-        ...rec,
-        employeeId: rec.employeeId || empToLoad.id,
-        employeeName: rec.employeeName || `${empToLoad.firstName} ${empToLoad.lastName}`.trim(),
-        employeeCode: rec.employeeCode || empToLoad.employeeCode || 'EMP',
-      }));
-
-      setDetailEmpRecords(bound);
-    } catch (err) {
-      console.warn('[AttendanceModule] Failed to fetch work status from /api/attendance/work/status:', err);
-    } finally {
-      setDetailEmpLoading(false);
-    }
-  }, [employees]);
-
-  useEffect(() => {
-    if (detailEmp) {
-      fetchEmpWorkStatus(detailEmp);
-    } else {
-      setDetailEmpRecords([]);
-      setDetailEmpLoading(false);
-      setDetailEmpStatusData(null);
-    }
-  }, [detailEmp?.id]);
-
   // Dedicated state for authoritative work status response (/api/attendance/work/status)
   const [workStatusData, setWorkStatusData] = useState<any>(null);
   const [attendanceSummaryData, setAttendanceSummaryData] = useState<any | null>(null);
@@ -659,6 +624,37 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const currentMonthIdx = Math.max(0, MONTH_NAMES.indexOf(selectedMonth));
   const currentYearNum = parseInt(selectedYear, 10) || 2026;
   const totalDaysInSelectedMonth = new Date(currentYearNum, currentMonthIdx + 1, 0).getDate();
+
+  const fetchEmpWorkStatus = React.useCallback(async (empToLoad: Employee) => {
+    if (!empToLoad) return;
+    setDetailEmpLoading(true);
+    try {
+      const month = currentMonthIdx + 1;
+      const year = currentYearNum;
+      const empMonthRecords = await api.getAttendance({
+        employeeId: empToLoad.id,
+        month,
+        year,
+        limit: 100,
+      });
+      setDetailEmpStatusData(null);
+      setDetailEmpRecords(Array.isArray(empMonthRecords) ? empMonthRecords : []);
+    } catch (err) {
+      console.warn('[AttendanceModule] Failed to fetch employee monthly attendance:', err);
+    } finally {
+      setDetailEmpLoading(false);
+    }
+  }, [currentMonthIdx, currentYearNum]);
+
+  useEffect(() => {
+    if (detailEmp) {
+      fetchEmpWorkStatus(detailEmp);
+    } else {
+      setDetailEmpRecords([]);
+      setDetailEmpLoading(false);
+      setDetailEmpStatusData(null);
+    }
+  }, [detailEmp?.id, fetchEmpWorkStatus]);
 
   const fetchAttendanceSummaryAndCalendar = useCallback(async () => {
     try {
@@ -785,7 +781,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       ...extraDetailRecs,
     ];
     allEmpRecs.forEach((r) => {
-      if (r.date) empRecordsMap.set(r.date, r);
+      if (!r.date) return;
+      const prev = empRecordsMap.get(r.date);
+      if (!prev) {
+        empRecordsMap.set(r.date, r);
+        return;
+      }
+      const prevScore = (Array.isArray(prev.punches) ? prev.punches.length * 4 : 0) + (prev.checkIn ? 2 : 0) + ((prev as any).totalMinutes > 0 ? 1 : 0);
+      const nextScore = (Array.isArray(r.punches) ? r.punches.length * 4 : 0) + (r.checkIn ? 2 : 0) + ((r as any).totalMinutes > 0 ? 1 : 0);
+      if (nextScore >= prevScore) {
+        empRecordsMap.set(r.date, r);
+      }
     });
 
     let presentDays = 0;
@@ -797,8 +803,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
     const todayStr = getTodayDateString();
     const monthStr = String(currentMonthIdx + 1).padStart(2, '0');
+    const scheduleCfg = getWorkScheduleConfig(user?.companyId);
+    const holidayDatesSet = new Set<string>(
+      Array.isArray(attendanceCalendarData?.days)
+        ? attendanceCalendarData.days
+            .filter((d: any) => d?.holidayName || d?.status === 'Holiday')
+            .map((d: any) => String(d.date || '').slice(0, 10))
+        : [],
+    );
 
-    daysInMonth.forEach(({ day, dayOfWeek }) => {
+    daysInMonth.forEach(({ day }) => {
       const dayStr = String(day).padStart(2, '0');
       const dateStr = `${currentYearNum}-${monthStr}-${dayStr}`;
       const rec = empRecordsMap.get(dateStr);
@@ -817,18 +831,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           presentDays++;
         }
 
-        if (rec.activeSeconds) {
-          totalWorkSeconds += rec.activeSeconds;
-        } else if (rec.workingHours) {
-          totalWorkSeconds += rec.workingHours * 3600;
-        } else if (rec.checkIn && rec.checkOut) {
-          totalWorkSeconds += 8.5 * 3600;
-        } else if (rec.checkIn) {
-          totalWorkSeconds += 4 * 3600;
+        const secs = getLiveActiveSeconds(rec);
+        if (secs > 0) {
+          totalWorkSeconds += secs;
         }
       } else {
-        const isWeekend = isDateWeekend(dateStr, getWorkScheduleConfig(user?.companyId));
-        if (!isWeekend && dateStr < todayStr && allEmpRecs.length > 0) {
+        const isWeekend = isDateWeekend(dateStr, scheduleCfg);
+        const isHoliday = holidayDatesSet.has(dateStr);
+        if (!isWeekend && !isHoliday && dateStr < todayStr && allEmpRecs.length > 0) {
           absentDays++;
         }
       }
@@ -836,16 +846,20 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
     const todaySummary = detailEmp && detailEmp.id === emp.id ? detailEmpStatusData?.todaySummary : null;
     if (todaySummary?.totalSecondsWorked && todaySummary.totalSecondsWorked > 0) {
-      totalWorkSeconds = Math.max(totalWorkSeconds, todaySummary.totalSecondsWorked);
+      const todayRec = empRecordsMap.get(todayStr);
+      const todayRecSecs = todayRec ? getLiveActiveSeconds(todayRec) : 0;
+      if (todaySummary.totalSecondsWorked > todayRecSecs) {
+        totalWorkSeconds += todaySummary.totalSecondsWorked - todayRecSecs;
+      }
     }
     if (todaySummary?.totalSessionsToday && todaySummary.totalSessionsToday > 0) {
       presentDays = Math.max(presentDays, 1);
     }
 
-    const elapsedWorkDays = daysInMonth.filter(({ day, dayOfWeek }) => {
+    const elapsedWorkDays = daysInMonth.filter(({ day }) => {
       const dayStr = String(day).padStart(2, '0');
       const dateStr = `${currentYearNum}-${monthStr}-${dayStr}`;
-      return dayOfWeek !== 0 && dayOfWeek !== 6 && dateStr <= todayStr;
+      return !isDateWeekend(dateStr, scheduleCfg) && !holidayDatesSet.has(dateStr) && dateStr <= todayStr;
     }).length;
 
     const effectivePresent = presentDays + halfDays * 0.5;
@@ -868,7 +882,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       onLeaveDays,
       workingDays,
       score,
-      totalHours: Math.round(totalWorkSeconds / 3600),
+      totalHours: Number((totalWorkSeconds / 3600).toFixed(2)),
       avgDailyHours,
       allRecords: distinctLogs.sort((a, b) => {
         const timeA = a.punches?.[0]?.timestamp || a.lastActiveTimestamp || a.createdAt || a.date || '';
@@ -1668,7 +1682,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     };
 
     tick();
-    const interval = setInterval(tick, 1000);
+    const interval = setInterval(() => {
+      setLiveNowMs(Date.now());
+      tick();
+    }, 1000);
     const handleUpdate = () => tick();
     window.addEventListener('hrms_attendance_updated', handleUpdate);
 
@@ -1932,7 +1949,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             {/* Face Clock Navigation */}
-            {!isEmployeeView && planStatus.premium && planStatus.features.includes('face_clock') && (
+            {!isEmployeeView && canUseFaceClock(user) && planStatus.premium && planStatus.features.includes('face_clock') && (
               <button
                 type="button"
                 onClick={() => { window.location.href = '/face-clock'; }}
@@ -2783,17 +2800,77 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             .map(({ emp, rec, rowKey }) => {
                               const isRecToday = !rec?.date || rec.date === getTodayDateString();
                               const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '—') || (rec as any).status === 'Completed');
-                              const isOnBreak = rec && isRecToday && !isDone && Boolean(rec.isOnBreak);
-                              const isWorking = rec && isRecToday && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '—');
-                              const isMissingOut = rec && !isRecToday && !isDone && Boolean(rec.checkIn && rec.checkIn !== '—');
+                              const rawPunches: Array<{ type?: string; punchedAt?: string; time?: string }> = Array.isArray((rec as any)?.punches) ? (rec as any).punches : [];
+                              const sortedPunches = [...rawPunches]
+                                .map((p) => ({
+                                  type: String(p.type || '').toUpperCase(),
+                                  ms: p.punchedAt ? new Date(p.punchedAt).getTime() : NaN,
+                                }))
+                                .filter((p) => Number.isFinite(p.ms))
+                                .sort((a, b) => a.ms - b.ms);
+                              const lastPunchType = sortedPunches.length > 0 ? sortedPunches[sortedPunches.length - 1].type : '';
+                              const isOnBreak = Boolean(rec && isRecToday && !isDone && (rec.isOnBreak || lastPunchType === 'BREAK' || lastPunchType === 'BREAK_START'));
+                              const isWorking = Boolean(rec && isRecToday && !isDone && !isOnBreak && (lastPunchType === 'IN' || lastPunchType === 'CLOCK_IN' || lastPunchType === 'RESUME' || lastPunchType === 'BREAK_END' || (rec.checkIn && rec.checkIn !== '—')));
+                              const isMissingOut = Boolean(rec && !isRecToday && !isDone && rec.checkIn && rec.checkIn !== '—');
+
+                              let computedWorkMs = 0;
+                              let computedBreakMs = 0;
+                              if (sortedPunches.length > 0) {
+                                let activeStart: number | null = null;
+                                let breakStart: number | null = null;
+                                for (const p of sortedPunches) {
+                                  if (p.type === 'IN' || p.type === 'CLOCK_IN' || p.type === 'RESUME' || p.type === 'BREAK_END') {
+                                    if (breakStart !== null) {
+                                      computedBreakMs += Math.max(0, p.ms - breakStart);
+                                      breakStart = null;
+                                    }
+                                    if (activeStart === null) activeStart = p.ms;
+                                  } else if (p.type === 'BREAK' || p.type === 'BREAK_START') {
+                                    if (activeStart !== null) {
+                                      computedWorkMs += Math.max(0, p.ms - activeStart);
+                                      activeStart = null;
+                                    }
+                                    if (breakStart === null) breakStart = p.ms;
+                                  } else if (p.type === 'OUT' || p.type === 'CLOCK_OUT') {
+                                    if (activeStart !== null) {
+                                      computedWorkMs += Math.max(0, p.ms - activeStart);
+                                      activeStart = null;
+                                    }
+                                    if (breakStart !== null) {
+                                      computedBreakMs += Math.max(0, p.ms - breakStart);
+                                      breakStart = null;
+                                    }
+                                  }
+                                }
+                                if (isRecToday && !isDone) {
+                                  if (activeStart !== null) computedWorkMs += Math.max(0, liveNowMs - activeStart);
+                                  if (breakStart !== null) computedBreakMs += Math.max(0, liveNowMs - breakStart);
+                                }
+                              } else if (rec && isRecToday && !isDone && (rec as any).checkInAt) {
+                                const inMs = new Date((rec as any).checkInAt).getTime();
+                                if (Number.isFinite(inMs)) {
+                                  computedWorkMs = Math.max(0, liveNowMs - inMs);
+                                }
+                              }
+
+                              const formatCompactHm = (ms: number) => {
+                                const totalMins = Math.floor(ms / 60000);
+                                const hrs = Math.floor(totalMins / 60);
+                                const mins = totalMins % 60;
+                                return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
+                              };
 
                               const backendWorkTime = rec
-                                ? (rec as any).durationFormatted ||
-                                  (rec.workingHours ? `${rec.workingHours} hrs` : '—')
+                                ? (sortedPunches.length > 0 || (isRecToday && !isDone && (rec as any).checkInAt)) && computedWorkMs >= 0
+                                  ? formatCompactHm(computedWorkMs)
+                                  : (rec as any).durationFormatted ||
+                                    (rec.workingHours ? `${rec.workingHours} hrs` : '—')
                                 : '—';
                               const backendBreakTime = rec
-                                ? (rec as any).formattedTotalBreak ||
-                                  (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0s')
+                                ? sortedPunches.length > 0
+                                  ? (computedBreakMs > 0 ? formatSecondsToWords(Math.floor(computedBreakMs / 1000)) : '0s')
+                                  : (rec as any).formattedTotalBreak ||
+                                    (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0s')
                                 : '0s';
                               const isWfhActive = Boolean(wfhMap[emp.id] || wfhMap[emp.id.toLowerCase()]);
                               const isExpanded = expandedAdminEmpId === rowKey;
@@ -3669,12 +3746,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   {/* Real Metrics KPI Strip */}
                   {(() => {
                     const todaySummary = detailEmpStatusData?.todaySummary;
+                    const basePresent = m.presentDays + m.halfDays * 0.5;
                     const presentCount = todaySummary?.totalSessionsToday && todaySummary.totalSessionsToday > 0
-                      ? Math.max(1, m.presentDays)
-                      : m.presentDays;
-                    const totalWorkHrsStr = todaySummary?.totalDurationFormatted
-                      ? todaySummary.totalDurationFormatted
-                      : `${m.totalHours} hrs`;
+                      ? Math.max(1, basePresent)
+                      : basePresent;
+                    const totalWorkMins = Math.round(Number(m.totalHours || 0) * 60);
+                    const totalWorkHrsStr =
+                      totalWorkMins > 0
+                        ? `${Math.floor(totalWorkMins / 60)}h ${String(totalWorkMins % 60).padStart(2, '0')}m`
+                        : todaySummary?.totalDurationFormatted || '0h 00m';
                     const totalBreakStr = todaySummary?.totalBreakFormatted || detailEmpStatusData?.formattedTotalBreak || `${m.allRecords.reduce((acc, r) => acc + (r.breakDurationMinutes || 0), 0)}m`;
                     const avgHrsStr = Number(m.avgDailyHours) > 0 ? `${m.avgDailyHours} h/day` : (todaySummary?.totalDurationFormatted ? `${todaySummary.totalDurationFormatted}/day` : '0.0 h/day');
 
@@ -3843,7 +3923,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     </span>
                                   </td>
                                   <td className="py-2.5 px-3 font-mono font-normal text-slate-800">
-                                    {rec.checkIn || '—'}
+                                    {rec.checkIn || (rec.checkInAt ? new Date(rec.checkInAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '—')}
                                   </td>
                                   <td className="py-2.5 px-3 font-mono font-normal text-slate-800">
                                     {rec.isOnBreak ? (
@@ -3864,7 +3944,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     {(rec as any).formattedTotalBreak || (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0m')}
                                   </td>
                                   <td className="py-2.5 px-3 font-mono font-normal text-slate-900">
-                                    {(rec as any).durationFormatted || (rec.workingHours ? `${rec.workingHours} hrs` : (isWorkingNow ? 'Active' : '—'))}
+                                    {(() => {
+                                      const liveSecs = getLiveActiveSeconds(rec);
+                                      if (liveSecs > 0) return formatSecondsToHMS(liveSecs);
+                                      const df = String((rec as any).durationFormatted || '');
+                                      if (df && df !== '00:00:00') return df;
+                                      return rec.workingHours ? `${rec.workingHours} hrs` : (isWorkingNow ? 'Active' : '—');
+                                    })()}
                                   </td>
                                   <td className="py-2.5 px-3 text-right">
                                     <div className="inline-flex flex-col items-end gap-0.5">
@@ -3940,9 +4026,20 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               statusClass = 'bg-slate-50 text-slate-400';
                             }
 
-                            const inTime = rec?.checkIn || '—';
-                            const outTime = rec?.checkOut || (rec?.checkIn && isToday ? 'Working' : '—');
-                            const duration = rec?.workingHours ? `${rec.workingHours} hrs` : '—';
+                            const inTime =
+                              rec?.checkIn ||
+                              (rec?.checkInAt
+                                ? new Date(rec.checkInAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+                                : '—');
+                            const outTime = rec?.checkOut || ((inTime !== '—') && isToday ? 'Working' : '—');
+                            const calLiveSecs = rec ? getLiveActiveSeconds(rec) : 0;
+                            const calMins = Math.floor(calLiveSecs / 60);
+                            const duration =
+                              calLiveSecs > 0
+                                ? `${String(Math.floor(calMins / 60)).padStart(2, '0')}h ${String(calMins % 60).padStart(2, '0')}m`
+                                : rec?.workingHours
+                                  ? `${String(Math.floor(Number(rec.workingHours))).padStart(2, '0')}h ${String(Math.round((Number(rec.workingHours) % 1) * 60)).padStart(2, '0')}m`
+                                  : '—';
 
                             return (
                               <tr key={day} className={`hover:bg-slate-50/70 ${isToday ? 'bg-blue-50/30' : ''}`}>

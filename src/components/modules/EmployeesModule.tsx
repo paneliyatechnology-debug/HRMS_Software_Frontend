@@ -351,7 +351,13 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
 
     let matchesRole = true;
     if (selectedRole !== 'All') {
-      matchesRole = (emp.role || 'EMPLOYEE').toUpperCase() === selectedRole.toUpperCase();
+      const targetRole = selectedRole.toUpperCase();
+      const empRolesList = Array.isArray(emp.roles) && emp.roles.length
+        ? emp.roles.map((r) => String(r).toUpperCase())
+        : [String(emp.role || 'EMPLOYEE').toUpperCase()];
+      matchesRole = targetRole === 'TEAM_LEADER'
+        ? empRolesList.includes('TEAM_LEADER') || empRolesList.includes('SUPERVISOR')
+        : empRolesList.includes(targetRole);
     }
 
     return matchesSearch && matchesStatus && matchesRole;
@@ -650,6 +656,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="ADMIN">Admin</option>
               <option value="HR">HR</option>
               <option value="MANAGER">Manager</option>
+              <option value="TEAM_LEADER">Team Leader</option>
               <option value="EMPLOYEE">Employee</option>
             </ThemedSelect>
             <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -985,20 +992,20 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       <td className="py-3 px-4 text-slate-600 font-medium">
                         {emp.email}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4 whitespace-nowrap">
                         {(() => {
                           const roleList = Array.isArray(emp.roles) && emp.roles.length
                             ? emp.roles
                             : [emp.role || 'EMPLOYEE'];
                           const hasCustomAccess = Array.isArray(emp.customModules) || Array.isArray(emp.customPermissions);
                           return (
-                            <div className="inline-flex items-center gap-1.5 flex-wrap">
+                            <div className="inline-flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
                               {roleList.map((r) => {
                                 const roleDef = getRoleDefinition(r);
                                 return (
                                   <span
                                     key={r}
-                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${roleDef.badgeClass}`}
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap ${roleDef.badgeClass}`}
                                     title={roleDef.description}
                                   >
                                     <Shield className="w-3 h-3 shrink-0" />
@@ -1486,9 +1493,10 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               </div>
               <div className="sm:col-span-2">
                 <label className="block font-semibold text-slate-700 mb-1.5">Roles (Select one or more)</label>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {[
                     { value: 'EMPLOYEE', label: 'Employee' },
+                    { value: 'TEAM_LEADER', label: 'Team Leader' },
                     { value: 'MANAGER', label: 'Manager' },
                     { value: 'HR', label: 'HR' },
                     { value: 'ADMIN', label: 'Admin' },

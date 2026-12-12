@@ -870,7 +870,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           {isProcessing ? 'Cancelling...' : 'Cancel Leave'}
                         </button>
                       )}
-                    {canApproveRejectLeave(user) && viewingLeave.status === 'Pending' && (
+                    {canApproveRejectLeave(user) && (!myId || viewingLeave.employeeId !== myId) && viewingLeave.status === 'Pending' && (
                       <>
                         <button
                           type="button"
@@ -932,10 +932,47 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                      Admin / Review Reason
-                    </span>
+                  <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                        Admin / Review Reason
+                      </span>
+                      {viewingLeave.reviewedByName && (
+                        <span className="text-[11px] font-semibold text-slate-700">
+                          {viewingLeave.status === 'Rejected' ? 'Rejected' : 'Approved'} by{' '}
+                          <span className="text-slate-900">{viewingLeave.reviewedByName}</span>
+                          {viewingLeave.reviewedByRole ? (
+                            <span className="text-emerald-700">
+                              {' '}
+                              (
+                              {viewingLeave.reviewedByRole === 'TEAM_LEADER' || viewingLeave.reviewedByRole === 'SUPERVISOR'
+                                ? 'Team Leader'
+                                : viewingLeave.reviewedByRole === 'ADMIN'
+                                  ? 'Admin'
+                                  : viewingLeave.reviewedByRole}
+                              )
+                            </span>
+                          ) : null}
+                        </span>
+                      )}
+                    </div>
+                    {viewingLeave.assignedToName && (
+                      <p className="text-[11px] text-slate-500">
+                        Assigned to:{' '}
+                        <span className="font-semibold text-slate-700">
+                          {viewingLeave.assignedToName}
+                          {viewingLeave.assignedToRole
+                            ? ` (${
+                                viewingLeave.assignedToRole === 'TEAM_LEADER' || viewingLeave.assignedToRole === 'SUPERVISOR'
+                                  ? 'Team Leader'
+                                  : viewingLeave.assignedToRole === 'ADMIN'
+                                    ? 'Admin'
+                                    : viewingLeave.assignedToRole
+                              })`
+                            : ''}
+                        </span>
+                      </p>
+                    )}
                     <p
                       className={`text-xs sm:text-sm leading-relaxed ${viewingLeave.response || viewingLeave.comments
                         ? viewingLeave.status === 'Rejected'

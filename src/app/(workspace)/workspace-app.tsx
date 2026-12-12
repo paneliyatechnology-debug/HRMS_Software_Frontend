@@ -249,7 +249,11 @@ export function WorkspaceApp() {
         assetsData,
       ] = await Promise.all([
         needStats ? api.getDashboardStats().catch(() => null) : Promise.resolve(null),
-        needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(null),
+        needEmployees
+          ? api.getEmployees().catch(() => api.getTeamCandidates().catch(() => []))
+          : (targetModule === 'organization' || targetModule === 'tasks') && !isSuperAdmin
+            ? api.getTeamCandidates().catch(() => [])
+            : Promise.resolve(null),
         needDepartments ? api.getDepartments().catch(() => []) : Promise.resolve(null),
         needDesignations ? api.getDesignations().catch(() => []) : Promise.resolve(null),
         needLeaves ? api.getLeaves().catch(() => []) : Promise.resolve(null),

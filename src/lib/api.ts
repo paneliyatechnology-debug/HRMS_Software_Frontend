@@ -539,6 +539,44 @@ export type CompanyRegisterInput = {
   lastName: string;
 };
 
+async function createCompany(payload: {
+  companyName: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  industry: string;
+  phone?: string;
+  gstNumber?: string;
+  state?: string;
+  city?: string;
+  address?: string;
+  password?: string;
+}) {
+  try {
+    const response = await http.post('/companies', payload, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/companies');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Company could not be created.');
+  }
+}
+
+async function listIndustries() {
+  try {
+    const res = await deduplicatedGet('/industries');
+    return Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+  } catch {
+    return [];
+  }
+}
+
 async function listCompanies(params?: { page?: number; limit?: number; search?: string; status?: string }) {
   try {
     return await deduplicatedGet('/companies', { params }, 0);
@@ -1045,6 +1083,7 @@ async function saveAttendanceSettings(data: {
   shiftStart?: string;
   shiftEnd?: string;
   graceMinutes?: number;
+  breakMinutes?: number;
   weeklyOffs?: string;
 }) {
   try {
@@ -1052,6 +1091,7 @@ async function saveAttendanceSettings(data: {
       shiftStart: data.shiftStart || '09:30',
       shiftEnd: data.shiftEnd || '18:30',
       graceMinutes: data.graceMinutes !== undefined ? data.graceMinutes : 15,
+      breakMinutes: data.breakMinutes !== undefined ? data.breakMinutes : 0,
       weeklyOffs: data.weeklyOffs !== undefined ? String(data.weeklyOffs) : '0',
     }, {
       headers: { 'Content-Type': 'application/json' },
@@ -1265,6 +1305,10 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
   else if (rawStatus.includes('leave')) status = 'On Leave';
   else status = 'Present';
 
+  const lastPunchType = punches.length > 0 ? String(punches[punches.length - 1]?.type || '').toUpperCase() : '';
+  const isOnBreak = Boolean(a.isOnBreak) || lastPunchType === 'BREAK';
+  const isCompleted = Boolean(a.isCompleted || checkOut) || lastPunchType === 'OUT';
+
   return {
     id: a.id || `att-${Date.now()}`,
     companyId: a.companyId || '',
@@ -1276,6 +1320,8 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
     date: String(a.workDate || a.date || '').slice(0, 10) || new Date().toISOString().split('T')[0],
     checkIn: checkIn && checkIn !== '--:--' ? checkIn : undefined,
     checkOut: checkOut && checkOut !== '--:--' ? checkOut : undefined,
+    isOnBreak,
+    isCompleted,
     breakDurationMinutes: a.breakDurationMinutes || a.breakMinutes || 0,
     workingHours: a.workingHours || a.workHours || (a.totalMinutes ? Math.round((Number(a.totalMinutes) / 60) * 100) / 100 : 0),
     overtimeHours: a.overtimeHours || 0,
@@ -1664,6 +1710,12 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     reason: l.reason || '',
     status: status,
     appliedDate: l.createdAt ? new Date(l.createdAt).toISOString().split('T')[0] : (l.appliedDate || new Date().toISOString().split('T')[0]),
+    assignedTo: l.assignedTo || null,
+    assignedToName: l.assignedToName || null,
+    assignedToRole: l.assignedToRole || null,
+    reviewedBy: l.reviewedBy || null,
+    reviewedByName: l.reviewedByName || null,
+    reviewedByRole: l.reviewedByRole || null,
     comments: adminResponse,
     response: adminResponse,
   };
@@ -1672,6 +1724,7 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
 // 35. POST /leaves (Apply leave)
 export interface ApplyLeaveInput {
   userId?: string;
+  assignedTo?: string;
   leaveType: string;
   reason: string;
   days?: Array<{ date: string; portion: string }>;
@@ -1725,6 +1778,7 @@ async function applyLeave(data: ApplyLeaveInput) {
 
     const payload = {
       userId: data.userId || undefined,
+      assignedTo: data.assignedTo || undefined,
       leaveType: data.leaveType,
       reason: data.reason,
       days: daysArray,
@@ -1743,6 +1797,24 @@ async function applyLeave(data: ApplyLeaveInput) {
         ? error.message
         : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Leave application failed.');
+  }
+}
+
+// 36b. GET /leaves/approvers (List Team Leaders / Approvers)
+async function listLeaveApprovers(): Promise<Array<{
+  id: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  role: string;
+  avatarUrl: string | null;
+  isMyTeamLeader: boolean;
+}>> {
+  try {
+    const data = await deduplicatedGet('/leaves/approvers');
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
   }
 }
 
@@ -2326,7 +2398,7 @@ async function listNotices() {
     const rows = Array.isArray(res.data?.data) ? res.data.data : [];
     return rows.map((row: any) => ({
       id: String(row.id || ''),
-      kind: row.kind === 'leave' || row.kind === 'task' ? row.kind : 'message',
+      kind: String(row.kind || 'message'),
       title: String(row.title || ''),
       message: String(row.message || ''),
       module: String(row.module || ''),
@@ -2437,6 +2509,36 @@ async function sendDirectChat(userId: string, payload: { text?: string; attachme
   }
 }
 
+async function blockDirectUser(userId: string) {
+  try {
+    const res = await http.post(`/chat/direct/${userId}/block`);
+    clearApiCache('/chat/direct');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to block user.');
+  }
+}
+
+async function unblockDirectUser(userId: string) {
+  try {
+    const res = await http.delete(`/chat/direct/${userId}/block`);
+    clearApiCache('/chat/direct');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to unblock user.');
+  }
+}
+
 async function deleteDirectChat(userId: string) {
   try {
     const res = await http.delete(`/chat/direct/${userId}`);
@@ -2523,6 +2625,33 @@ async function listMyTeams() {
         ? error.message
         : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load your teams.');
+  }
+}
+
+// 46b. GET /teams/candidates (Employees & Team Leaders list for Team management)
+async function getTeamCandidates() {
+  try {
+    const data = await deduplicatedGet('/teams/candidates');
+    const rows = Array.isArray(data) ? data : (data?.data || []);
+    return rows.map((u: any) => ({
+      id: String(u.id || ''),
+      employeeCode: '',
+      firstName: String(u.firstName || ''),
+      lastName: String(u.lastName || ''),
+      email: String(u.email || ''),
+      phone: '',
+      avatarUrl: u.avatarUrl || '',
+      role: u.role || 'EMPLOYEE',
+      roles: Array.isArray(u.roles) ? u.roles : [u.role || 'EMPLOYEE'],
+      departmentId: u.departmentId || '',
+      departmentName: u.departmentName || 'General',
+      designationId: '',
+      designationTitle: '',
+      status: u.status || 'Active',
+      joiningDate: '',
+    }));
+  } catch {
+    return [];
   }
 }
 
@@ -4476,6 +4605,8 @@ export const api = new Proxy({
 
   // Companies (1)
   registerCompany,
+  createCompany,
+  listIndustries,
   listCompanies,
   updateCompanyStatus,
   deleteCompany,
@@ -4550,6 +4681,7 @@ export const api = new Proxy({
 
   // Leaves (5)
   applyLeave,
+  listLeaveApprovers,
   listLeaves,
   listLeavesPaginated,
   getLeaves,
@@ -4577,6 +4709,7 @@ export const api = new Proxy({
   createTeam,
   listTeams,
   getTeams: listTeams,
+  getTeamCandidates,
   listMyTeams,
   listChatGroups,
   createChatGroup,
@@ -4610,6 +4743,8 @@ export const api = new Proxy({
   removeFcmToken,
   listDirectChat,
   sendDirectChat,
+  blockDirectUser,
+  unblockDirectUser,
   deleteDirectChat,
   deleteAllDirectChats,
   listStaffThreads,

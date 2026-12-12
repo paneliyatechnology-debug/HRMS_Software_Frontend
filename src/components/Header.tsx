@@ -39,7 +39,9 @@ import {
   Wallet,
   Coffee,
   LogIn,
+  Download,
 } from 'lucide-react';
+import { triggerPwaInstall, isStandaloneMode } from './common/PwaInstallPrompt';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { useWorkSession } from '../context/WorkSessionContext';
@@ -149,7 +151,17 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener('hrms_header_subroute', onSubRoute);
     return () => window.removeEventListener('hrms_header_subroute', onSubRoute);
   }, []);
+  const [canInstallPwa, setCanInstallPwa] = useState(false);
   const [payrollTab, setPayrollTab] = useState<'runs' | 'salaries' | 'advances' | 'reports' | 'my-payslips'>('runs');
+
+  useEffect(() => {
+    const syncInstall = () => {
+      setCanInstallPwa(Boolean(window.__hrmsDeferredInstallPrompt) && !isStandaloneMode());
+    };
+    syncInstall();
+    window.addEventListener('hrms:pwa-availability-change', syncInstall);
+    return () => window.removeEventListener('hrms:pwa-availability-change', syncInstall);
+  }, []);
 
   useEffect(() => {
     const onPayrollTabChanged = (e: Event) => {
@@ -926,7 +938,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {user.firstName || 'User'} {user.lastName || ''}
               </span>
               <span className="text-[10px] text-[#343a40] leading-none block truncate">
-                {user.role ? (user.role === 'ADMIN' ? 'Administrator' : user.role === 'HR' ? 'HR Manager' : user.role === 'MANAGER' ? 'Manager' : user.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Employee') : (portalMode === 'admin' ? 'Administrator' : 'Employee')}
+                {user.role ? (user.role === 'ADMIN' ? 'Administrator' : user.role === 'HR' ? 'HR Manager' : user.role === 'MANAGER' ? 'Manager' : user.role === 'TEAM_LEADER' ? 'Team Leader' : user.role === 'SUPERVISOR' ? 'Supervisor' : user.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Employee') : (portalMode === 'admin' ? 'Administrator' : 'Employee')}
               </span>
             </div>
             <ChevronDown className="w-3.5 h-3.5 text-[#343a40] shrink-0" />
@@ -979,6 +991,19 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <Settings className="w-3.5 h-3.5 text-[#343a40]" />
                   Settings
+                </button>
+              )}
+
+              {canInstallPwa && (
+                <button
+                  onClick={async () => {
+                    setProfileMenuOpen(false);
+                    await triggerPwaInstall();
+                  }}
+                  className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#166534] hover:bg-[#f0f9f4] flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#166534]" />
+                  Install Web App
                 </button>
               )}
 

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '../context/AuthContext';
@@ -9,6 +9,7 @@ import { AIChatProvider } from '../context/AIChatContext';
 import { AIAssistant } from '../components/ai-assistant/AIAssistant';
 import { OfflineScreen } from '../components/common/OfflineScreen';
 import { PhoneSecureLink } from '../components/common/PhoneSecureLink';
+import { PwaInstallPrompt } from '../components/common/PwaInstallPrompt';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -19,17 +20,34 @@ export const dynamic = 'force-dynamic';
 export const dynamicParams = true;
 export const revalidate = 0;
 
+export const viewport: Viewport = {
+  themeColor: '#166534',
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: 'MyOwn HRMS — Enterprise Workforce & Talent Management System',
   description: 'Production-ready Human Resource Management System with complete employee lifecycle management, biometric attendance, payroll calculation, ATS recruitment, and compliance reporting.',
+  applicationName: 'MyOwn HRMS',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'MyOwn HRMS',
+  },
+  formatDetection: {
+    telephone: false,
+  },
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },
-      { url: '/icon.png', type: 'image/png' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
       { url: '/favicon.svg', type: 'image/svg+xml' },
     ],
     apple: [
-      { url: '/apple-icon.png' },
+      { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
     ],
   },
 };
@@ -78,6 +96,7 @@ export default function RootLayout({
       <body className="h-full bg-slate-50 text-slate-900 selection:bg-indigo-600 selection:text-white m-0 p-0 antialiased font-sans">
         <OfflineScreen />
         <PhoneSecureLink />
+        <PwaInstallPrompt />
         <ThemeProvider>
           <AuthProvider>
             <SocketProvider>

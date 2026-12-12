@@ -445,12 +445,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 : localCfg.shiftEndTime;
               let diffM = parseTimeToMinutes(endStr) - parseTimeToMinutes(startStr);
               if (diffM <= 0) diffM += 24 * 60;
-              const fullH = Math.round((diffM / 60) * 100) / 100;
+              const breakM = data.breakMinutes !== undefined ? Number(data.breakMinutes) : Number(localCfg.breakMinutes || 0);
+              const fullH = Math.max(0.5, Math.round(((diffM - breakM) / 60) * 100) / 100);
               setScheduleData({
                 ...localCfg,
                 shiftStartTime: startStr,
                 shiftEndTime: endStr,
                 gracePeriodMinutes: data.graceMinutes !== undefined ? Number(data.graceMinutes) : localCfg.gracePeriodMinutes,
+                breakMinutes: breakM,
                 workingHoursPerDay: fullH || localCfg.workingHoursPerDay,
                 halfDayHours: fullH ? Math.round((fullH / 2) * 100) / 100 : localCfg.halfDayHours,
               });
@@ -513,6 +515,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         shiftStart: shiftStart24,
         shiftEnd: shiftEnd24,
         graceMinutes: Number(scheduleData.gracePeriodMinutes ?? 15),
+        breakMinutes: Number(scheduleData.breakMinutes ?? 0),
         weeklyOffs: weeklyOffsStr,
       });
 
@@ -1417,22 +1420,33 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
               {/* Shift Hours */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                 {(() => {
-                  const handleShiftTimeChange = (field: 'shiftStartTime' | 'shiftEndTime', value: string) => {
-                    const next = { ...scheduleData, [field]: value };
-                    const startStr = (field === 'shiftStartTime' ? value : next.shiftStartTime) || '';
-                    const endStr = (field === 'shiftEndTime' ? value : next.shiftEndTime) || '';
+                  const recalcWorkHours = (
+                    startStr: string,
+                    endStr: string,
+                    breakMins: number,
+                    base: typeof scheduleData,
+                  ) => {
+                    const next = { ...base };
                     const timePattern = /\d{1,2}:\d{2}/;
                     if (timePattern.test(startStr) && timePattern.test(endStr)) {
                       const startMins = parseTimeToMinutes(startStr);
                       const endMins = parseTimeToMinutes(endStr);
                       let diffMins = endMins - startMins;
                       if (diffMins <= 0) diffMins += 24 * 60;
-                      const fullHours = Math.round((diffMins / 60) * 100) / 100;
+                      const netMins = Math.max(30, diffMins - Math.max(0, breakMins));
+                      const fullHours = Math.round((netMins / 60) * 100) / 100;
                       const halfHours = Math.round((fullHours / 2) * 100) / 100;
                       next.workingHoursPerDay = fullHours;
                       next.halfDayHours = halfHours;
                     }
-                    setScheduleData(next);
+                    return next;
+                  };
+
+                  const handleShiftTimeChange = (field: 'shiftStartTime' | 'shiftEndTime', value: string) => {
+                    const startStr = (field === 'shiftStartTime' ? value : scheduleData.shiftStartTime) || '';
+                    const endStr = (field === 'shiftEndTime' ? value : scheduleData.shiftEndTime) || '';
+                    const breakMins = Number(scheduleData.breakMinutes ?? 0);
+                    setScheduleData(recalcWorkHours(startStr, endStr, breakMins, { ...scheduleData, [field]: value }));
                   };
 
                   return (
@@ -1488,6 +1502,36 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold focus:bg-white focus:outline-none focus:border-emerald-600"
                   />
                   <p className="text-[10px] text-slate-400 mt-1">Grace buffer before mark is flagged late.</p>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Break Time (Minutes)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="240"
+                    value={scheduleData.breakMinutes ?? 0}
+                    onChange={(e) => {
+                      const breakMins = Math.max(0, Math.min(240, Number(e.target.value) || 0));
+                      const startStr = scheduleData.shiftStartTime || '09:00 AM';
+                      const endStr = scheduleData.shiftEndTime || '06:00 PM';
+                      const startMins = parseTimeToMinutes(startStr);
+                      const endMins = parseTimeToMinutes(endStr);
+                      let diffMins = endMins - startMins;
+                      if (diffMins <= 0) diffMins += 24 * 60;
+                      const netMins = Math.max(30, diffMins - breakMins);
+                      const fullHours = Math.round((netMins / 60) * 100) / 100;
+                      const halfHours = Math.round((fullHours / 2) * 100) / 100;
+                      setScheduleData({
+                        ...scheduleData,
+                        breakMinutes: breakMins,
+                        workingHoursPerDay: fullHours,
+                        halfDayHours: halfHours,
+                      });
+                    }}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold focus:bg-white focus:outline-none focus:border-emerald-600"
+                  />
+                  <p className="text-[10px] text-slate-400 mt-1">Scheduled break (e.g. 60 min) deducted from shift span.</p>
                 </div>
 
                 <div>
@@ -1552,7 +1596,10 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                         {allowedStart} — {allowedEnd}
                       </p>
                       <p className="text-[11px] text-emerald-100/70 mt-0.5">
-                        Allowed clock-in starts at {allowedStart} with a {scheduleData.gracePeriodMinutes || 15}-minute grace window.
+                        Allowed clock-in starts at {allowedStart} with a {scheduleData.gracePeriodMinutes || 15}-minute grace window
+                        {Number(scheduleData.breakMinutes || 0) > 0
+                          ? ` • Break: ${scheduleData.breakMinutes}m • Net Work: ${scheduleData.workingHoursPerDay || 8}h`
+                          : ` • Net Work: ${scheduleData.workingHoursPerDay || 8}h`}.
                       </p>
                     </div>
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 text-xs font-bold">

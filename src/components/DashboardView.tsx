@@ -14,6 +14,7 @@ import {
   X,
   UserPlus,
   ArrowRight,
+  ChevronLeft,
   ChevronRight,
   Briefcase,
   AlertCircle,
@@ -140,6 +141,44 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const canReviewPhotos = ['ADMIN', 'HR', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(officeRole);
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
+  const [staffPage, setStaffPage] = useState(1);
+  const [staffLimit, setStaffLimit] = useState(10);
+  const [pagedStaff, setPagedStaff] = useState<Employee[] | null>(null);
+  const [staffTotal, setStaffTotal] = useState(0);
+  const [staffTotalPages, setStaffTotalPages] = useState(1);
+  const [staffPageLoading, setStaffPageLoading] = useState(false);
+
+  useEffect(() => {
+    if (!officeDashboard || isSuperAdmin || !isModuleAllowedForUser('employees', user)) return;
+    let active = true;
+    setStaffPageLoading(true);
+    api
+      .listUsersPaginated({ page: staffPage, limit: staffLimit })
+      .then((res) => {
+        if (!active) return;
+        if (res.employees.length > 0 || res.total > 0) {
+          setPagedStaff(res.employees);
+          setStaffTotal(res.total);
+          setStaffTotalPages(Math.max(1, res.totalPages || 1));
+        } else {
+          setPagedStaff(null);
+          setStaffTotal(employees.length);
+          setStaffTotalPages(Math.max(1, Math.ceil(employees.length / staffLimit)));
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setPagedStaff(null);
+        setStaffTotal(employees.length);
+        setStaffTotalPages(Math.max(1, Math.ceil(employees.length / staffLimit)));
+      })
+      .finally(() => {
+        if (active) setStaffPageLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [officeDashboard, isSuperAdmin, user, staffPage, staffLimit, employees.length]);
 
   const [saStats, setSaStats] = useState<{
     stats: Record<string, any>;
@@ -1649,11 +1688,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <div className="flex items-center justify-between gap-2">
                           <strong className="text-xs font-semibold text-[#111827] truncate">{item.title}</strong>
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${
-                              item.priority === 'High' || item.priority === 'Urgent'
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${item.priority === 'High' || item.priority === 'Urgent'
                                 ? 'bg-amber-50 text-amber-700'
                                 : 'bg-[#E5F5EB] text-[#166534]'
-                            }`}
+                              }`}
                           >
                             {item.priority || 'Notice'}
                           </span>
@@ -1804,18 +1842,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E2EAE5]/70 text-sm">
-                      {employees.length === 0 ? (
-                        <tr>
-                          <td colSpan={9} className="py-10 text-center text-xs text-[#6c757d]">
-                            <div className="flex flex-col items-center justify-center gap-1.5">
-                              <Users className="w-8 h-8 text-emerald-500/50" />
-                              <p className="font-bold text-[#343a40]">No employees in this company yet</p>
-                              <p className="text-[11px] text-[#6c757d]">Click &ldquo;+ Add Employee&rdquo; above to onboard your staff members.</p>
-                            </div>
-                          </td>
-                        </tr>
-                      ) : (
-                        employees.map((emp, index) => {
+                      {(() => {
+                        const visibleStaff =
+                          pagedStaff !== null
+                            ? pagedStaff
+                            : employees.slice((staffPage - 1) * staffLimit, staffPage * staffLimit);
+
+                        if (staffPageLoading && visibleStaff.length === 0) {
+                          return Array.from({ length: 4 }).map((_, idx) => (
+                            <tr key={`staff-skel-${idx}`} className="animate-pulse">
+                              <td colSpan={8} className="py-3.5 px-4">
+                                <div className="h-4 bg-slate-100 rounded w-full" />
+                              </td>
+                            </tr>
+                          ));
+                        }
+
+                        if (visibleStaff.length === 0) {
+                          return (
+                            <tr>
+                              <td colSpan={8} className="py-10 text-center text-xs text-[#6c757d]">
+                                <div className="flex flex-col items-center justify-center gap-1.5">
+                                  <Users className="w-8 h-8 text-emerald-500/50" />
+                                  <p className="font-bold text-[#343a40]">No employees in this company yet</p>
+                                  <p className="text-[11px] text-[#6c757d]">Click &ldquo;+ Add Employee&rdquo; above to onboard your staff members.</p>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        }
+
+                        return visibleStaff.map((emp, index) => {
                           const todayDate = getTodayDateString();
                           const todayRec =
                             mergedAttendance.find((r) => r && r.date === todayDate && isMatchEmployee(r, emp.id)) ||
@@ -1825,12 +1882,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           const isOnBreak = todayRec && !isDone && Boolean(todayRec.isOnBreak);
                           const isWorking = todayRec && !isDone && !isOnBreak && Boolean(todayRec.checkIn && todayRec.checkIn !== '—');
 
-                          const backendWorkTime =
-                            (todayRec as any)?.durationFormatted ||
-                            (todayRec?.workingHours ? `${todayRec.workingHours} hrs` : '—');
-                          const backendBreakTime =
-                            (todayRec as any)?.formattedTotalBreak ||
-                            (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s');
+                          const liveWorkSecs = todayRec ? getLiveActiveSeconds(todayRec) : 0;
+                          const liveBreakSecs = todayRec ? getLiveBreakSeconds(todayRec) : 0;
+                          const formatCompactHm = (secs: number) => {
+                            const totalMins = Math.floor(secs / 60);
+                            const hrs = Math.floor(totalMins / 60);
+                            const mins = totalMins % 60;
+                            return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
+                          };
+                          const backendWorkTime = todayRec
+                            ? liveWorkSecs > 0
+                              ? formatCompactHm(liveWorkSecs)
+                              : (todayRec as any)?.durationFormatted ||
+                                (todayRec?.workingHours ? formatCompactHm(Math.round(Number(todayRec.workingHours) * 3600)) : '—')
+                            : '—';
+                          const backendBreakTime = todayRec
+                            ? liveBreakSecs > 0
+                              ? formatSecondsToWords(liveBreakSecs)
+                              : (todayRec as any)?.formattedTotalBreak ||
+                                (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s')
+                            : '0s';
 
                           return (
                             <tr
@@ -1942,11 +2013,106 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               </td>
                             </tr>
                           );
-                        })
-                      )}
+                        });
+                      })()}
                     </tbody>
                   </table>
                 </div>
+
+                {/* Backend Pagination Footer */}
+                {(() => {
+                  const totalCount = pagedStaff !== null ? staffTotal : employees.length;
+                  const totalPagesCount = Math.max(
+                    1,
+                    pagedStaff !== null ? staffTotalPages : Math.ceil(employees.length / staffLimit),
+                  );
+                  const safePage = Math.min(staffPage, totalPagesCount);
+                  const startNum = totalCount === 0 ? 0 : (safePage - 1) * staffLimit + 1;
+                  const endNum = Math.min(safePage * staffLimit, totalCount);
+
+                  if (totalCount === 0) return null;
+
+                  return (
+                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+                      <div className="flex items-center gap-3 text-[#64748B]">
+                        <span>
+                          Showing <strong className="text-[#111827]">{startNum}</strong> to{' '}
+                          <strong className="text-[#111827]">{endNum}</strong> of{' '}
+                          <strong className="text-[#111827]">{totalCount}</strong> employees
+                        </span>
+                        <ThemedSelect
+                          value={String(staffLimit)}
+                          onChange={(e) => {
+                            setStaffLimit(Number(e.target.value) || 10);
+                            setStaffPage(1);
+                          }}
+                          className="h-8 px-2.5 rounded-lg border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] cursor-pointer"
+                        >
+                          <option value="5">5 / page</option>
+                          <option value="10">10 / page</option>
+                          <option value="20">20 / page</option>
+                          <option value="50">50 / page</option>
+                        </ThemedSelect>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setStaffPage((p) => Math.max(1, p - 1))}
+                          disabled={safePage <= 1 || staffPageLoading}
+                          className="h-8 px-2.5 rounded-lg border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 disabled:cursor-not-allowed font-medium inline-flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Previous</span>
+                        </button>
+
+                        {Array.from({ length: totalPagesCount }, (_, i) => i + 1).map((pageNum) => {
+                          if (
+                            totalPagesCount > 7 &&
+                            pageNum !== 1 &&
+                            pageNum !== totalPagesCount &&
+                            Math.abs(pageNum - safePage) > 1
+                          ) {
+                            if (pageNum === 2 || pageNum === totalPagesCount - 1) {
+                              return (
+                                <span key={pageNum} className="px-1 text-[#64748B] select-none">
+                                  ...
+                                </span>
+                              );
+                            }
+                            return null;
+                          }
+
+                          const isActive = pageNum === safePage;
+                          return (
+                            <button
+                              type="button"
+                              key={pageNum}
+                              onClick={() => setStaffPage(pageNum)}
+                              disabled={staffPageLoading}
+                              className={`w-8 h-8 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${isActive
+                                  ? 'bg-[#166534] text-white shadow-xs'
+                                  : 'bg-white border border-[#E2EAE5] text-[#64748B] hover:bg-[#E5F5EB]/60'
+                                }`}
+                            >
+                              {pageNum}
+                            </button>
+                          );
+                        })}
+
+                        <button
+                          type="button"
+                          onClick={() => setStaffPage((p) => Math.min(totalPagesCount, p + 1))}
+                          disabled={safePage >= totalPagesCount || staffPageLoading}
+                          className="h-8 px-2.5 rounded-lg border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 disabled:cursor-not-allowed font-medium inline-flex items-center gap-1 transition cursor-pointer"
+                        >
+                          <span className="hidden sm:inline">Next</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -2581,8 +2747,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   }
                                 }}
                                 className={`px-3.5 py-1.5 rounded-full border text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${isOnBreak
-                                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
-                                    : 'bg-white hover:bg-[#f4f9f6] text-[#17221D] border-[#d6e2da] hover:border-[#b7dec7] shadow-2xs'
+                                  ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+                                  : 'bg-white hover:bg-[#f4f9f6] text-[#17221D] border-[#d6e2da] hover:border-[#b7dec7] shadow-2xs'
                                   }`}
                                 title={
                                   isOnBreak

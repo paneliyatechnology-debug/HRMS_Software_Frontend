@@ -1,4 +1,4 @@
-export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'HR' | 'MANAGER' | 'EMPLOYEE';
+export type Role = 'SUPER_ADMIN' | 'ADMIN' | 'HR' | 'MANAGER' | 'TEAM_LEADER' | 'SUPERVISOR' | 'EMPLOYEE';
 
 export type EmployeeStatus =
   | 'Active'
@@ -339,6 +339,12 @@ export interface LeaveRequest {
   reason: string;
   status: LeaveStatus;
   appliedDate: string;
+  assignedTo?: string | null;
+  assignedToName?: string | null;
+  assignedToRole?: string | null;
+  reviewedBy?: string | null;
+  reviewedByName?: string | null;
+  reviewedByRole?: string | null;
   managerApproverId?: string;
   managerApproverName?: string;
   managerApprovedAt?: string;

@@ -1323,7 +1323,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                   <tr>
                     <th className="py-2 px-3">Employee</th>
                     <th className="py-2 px-3">Days</th>
-                    <th className="py-2 px-3">Payable Hrs</th>
+                    <th className="py-2 px-3">Worked / Payable Hrs</th>
                     <th className="py-2 px-3">Gross</th>
                     <th className="py-2 px-3">PF (Emp/Er)</th>
                     <th className="py-2 px-3">Advance</th>
@@ -1339,12 +1339,10 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                         <span className="text-slate-400"> / {item.workingDays ?? 30}d</span>
                       </td>
                       <td className="py-2 px-3">
-                        <div>{(() => {
-                          const mins = Math.round(Number(item.payableHours || 0) * 60);
-                          const h = Math.floor(mins / 60);
-                          const m = mins % 60;
-                          return `${h}h ${String(m).padStart(2, '0')}m`;
-                        })()}</div>
+                        <div className="font-semibold text-slate-800">{fmtHoursMin(item.actualWorkingHours)}</div>
+                        <div className="text-[10px] text-slate-500">
+                          Payable: {fmtHoursMin(item.payableHours)}
+                        </div>
                         {Number(item.overtimeHours || 0) > 0 && (
                           <div className="text-[10px] text-emerald-700 font-semibold">
                             +{fmtHoursMin(item.overtimeHours)} OT ({inr(item.overtimePay)})

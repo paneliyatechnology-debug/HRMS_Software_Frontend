@@ -9,6 +9,7 @@ import React, {
   useRef,
 } from 'react';
 import { useAuth } from './AuthContext';
+import { canUseFaceSelfie } from '../lib/rolePermissions';
 import { useSocket } from './SocketContext';
 import { api, clearApiCache } from '../lib/api';
 import {
@@ -667,9 +668,9 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
       const roleUpper = String(user?.role || '').toUpperCase();
       const requiresFaceOrGeo =
-        planStatus.features.includes('face_selfie') ||
+        (canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
         (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence'));
-      if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER'].includes(roleUpper)) {
+      if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
         if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
         return false;
       }
@@ -935,9 +936,9 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     async (options?: { workMode?: 'Office' | 'Work From Home' | string; note?: string }): Promise<boolean> => {
       const roleUpper = String(user?.role || '').toUpperCase();
       const requiresFaceOrGeo =
-        planStatus.features.includes('face_selfie') ||
+        (canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
         (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence'));
-      if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER'].includes(roleUpper)) {
+      if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
         if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
         return false;
       }

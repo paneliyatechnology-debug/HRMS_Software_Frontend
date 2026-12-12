@@ -274,6 +274,13 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [leaveTypesLoading, setLeaveTypesLoading] = useState(false);
   const [backendLeaveTypes, setBackendLeaveTypes] = useState<Array<{ id: string; name: string }>>(availableLeaveTypes || []);
+  const [approvers, setApprovers] = useState<Array<{
+    id: string;
+    fullName: string;
+    role: string;
+    isMyTeamLeader: boolean;
+  }>>([]);
+  const [assignedTo, setAssignedTo] = useState('');
   const [typeDropdownOpen, setTypeDropdownOpen] = useState(false);
   const typeDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -337,11 +344,23 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     setIsHalfDay(false);
     setDaySessions({});
     setReason('');
+    setAssignedTo('');
     setFieldErrors({});
     setError('');
     setTypeDropdownOpen(false);
 
     let active = true;
+    void api.listLeaveApprovers().then((list: Array<{
+      id: string;
+      fullName: string;
+      role: string;
+      isMyTeamLeader: boolean;
+    }>) => {
+      if (!active) return;
+      setApprovers(list);
+      const myLeader = list.find((item) => item.isMyTeamLeader) || list.find((item) => item.role === 'TEAM_LEADER');
+      if (myLeader) setAssignedTo(myLeader.id);
+    });
     const fetchLeaveTypesOnly = async () => {
       setLeaveTypesLoading(true);
       try {
@@ -496,6 +515,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
           : {}),
         dayBreakdown,
         days: formattedDays,
+        assignedTo: assignedTo || undefined,
         reason: reason.trim(),
       };
 
@@ -647,6 +667,28 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
               </span>
             )}
           </div>
+
+          {approvers.length > 0 && (
+            <div>
+              <label htmlFor="leave-approver-select" className="block text-xs font-bold text-slate-800 mb-1.5">
+                Assign to Team Leader / Approver
+              </label>
+              <select
+                id="leave-approver-select"
+                value={assignedTo}
+                onChange={(e) => setAssignedTo(e.target.value)}
+                className="w-full h-11 px-3.5 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f] transition-all cursor-pointer"
+              >
+                <option value="">Auto / HR & Admin</option>
+                {approvers.map((ap) => (
+                  <option key={ap.id} value={ap.id}>
+                    {ap.fullName} ({ap.role === 'TEAM_LEADER' ? 'Team Leader' : ap.role})
+                    {ap.isMyTeamLeader ? ' — Your Team Leader' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <div>

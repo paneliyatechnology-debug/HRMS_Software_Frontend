@@ -249,6 +249,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
     isWeekend: boolean;
     holiday?: string;
     holidayObj?: any;
+    events?: any[];
     attendance?: AttendanceRecord;
     staffCount?: number;
     leaves: LeaveRequest[];
@@ -307,6 +308,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       isWeekend: item.isWeekend,
       holiday: item.holiday,
       holidayObj: item.holidayObj,
+      events: item.events || [],
       attendance: item.attendance,
       staffCount: item.staffCount,
       leaves: item.leaves || [],
@@ -1281,15 +1283,6 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
             year === todayYear;
           const hasHoliday = Boolean(item.holiday);
           const hasLeave = Array.isArray(item.leaves) && item.leaves.length > 0;
-          const hasAttendance = Boolean(item.attendance) || (item.staffCount ?? 0) > 0;
-          const attStatus = String(item.attendance?.status || '').toLowerCase();
-          const attendanceDotColor = attStatus.includes('absent')
-            ? 'bg-red-500'
-            : attStatus.includes('half') || attStatus.includes('late')
-              ? 'bg-yellow-400'
-              : attStatus.includes('leave')
-                ? 'bg-[#0ea5e9]'
-                : 'bg-emerald-500';
           const hasBirthday = Array.isArray(item.events) && item.events.some((ev: any) => ev.source === 'birthday');
           const hasEvent = Array.isArray(item.events) && item.events.some((ev: any) => ev.source !== 'birthday');
           const isBlocked = item.beforeJoining || item.isWeekend;
@@ -1346,47 +1339,12 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                 )}
               </div>
 
-              {item.isCurrentMonth && !item.beforeJoining && !item.isWeekend && (
-                <div className="w-full space-y-1 mt-1">
-                  {hasHoliday && (
-                    <div className="hidden sm:block text-[10px] font-semibold text-orange-700 bg-orange-100/80 px-1.5 py-0.5 rounded truncate">
-                      {item.holiday}
-                    </div>
-                  )}
-                  {!hasHoliday && Array.isArray(item.events) && item.events.length > 0 && (
-                    <div className="hidden sm:block text-[10px] font-semibold text-violet-700 bg-violet-100/70 px-1.5 py-0.5 rounded truncate">
-                      {item.events[0].title}
-                    </div>
-                  )}
-                  {!hasHoliday && hasLeave && (
-                    <div className="hidden sm:block text-[10px] font-semibold text-sky-700 bg-sky-100/70 px-1.5 py-0.5 rounded truncate">
-                      {item.leaves.length} on leave
-                    </div>
-                  )}
-                  {(hasHoliday || hasLeave || hasAttendance) && (
-                    <div className="flex items-center gap-1 pt-0.5">
-                      {hasHoliday && <span className="w-1.5 h-1.5 rounded-full bg-[#f97316]" />}
-                      {hasLeave && <span className="w-1.5 h-1.5 rounded-full bg-[#0ea5e9]" />}
-                      {hasAttendance && !hasHoliday && (
-                        <span className={`w-1.5 h-1.5 rounded-full ${attendanceDotColor}`} />
-                      )}
-                      {hasAttendance && !hasHoliday && item.attendance?.status && (
-                        <span className="hidden md:inline text-[10px] font-medium text-[#64748B] truncate">
-                          {item.attendance.status}
-                        </span>
-                      )}
-                      {(item.staffCount ?? 0) > 0 && !item.attendance && !hasHoliday && (
-                        <span className="hidden md:inline text-[10px] font-medium text-emerald-700 truncate">
-                          {item.staffCount} present
-                        </span>
-                      )}
-                    </div>
-                  )}
+              {item.isCurrentMonth && !item.beforeJoining && !item.isWeekend && (hasHoliday || hasLeave || hasEvent || hasBirthday) && (
+                <div className="flex items-center gap-1 pt-0.5">
+                  {hasHoliday && <span className="w-2 h-2 rounded-full bg-[#f97316]" />}
+                  {hasLeave && <span className="w-2 h-2 rounded-full bg-[#0ea5e9]" />}
+                  {(hasEvent || hasBirthday) && <span className="w-2 h-2 rounded-full bg-violet-500" />}
                 </div>
-              )}
-
-              {item.isCurrentMonth && item.isWeekend && (
-                <span className="hidden sm:inline text-[9px] font-medium text-slate-400">Weekend</span>
               )}
             </button>
           );
@@ -1395,12 +1353,9 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
 
       {/* Color-coded Dot Legend */}
       <div className="mt-4 pt-3 border-t border-[#e9ecef] flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[11px] font-medium text-[#6c757d]">
-        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" />Present</span>
-        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500" />Absent</span>
-        <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-yellow-400" />Late</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#0ea5e9]" />Leave</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#f97316]" />Holiday</span>
-        <span className="inline-flex items-center gap-1.5"><span>🎉</span>Event / Birthday</span>
+        <span className="inline-flex items-center gap-1.5"><span>🎉</span>Event / Meeting / Birthday</span>
         <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-slate-300" />Weekend (Blocked)</span>
       </div>
     </div>
@@ -1439,20 +1394,6 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                 <span className="text-xs font-semibold text-[#6c757d] flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#6c757d]" />
                   <span>Weekend Off</span>
-                </span>
-              )}
-
-              {selectedDayInfo.attendance && !selectedDayInfo.holiday && !selectedDayInfo.isWeekend && (
-                <span
-                  className={`text-xs font-semibold flex items-center gap-1.5 ${selectedDayInfo.attendance.status === 'Present'
-                    ? 'text-[#1b4332]'
-                    : selectedDayInfo.attendance.status === 'Late'
-                      ? 'text-[#b45309]'
-                      : 'text-rose-700'
-                    }`}
-                >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#2d6a4f]" />
-                  <span>Attendance: {selectedDayInfo.attendance.status}</span>
                 </span>
               )}
 
@@ -2155,26 +2096,16 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                               </span>
                             </div>
 
-                            {isAdminCalendar ? (
-                              <div className="flex items-center justify-between text-[#495057] pt-0.5 border-t border-[#e9ecef]">
-                                <span className="text-[10px] text-[#6c757d]">Present:</span>
-                                <span className="font-semibold text-[#1b4332] flex items-center gap-1">
-                                  <Users className="w-3 h-3 text-[#2d6a4f]" />
-                                  <span>{(hoveredDate.staffCount ?? 0) > 0 ? `${hoveredDate.staffCount} Staff Present` : '0 Present'}</span>
-                                </span>
-                              </div>
-                            ) : hoveredDate.attendance ? (
-                              <div className="flex items-center justify-between text-[#495057] pt-0.5 border-t border-[#e9ecef]">
-                                <span className="text-[10px] text-[#6c757d]">Punch:</span>
-                                <span className="font-semibold text-[#1b4332]">
-                                  {hoveredDate.attendance.checkIn || '--'} &rarr; {hoveredDate.attendance.checkOut || 'Active'}
-                                  {hoveredDate.attendance.workingHours ? ` (${hoveredDate.attendance.workingHours}h)` : ''}
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="flex items-center justify-between text-[#6c757d] pt-0.5 border-t border-[#e9ecef]">
-                                <span className="text-[10px]">Status:</span>
-                                <span className="text-[10px] font-medium italic">No attendance punched</span>
+                            {Array.isArray(hoveredDate.events) && hoveredDate.events.length > 0 && (
+                              <div className="pt-1 border-t border-[#e9ecef] space-y-1">
+                                {hoveredDate.events.map((ev: any, evIdx: number) => (
+                                  <div key={ev.id || evIdx} className="flex items-center justify-between gap-2 text-[10px]">
+                                    <span className="font-semibold text-violet-700 truncate">🎉 {ev.title}</span>
+                                    {ev.category && (
+                                      <span className="text-[#6c757d] shrink-0">{ev.category}</span>
+                                    )}
+                                  </div>
+                                ))}
                               </div>
                             )}
                           </div>
@@ -2340,26 +2271,16 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                               </span>
                             </div>
 
-                            {isAdminCalendar ? (
-                              <div className="flex items-center justify-between text-[#495057] pt-0.5 border-t border-[#e9ecef]">
-                                <span className="text-[10px] text-[#6c757d]">Present:</span>
-                                <span className="font-semibold text-[#1b4332] flex items-center gap-1">
-                                  <Users className="w-3 h-3 text-[#2d6a4f]" />
-                                  <span>{(hoveredDate.staffCount ?? 0) > 0 ? `${hoveredDate.staffCount} Staff Present` : '0 Present'}</span>
-                                </span>
-                              </div>
-                            ) : hoveredDate.attendance ? (
-                              <div className="flex items-center justify-between text-[#495057] pt-0.5 border-t border-[#e9ecef]">
-                                <span className="text-[10px] text-[#6c757d]">Punch:</span>
-                                <span className="font-semibold text-[#1b4332]">
-                                  {hoveredDate.attendance.checkIn || '--'} &rarr; {hoveredDate.attendance.checkOut || 'Active'}
-                                  {hoveredDate.attendance.workingHours ? ` (${hoveredDate.attendance.workingHours}h)` : ''}
-                                </span>
-                              </div>
-                            ) : (
-                              <div className="flex items-center justify-between text-[#6c757d] pt-0.5 border-t border-[#e9ecef]">
-                                <span className="text-[10px]">Status:</span>
-                                <span className="text-[10px] font-medium italic">No attendance punched</span>
+                            {Array.isArray(hoveredDate.events) && hoveredDate.events.length > 0 && (
+                              <div className="pt-1 border-t border-[#e9ecef] space-y-1">
+                                {hoveredDate.events.map((ev: any, evIdx: number) => (
+                                  <div key={ev.id || evIdx} className="flex items-center justify-between gap-2 text-[10px]">
+                                    <span className="font-semibold text-violet-700 truncate">🎉 {ev.title}</span>
+                                    {ev.category && (
+                                      <span className="text-[#6c757d] shrink-0">{ev.category}</span>
+                                    )}
+                                  </div>
+                                ))}
                               </div>
                             )}
                           </div>

@@ -116,7 +116,6 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
     unreadNoticesCount,
     markNoticeRead,
     markAllNoticesRead,
-    dismissNotice,
     clearNotices,
     fcmPermission,
     fcmConfigured,
@@ -182,7 +181,6 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
 
   const handleViewNotice = (notice: AppNotice) => {
     markNoticeRead(notice.id);
-    dismissNotice(notice.id);
     if (notice.module) {
       onNavigateModule?.(notice.module);
     }

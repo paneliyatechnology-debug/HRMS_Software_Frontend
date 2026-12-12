@@ -1698,6 +1698,7 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     id: l.id || `leave-${Date.now()}`,
     employeeId: l.userId || l.employeeId || '',
     employeeName: userName,
+    employeeAvatar: l.avatarUrl || l.user?.avatarUrl || undefined,
     departmentName: l.departmentName || (l.user?.departmentName) || 'General',
     leaveType: l.leaveType || 'Casual Leave',
     startDate: startDate || new Date().toISOString().split('T')[0],

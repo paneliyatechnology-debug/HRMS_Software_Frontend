@@ -42,7 +42,7 @@ import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { LiveClock } from './common/LiveClock';
 import { getAllCompanies, resolveCompanyBrandAvatar } from '../lib/companyService';
-import { isModuleAllowedForUser, canCreateUser } from '../lib/rolePermissions';
+import { isModuleAllowedForUser, canCreateUser, canManageTasks } from '../lib/rolePermissions';
 import { api } from '../lib/api';
 import { getSharpAvatarUrl } from '../lib/imageUtils';
 
@@ -487,7 +487,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Actions, Notifications, Profile */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {activeModule === 'tasks' && (
+        {activeModule === 'tasks' && canManageTasks(user) && (
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('hrms_open_add_task_modal'))}

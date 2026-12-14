@@ -145,7 +145,6 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'tasks',
     'payslips',
     'resignations',
-    'team-directory',
     'announcements',
     'documents',
     'chat',

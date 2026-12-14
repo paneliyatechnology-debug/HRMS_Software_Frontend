@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, Role } from '../types/hrms';
 import { api, clearApiCache } from '../lib/api';
+import { signInWithGooglePopup } from '../lib/firebase';
 import { findOrganizationByEmail } from '../lib/companyService';
 import { purgeLocalBusinessData } from '../lib/storageCleanup';
 import { getCookie, setCookie, removeCookie, purgeAuthLocalStorage } from '../lib/cookies';
@@ -86,6 +87,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (identifier: string, password?: string) => Promise<{ success: boolean; message?: string; role?: string; notInOrganization?: boolean }>;
+  loginWithGoogle: () => Promise<{ success: boolean; message?: string; role?: string }>;
   loginAsAdmin: (emailOrPhone: string, password?: string) => Promise<{ success: boolean; message?: string; notInOrganization?: boolean }>;
   loginAsEmployee: (codeOrEmail: string, passwordOrPin?: string) => Promise<{ success: boolean; message?: string; notInOrganization?: boolean }>;
   loginWithDemoAccount: (accountKey: 'admin' | 'employee') => Promise<{ success: boolean; role?: string; message?: string }>;
@@ -512,13 +514,63 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: false, message: 'Demo accounts have been permanently removed.' };
   };
 
+  const finalizeAuthSession = async (res: any, fallbackOrg?: { role?: string; companyId?: string; companyName?: string }) => {
+    const token =
+      res.token ||
+      res.accessToken ||
+      res.access_token ||
+      res.data?.token ||
+      res.data?.accessToken ||
+      res.data?.access_token;
+    if (token) {
+      setCookie('hrms_auth_token', token);
+      setCookie('bearerToken', token);
+      setCookie('accessToken', token);
+    }
+    let profile: any = null;
+    try {
+      profile = await api.getProfile();
+    } catch {
+      profile = null;
+    }
+    const userRole = profile?.user?.role || res.user.role || fallbackOrg?.role || 'EMPLOYEE';
+    const permissions = profile?.permissions || res.permissions || [];
+    const targetPortal = portalFromPermissions(permissions) || 'employee';
+    const companyProfile = profile?.company || res.company || null;
+    const dynamicModules =
+      profile?.allowedModules ||
+      profile?.user?.allowedModules ||
+      profile?.modules ||
+      profile?.user?.modules ||
+      res.allowedModules ||
+      res.modules;
+    const enriched = await enrichUserData({
+      ...res.user,
+      ...profile?.user,
+      industryModules: industryModuleKeys(profile?.industry),
+      allowedModules: dynamicModules,
+      modules: profile?.modules || profile?.user?.modules,
+      permissions,
+      companyProfile,
+      companyId: profile?.user?.companyId || res.user.companyId || fallbackOrg?.companyId || '',
+      companyName: companyProfile?.name || profile?.user?.companyName || res.user.companyName || fallbackOrg?.companyName || '',
+    });
+
+    setUser(enriched);
+    setPortalModeState(targetPortal);
+    setIsAuthenticated(true);
+    setCookie('hrms_is_authenticated', 'true');
+    setCookie('hrms_portal_mode', targetPortal);
+    setCookie('hrms_current_role', userRole);
+    saveAuthUserCookie(enriched);
+    purgeAuthLocalStorage();
+    return userRole;
+  };
+
   const login = async (
     identifier: string,
     password?: string
   ): Promise<{ success: boolean; message?: string; role?: string; notInOrganization?: boolean }> => {
-    const trimmedInput = identifier.trim().toLowerCase();
-    const trimmedPass = (password || '').trim();
-
     if (!password || password.trim().length === 0) {
       return { success: false, message: 'Password is required.' };
     }
@@ -529,60 +581,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await api.login(identifier.trim(), password);
       if (res && res.user) {
-        const token =
-          res.token ||
-          res.accessToken ||
-          res.access_token ||
-          res.data?.token ||
-          res.data?.accessToken ||
-          res.data?.access_token;
-        if (token) {
-          setCookie('hrms_auth_token', token);
-          setCookie('bearerToken', token);
-          setCookie('accessToken', token);
-        }
-        let profile: any = null;
-        try {
-          profile = await api.getProfile();
-        } catch {
-          profile = null;
-        }
-        const userRole = profile?.user?.role || res.user.role || org.role || 'EMPLOYEE';
-        const permissions = profile?.permissions || res.permissions || [];
-        const targetPortal = portalFromPermissions(permissions) || 'employee';
-        const companyProfile = profile?.company || res.company || null;
-        const dynamicModules =
-          profile?.allowedModules ||
-          profile?.user?.allowedModules ||
-          profile?.modules ||
-          profile?.user?.modules ||
-          res.allowedModules ||
-          res.modules;
-        const enriched = await enrichUserData({
-          ...res.user,
-          ...profile?.user,
-          industryModules: industryModuleKeys(profile?.industry),
-          allowedModules: dynamicModules,
-          modules: profile?.modules || profile?.user?.modules,
-          permissions,
-          companyProfile,
-          companyId: profile?.user?.companyId || res.user.companyId || org.companyId || '',
-          companyName: companyProfile?.name || profile?.user?.companyName || res.user.companyName || org.companyName || '',
-        });
-
-        setUser(enriched);
-        setPortalModeState(targetPortal);
-        setIsAuthenticated(true);
-        setCookie('hrms_is_authenticated', 'true');
-        setCookie('hrms_portal_mode', targetPortal);
-        setCookie('hrms_current_role', userRole);
-        saveAuthUserCookie(enriched);
-        purgeAuthLocalStorage();
+        const userRole = await finalizeAuthSession(res, org);
         return { success: true, role: userRole };
       }
       return { success: false, message: res?.message || 'Invalid credentials.' };
     } catch (err: any) {
       return { success: false, message: err?.message || 'Invalid credentials. User not found in database.' };
+    }
+  };
+
+  const loginWithGoogle = async (): Promise<{ success: boolean; message?: string; role?: string }> => {
+    try {
+      const { idToken } = await signInWithGooglePopup();
+      const res = await api.googleLogin(idToken, 'Web');
+      if (res && res.user) {
+        const org = findOrganizationByEmail(res.user.email || '');
+        const userRole = await finalizeAuthSession(res, org);
+        return { success: true, role: userRole };
+      }
+      return { success: false, message: res?.message || 'Google sign-in failed.' };
+    } catch (err: any) {
+      const code = err?.code ? String(err.code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return { success: false, message: 'Google sign-in popup was closed.' };
+      }
+      if (code === 'auth/popup-blocked') {
+        return { success: false, message: 'Popup was blocked by browser. Please allow popups and try again.' };
+      }
+      return { success: false, message: err?.message || 'Google sign-in failed.' };
     }
   };
 
@@ -881,6 +907,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated,
         isLoading,
         login,
+        loginWithGoogle,
         loginAsAdmin,
         loginAsEmployee,
         loginWithDemoAccount,

@@ -100,7 +100,9 @@ self.addEventListener('fetch', (event) => {
     ) {
       return;
     }
-    event.respondWith(fetch(req));
+    event.respondWith(
+      fetch(req).catch(() => new Response('', { status: 503, statusText: 'Offline' })),
+    );
   } catch {
     // Let browser handle request normally
   }

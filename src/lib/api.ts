@@ -351,6 +351,49 @@ async function login(email: string, password: string) {
   }
 }
 
+// 3b. POST /v1/auth/google-login
+async function googleLogin(idToken: string, deviceName = 'Web') {
+  try {
+    const response = await http.post(
+      '/v1/auth/google-login',
+      { id_token: idToken, device_name: deviceName },
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+    sessionEnding = false;
+    clearApiCache();
+    const data = response.data;
+    const token =
+      data?.token ||
+      data?.accessToken ||
+      data?.access_token ||
+      data?.data?.token ||
+      data?.data?.accessToken ||
+      data?.data?.access_token ||
+      null;
+    if (token && typeof window !== 'undefined') {
+      setCookie('hrms_auth_token', token);
+      setCookie('bearerToken', token);
+      setCookie('accessToken', token);
+      try {
+        localStorage.setItem('hrms_auth_token', token);
+        if (data?.refreshToken) {
+          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    return data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Google sign-in failed.');
+  }
+}
+
 // 4. GET /users/reset-password
 async function getResetPasswordForm() {
   try {
@@ -4687,6 +4730,7 @@ export const api = new Proxy({
   forgotPassword,
   createUser,
   login,
+  googleLogin,
   getResetPasswordForm,
   resetPassword,
   logout,

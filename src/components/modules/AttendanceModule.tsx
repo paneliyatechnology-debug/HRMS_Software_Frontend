@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import {
@@ -1564,6 +1565,120 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   // Work From Home (WFH) Map: employeeId -> boolean
   const [wfhMap, setWfhMap] = useState<Record<string, boolean>>(() => getEmployeeWFHMap());
   const [wfhNotice, setWfhNotice] = useState<string | null>(null);
+  const [wfhRequests, setWfhRequests] = useState<any[]>([]);
+  const [wfhLoading, setWfhLoading] = useState(false);
+  const [isWfhModalOpen, setIsWfhModalOpen] = useState(false);
+  const [wfhStartDate, setWfhStartDate] = useState(() => getTodayDateString());
+  const [wfhEndDate, setWfhEndDate] = useState(() => getTodayDateString());
+  const [wfhReason, setWfhReason] = useState('');
+  const [wfhSubmitting, setWfhSubmitting] = useState(false);
+  const [wfhProcessingId, setWfhProcessingId] = useState<string | null>(null);
+
+  const loadWfhRequests = useCallback(async () => {
+    setWfhLoading(true);
+    try {
+      const rows = await api.listWfhRequests();
+      setWfhRequests(Array.isArray(rows) ? rows : []);
+    } catch {
+      setWfhRequests([]);
+    } finally {
+      setWfhLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadWfhRequests();
+  }, [loadWfhRequests]);
+
+  useCompanyLive(['attendance', 'employees'], () => {
+    void loadWfhRequests();
+  });
+
+  const canManageWfh =
+    !isEmployeeView ||
+    ['TEAM_LEADER', 'SUPERVISOR'].includes(String(user?.role || '').toUpperCase());
+  const pendingWfhCount = wfhRequests.filter(
+    (r) => r.status === 'Pending' && String(r.userId || r.employeeId) !== String(user?.id || ''),
+  ).length;
+
+  const handleSubmitWfhRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!wfhStartDate || !wfhReason.trim()) return;
+    setWfhSubmitting(true);
+    try {
+      await api.createWfhRequest({
+        startDate: wfhStartDate,
+        endDate: wfhEndDate || wfhStartDate,
+        reason: wfhReason.trim(),
+      });
+      showToast({
+        type: 'success',
+        title: 'WFH Request Submitted',
+        message: 'Your day-wise Work From Home request has been sent for approval.',
+      });
+      setWfhReason('');
+      await loadWfhRequests();
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'WFH Request Failed',
+        message: err?.message || 'Could not submit WFH request.',
+      });
+    } finally {
+      setWfhSubmitting(false);
+    }
+  };
+
+  const handleDecideWfh = async (id: string, action: 'accept' | 'reject') => {
+    setWfhProcessingId(id);
+    try {
+      if (action === 'accept') {
+        await api.acceptWfhRequest(id, 'Approved.');
+      } else {
+        await api.rejectWfhRequest(id, 'Rejected.');
+      }
+      showToast({
+        type: 'success',
+        title: action === 'accept' ? 'WFH Approved' : 'WFH Rejected',
+        message:
+          action === 'accept'
+            ? 'Direct clock-in (without face/location check) is enabled for the approved date(s).'
+            : 'WFH request has been rejected.',
+      });
+      await loadWfhRequests();
+      await refreshWorkSession();
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Action Failed',
+        message: err?.message || 'Could not update WFH request.',
+      });
+    } finally {
+      setWfhProcessingId(null);
+    }
+  };
+
+  const handleCancelWfh = async (id: string) => {
+    setWfhProcessingId(id);
+    try {
+      await api.cancelWfhRequest(id);
+      showToast({
+        type: 'info',
+        title: 'WFH Request Cancelled',
+        message: 'Your WFH request has been cancelled.',
+      });
+      await loadWfhRequests();
+      await refreshWorkSession();
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Cancel Failed',
+        message: err?.message || 'Could not cancel WFH request.',
+      });
+    } finally {
+      setWfhProcessingId(null);
+    }
+  };
 
   useEffect(() => {
     const handleWFHUpdate = () => {
@@ -1959,6 +2074,22 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 <span>Face Clock</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                void loadWfhRequests();
+                setIsWfhModalOpen(true);
+              }}
+              className="h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+            >
+              <Home className="w-4 h-4 text-[#166534]" />
+              <span>{isEmployeeView && !canManageWfh ? 'Request WFH' : 'WFH Requests'}</span>
+              {canManageWfh && pendingWfhCount > 0 && (
+                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold inline-flex items-center justify-center">
+                  {pendingWfhCount}
+                </span>
+              )}
+            </button>
             {!isEmployeeView && (
               <div className="relative min-w-0 w-full sm:w-60">
                 <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -4200,6 +4331,180 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           currentCompanyId={(user as any)?.companyId || 'comp-paneliya'}
           currentCompanyName={(user as any)?.companyName || 'Paneliya Technology Inc.'}
         />
+      )}
+
+      {/* Modal: Day-Wise WFH Request & Approval */}
+      {isWfhModalOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-150"
+          onClick={() => setIsWfhModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-2xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[88dvh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#F6F8F7] shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center">
+                  <Home className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Work From Home (WFH) Requests</h3>
+                  <p className="text-[11px] text-slate-500">
+                    Approved WFH days allow direct clock-in without face or location checks
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsWfhModalOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 overflow-y-auto">
+              {canUserPunch(user) && (
+                <form onSubmit={handleSubmitWfhRequest} className="p-4 rounded-2xl border border-[#DCE5E1] bg-[#F8FCFA] space-y-3">
+                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Request WFH (Day-Wise)</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700 block mb-1">Start Date</label>
+                      <ThemedDateInput
+                        value={wfhStartDate}
+                        min={getTodayDateString()}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setWfhStartDate(v);
+                          if (!wfhEndDate || wfhEndDate < v) setWfhEndDate(v);
+                        }}
+                        className="w-full h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs font-medium text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-700 block mb-1">End Date</label>
+                      <ThemedDateInput
+                        value={wfhEndDate}
+                        min={wfhStartDate || getTodayDateString()}
+                        onChange={(e) => setWfhEndDate(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs font-medium text-slate-800"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-1">Reason</label>
+                    <input
+                      type="text"
+                      required
+                      value={wfhReason}
+                      onChange={(e) => setWfhReason(e.target.value)}
+                      placeholder="e.g., Personal work / Internet setup at home"
+                      className="w-full h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#166534]"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={wfhSubmitting || !wfhStartDate || !wfhReason.trim()}
+                      className="h-9 px-4 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+                    >
+                      {wfhSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                      <span>Submit WFH Request</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  {canManageWfh ? 'WFH Request Records' : 'My WFH Requests'} ({wfhRequests.length})
+                </h4>
+                {wfhLoading ? (
+                  <div className="py-8 text-center text-xs text-slate-500">Loading WFH requests...</div>
+                ) : wfhRequests.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-2xl">
+                    No WFH requests found.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {wfhRequests.map((req) => {
+                      const isOwn = String(req.userId || req.employeeId) === String(user?.id || '');
+                      const busy = wfhProcessingId === req.id;
+                      const badgeCls =
+                        req.status === 'Approved'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : req.status === 'Pending'
+                            ? 'bg-amber-100 text-amber-800'
+                            : req.status === 'Rejected'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-slate-100 text-slate-700';
+                      return (
+                        <div
+                          key={req.id}
+                          className="p-3.5 rounded-2xl border border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold text-slate-900">{req.employeeName}</span>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}`}>
+                                {req.status}
+                              </span>
+                              <span className="text-[11px] font-semibold text-slate-600">
+                                {req.startDate === req.endDate ? req.startDate : `${req.startDate} to ${req.endDate}`} ({req.daysCount}d)
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600">{req.reason}</p>
+                            {req.reviewedByName && (
+                              <p className="text-[10px] text-slate-400">
+                                {req.status} by {req.reviewedByName}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {canManageWfh && !isOwn && req.status === 'Pending' && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleDecideWfh(req.id, 'accept')}
+                                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleDecideWfh(req.id, 'reject')}
+                                  className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            )}
+                            {isOwn && (req.status === 'Pending' || (req.status === 'Approved' && req.endDate >= getTodayDateString())) && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleCancelWfh(req.id)}
+                                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -47,6 +47,7 @@ import {
   EyeOff,
   ListChecks,
   Umbrella,
+  Cake,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -233,6 +234,136 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     void loadPhotoRequests();
   }, [canReviewPhotos]);
   const [liveTick, setLiveTick] = useState(0);
+  const [celebrations, setCelebrations] = useState<any[]>([]);
+  const [wishingId, setWishingId] = useState<string | null>(null);
+
+  const loadCelebrations = React.useCallback(async () => {
+    try {
+      const rows = await api.getTodayCelebrations();
+      setCelebrations(Array.isArray(rows) ? rows : []);
+    } catch {
+      setCelebrations([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadCelebrations();
+  }, [loadCelebrations, liveTick]);
+
+  const handleSendCelebrationWish = async (item: any) => {
+    if (!item?.userId || item.isSelf || item.wishedToday) return;
+    setWishingId(item.id);
+    const firstName = String(item.name || 'there').split(' ')[0];
+    const text =
+      item.type === 'birthday'
+        ? `🎂 Happy Birthday, ${firstName}! Wishing you a joyful day and a wonderful year ahead!`
+        : `🎉 Happy ${item.years ? `${item.years}-Year ` : ''}Work Anniversary, ${firstName}! Thank you for being a valued part of the team!`;
+    try {
+      await api.sendDirectChat(item.userId, { text });
+      setCelebrations((prev) =>
+        prev.map((c) => (c.id === item.id ? { ...c, wishedToday: true } : c))
+      );
+      showToast?.({
+        type: 'success',
+        title: 'Wish Sent!',
+        message: `Sent "${text}" to ${item.name} in Team Chat.`,
+      });
+    } catch (err: any) {
+      showToast?.({
+        type: 'error',
+        title: 'Could not send wish',
+        message: err?.message || 'Failed to send chat message.',
+      });
+    } finally {
+      setWishingId(null);
+    }
+  };
+
+  const renderCelebrationsBanner = () => {
+    if (!celebrations.length) return null;
+    return (
+      <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-pink-50 border border-pink-200 text-pink-600 flex items-center justify-center shrink-0">
+              <Cake className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#111827] leading-tight">
+                Today&apos;s Birthdays &amp; Anniversaries
+              </h3>
+              <p className="text-[11px] text-[#64748B]">
+                Send a quick celebration wish directly to their Team Chat
+              </p>
+            </div>
+          </div>
+          <span className="px-2.5 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[11px] font-bold">
+            {celebrations.length} Today
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          {celebrations.map((item) => {
+            const isBirthday = item.type === 'birthday';
+            const busy = wishingId === item.id;
+            return (
+              <div
+                key={item.id}
+                className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
+                  isBirthday
+                    ? 'bg-pink-50/40 border-pink-200/80'
+                    : 'bg-amber-50/40 border-amber-200/80'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-700 shrink-0 overflow-hidden">
+                    {item.avatarUrl ? (
+                      <img src={getSharpAvatarUrl(item.avatarUrl)} alt={item.name} className="w-full h-full object-cover" />
+                    ) : (
+                      (item.name?.[0] || 'E').toUpperCase()
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">{item.name}</p>
+                    <p className={`text-[11px] font-semibold truncate ${isBirthday ? 'text-pink-700' : 'text-amber-700'}`}>
+                      {isBirthday ? '🎂 Happy Birthday' : `🎉 ${item.label}`}
+                    </p>
+                  </div>
+                </div>
+                {!item.isSelf ? (
+                  <button
+                    type="button"
+                    disabled={busy || item.wishedToday}
+                    onClick={() => handleSendCelebrationWish(item)}
+                    className={`h-8 px-3 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
+                      item.wishedToday
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                        : 'bg-[#086B43] hover:bg-[#065736] text-white shadow-2xs disabled:opacity-60'
+                    }`}
+                  >
+                    {item.wishedToday ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Wished</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3 h-3" />
+                        <span>{busy ? 'Sending...' : 'Wish'}</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0">
+                    Your Day!
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
   useCompanyLive(['employees'], () => {
     void loadPhotoRequests();
   });
@@ -1558,6 +1689,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <DailyShiftConsole variant="banner" clockSize="sm" showHeaderClock={false} />
           )}
 
+          {renderCelebrationsBanner()}
+
           {/* KPI Stats Row */}
           {loading ? (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-pulse">
@@ -2122,6 +2255,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         /* EMPLOYEE SELF-SERVICE VIEW (HIGH-CLARITY & SIMPLE)             */
         /* ============================================================== */
         <div className="space-y-4">
+          {renderCelebrationsBanner()}
           {/* â•â•â• EMPLOYEE STAT CARDS â•â•â• */}
           {(() => {
             const myLeaves = leaves.filter((l) => {

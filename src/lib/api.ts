@@ -4444,6 +4444,87 @@ async function regularizeAttendance(payload: {
   return { success: true };
 }
 
+// WFH Requests (Day-wise Work From Home)
+async function getTodayCelebrations() {
+  try {
+    const res = await http.get('/attendance/celebrations');
+    const data = res.data;
+    return Array.isArray(data) ? data : (data?.data || []);
+  } catch {
+    return [];
+  }
+}
+
+async function getMyWfhToday() {
+  try {
+    const res = await http.get('/attendance/wfh-requests/today');
+    return res.data as { isWfhToday: boolean; date: string; request?: any };
+  } catch {
+    return { isWfhToday: false, date: '' };
+  }
+}
+
+async function listWfhRequests(params?: { status?: string; userId?: string }) {
+  try {
+    const res = await http.get('/attendance/wfh-requests', { params });
+    const data = res.data;
+    return Array.isArray(data) ? data : (data?.data || []);
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load WFH requests.');
+  }
+}
+
+async function createWfhRequest(payload: { startDate: string; endDate?: string; reason: string }) {
+  try {
+    const res = await http.post('/attendance/wfh-requests', payload, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/attendance');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to submit WFH request.');
+  }
+}
+
+async function acceptWfhRequest(id: string, response?: string) {
+  try {
+    const res = await http.post(`/attendance/wfh-requests/${id}/accept`, {
+      response: (response || '').trim() || 'Approved.',
+    });
+    clearApiCache('/attendance');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to approve WFH request.');
+  }
+}
+
+async function rejectWfhRequest(id: string, response?: string) {
+  try {
+    const res = await http.post(`/attendance/wfh-requests/${id}/reject`, {
+      response: (response || '').trim() || 'Rejected.',
+    });
+    clearApiCache('/attendance');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to reject WFH request.');
+  }
+}
+
+async function cancelWfhRequest(id: string) {
+  try {
+    const res = await http.post(`/attendance/wfh-requests/${id}/cancel`, {});
+    clearApiCache('/attendance');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to cancel WFH request.');
+  }
+}
+
 async function getMe() {
   return getProfile();
 }
@@ -4702,6 +4783,13 @@ export const api = new Proxy({
   getWorkHistory,
   getKioskVoice,
   saveKioskVoice,
+  getTodayCelebrations,
+  getMyWfhToday,
+  listWfhRequests,
+  createWfhRequest,
+  acceptWfhRequest,
+  rejectWfhRequest,
+  cancelWfhRequest,
 
   // Leave Types (4)
   createLeaveType,

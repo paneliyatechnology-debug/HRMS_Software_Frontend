@@ -608,6 +608,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (code === 'auth/popup-blocked') {
         return { success: false, message: 'Popup was blocked by browser. Please allow popups and try again.' };
       }
+      if (code === 'auth/unauthorized-domain') {
+        return {
+          success: false,
+          message: 'This domain is not authorized for Google Sign-In. Add this domain in Firebase Console -> Authentication -> Settings -> Authorized domains.',
+        };
+      }
       return { success: false, message: err?.message || 'Google sign-in failed.' };
     }
   };

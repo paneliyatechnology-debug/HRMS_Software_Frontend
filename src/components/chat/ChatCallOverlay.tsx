@@ -112,7 +112,7 @@ export const ChatCallOverlay: React.FC<{
       if (localVideoRef.current.srcObject !== localStreamRef.current) {
         localVideoRef.current.srcObject = localStreamRef.current;
       }
-      localVideoRef.current.play().catch(() => {});
+      localVideoRef.current.play().catch(() => { });
     }
     const activeRemote = remoteStreamState || remoteStreamRef.current;
     if (activeRemote) {
@@ -120,13 +120,13 @@ export const ChatCallOverlay: React.FC<{
         if (remoteVideoRef.current.srcObject !== activeRemote) {
           remoteVideoRef.current.srcObject = activeRemote;
         }
-        remoteVideoRef.current.play().catch(() => {});
+        remoteVideoRef.current.play().catch(() => { });
       }
       if (remoteAudioRef.current) {
         if (remoteAudioRef.current.srcObject !== activeRemote) {
           remoteAudioRef.current.srcObject = activeRemote;
         }
-        remoteAudioRef.current.play().catch(() => {});
+        remoteAudioRef.current.play().catch(() => { });
       }
     }
   }, [call?.status, call?.callType, minimized, remoteStreamState]);
@@ -161,11 +161,11 @@ export const ChatCallOverlay: React.FC<{
 
         if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = updatedStream;
-          remoteVideoRef.current.play().catch(() => {});
+          remoteVideoRef.current.play().catch(() => { });
         }
         if (remoteAudioRef.current) {
           remoteAudioRef.current.srcObject = updatedStream;
-          remoteAudioRef.current.play().catch(() => {});
+          remoteAudioRef.current.play().catch(() => { });
         }
         setCall((prev) => (prev ? { ...prev, status: 'connected' } : prev));
       };
@@ -283,8 +283,14 @@ export const ChatCallOverlay: React.FC<{
         return;
       }
       if (callRef.current) {
-        onToast({ title: 'Call', message: 'Another call is already active.', type: 'info' });
-        return;
+        const pcState = pcRef.current?.connectionState;
+        if (pcState === 'closed' || pcState === 'failed') {
+          cleanupMedia();
+          setCall(null);
+        } else {
+          onToast({ title: 'Call', message: 'Another call is already active.', type: 'info' });
+          return;
+        }
       }
       const callId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `call-${Date.now()}`;
       try {
@@ -352,8 +358,17 @@ export const ChatCallOverlay: React.FC<{
 
       if (type === 'call_offer') {
         if (current) {
-          socket?.emit('call_reject', { callId: data.callId, toUserId: data.fromUserId, reason: 'Busy' });
-          return;
+          if (current.callId === data.callId) return;
+          const pcState = pcRef.current?.connectionState;
+          const genuinelyInConnectedCall =
+            current.status === 'connected' &&
+            pcState === 'connected' &&
+            current.peerId !== String(data.fromUserId || '');
+          if (genuinelyInConnectedCall) {
+            socket?.emit('call_reject', { callId: data.callId, toUserId: data.fromUserId, reason: 'Busy' });
+            return;
+          }
+          cleanupMedia();
         }
         setCall({
           callId: String(data.callId || ''),
@@ -392,31 +407,33 @@ export const ChatCallOverlay: React.FC<{
         return;
       }
 
-      if (type === 'call_reject' && current && data.callId === current.callId) {
-        onToast({
-          title: 'Call Declined',
-          message: `${current.peerName} ${data.reason === 'Busy' ? 'is on another call.' : 'declined the call.'}`,
-          type: 'info',
-        });
-        cleanupMedia();
-        setCall(null);
-        return;
-      }
+        if (type === 'call_reject' && current && (data.callId === current.callId || !data.callId || data.fromUserId === current.peerId)) {
+          onToast({
+            title: 'Call Declined',
+            message: `${current.peerName} ${data.reason === 'Busy' ? 'is on another call.' : 'declined the call.'}`,
+            type: 'info',
+          });
+          cleanupMedia();
+          setCall(null);
+          return;
+        }
 
-      if (type === 'call_end' && current && data.callId === current.callId) {
-        onToast({
-          title: 'Call Ended',
-          message: `Call with ${current.peerName} ended.`,
-          type: 'info',
-        });
-        cleanupMedia();
-        setCall(null);
-      }
-    };
+          if (type === 'call_end' && current && (data.callId === current.callId || !data.callId || data.fromUserId === current.peerId || data.answeredElsewhere)) {
+            if (!data.answeredElsewhere) {
+              onToast({
+                title: 'Call Ended',
+                message: `Call with ${current.peerName} ended.`,
+                type: 'info',
+              });
+            }
+            cleanupMedia();
+            setCall(null);
+          }
+        };
 
-    window.addEventListener('hrms_call_event', onCallEvent);
-    return () => window.removeEventListener('hrms_call_event', onCallEvent);
-  }, [socket, flushIce, cleanupMedia, onToast]);
+        window.addEventListener('hrms_call_event', onCallEvent);
+        return () => window.removeEventListener('hrms_call_event', onCallEvent);
+      }, [socket, flushIce, cleanupMedia, onToast]);
 
   const toggleMute = () => {
     if (!localStreamRef.current) return;
@@ -595,9 +612,8 @@ export const ChatCallOverlay: React.FC<{
           <button
             type="button"
             onClick={toggleMute}
-            className={`p-3.5 rounded-full transition cursor-pointer ${
-              muted ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
-            }`}
+            className={`p-3.5 rounded-full transition cursor-pointer ${muted ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
+              }`}
             title={muted ? 'Unmute Mic' : 'Mute Mic'}
           >
             {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
@@ -607,9 +623,8 @@ export const ChatCallOverlay: React.FC<{
             <button
               type="button"
               onClick={toggleCamera}
-              className={`p-3.5 rounded-full transition cursor-pointer ${
-                camOff ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
-              }`}
+              className={`p-3.5 rounded-full transition cursor-pointer ${camOff ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
+                }`}
               title={camOff ? 'Turn Camera On' : 'Turn Camera Off'}
             >
               {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}

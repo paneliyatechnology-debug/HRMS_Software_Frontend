@@ -1,6 +1,7 @@
 'use client';
 
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import {
   getMessaging,
   getToken,
@@ -95,6 +96,19 @@ export async function registerFcmServiceWorker(): Promise<ServiceWorkerRegistrat
   });
   const swUrl = `/firebase-messaging-sw.js?${params.toString()}`;
   const reg = await navigator.serviceWorker.register(swUrl, { scope: '/' });
+  const pendingWorker = reg.installing || reg.waiting;
+  if (pendingWorker && pendingWorker.state !== 'activated') {
+    await new Promise<void>((resolve) => {
+      const onStateChange = () => {
+        if (pendingWorker.state === 'activated' || pendingWorker.state === 'redundant') {
+          pendingWorker.removeEventListener('statechange', onStateChange);
+          resolve();
+        }
+      };
+      pendingWorker.addEventListener('statechange', onStateChange);
+      setTimeout(resolve, 3000);
+    });
+  }
   await navigator.serviceWorker.ready;
   return reg;
 }
@@ -140,10 +154,23 @@ export async function requestFcmToken(): Promise<{
     if (!messaging) {
       return { token: null, permission, error: 'Firebase Messaging could not be initialized.' };
     }
-    const token = await getToken(messaging, {
-      vapidKey: getFirebaseVapidKey(),
-      serviceWorkerRegistration: registration,
-    });
+    let token: string | null = null;
+    try {
+      token = await getToken(messaging, {
+        vapidKey: getFirebaseVapidKey(),
+        serviceWorkerRegistration: registration,
+      });
+    } catch {
+      const existingSub = await registration.pushManager?.getSubscription().catch(() => null);
+      if (existingSub) {
+        await existingSub.unsubscribe().catch(() => {});
+      }
+      await registration.update().catch(() => {});
+      token = await getToken(messaging, {
+        vapidKey: getFirebaseVapidKey(),
+        serviceWorkerRegistration: registration,
+      });
+    }
     if (!token) {
       return { token: null, permission, error: 'Could not generate FCM registration token.' };
     }
@@ -166,6 +193,22 @@ export async function clearFcmToken(): Promise<void> {
   } catch {
     // Best-effort cleanup
   }
+}
+
+export async function signInWithGooglePopup(): Promise<{ idToken: string }> {
+  const app = getFirebaseApp();
+  if (!app) {
+    throw new Error('Firebase Web configuration is missing. Check NEXT_PUBLIC_FIREBASE_* environment variables.');
+  }
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const result = await signInWithPopup(auth, provider);
+  const idToken = await result.user.getIdToken(true);
+  if (!idToken) {
+    throw new Error('Could not obtain Google Firebase ID token.');
+  }
+  return { idToken };
 }
 
 export async function subscribeForegroundMessages(

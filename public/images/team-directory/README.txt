@@ -1,0 +1,1 @@
+Reference: generated desktop UI mockup. SVG assets are independently recreated, not extracted original layers. Use existing backend employee photos and existing HRMS logo; neither is supplied as a standalone asset. Keep sidebar and navbar unchanged. Use hero-waves and card-wave as decorative backgrounds only. Reuse existing theme colors and icon library.

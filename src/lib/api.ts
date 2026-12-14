@@ -4445,6 +4445,16 @@ async function regularizeAttendance(payload: {
 }
 
 // WFH Requests (Day-wise Work From Home)
+async function getTodayCelebrations() {
+  try {
+    const res = await http.get('/attendance/celebrations');
+    const data = res.data;
+    return Array.isArray(data) ? data : (data?.data || []);
+  } catch {
+    return [];
+  }
+}
+
 async function getMyWfhToday() {
   try {
     const res = await http.get('/attendance/wfh-requests/today');
@@ -4773,6 +4783,7 @@ export const api = new Proxy({
   getWorkHistory,
   getKioskVoice,
   saveKioskVoice,
+  getTodayCelebrations,
   getMyWfhToday,
   listWfhRequests,
   createWfhRequest,

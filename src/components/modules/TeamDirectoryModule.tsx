@@ -431,9 +431,15 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   }, [designationsMeta, people]);
 
   const teamOptions = useMemo(() => {
-    const set = new Set<string>(teamsMeta.map((t) => t.name));
+    const set = new Set<string>(
+      teamsMeta
+        .map((t) => t.name)
+        .filter((name) => name && name.trim().toLowerCase() !== 'company chat')
+    );
     people.forEach((p) => {
-      if (p.teamName && p.teamName !== 'Unassigned') set.add(p.teamName);
+      if (p.teamName && p.teamName !== 'Unassigned' && p.teamName.trim().toLowerCase() !== 'company chat') {
+        set.add(p.teamName);
+      }
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [teamsMeta, people]);
@@ -1069,9 +1075,9 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         </button>
       </div>
 
-      {/* 4. Single Horizontal Search & Filter Row (56px height) */}
-      <form onSubmit={applySearchNow} className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5">
-        <div className="flex items-center gap-2 lg:col-span-5">
+      {/* 4. Single Horizontal Search & Filter Row */}
+      <form onSubmit={applySearchNow} className="relative z-10 flex flex-col lg:flex-row lg:items-center gap-3">
+        <div className="flex items-center gap-2 flex-1 min-w-0">
           <div className="relative flex-1 min-w-0">
             <Search className="w-[18px] h-[18px] text-[#64748B] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -1082,7 +1088,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 setAppliedSearch(e.target.value);
               }}
               placeholder="Search employees by name..."
-              className="w-full h-[52px] xl:h-[56px] pl-11 pr-4 rounded-[12px] border border-[#E2EAE5] bg-white text-[14px] xl:text-[15px] text-[#111827] placeholder:text-[#64748B] focus:outline-none focus:border-[#166534]"
+              className="w-full h-[46px] xl:h-[50px] pl-11 pr-4 rounded-[12px] border border-[#E2EAE5] bg-white text-[14px] text-[#111827] placeholder:text-[#64748B] focus:outline-none focus:border-[#166534]"
             />
           </div>
 
@@ -1090,68 +1096,68 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
             type="button"
             onClick={handleExportCsv}
             disabled={filteredPeople.length === 0}
-            className="sm:hidden shrink-0 inline-flex items-center gap-1.5 px-3.5 h-[52px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] shadow-xs transition cursor-pointer disabled:opacity-50"
+            className="sm:hidden shrink-0 inline-flex items-center gap-1.5 px-3.5 h-[46px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] shadow-xs transition cursor-pointer disabled:opacity-50"
           >
             <Download className="w-4 h-4 text-[#166534]" />
             <span>Export</span>
           </button>
         </div>
 
-        <div className="lg:col-span-2">
-          <ThemedSelect
-            value={deptFilter}
-            onChange={(e) => {
-              setDeptFilter(e.target.value);
-              setActiveTab('all');
-            }}
-            className="w-full h-[52px] xl:h-[56px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] xl:text-[14px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
-          >
-            <option value="All">All Departments</option>
-            {departmentOptions.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </ThemedSelect>
-        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-3 shrink-0">
+          <div className="lg:w-[175px]">
+            <ThemedSelect
+              value={deptFilter}
+              onChange={(e) => {
+                setDeptFilter(e.target.value);
+                setActiveTab('all');
+              }}
+              className="w-full h-[46px] xl:h-[50px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
+            >
+              <option value="All">All Departments</option>
+              {departmentOptions.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </ThemedSelect>
+          </div>
 
-        <div className="lg:col-span-2">
-          <ThemedSelect
-            value={teamFilter}
-            onChange={(e) => {
-              setTeamFilter(e.target.value);
-              setActiveTab('all');
-            }}
-            className="w-full h-[52px] xl:h-[56px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] xl:text-[14px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
-          >
-            <option value="All">All Teams</option>
-            {teamOptions.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </ThemedSelect>
-        </div>
+          <div className="lg:w-[140px]">
+            <ThemedSelect
+              value={teamFilter}
+              onChange={(e) => {
+                setTeamFilter(e.target.value);
+                setActiveTab('all');
+              }}
+              className="w-full h-[46px] xl:h-[50px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
+            >
+              <option value="All">All Teams</option>
+              {teamOptions.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </ThemedSelect>
+          </div>
 
-        <div className="lg:col-span-2">
-          <ThemedSelect
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value);
-              setActiveTab('all');
-            }}
-            className="w-full h-[52px] xl:h-[56px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] xl:text-[14px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
-          >
-            <option value="All">All Status</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-          </ThemedSelect>
-        </div>
+          <div className="lg:w-[125px]">
+            <ThemedSelect
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setActiveTab('all');
+              }}
+              className="w-full h-[46px] xl:h-[50px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
+            >
+              <option value="All">All Status</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </ThemedSelect>
+          </div>
 
-        <div className="lg:col-span-1">
           <button
             type="submit"
-            className="w-full h-[52px] xl:h-[56px] px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-[14px] xl:text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer shadow-xs"
+            className="sm:col-span-3 lg:w-auto h-[46px] xl:h-[50px] px-5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer shadow-xs shrink-0 whitespace-nowrap"
           >
             <Search className="w-4 h-4 shrink-0" />
             <span>Search</span>

@@ -1177,7 +1177,8 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
               />
             )}
 
-            {activeModule === 'team-directory' && (
+            {activeModule === 'team-directory' &&
+              ['TEAM_LEADER', 'SUPERVISOR', 'MANAGER', 'HR', 'ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
               <TeamDirectoryModule
                 employees={employees}
                 onOpenChatWithEmployee={(empId) => {

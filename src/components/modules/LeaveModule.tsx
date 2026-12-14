@@ -1169,7 +1169,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* FILTER BAR & STATUS TABS */}
           {/* ========================================================================= */}
           {!isEmployeePortalView ? (
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
+            <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
               {/* Status Filter Tabs */}
               <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
                 {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
@@ -1269,7 +1269,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </div>
             </div>
           ) : (
-            <div className="flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
+            <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
               {/* Status Segmented Tabs (Scrollable on mobile) */}
               <div className="h-[42px] flex items-center gap-0.5 px-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden shrink-0 max-w-full">
                 {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab, idx, arr) => {

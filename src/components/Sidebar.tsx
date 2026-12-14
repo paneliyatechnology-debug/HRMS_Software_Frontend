@@ -714,8 +714,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   Company
                 </p>
               )}
-              {portalMode === 'employee' && (
-                navItem('team-directory', 'Team & Directory', <Users className="w-4 h-4" />)
+              {portalMode === 'employee' && isModuleAllowedForUser('team-directory', user) && (
+                navItem(
+                  'team-directory',
+                  ['TEAM_LEADER', 'SUPERVISOR'].includes(String(user?.role || '').toUpperCase())
+                    ? 'My Team'
+                    : 'Team & Directory',
+                  <Users className="w-4 h-4" />,
+                )
               )}
               {['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(String(user?.role || '').toUpperCase()) &&
                 isModuleAllowedForUser('organization', user) && (

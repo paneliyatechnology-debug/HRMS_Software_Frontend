@@ -99,7 +99,8 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
     const r = String(rawRole || 'EMPLOYEE').trim().toUpperCase();
     if (r === 'ADMIN' || r === 'COMPANY_ADMIN' || r === 'ORG_ADMIN') return 'Admin';
     if (r === 'HR' || r === 'HR_ADMIN') return 'HR';
-    if (r === 'MANAGER' || r === 'TEAM_LEAD' || r === 'LEAD') return 'Manager';
+    if (r === 'TEAM_LEADER' || r === 'SUPERVISOR' || r === 'TEAM_LEAD' || r === 'LEAD') return 'Team Leader';
+    if (r === 'MANAGER') return 'Manager';
     return 'Employee';
   };
 
@@ -332,6 +333,12 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
       dashStaff.forEach(upsert);
       directList.forEach(upsert);
       staffList.forEach(upsert);
+      for (const team of rawTeams) {
+        if (String(team?.name || '').trim().toLowerCase() === 'company chat') continue;
+        if (Array.isArray(team?.members)) {
+          team.members.forEach((m: any) => upsert({ ...m, teamName: team.name }));
+        }
+      }
 
       if (user) {
         upsert({
@@ -366,12 +373,25 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         }
       }
 
-      const finalPeople = Array.from(byKey.values()).map((p) => {
-        if (!p.avatarUrl && p.role === 'Admin' && adminCompanyAvatar) {
-          return { ...p, avatarUrl: adminCompanyAvatar };
-        }
-        return p;
-      });
+      const roleUpper = String(user?.role || '').toUpperCase();
+      const isTeamLeaderOnly = roleUpper === 'TEAM_LEADER' || roleUpper === 'SUPERVISOR';
+      const ownTeamNames = new Set(
+        parsedTeams
+          .filter((t) => t.name.toLowerCase() !== 'company chat')
+          .map((t) => t.name.toLowerCase())
+      );
+
+      const finalPeople = Array.from(byKey.values())
+        .filter((p) => {
+          if (!isTeamLeaderOnly || ownTeamNames.size === 0) return true;
+          return p.teamNames.some((tn) => ownTeamNames.has(tn.toLowerCase()));
+        })
+        .map((p) => {
+          if (!p.avatarUrl && p.role === 'Admin' && adminCompanyAvatar) {
+            return { ...p, avatarUrl: adminCompanyAvatar };
+          }
+          return p;
+        });
 
       setPeople(finalPeople);
     } catch (err: any) {

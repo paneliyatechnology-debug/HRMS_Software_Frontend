@@ -88,6 +88,7 @@ const EmployeePayslipsModule = dynamic(() => import('../modules/EmployeePayslips
 const RecruitmentModule = dynamic(() => import('../modules/RecruitmentModule').then((m) => m.RecruitmentModule), { loading: () => <ModuleLoadingSkeleton /> });
 const PerformanceModule = dynamic(() => import('../modules/PerformanceModule').then((m) => m.PerformanceModule), { loading: () => <ModuleLoadingSkeleton /> });
 const OrganizationModule = dynamic(() => import('../modules/OrganizationModule').then((m) => m.OrganizationModule), { loading: () => <ModuleLoadingSkeleton /> });
+const TeamDirectoryModule = dynamic(() => import('../modules/TeamDirectoryModule').then((m) => m.TeamDirectoryModule), { loading: () => <ModuleLoadingSkeleton /> });
 const TasksModule = dynamic(() => import('../modules/TasksModule').then((m) => m.TasksModule), { loading: () => <ModuleLoadingSkeleton /> });
 const TrainingModule = dynamic(() => import('../modules/TrainingModule').then((m) => m.TrainingModule), { loading: () => <ModuleLoadingSkeleton /> });
 const DocumentsModule = dynamic(() => import('../modules/DocumentsModule').then((m) => m.DocumentsModule), { loading: () => <ModuleLoadingSkeleton /> });
@@ -1173,6 +1174,16 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
                 portalMode={portalMode}
                 employees={employees}
                 company={currentCompany}
+              />
+            )}
+
+            {activeModule === 'team-directory' && (
+              <TeamDirectoryModule
+                employees={employees}
+                onOpenChatWithEmployee={(empId) => {
+                  setTargetChatEmployeeId(empId);
+                  navigateToModule('chat');
+                }}
               />
             )}
 

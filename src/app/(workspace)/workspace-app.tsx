@@ -607,7 +607,7 @@ export function WorkspaceApp() {
         />
 
         <main
-          className={`flex-1 overflow-x-hidden w-full min-w-0 [scrollbar-width:thin] bg-transparent relative z-10 ${
+          className={`flex-1 overflow-x-hidden w-full min-w-0 [scrollbar-width:thin] bg-transparent relative ${
             activeModule === 'chat'
               ? 'overflow-hidden p-0 pb-[64px] sm:pb-0'
               : activeModule === 'dashboard'

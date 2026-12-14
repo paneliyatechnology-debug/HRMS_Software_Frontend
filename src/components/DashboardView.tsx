@@ -48,6 +48,7 @@ import {
   ListChecks,
   Umbrella,
   Cake,
+  Video,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -488,6 +489,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [empTasks, setEmpTasks] = useState<any[]>([]);
   const [empTasksLoading, setEmpTasksLoading] = useState<boolean>(portalMode !== 'admin');
   const [empTasksError, setEmpTasksError] = useState<string | null>(null);
+  const [empMeetings, setEmpMeetings] = useState<any[]>([]);
+  const [empMeetingsLoading, setEmpMeetingsLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empMeetingsError, setEmpMeetingsError] = useState<string | null>(null);
   const [empPayslips, setEmpPayslips] = useState<any[]>([]);
   const [empPayslipsLoading, setEmpPayslipsLoading] = useState<boolean>(portalMode !== 'admin');
   const [empPayslipsError, setEmpPayslipsError] = useState<string | null>(null);
@@ -506,6 +510,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       setAnnouncementsLoading(false);
       setHolidaysLoading(false);
       setEmpTasksLoading(false);
+      setEmpMeetingsLoading(false);
       setEmpPayslipsLoading(false);
       return;
     }
@@ -515,11 +520,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         setHolidaysLoading(true);
         setAnnouncementsLoading(true);
         setEmpTasksLoading(true);
+        setEmpMeetingsLoading(true);
         setEmpPayslipsLoading(true);
         setLeaveQuotaLoading(true);
         setHolidaysError(null);
         setAnnouncementsError(null);
         setEmpTasksError(null);
+        setEmpMeetingsError(null);
         setEmpPayslipsError(null);
         setLeaveQuotaError(null);
       }
@@ -613,6 +620,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             if (isMounted) setEmpTasksLoading(false);
           });
 
+        const meetingsPromise = api.getMeetings()
+          .then((res: any) => {
+            if (!isMounted) return;
+            const list = Array.isArray(res?.meetings)
+              ? res.meetings
+              : Array.isArray(res)
+                ? res
+                : Array.isArray(res?.data)
+                  ? res.data
+                  : [];
+            setEmpMeetings(list);
+          })
+          .catch((err: any) => {
+            if (isMounted) {
+              setEmpMeetings([]);
+              setEmpMeetingsError(err?.message || 'Unable to load meetings.');
+            }
+          })
+          .finally(() => {
+            if (isMounted) setEmpMeetingsLoading(false);
+          });
+
         const payslipPromise = api.listPayslips(true)
           .then((res: any) => {
             if (!isMounted) return;
@@ -680,6 +709,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           settingsPromise,
           companyPromise,
           tasksPromise,
+          meetingsPromise,
           payslipPromise,
           annPromise,
           leavePromise,
@@ -3125,23 +3155,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               })()}
             </div>
 
-            {/* Row 2 Left: Task Summary */}
-            {isModuleAllowedForUser('tasks', user) && (() => {
-              const isTaskCompleted = (t: any) => {
-                const s = String(t?.status || '').toUpperCase();
-                return s === 'COMPLETED' || s === 'DONE';
-              };
-              const activeTasks = empTasks.filter((t: any) => !isTaskCompleted(t));
-              const highCount = activeTasks.filter(
-                (t: any) => String(t?.priority || '').toUpperCase() === 'HIGH'
-              ).length;
-              const mediumCount = activeTasks.filter(
-                (t: any) => String(t?.priority || '').toUpperCase() === 'MEDIUM'
-              ).length;
-              const lowCount = activeTasks.filter(
-                (t: any) => String(t?.priority || '').toUpperCase() === 'LOW'
-              ).length;
-              const completedCount = empTasks.filter(isTaskCompleted).length;
+            {/* Row 2 Left: Meetings */}
+            {isModuleAllowedForUser('meetings', user) && (() => {
+              const liveMeetings = empMeetings.filter(
+                (m: any) => String(m?.effectiveStatus || m?.status || '').toUpperCase() === 'LIVE'
+              );
+              const upcomingMeetings = empMeetings.filter((m: any) => {
+                const st = String(m?.effectiveStatus || m?.status || '').toUpperCase();
+                return st === 'SCHEDULED' || st === 'WAITING';
+              });
+              const completedMeetings = empMeetings.filter((m: any) => {
+                const st = String(m?.effectiveStatus || m?.status || '').toUpperCase();
+                return st === 'COMPLETED' || st === 'EXPIRED';
+              });
+              const previewMeetings = [...liveMeetings, ...upcomingMeetings].slice(0, 3);
 
               return (
                 <div className="lg:col-span-6 flex flex-col min-w-0">
@@ -3149,34 +3176,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                          </svg>
+                          <Video className="w-4 h-4" />
                         </span>
                         <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug">
-                          Task Summary
+                          Meetings
                         </h3>
                       </div>
                       <button
                         type="button"
-                        onClick={() => onNavigateModule('tasks')}
+                        onClick={() => onNavigateModule('meetings')}
                         className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#dce8e0] bg-[#f5faf7] hover:bg-[#e5f4eb] hover:border-[#b7dec7] hover:text-[#075B3D] text-[11px] font-semibold text-[#2d3b34] transition-colors cursor-pointer shrink-0"
                       >
-                        <span>View All Tasks</span>
+                        <span>View All Meetings</span>
                         <ArrowRight className="w-3 h-3" />
                       </button>
                     </div>
 
-                    <div className="mt-3 flex-1 flex flex-col justify-center">
-                      {empTasksLoading ? (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 animate-pulse">
-                          {[0, 1, 2, 3].map((idx) => (
-                            <div key={idx} className="h-20 rounded-xl bg-slate-100" />
+                    <div className="mt-3 flex-1 flex flex-col justify-center space-y-3">
+                      {empMeetingsLoading ? (
+                        <div className="grid grid-cols-3 gap-2.5 animate-pulse">
+                          {[0, 1, 2].map((idx) => (
+                            <div key={idx} className="h-16 rounded-xl bg-slate-100" />
                           ))}
                         </div>
-                      ) : empTasksError ? (
+                      ) : empMeetingsError ? (
                         <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
-                          <span>{empTasksError}</span>
+                          <span>{empMeetingsError}</span>
                           <button
                             type="button"
                             onClick={() => setLiveTick((t) => t + 1)}
@@ -3186,60 +3211,81 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </button>
                         </div>
                       ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
-                          <button
-                            type="button"
-                            onClick={() => onNavigateModule('tasks')}
-                            className="p-3 rounded-xl bg-[#fef6f6] border border-[#f9e4e4] hover:border-[#f3c6c6] hover:bg-[#fdeeee] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                          >
-                            <span className="w-7 h-7 rounded-full border border-[#f9c6cf] text-[#e11d48] flex items-center justify-center mb-1.5 shrink-0">
-                              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                                <circle cx="12" cy="12" r="9" opacity="0.22" />
-                                <path d="M12 7.5a1 1 0 011 1v4.2a1 1 0 11-2 0V8.5a1 1 0 011-1zm0 8.5a1.15 1.15 0 110 2.3 1.15 1.15 0 010-2.3z" />
-                              </svg>
-                            </span>
-                            <span className="text-[11px] font-medium text-[#5c6b63] leading-snug">High Priority</span>
-                            <span className="text-[22px] font-extrabold text-[#17221D] mt-0.5 tabular-nums leading-tight">{highCount}</span>
-                          </button>
+                        <>
+                          <div className="grid grid-cols-3 gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => onNavigateModule('meetings')}
+                              className="p-2.5 rounded-xl bg-[#fef6f6] border border-[#f9e4e4] hover:border-[#f3c6c6] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
+                            >
+                              <span className="text-[11px] font-medium text-[#5c6b63]">Live Now</span>
+                              <span className="text-[20px] font-extrabold text-[#e11d48] mt-0.5 tabular-nums leading-tight">
+                                {liveMeetings.length}
+                              </span>
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() => onNavigateModule('tasks')}
-                            className="p-3 rounded-xl bg-[#fffaf0] border border-[#faeccc] hover:border-[#f2d699] hover:bg-[#fef5e4] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                          >
-                            <span className="w-7 h-7 rounded-full border border-[#f5d58a] text-[#d97706] flex items-center justify-center mb-1.5 shrink-0">
-                              <Clock className="w-3.5 h-3.5" />
-                            </span>
-                            <span className="text-[11px] font-medium text-[#5c6b63] leading-snug">Medium Priority</span>
-                            <span className="text-[22px] font-extrabold text-[#17221D] mt-0.5 tabular-nums leading-tight">{mediumCount}</span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => onNavigateModule('meetings')}
+                              className="p-2.5 rounded-xl bg-[#f4fbf6] border border-[#d9f0e1] hover:border-[#b7e2c7] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
+                            >
+                              <span className="text-[11px] font-medium text-[#5c6b63]">Upcoming</span>
+                              <span className="text-[20px] font-extrabold text-[#15803d] mt-0.5 tabular-nums leading-tight">
+                                {upcomingMeetings.length}
+                              </span>
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() => onNavigateModule('tasks')}
-                            className="p-3 rounded-xl bg-[#f4fbf6] border border-[#d9f0e1] hover:border-[#b7e2c7] hover:bg-[#eaf7ef] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                          >
-                            <span className="w-7 h-7 rounded-full border border-[#a7dfbe] text-[#15803d] flex items-center justify-center mb-1.5 shrink-0">
-                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.7}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                              </svg>
-                            </span>
-                            <span className="text-[11px] font-medium text-[#5c6b63] leading-snug">Low Priority</span>
-                            <span className="text-[22px] font-extrabold text-[#17221D] mt-0.5 tabular-nums leading-tight">{lowCount}</span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => onNavigateModule('meetings')}
+                              className="p-2.5 rounded-xl bg-[#f4f8fe] border border-[#dfebfb] hover:border-[#bfd6f7] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
+                            >
+                              <span className="text-[11px] font-medium text-[#5c6b63]">Completed</span>
+                              <span className="text-[20px] font-extrabold text-[#2563eb] mt-0.5 tabular-nums leading-tight">
+                                {completedMeetings.length}
+                              </span>
+                            </button>
+                          </div>
 
-                          <button
-                            type="button"
-                            onClick={() => onNavigateModule('tasks')}
-                            className="p-3 rounded-xl bg-[#f4f8fe] border border-[#dfebfb] hover:border-[#bfd6f7] hover:bg-[#ebf3fe] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                          >
-                            <span className="w-7 h-7 rounded-full border border-[#bfd6f7] text-[#2563eb] flex items-center justify-center mb-1.5 shrink-0">
-                              <ListChecks className="w-3.5 h-3.5" />
-                            </span>
-                            <span className="text-[11px] font-medium text-[#5c6b63] leading-snug">Completed</span>
-                            <span className="text-[22px] font-extrabold text-[#17221D] mt-0.5 tabular-nums leading-tight">{completedCount}</span>
-                          </button>
-                        </div>
+                          {previewMeetings.length > 0 ? (
+                            <div className="divide-y divide-[#eef3ef] border-t border-[#eef3ef]">
+                              {previewMeetings.map((m: any) => {
+                                const st = String(m?.effectiveStatus || m?.status || '').toUpperCase();
+                                const isLive = st === 'LIVE';
+                                const timeLabel = m?.scheduledStart
+                                  ? new Date(m.scheduledStart).toLocaleString('en-GB', {
+                                      day: '2-digit',
+                                      month: 'short',
+                                      hour: '2-digit',
+                                      minute: '2-digit',
+                                    })
+                                  : 'Instant';
+                                return (
+                                  <button
+                                    key={m.id || m.meetingCode}
+                                    type="button"
+                                    onClick={() => onNavigateModule('meetings')}
+                                    className="w-full py-2 flex items-center justify-between gap-2 text-left hover:bg-[#f8fbf9] transition-colors cursor-pointer"
+                                  >
+                                    <div className="min-w-0 flex items-center gap-2">
+                                      <span className={`w-2 h-2 rounded-full shrink-0 ${isLive ? 'bg-rose-500 animate-pulse' : 'bg-[#087A4B]'}`} />
+                                      <span className="text-xs font-semibold text-[#17221D] truncate">
+                                        {m.title || 'Untitled Meeting'}
+                                      </span>
+                                    </div>
+                                    <span className="text-[11px] font-medium text-[#5c6b63] shrink-0">
+                                      {isLive ? 'Live' : timeLabel}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-[#64748B] text-center py-1">
+                              No upcoming meetings scheduled.
+                            </p>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>

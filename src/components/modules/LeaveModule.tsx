@@ -793,7 +793,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const isEmployeePortalView = !canManageLeaves;
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white px-4 sm:px-6 py-4 space-y-5 select-none">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none">
       {viewingLeave ? (
         (() => {
           const dayDetails = getLeaveDayDetails(viewingLeave);
@@ -1014,59 +1014,10 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       ) : (
         <>
           {/* ========================================================================= */}
-          {/* EMPLOYEE PORTAL VIEW: HEADER BANNER & PERSONAL LEAVE BALANCES */}
-          {/* ========================================================================= */}
-          {!canManageLeaves && (
-            <div className="space-y-6 shrink-0">
-              {/* Clean Minimal Page Header */}
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] flex items-center justify-center shrink-0">
-                    <CalendarDays className="w-5 h-5 text-[#086B43]" />
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-slate-900 tracking-tight leading-snug">
-                      Leave Management
-                    </h2>
-
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* ADMIN PORTAL VIEW: COMPACT PAGE HEADER */}
-          {/* ========================================================================= */}
-          {!isEmployeePortalView && (
-            <div className="relative min-h-[100px] rounded-[20px] border border-[#E2EAE5] bg-white px-6 py-5 shadow-xs overflow-hidden flex items-center justify-between gap-4 shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/admin-leave/admin-leave-wave.svg"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[46%] opacity-90"
-              />
-              <div className="relative z-10 flex items-center gap-4 min-w-0">
-                <div className="w-[56px] h-[56px] rounded-2xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                  <CalendarOff className="w-6 h-6" />
-                </div>
-                <div className="min-w-0">
-                  <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111827] leading-tight tracking-tight">
-                    Leave Requests
-                  </h1>
-
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ========================================================================= */}
           {/* PERSONAL LEAVE BALANCES (Shown for Employee, Team Leader, HR, Manager) */}
           {/* ========================================================================= */}
           {canApplyLeave && !adminHasNoLeave && (
-            <div className="space-y-4 shrink-0">
-
+            <div className="px-4 sm:px-6 py-3.5 border-b border-[#E2EAE5] bg-[#F8FBF9] space-y-3 shrink-0">
               {/* Error State */}
               {quotaError && (
                 <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-3">
@@ -1152,7 +1103,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           }
                         }}
                         title={`Apply for ${card.name} leave`}
-                        className={`min-h-[110px] sm:min-h-[132px] h-full p-3 sm:p-5 rounded-2xl border ${visual.card} shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all cursor-pointer flex flex-col justify-between gap-2.5 sm:gap-3.5 min-w-0`}
+                        className="p-3 sm:p-3.5 rounded-xl bg-white border border-[#E2EAE5] hover:border-[#166534]/50 transition-colors cursor-pointer flex flex-col justify-between gap-2 min-w-0"
                       >
                         <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
                           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
@@ -1218,7 +1169,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* FILTER BAR & STATUS TABS */}
           {/* ========================================================================= */}
           {!isEmployeePortalView ? (
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
+            <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
               {/* Status Filter Tabs */}
               <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
                 {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
@@ -1318,7 +1269,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </div>
             </div>
           ) : (
-            <div className="flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
+            <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
               {/* Status Segmented Tabs (Scrollable on mobile) */}
               <div className="h-[42px] flex items-center gap-0.5 px-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden shrink-0 max-w-full">
                 {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab, idx, arr) => {
@@ -1420,37 +1371,24 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* ========================================================================= */}
           {/* LEAVES TABLE */}
           {/* ========================================================================= */}
-          <div
-            className={
-              !isEmployeePortalView
-                ? 'bg-white border border-[#E2EAE5] rounded-[20px] p-5 shadow-xs space-y-4'
-                : 'bg-white border border-slate-200/80 rounded-2xl shadow-2xs overflow-hidden'
-            }
-          >
+          <div className="flex-1 bg-white">
             {!isEmployeePortalView ? (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Users className="w-5 h-5" />
-                  </div>
-                  <h2 className="text-[18px] sm:text-[20px] font-bold text-[#111827] m-0">
-                    All Employee Leave Records ({displayedLeaves.length})
-                  </h2>
-                </div>
+              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm sm:text-base font-bold text-[#111827] m-0">
+                  All Employee Leave Records ({displayedLeaves.length})
+                </h2>
                 {canManageLeaves && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#E5F5EB] text-xs font-semibold text-[#166534]">
-                    <ShieldCheck className="w-4 h-4 text-[#166534]" />
-                    <span>Admin controls enabled</span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E5F5EB] text-xs font-semibold text-[#166534]">
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#166534]" />
+                    <span>Admin controls</span>
                   </span>
                 )}
               </div>
             ) : (
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <span>
-                    {canManageLeaves ? 'All Employee Leave Records' : 'My Leave Applications'} ({displayedLeaves.length})
-                  </span>
-                </div>
+              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex items-center justify-between gap-2 shrink-0">
+                <span className="text-sm font-bold text-slate-900">
+                  {canManageLeaves ? 'All Employee Leave Records' : 'My Leave Applications'} ({displayedLeaves.length})
+                </span>
               </div>
             )}
 

@@ -37,7 +37,7 @@ import { useAuth, isUserAdminRole } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { getAllCompanies, resolveCompanyBrandAvatar } from '../lib/companyService';
 import { api } from '../lib/api';
-import { isModuleAllowedForUser, canManageResignations, canManagePayroll, canApproveRejectLeave, canUseFaceClock } from '../lib/rolePermissions';
+import { isModuleAllowedForUser, getEffectiveRoles, canManageResignations, canManagePayroll, canApproveRejectLeave, canUseFaceClock } from '../lib/rolePermissions';
 
 interface SidebarProps {
   activeModule: string;
@@ -714,12 +714,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   Company
                 </p>
               )}
-              {portalMode === 'employee' && isModuleAllowedForUser('team-directory', user) && (
+              {portalMode === 'employee' &&
+                (getEffectiveRoles(user).includes('TEAM_LEADER') || getEffectiveRoles(user).includes('SUPERVISOR')) &&
+                isModuleAllowedForUser('team-directory', user) && (
                 navItem(
                   'team-directory',
-                  ['TEAM_LEADER', 'SUPERVISOR'].includes(String(user?.role || '').toUpperCase())
-                    ? 'My Team'
-                    : 'Team & Directory',
+                  'My Team',
                   <Users className="w-4 h-4" />,
                 )
               )}

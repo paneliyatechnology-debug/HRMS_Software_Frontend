@@ -965,32 +965,32 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   }
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-[#F6FAF7] p-4 sm:p-6 space-y-5 flex flex-col animate-in fade-in">
-      {/* 1. Compact Green Gradient Hero Banner */}
-      <div className="relative overflow-hidden rounded-[18px] min-h-[112px] sm:min-h-[118px] px-6 py-5 bg-gradient-to-r from-[#0A5C36] via-[#0E7A44] to-[#158A4A] shadow-sm flex items-center justify-between gap-4">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-[#F6FAF7] px-4 py-5 space-y-5 flex flex-col animate-in fade-in">
+      {/* 1. Green Gradient Hero Banner (1298 x 119px baseline at 1648x928) */}
+      <div className="relative overflow-hidden rounded-[20px] min-h-[112px] sm:min-h-[119px] px-6 sm:px-7 py-5 bg-gradient-to-r from-[#0A5C36] via-[#0E7A44] to-[#158A4A] shadow-sm flex items-center justify-between gap-4">
         <img
           src="/images/team-directory/assets/hero-waves.svg"
           alt=""
           aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-85"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover opacity-90"
         />
         <div className="relative z-10 min-w-0">
-          <h1 className="text-[22px] sm:text-[26px] font-bold text-white tracking-tight leading-tight">
+          <h1 className="text-[26px] sm:text-[32px] xl:text-[36px] font-bold text-white tracking-tight leading-[1.15]">
             Team &amp; Directory
           </h1>
-          <p className="text-[13px] sm:text-sm text-white/85 mt-1 font-normal">
-            View your team members
+          <p className="text-[15px] sm:text-[19px] xl:text-[23px] text-white/90 mt-1 font-normal leading-snug">
+            View and manage your team members
           </p>
         </div>
         <img
           src="/images/team-directory/assets/hero-team.svg"
           alt="Team illustration"
-          className="relative z-10 hidden sm:block h-[68px] sm:h-[78px] w-auto object-contain shrink-0 pointer-events-none select-none"
+          className="relative z-10 hidden sm:block h-[76px] xl:h-[90px] w-auto object-contain shrink-0 pointer-events-none select-none"
         />
       </div>
 
-      {/* 2. Three Equal-Width Statistics Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* 2. Three Equal-Width Statistics Cards (~414 x 110px, gap 26px) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 lg:gap-[26px]">
         <button
           type="button"
           onClick={() => {
@@ -999,61 +999,61 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
             setDesigFilter('All');
             setTeamFilter('All');
           }}
-          className="text-left bg-white rounded-[16px] border border-[#E2EAE5] px-5 py-4 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4"
+          className="text-left bg-white rounded-[18px] border border-[#E2EAE5] min-h-[104px] xl:min-h-[110px] px-5 xl:px-6 py-4 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 xl:gap-5"
         >
-          <div className="w-12 h-12 rounded-2xl bg-[#EAF6EE] border border-[#D4ECDC] flex items-center justify-center shrink-0">
-            <img src="/images/team-directory/assets/employee.svg" alt="" aria-hidden="true" className="w-6 h-6 object-contain" />
+          <div className="w-[68px] h-[54px] xl:w-[88px] xl:h-[68px] rounded-[16px] bg-[#EAF6EE] border border-[#D4ECDC] flex items-center justify-center shrink-0">
+            <img src="/images/team-directory/assets/employee.svg" alt="" aria-hidden="true" className="w-7 h-7 xl:w-9 xl:h-9 object-contain" />
           </div>
           <div className="min-w-0">
-            <span className="text-xs font-medium text-[#64748B] block truncate">Total Employees</span>
-            <p className="text-2xl font-bold text-[#111827] tabular-nums mt-0.5 leading-tight">{activeCount}</p>
+            <span className="text-[13px] xl:text-[15px] font-medium text-[#64748B] block truncate">Total Employees</span>
+            <p className="text-[26px] xl:text-[32px] font-bold text-[#111827] tabular-nums mt-1 leading-none">{activeCount}</p>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('department')}
-          className="text-left bg-white rounded-[16px] border border-[#E2EAE5] px-5 py-4 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4"
+          className="text-left bg-white rounded-[18px] border border-[#E2EAE5] min-h-[104px] xl:min-h-[110px] px-5 xl:px-6 py-4 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 xl:gap-5"
         >
-          <div className="w-12 h-12 rounded-2xl bg-[#EAF6EE] border border-[#D4ECDC] flex items-center justify-center shrink-0">
-            <img src="/images/team-directory/assets/department.svg" alt="" aria-hidden="true" className="w-6 h-6 object-contain" />
+          <div className="w-[68px] h-[54px] xl:w-[88px] xl:h-[68px] rounded-[16px] bg-[#EAF6EE] border border-[#D4ECDC] flex items-center justify-center shrink-0">
+            <img src="/images/team-directory/assets/department.svg" alt="" aria-hidden="true" className="w-7 h-7 xl:w-9 xl:h-9 object-contain" />
           </div>
           <div className="min-w-0">
-            <span className="text-xs font-medium text-[#64748B] block truncate">Departments</span>
-            <p className="text-2xl font-bold text-[#111827] tabular-nums mt-0.5 leading-tight">{departmentOptions.length}</p>
+            <span className="text-[13px] xl:text-[15px] font-medium text-[#64748B] block truncate">Departments</span>
+            <p className="text-[26px] xl:text-[32px] font-bold text-[#111827] tabular-nums mt-1 leading-none">{departmentOptions.length}</p>
           </div>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('team')}
-          className="text-left bg-white rounded-[16px] border border-[#E2EAE5] px-5 py-4 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4"
+          className="text-left bg-white rounded-[18px] border border-[#E2EAE5] min-h-[104px] xl:min-h-[110px] px-5 xl:px-6 py-4 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 xl:gap-5"
         >
-          <div className="w-12 h-12 rounded-2xl bg-[#EAF6EE] border border-[#D4ECDC] flex items-center justify-center shrink-0">
-            <img src="/images/team-directory/assets/team.svg" alt="" aria-hidden="true" className="w-6 h-6 object-contain" />
+          <div className="w-[68px] h-[54px] xl:w-[88px] xl:h-[68px] rounded-[16px] bg-[#EAF6EE] border border-[#D4ECDC] flex items-center justify-center shrink-0">
+            <img src="/images/team-directory/assets/team.svg" alt="" aria-hidden="true" className="w-7 h-7 xl:w-9 xl:h-9 object-contain" />
           </div>
           <div className="min-w-0">
-            <span className="text-xs font-medium text-[#64748B] block truncate">Teams</span>
-            <p className="text-2xl font-bold text-[#111827] tabular-nums mt-0.5 leading-tight">{teamOptions.length}</p>
+            <span className="text-[13px] xl:text-[15px] font-medium text-[#64748B] block truncate">Teams</span>
+            <p className="text-[26px] xl:text-[32px] font-bold text-[#111827] tabular-nums mt-1 leading-none">{teamOptions.length}</p>
           </div>
         </button>
       </div>
 
-      <div className="space-y-4 flex-1">
+      <div className="space-y-5 flex-1">
 
-      {/* 4. Category Tabs & Export Row */}
+      {/* 3. All Employees Pill & Export Button Row */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setActiveTab('all')}
-            className={`inline-flex items-center justify-center gap-1.5 px-4 h-[38px] sm:h-[40px] rounded-full text-xs font-semibold border transition cursor-pointer whitespace-nowrap ${
+            className={`inline-flex items-center justify-center gap-2 px-5 h-[42px] rounded-full text-[13px] xl:text-[14px] font-semibold border transition cursor-pointer whitespace-nowrap ${
               activeTab === 'all'
                 ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
                 : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
             }`}
           >
-            <Users className="w-3.5 h-3.5 shrink-0" />
+            <Users className="w-4 h-4 shrink-0" />
             <span>All Employees ({people.length})</span>
           </button>
         </div>
@@ -1062,18 +1062,18 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           type="button"
           onClick={handleExportCsv}
           disabled={filteredPeople.length === 0}
-          className="hidden sm:inline-flex items-center gap-1.5 px-4 h-[40px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] shadow-xs transition cursor-pointer disabled:opacity-50"
+          className="hidden sm:inline-flex items-center gap-2 px-5 h-[42px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[13px] xl:text-[14px] font-semibold text-[#111827] shadow-xs transition cursor-pointer disabled:opacity-50"
         >
           <Download className="w-4 h-4 text-[#166534]" />
           <span>Export</span>
         </button>
       </div>
 
-      {/* 5. Search & Dropdown Filter Bar */}
-      <form onSubmit={applySearchNow} className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
+      {/* 4. Single Horizontal Search & Filter Row (56px height) */}
+      <form onSubmit={applySearchNow} className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5">
         <div className="flex items-center gap-2 lg:col-span-5">
           <div className="relative flex-1 min-w-0">
-            <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-[18px] h-[18px] text-[#64748B] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchInput}
@@ -1082,7 +1082,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 setAppliedSearch(e.target.value);
               }}
               placeholder="Search employees by name..."
-              className="w-full h-[44px] pl-10 pr-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-sm text-[#111827] placeholder:text-[#64748B] focus:outline-none focus:border-[#166534]"
+              className="w-full h-[52px] xl:h-[56px] pl-11 pr-4 rounded-[12px] border border-[#E2EAE5] bg-white text-[14px] xl:text-[15px] text-[#111827] placeholder:text-[#64748B] focus:outline-none focus:border-[#166534]"
             />
           </div>
 
@@ -1090,7 +1090,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
             type="button"
             onClick={handleExportCsv}
             disabled={filteredPeople.length === 0}
-            className="sm:hidden shrink-0 inline-flex items-center gap-1.5 px-3.5 h-[44px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] shadow-xs transition cursor-pointer disabled:opacity-50"
+            className="sm:hidden shrink-0 inline-flex items-center gap-1.5 px-3.5 h-[52px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] shadow-xs transition cursor-pointer disabled:opacity-50"
           >
             <Download className="w-4 h-4 text-[#166534]" />
             <span>Export</span>
@@ -1104,7 +1104,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               setDeptFilter(e.target.value);
               setActiveTab('all');
             }}
-            className="w-full h-[44px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
+            className="w-full h-[52px] xl:h-[56px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] xl:text-[14px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
           >
             <option value="All">All Departments</option>
             {departmentOptions.map((d) => (
@@ -1122,7 +1122,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               setTeamFilter(e.target.value);
               setActiveTab('all');
             }}
-            className="w-full h-[44px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
+            className="w-full h-[52px] xl:h-[56px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] xl:text-[14px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
           >
             <option value="All">All Teams</option>
             {teamOptions.map((t) => (
@@ -1140,7 +1140,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               setStatusFilter(e.target.value);
               setActiveTab('all');
             }}
-            className="w-full h-[44px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
+            className="w-full h-[52px] xl:h-[56px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] xl:text-[14px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
           >
             <option value="All">All Status</option>
             <option value="Active">Active</option>
@@ -1151,9 +1151,9 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         <div className="lg:col-span-1">
           <button
             type="submit"
-            className="w-full h-[44px] px-3 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition cursor-pointer shadow-xs"
+            className="w-full h-[52px] xl:h-[56px] px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-[14px] xl:text-[15px] font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer shadow-xs"
           >
-            <Search className="w-4 h-4" />
+            <Search className="w-4 h-4 shrink-0" />
             <span>Search</span>
           </button>
         </div>
@@ -1258,7 +1258,8 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         </div>
       ) : (
         <>
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+          {/* 5. Three-Column Employee Profile Card Grid (~416 x 220px, gap 20px, p-6) */}
+          <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             {paginatedPeople.map((person) => {
               const initials =
                 person.name
@@ -1272,37 +1273,37 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
               return (
                 <div
                   key={`${person.id}-${person.name}`}
-                  className="relative overflow-hidden bg-gradient-to-br from-white via-[#F9FCFA] to-[#EDF8F1] rounded-[18px] border border-[#DCEBE2] p-5 sm:p-6 shadow-xs hover:border-[#166534]/40 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-4"
+                  className="relative overflow-hidden bg-gradient-to-br from-white via-[#F9FCFA] to-[#EDF8F1] rounded-[18px] border border-[#DCEBE2] min-h-[210px] xl:min-h-[220px] p-6 shadow-xs hover:border-[#166534]/40 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between gap-4"
                 >
                   <img
                     src="/images/team-directory/assets/card-wave.svg"
                     alt=""
                     aria-hidden="true"
-                    className="pointer-events-none select-none absolute bottom-0 right-0 w-36 h-auto opacity-85"
+                    className="pointer-events-none select-none absolute bottom-0 right-0 w-40 h-auto opacity-85"
                   />
-                  {/* Top: Avatar + Name */}
+                  {/* Top: 78x78 Circular Avatar + Name (23px) + Role (18px) */}
                   <div className="relative z-10 flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3.5 min-w-0">
+                    <div className="flex items-center gap-4 min-w-0">
                       {person.avatarUrl ? (
                         <img
-                          src={getSharpAvatarUrl(person.avatarUrl, 128)}
+                          src={getSharpAvatarUrl(person.avatarUrl, 160)}
                           alt={person.name}
-                          className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-xs shrink-0"
+                          className="w-[64px] h-[64px] xl:w-[78px] xl:h-[78px] rounded-full object-cover border-2 border-white shadow-xs shrink-0"
                         />
                       ) : (
-                        <div className="w-14 h-14 rounded-full bg-[#DCFCE7] border border-[#166534]/15 text-[#166534] text-base font-bold flex items-center justify-center shrink-0">
+                        <div className="w-[64px] h-[64px] xl:w-[78px] xl:h-[78px] rounded-full bg-[#DCFCE7] border border-[#166534]/15 text-[#166534] text-xl font-bold flex items-center justify-center shrink-0">
                           {initials}
                         </div>
                       )}
                       <div className="min-w-0">
-                        <h4 className="text-[16px] font-bold text-[#111827] leading-snug break-words">{person.name}</h4>
-                        <p className="text-xs font-medium text-[#64748B] mt-0.5 break-words">{person.designation}</p>
+                        <h4 className="text-[19px] xl:text-[23px] font-bold text-[#111827] leading-tight break-words">{person.name}</h4>
+                        <p className="text-[14px] xl:text-[18px] font-medium text-[#64748B] mt-1 break-words leading-snug">{person.designation}</p>
                       </div>
                     </div>
                   </div>
 
                   {/* Middle: Department & Team */}
-                  <div className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-[#64748B] pt-3 border-t border-[#E2EAE5]/80">
+                  <div className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] xl:text-[15px] text-[#64748B] pt-3 border-t border-[#E2EAE5]/80">
                     <span className="inline-flex items-center gap-1.5 min-w-0">
                       <Building2 className="w-4 h-4 text-[#64748B] shrink-0" />
                       <span className="font-medium text-[#111827]">{person.department}</span>
@@ -1315,7 +1316,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
 
                   {/* Bottom: Reports To + View Profile */}
                   <div className="relative z-10 flex items-center justify-between gap-3 pt-1">
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[#64748B] min-w-0">
+                    <span className="inline-flex items-center gap-1.5 text-[13px] xl:text-[14px] text-[#64748B] min-w-0">
                       <UserRound className="w-4 h-4 text-[#64748B] shrink-0" />
                       <span className="truncate">
                         Reports To:{' '}
@@ -1328,7 +1329,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => openProfile(person)}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-full border border-[#CBEAD8] bg-[#F2FBF5] hover:bg-[#166534] hover:border-[#166534] hover:text-white text-xs font-semibold text-[#166534] transition shrink-0 cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full border border-[#CBEAD8] bg-[#F2FBF5] hover:bg-[#166534] hover:border-[#166534] hover:text-white text-[13px] xl:text-[14px] font-semibold text-[#166534] transition shrink-0 cursor-pointer"
                     >
                       <span>View Profile</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -1340,17 +1341,17 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           </div>
 
           {/* 6. Pagination Footer */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-xs text-[#64748B]">
+          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2">
+            <span className="text-[14px] xl:text-[15px] text-[#64748B]">
               Showing {startIdx} – {endIdx} of {filteredPeople.length} employees
             </span>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="w-8 h-8 rounded-lg border border-[#E2EAE5] bg-white flex items-center justify-center text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 cursor-pointer"
+                className="w-9 h-9 xl:w-10 xl:h-10 rounded-[10px] border border-[#E2EAE5] bg-white flex items-center justify-center text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -1359,7 +1360,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                   key={num}
                   type="button"
                   onClick={() => setPage(num)}
-                  className={`w-8 h-8 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  className={`w-9 h-9 xl:w-10 xl:h-10 rounded-[10px] text-[13px] xl:text-[14px] font-semibold border transition cursor-pointer ${
                     num === safePage
                       ? 'bg-[#166534] text-white border-[#166534]'
                       : 'bg-white text-[#64748B] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
@@ -1372,7 +1373,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 type="button"
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                className="w-9 h-9 xl:w-10 xl:h-10 rounded-[10px] border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

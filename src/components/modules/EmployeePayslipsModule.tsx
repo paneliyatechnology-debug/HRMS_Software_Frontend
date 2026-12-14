@@ -414,9 +414,9 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
   };
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 animate-in fade-in select-none">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col animate-in fade-in select-none">
       {loadError && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">
+        <div className="mx-4 sm:mx-6 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">
           <span>{loadError}</span>
           <button
             type="button"
@@ -431,151 +431,84 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
         </div>
       )}
 
-      {/* 4 Overview Metric Cards */}
+      {/* Flat Overview KPI Strip */}
       {loading ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 animate-pulse">
+        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 lg:grid-cols-4 gap-3 animate-pulse">
           {[0, 1, 2, 3].map((idx) => (
-            <div key={idx} className="h-32 rounded-2xl bg-white border border-slate-200 p-4 space-y-3">
-              <div className="h-4 w-28 bg-slate-200 rounded" />
-              <div className="h-7 w-24 bg-slate-200 rounded" />
-              <div className="h-3 w-32 bg-slate-100 rounded" />
+            <div key={idx} className="h-20 rounded-xl bg-white border border-[#E2EAE5] p-3 space-y-2">
+              <div className="h-3.5 w-24 bg-slate-200 rounded" />
+              <div className="h-5 w-20 bg-slate-200 rounded" />
             </div>
           ))}
         </div>
       ) : (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+      <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Card 1: Latest In-Hand Salary */}
-        <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-[#effcf2] to-[#e6f9eb] border border-[#4ade80] shadow-2xs flex flex-col justify-between min-w-0">
-          <div>
-            <div className="flex items-center justify-between gap-1.5">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#86efac] text-[#15803d] flex items-center justify-center shrink-0">
-                <Wallet className="w-4 h-4" />
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-[#bbf7d0]/80 text-[#15803d] text-[9px] sm:text-[10px] font-bold whitespace-nowrap shrink-0">
-                {latestPayslip ? formatShortMonth(latestPayslip.payrollMonth) : 'No Record'}
-              </span>
-            </div>
-            <p className="text-[11px] sm:text-xs font-bold text-slate-800 mt-2.5 leading-snug">
-              Latest In-Hand Salary
-            </p>
+        <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-semibold text-[#64748B] truncate">Latest In-Hand</span>
+            <span className="px-2 py-0.5 rounded-full bg-[#eef8f1] text-[#15803d] text-[10px] font-semibold whitespace-nowrap shrink-0">
+              {latestPayslip ? formatShortMonth(latestPayslip.payrollMonth) : 'No Record'}
+            </span>
           </div>
-          <div className="mt-1.5 sm:mt-2.5">
-            <p className="text-lg sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900">
-              {latestPayslip ? `₹${amount(latestPayslip.netSalary).toLocaleString('en-IN')}` : '—'}
-            </p>
-            <p className="text-[10px] sm:text-[11px] font-medium text-slate-600 mt-1 flex items-center gap-1">
-              <Calendar className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-slate-500 shrink-0" />
-              <span className="truncate">
-                {latestPayslip
-                  ? latestPayslip.paymentDate
-                    ? `Paid on ${formatDisplayDate(latestPayslip.paymentDate)}`
-                    : `Status: ${latestPayslip.status}`
-                  : 'No salary record yet'}
-              </span>
-            </p>
-          </div>
+          <p className="text-lg sm:text-xl font-bold tracking-tight text-[#111827] mt-1">
+            {latestPayslip ? `₹${amount(latestPayslip.netSalary).toLocaleString('en-IN')}` : '—'}
+          </p>
         </div>
 
         {/* Card 2: Total Earnings Received */}
-        <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-[#f0f7ff] to-[#e6f0ff] border border-[#dbeafe] shadow-2xs flex flex-col justify-between min-w-0">
-          <div>
-            <div className="flex items-center justify-between gap-1.5">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-sky-200 text-sky-700 flex items-center justify-center shrink-0">
-                <DollarSign className="w-4 h-4" />
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-[#dbeafe] text-[#1e40af] text-[9px] sm:text-[10px] font-bold whitespace-nowrap shrink-0">
-                All Time
-              </span>
-            </div>
-            <p className="text-[11px] sm:text-xs font-bold text-slate-800 mt-2.5 leading-snug">
-              Total Earnings Received
-            </p>
+        <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-semibold text-[#64748B] truncate">Total Earnings</span>
+            <span className="text-[10px] font-semibold text-blue-700 shrink-0">{payslips.length} cycles</span>
           </div>
-          <div className="mt-1.5 sm:mt-2.5">
-            <p className="text-lg sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900">
-              ₹{totalDisbursed.toLocaleString('en-IN')}
-            </p>
-            <p className="text-[10px] sm:text-[11px] font-medium text-slate-600 mt-1 truncate">
-              Across {payslips.length} monthly salary cycles
-            </p>
-          </div>
+          <p className="text-lg sm:text-xl font-bold tracking-tight text-[#111827] mt-1">
+            ₹{totalDisbursed.toLocaleString('en-IN')}
+          </p>
         </div>
 
         {/* Card 3: Average Net Pay */}
-        <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-[#fffbeb] to-[#fef3c7]/60 border border-[#fde68a] shadow-2xs flex flex-col justify-between min-w-0">
-          <div>
-            <div className="flex items-center justify-between gap-1.5">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-amber-700 border border-amber-200 flex items-center justify-center shrink-0">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-[#fef3c7] text-[#92400e] text-[9px] sm:text-[10px] font-bold whitespace-nowrap shrink-0">
-                Monthly
-              </span>
-            </div>
-            <p className="text-[11px] sm:text-xs font-bold text-slate-800 mt-2.5 leading-snug">
-              Average Net Pay
-            </p>
+        <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex flex-col justify-between min-w-0">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="text-[11px] font-semibold text-[#64748B] truncate">Average Net Pay</span>
+            <span className="text-[10px] font-semibold text-amber-700 shrink-0">Monthly</span>
           </div>
-          <div className="mt-1.5 sm:mt-2.5">
-            <p className="text-lg sm:text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900">
-              ₹{avgSalary.toLocaleString('en-IN')}
-            </p>
-            <p className="text-[10px] sm:text-[11px] font-medium text-slate-600 mt-1 truncate">
-              Standard net compensation
-            </p>
-          </div>
+          <p className="text-lg sm:text-xl font-bold tracking-tight text-[#111827] mt-1">
+            ₹{avgSalary.toLocaleString('en-IN')}
+          </p>
         </div>
 
         {/* Card 4: Payment Account */}
-        <div className="p-3 sm:p-4 rounded-2xl bg-gradient-to-br from-[#faf5ff] to-[#f3e8ff]/70 border border-[#e9d5ff] shadow-2xs flex flex-col justify-between min-w-0">
-          <div>
-            <div className="flex items-center justify-between gap-1.5">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-purple-200 text-purple-700 flex items-center justify-center shrink-0">
-                <Landmark className="w-4 h-4" />
-              </div>
-              <span className={`px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold flex items-center gap-1 whitespace-nowrap shrink-0 ${bank?.accountNumber ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-slate-100 text-slate-500'}`}>
-                <ShieldCheck className="w-3 h-3 shrink-0" />
-                <span>{bank?.accountNumber ? 'Saved' : 'Not added'}</span>
-              </span>
-            </div>
-            <p className="text-[11px] sm:text-xs font-bold text-slate-800 mt-2.5 leading-snug">
-              Payment Account
-            </p>
-          </div>
-          <div className="mt-1.5 sm:mt-2.5">
-            <p className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
-              {bank?.bankName || 'No bank yet'}
-            </p>
-            <p className="text-[10px] sm:text-[11px] font-medium text-slate-600 mt-0.5 truncate">
+        <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2 min-w-0">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold text-[#64748B] block truncate">
+              {bank?.bankName || 'Bank Account'}
+            </span>
+            <p className="text-xs font-bold text-[#111827] truncate mt-0.5">
               {bank?.accountNumber
-                ? `A/C ****${bank.accountNumber.slice(-4)} • ${bank.ifsc || ''}`
-                : 'Add your bank so HR/Admin can pay salary.'}
+                ? `A/C ****${bank.accountNumber.slice(-4)}`
+                : 'Not added'}
             </p>
-            <button
-              type="button"
-              onClick={openBankModal}
-              className="mt-2 w-full py-1.5 px-2.5 rounded-xl bg-white hover:bg-purple-50 text-[#6b21a8] border border-[#c084fc] text-[11px] sm:text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <Pencil className="w-3 h-3 shrink-0" />
-              <span>{bank?.accountNumber ? 'Update Bank' : 'Add Bank Details'}</span>
-            </button>
           </div>
+          <button
+            type="button"
+            onClick={openBankModal}
+            className="px-2.5 py-1.5 rounded-lg bg-[#F8FBF9] hover:bg-[#eef8f1] text-[#166534] border border-[#dce6e0] text-[11px] font-semibold transition flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <Pencil className="w-3 h-3 shrink-0" />
+            <span>{bank?.accountNumber ? 'Update' : 'Add'}</span>
+          </button>
         </div>
       </div>
       )}
 
-      {/* Payslips Table / History Card */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+      {/* Flat Payslips List / History */}
+      <div className="flex-1 bg-white">
         {/* Header, Search, Status Filter & Download All */}
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg border border-[#bbf7d0] text-[#15803d] flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4" />
-            </div>
-            <h2 className="text-base font-extrabold text-slate-900">
-              Month-wise Salary Slips ({filteredPayslips.length})
-            </h2>
-          </div>
+        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <h2 className="text-sm font-bold text-[#111827]">
+            Salary Slips ({filteredPayslips.length})
+          </h2>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
             <div className="flex items-center gap-2 w-full sm:w-56 px-3 py-2 rounded-xl border border-slate-200 bg-white focus-within:border-emerald-600">

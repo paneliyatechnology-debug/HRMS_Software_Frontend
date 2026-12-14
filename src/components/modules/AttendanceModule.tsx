@@ -1934,19 +1934,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white px-4 sm:px-6 py-4 space-y-4 select-none animate-in fade-in">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none animate-in fade-in">
       {!detailEmp && !viewingLogDetail && (
         <>
       {/* Compact Daily Shift Clock Banner (same as Dashboard) */}
       {resolvedTab === 'today' && canUserPunch(user) && (
-        <div className="relative z-10">
+        <div className="px-4 sm:px-6 pt-3">
           <DailyShiftConsole variant="banner" clockSize="sm" showHeaderClock={false} />
         </div>
       )}
 
-      {/* 2. Attendance Filter Toolbar */}
+      {/* 2. Flat Attendance Filter Toolbar */}
       {(resolvedTab === 'today' || (resolvedTab as string) === 'summary') && (
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             {/* Face Clock Navigation */}
             {!isEmployeeView && canUseFaceClock(user) && planStatus.premium && planStatus.features.includes('face_clock') && (
@@ -2180,76 +2180,64 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         const completedCount = todayRecords.filter(isRecDone).length;
 
         return (
-          <div className="relative z-10 space-y-5">
-            {/* 3. Attendance Statistics Cards */}
+          <div className="flex-1 bg-white">
+            {/* 3. Attendance Statistics Strip */}
             {!isEmployeeView && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="p-5 rounded-[20px] bg-white border border-[#E2EAE5] shadow-2xs flex items-start justify-between gap-3">
+              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white">
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">Punched Today</span>
+                    <span className="text-[11px] font-semibold text-[#64748B]">Punched Today</span>
                     {isDataLoading ? (
-                      <div className="h-8 w-20 bg-slate-200/80 animate-pulse rounded-md mt-2" />
+                      <div className="h-6 w-16 bg-slate-200/80 animate-pulse rounded mt-1" />
                     ) : (
-                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 tabular-nums">
+                      <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
                         {todayRecords.length} / {employees.length}
                       </p>
                     )}
-                    <p className="text-xs text-[#64748B] mt-1 font-medium">Total registered</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Users className="w-5 h-5" />
-                  </div>
+                  <Users className="w-4 h-4 text-[#166534] shrink-0" />
                 </div>
 
-                <div className="p-5 rounded-[20px] bg-white border border-[#E2EAE5] shadow-2xs flex items-start justify-between gap-3">
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">Working Now</span>
+                    <span className="text-[11px] font-semibold text-[#64748B]">Working Now</span>
                     {isDataLoading ? (
-                      <div className="h-8 w-12 bg-slate-200/80 animate-pulse rounded-md mt-2" />
+                      <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
                     ) : (
-                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 tabular-nums">
+                      <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
                         {workingCount}
                       </p>
                     )}
-                    <p className="text-xs text-[#64748B] mt-1 font-medium">Active timers</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Clock className="w-5 h-5" />
-                  </div>
+                  <Clock className="w-4 h-4 text-[#166534] shrink-0" />
                 </div>
 
-                <div className="p-5 rounded-[20px] bg-white border border-[#E2EAE5] shadow-2xs flex items-start justify-between gap-3">
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">On Break</span>
+                    <span className="text-[11px] font-semibold text-[#64748B]">On Break</span>
                     {isDataLoading ? (
-                      <div className="h-8 w-12 bg-slate-200/80 animate-pulse rounded-md mt-2" />
+                      <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
                     ) : (
-                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 tabular-nums">
+                      <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
                         {onBreakCount}
                       </p>
                     )}
-                    <p className="text-xs text-[#64748B] mt-1 font-medium">Timer paused</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Pause className="w-5 h-5" />
-                  </div>
+                  <Pause className="w-4 h-4 text-[#166534] shrink-0" />
                 </div>
 
-                <div className="p-5 rounded-[20px] bg-white border border-[#E2EAE5] shadow-2xs flex items-start justify-between gap-3">
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">Shift Completed</span>
+                    <span className="text-[11px] font-semibold text-[#64748B]">Shift Completed</span>
                     {isDataLoading ? (
-                      <div className="h-8 w-12 bg-slate-200/80 animate-pulse rounded-md mt-2" />
+                      <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
                     ) : (
-                      <p className="text-[30px] font-bold tracking-tight text-[#111827] leading-tight mt-1.5 tabular-nums">
+                      <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
                         {completedCount}
                       </p>
                     )}
-                    <p className="text-xs text-[#64748B] mt-1 font-medium">Clocked out</p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Check className="w-5 h-5" />
-                  </div>
+                  <Check className="w-4 h-4 text-[#166534] shrink-0" />
                 </div>
               </div>
             )}
@@ -2272,9 +2260,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               </div>
             )}
 
-            {/* 4. Attendance Log Container */}
-            <div className="bg-white border border-[#E2EAE5] rounded-[20px] overflow-hidden shadow-2xs">
-              <div className="px-5 py-4 border-b border-[#EEF4F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* 4. Attendance Log Container (Flat Edge-to-Edge) */}
+            <div className="bg-white overflow-hidden">
+              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <CalendarCheck className="w-5 h-5" />

@@ -1214,7 +1214,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
     : allAdminNavItems;
 
   return (
-    <div className="space-y-5 w-full animate-in fade-in select-none">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 animate-in fade-in select-none">
       {/* 2-Column Responsive Layout */}
       <div className="flex flex-col lg:flex-row gap-6 items-start lg:h-[calc(100vh-120px)] lg:overflow-hidden">
         {/* Left Navigation Sidebar */}

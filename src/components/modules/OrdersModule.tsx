@@ -85,7 +85,7 @@ export const OrdersModule: React.FC = () => {
     .reduce((sum, o) => sum + (Number(o.price) || 0), 0);
 
   return (
-    <div className="space-y-5 w-full animate-in fade-in">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 animate-in fade-in">
       <div className="flex justify-end">
         <button
           type="button"
@@ -156,11 +156,10 @@ export const OrdersModule: React.FC = () => {
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                statusFilter === st
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${statusFilter === st
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
+                }`}
             >
               {st === 'ALL' ? 'All' : st}
             </button>

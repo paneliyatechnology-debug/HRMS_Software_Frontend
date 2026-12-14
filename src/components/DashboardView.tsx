@@ -1262,7 +1262,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         /* ============================================================== */
         <div className="space-y-5">
           {saStats.loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 animate-pulse">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5 animate-pulse">
               {[0, 1, 2, 3].map((idx) => (
                 <div key={idx} className="stat h-24 bg-white/70 border border-slate-200/70 rounded-2xl p-4 flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-slate-200/80 shrink-0" />
@@ -1274,7 +1274,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
               <div
                 onClick={() => onNavigateModule('companies')}
                 className="stat cursor-pointer hover:border-[#95d5b2] transition-colors h-full"
@@ -1693,7 +1693,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* KPI Stats Row */}
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-pulse">
               {[0, 1, 2, 3].map((idx) => (
                 <div key={idx} className="h-[108px] bg-white border border-[#E2EAE5] rounded-[20px] p-5 flex items-center gap-4">
                   <div className="w-12 h-12 rounded-2xl bg-slate-200/80 shrink-0" />
@@ -1706,7 +1706,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               {isModuleAllowedForUser('employees', user) && (
                 <div
                   onClick={() => onNavigateModule('employees')}
@@ -2384,7 +2384,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             if (loading) {
               return (
-                <div className="-mt-6 sm:-mt-8 px-2.5 sm:px-4 relative z-20 grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3 animate-pulse">
+                <div className="-mt-14 sm:-mt-16 px-2.5 sm:px-4 relative z-20 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 animate-pulse">
                   {[0, 1, 2, 3, 4].map((idx) => (
                     <div key={idx} className="bg-white rounded-[16px] border border-[#E4EDE7] px-3.5 py-2.5 min-h-[84px] sm:min-h-[90px] flex items-center gap-2.5">
                       <div className="w-10 h-10 rounded-full bg-slate-200/70 shrink-0" />
@@ -2399,13 +2399,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             }
 
             return (
-              <div className="-mt-8 sm:-mt-10 px-3 sm:px-5 relative z-20 grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2.5 sm:gap-3 items-stretch">
+              <div className="-mt-16 sm:-mt-20 px-2.5 sm:px-5 relative z-20 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 items-stretch">
                 {isModuleAllowedForUser('attendance', user) && (
                   <div
                     onClick={() => onNavigateModule('attendance')}
-                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-3.5 py-2.5 sm:py-3 min-h-[86px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
+                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
                   >
-                    <div className="w-10 h-10 rounded-full bg-[#E8F5EC] text-[#087A50] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <CalendarCheck className="w-[18px] h-[18px]" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -2421,18 +2421,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <span className="text-[16px] sm:text-[17px] font-extrabold text-[#17251F] leading-tight">
                               {attendanceHeadline}
                             </span>
-                            <span className={`text-[11px] font-semibold whitespace-nowrap ${currentStatus === 'working' || currentStatus === 'completed'
-                              ? 'text-[#087A50]'
-                              : currentStatus === 'on_break'
-                                ? 'text-[#b45309]'
-                                : 'text-slate-500'
-                              }`}>
-                              {attendanceStatusPill.label}
-                            </span>
                           </div>
-                          <p className="text-[11px] text-[#64736B] mt-0.5 leading-snug break-words">
-                            {checkInLabel ? `Check In: ${checkInLabel}` : 'Not clocked in yet'}
-                          </p>
                         </>
                       )}
                     </div>
@@ -2442,9 +2431,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isModuleAllowedForUser('attendance', user) && (
                   <div
                     onClick={() => onNavigateModule('attendance')}
-                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-3.5 py-2.5 sm:py-3 min-h-[86px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
+                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
                   >
-                    <div className="w-10 h-10 rounded-full bg-[#E8F5EC] text-[#087A50] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <Clock className="w-[18px] h-[18px]" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -2455,9 +2444,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <p className="text-[17px] sm:text-[18px] font-extrabold text-[#17251F] leading-tight mt-0.5 tabular-nums">
                         {workSessionLoading ? '...' : workHoursText}
                       </p>
-                      <p className="text-[11px] text-[#64736B] mt-0.5 leading-snug break-words">
-                        {shiftTargetHours !== null ? `Target: ${shiftTargetHours}h` : 'Shift target not set'}
-                      </p>
                     </div>
                   </div>
                 )}
@@ -2465,9 +2451,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isModuleAllowedForUser('leaves', user) && (
                   <div
                     onClick={() => onNavigateModule('leaves')}
-                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-3.5 py-2.5 sm:py-3 min-h-[86px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
+                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
                   >
-                    <div className="w-10 h-10 rounded-full bg-[#E8F5EC] text-[#087A50] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4" />
                         <path d="M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3" />
@@ -2489,7 +2475,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               ? 'Not set'
                               : `${empLeftDays} Days`}
                       </p>
-                      {leaveQuotaError ? (
+                      {leaveQuotaError && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -2500,12 +2486,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         >
                           Retry &rarr;
                         </button>
-                      ) : (
-                        <p className="text-[11px] text-[#64736B] mt-0.5 leading-snug break-words">
-                          {!leaveQuotaLoading && !hasLeaveBackendData
-                            ? 'Quota not configured'
-                            : 'This Year'}
-                        </p>
                       )}
                     </div>
                   </div>
@@ -2514,9 +2494,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isModuleAllowedForUser('tasks', user) && (
                   <div
                     onClick={() => onNavigateModule('tasks')}
-                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-3.5 py-2.5 sm:py-3 min-h-[86px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
+                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
                   >
-                    <div className="w-10 h-10 rounded-full bg-[#E8F5EC] text-[#087A50] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <ListChecks className="w-[18px] h-[18px]" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -2527,7 +2507,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <p className={`text-[17px] sm:text-[18px] font-extrabold leading-tight mt-0.5 tabular-nums ${empTasksError ? 'text-[#EF4444]' : 'text-[#17251F]'}`}>
                         {empTasksLoading ? '...' : empTasksError ? 'Unavailable' : pendingTasksCount}
                       </p>
-                      {empTasksError ? (
+                      {empTasksError && (
                         <button
                           type="button"
                           onClick={(e) => {
@@ -2538,10 +2518,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         >
                           Retry &rarr;
                         </button>
-                      ) : (
-                        <p className="text-[11px] text-[#087A50] font-semibold mt-0.5 leading-snug">
-                          View Tasks &rarr;
-                        </p>
                       )}
                     </div>
                   </div>
@@ -2550,9 +2526,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isModuleAllowedForUser('payslips', user) && (
                   <div
                     onClick={() => onNavigateModule('payslips')}
-                    className="group min-[420px]:col-span-2 md:col-span-1 bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-3.5 py-2.5 sm:py-3 min-h-[86px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
+                    className="group col-span-2 md:col-span-1 bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
                   >
-                    <div className="w-10 h-10 rounded-full bg-[#E8F5EC] text-[#087A50] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <FileText className="w-[18px] h-[18px]" />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -2581,23 +2557,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </button>
                         </>
                       ) : latestPayslipAmount !== null ? (
-                        <>
-                          <p className="text-[17px] sm:text-[18px] font-extrabold text-[#17251F] leading-tight mt-0.5 tabular-nums">
-                            ₹{latestPayslipAmount.toLocaleString()}
-                          </p>
-                          <p className="text-[11px] text-[#087A50] font-semibold mt-0.5 leading-snug">
-                            View Payslip &rarr;
-                          </p>
-                        </>
+                        <p className="text-[17px] sm:text-[18px] font-extrabold text-[#17251F] leading-tight mt-0.5 tabular-nums">
+                          ₹{latestPayslipAmount.toLocaleString()}
+                        </p>
                       ) : (
-                        <>
-                          <p className="text-[15px] font-bold text-[#17251F] leading-tight mt-0.5">
-                            No Payslip Available
-                          </p>
-                          <p className="text-[11px] text-[#64736B] font-medium mt-0.5 leading-snug">
-                            No record generated yet
-                          </p>
-                        </>
+                        <p className="text-[15px] font-bold text-[#17251F] leading-tight mt-0.5">
+                          No Payslip Available
+                        </p>
                       )}
                     </div>
                   </div>
@@ -3161,23 +3127,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             {/* Row 2 Left: Task Summary */}
             {isModuleAllowedForUser('tasks', user) && (() => {
-              const highCount = empTasks.filter(
+              const isTaskCompleted = (t: any) => {
+                const s = String(t?.status || '').toUpperCase();
+                return s === 'COMPLETED' || s === 'DONE';
+              };
+              const activeTasks = empTasks.filter((t: any) => !isTaskCompleted(t));
+              const highCount = activeTasks.filter(
                 (t: any) => String(t?.priority || '').toUpperCase() === 'HIGH'
               ).length;
-              const mediumCount = empTasks.filter(
+              const mediumCount = activeTasks.filter(
                 (t: any) => String(t?.priority || '').toUpperCase() === 'MEDIUM'
               ).length;
-              const lowCount = empTasks.filter(
+              const lowCount = activeTasks.filter(
                 (t: any) => String(t?.priority || '').toUpperCase() === 'LOW'
               ).length;
-              const totalCount = empTasks.length;
+              const completedCount = empTasks.filter(isTaskCompleted).length;
 
               return (
                 <div className="lg:col-span-6 flex flex-col min-w-0">
                   <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
                     <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-lg bg-[#087A4B] text-white flex items-center justify-center shrink-0">
+                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                           </svg>
@@ -3221,7 +3192,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             onClick={() => onNavigateModule('tasks')}
                             className="p-3 rounded-xl bg-[#fef6f6] border border-[#f9e4e4] hover:border-[#f3c6c6] hover:bg-[#fdeeee] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
                           >
-                            <span className="w-7 h-7 rounded-full bg-[#fde2e2] text-[#e11d48] flex items-center justify-center mb-1.5 shrink-0">
+                            <span className="w-7 h-7 rounded-full border border-[#f9c6cf] text-[#e11d48] flex items-center justify-center mb-1.5 shrink-0">
                               <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                                 <circle cx="12" cy="12" r="9" opacity="0.22" />
                                 <path d="M12 7.5a1 1 0 011 1v4.2a1 1 0 11-2 0V8.5a1 1 0 011-1zm0 8.5a1.15 1.15 0 110 2.3 1.15 1.15 0 010-2.3z" />
@@ -3236,7 +3207,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             onClick={() => onNavigateModule('tasks')}
                             className="p-3 rounded-xl bg-[#fffaf0] border border-[#faeccc] hover:border-[#f2d699] hover:bg-[#fef5e4] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
                           >
-                            <span className="w-7 h-7 rounded-full bg-[#fef0c7] text-[#d97706] flex items-center justify-center mb-1.5 shrink-0">
+                            <span className="w-7 h-7 rounded-full border border-[#f5d58a] text-[#d97706] flex items-center justify-center mb-1.5 shrink-0">
                               <Clock className="w-3.5 h-3.5" />
                             </span>
                             <span className="text-[11px] font-medium text-[#5c6b63] leading-snug">Medium Priority</span>
@@ -3248,7 +3219,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             onClick={() => onNavigateModule('tasks')}
                             className="p-3 rounded-xl bg-[#f4fbf6] border border-[#d9f0e1] hover:border-[#b7e2c7] hover:bg-[#eaf7ef] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
                           >
-                            <span className="w-7 h-7 rounded-full bg-[#d7f3e2] text-[#15803d] flex items-center justify-center mb-1.5 shrink-0">
+                            <span className="w-7 h-7 rounded-full border border-[#a7dfbe] text-[#15803d] flex items-center justify-center mb-1.5 shrink-0">
                               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.7}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                               </svg>
@@ -3262,11 +3233,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             onClick={() => onNavigateModule('tasks')}
                             className="p-3 rounded-xl bg-[#f4f8fe] border border-[#dfebfb] hover:border-[#bfd6f7] hover:bg-[#ebf3fe] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
                           >
-                            <span className="w-7 h-7 rounded-full bg-[#dbeafe] text-[#2563eb] flex items-center justify-center mb-1.5 shrink-0">
+                            <span className="w-7 h-7 rounded-full border border-[#bfd6f7] text-[#2563eb] flex items-center justify-center mb-1.5 shrink-0">
                               <ListChecks className="w-3.5 h-3.5" />
                             </span>
-                            <span className="text-[11px] font-medium text-[#5c6b63] leading-snug">Total Tasks</span>
-                            <span className="text-[22px] font-extrabold text-[#17221D] mt-0.5 tabular-nums leading-tight">{totalCount}</span>
+                            <span className="text-[11px] font-medium text-[#5c6b63] leading-snug">Completed</span>
+                            <span className="text-[22px] font-extrabold text-[#17221D] mt-0.5 tabular-nums leading-tight">{completedCount}</span>
                           </button>
                         </div>
                       )}

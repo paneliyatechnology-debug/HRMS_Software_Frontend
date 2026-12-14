@@ -33,6 +33,12 @@ import { AttendanceRecord, Employee, LeaveRequest } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
 import { getRoleDefinition } from '../../lib/roleConfig';
 import { useModalOverlay } from '../../lib/useModalOverlay';
+import {
+  BankValidationErrors,
+  sanitizeAccountNumber,
+  sanitizeIfscCode,
+  validateBankDetails,
+} from '../../lib/bankValidation';
 import { getTodayRecordForEmployee, getTodayDateString, parseTimeStringToTimestamp } from '../../lib/attendanceService';
 import { compressImage, validateImageFile } from '../../lib/imageUtils';
 import { api, clearApiCache } from '../../lib/api';
@@ -171,6 +177,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     accountNumber: '',
     ifsc: '',
   });
+  const [bankFieldErrors, setBankFieldErrors] = useState<BankValidationErrors>({});
   const tabsRef = useRef<HTMLDivElement>(null);
 
   const scrollTabs = (direction: 'left' | 'right') => {
@@ -993,6 +1000,14 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       <form
                         onSubmit={async (e) => {
                           e.preventDefault();
+                          const validationErrors = validateBankDetails(bankForm);
+                          if (validationErrors) {
+                            setBankFieldErrors(validationErrors);
+                            setBankError(validationErrors.accountNumber || validationErrors.ifsc || 'Invalid bank details.');
+                            setBankSuccess(null);
+                            return;
+                          }
+                          setBankFieldErrors({});
                           setBankSaving(true);
                           setBankError(null);
                           setBankSuccess(null);
@@ -1026,23 +1041,43 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                             placeholder="Account Holder Name *"
                             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white"
                           />
-                          <input
-                            type="text"
-                            required
-                            inputMode="numeric"
-                            value={bankForm.accountNumber}
-                            onChange={(e) => setBankForm((p) => ({ ...p, accountNumber: e.target.value }))}
-                            placeholder="Account Number *"
-                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white"
-                          />
-                          <input
-                            type="text"
-                            required
-                            value={bankForm.ifsc}
-                            onChange={(e) => setBankForm((p) => ({ ...p, ifsc: e.target.value.toUpperCase() }))}
-                            placeholder="IFSC Code *"
-                            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-semibold uppercase focus:outline-hidden focus:border-emerald-600 focus:bg-white"
-                          />
+                          <div>
+                            <input
+                              type="text"
+                              required
+                              inputMode="numeric"
+                              minLength={9}
+                              maxLength={18}
+                              value={bankForm.accountNumber}
+                              onChange={(e) => {
+                                setBankForm((p) => ({ ...p, accountNumber: sanitizeAccountNumber(e.target.value) }));
+                                if (bankFieldErrors.accountNumber) setBankFieldErrors((prev) => ({ ...prev, accountNumber: undefined }));
+                              }}
+                              placeholder="Account Number * (9-18 digits)"
+                              className={`w-full rounded-xl border bg-slate-50 px-3 py-2 text-xs font-mono font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white ${bankFieldErrors.accountNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
+                            />
+                            {bankFieldErrors.accountNumber && (
+                              <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFieldErrors.accountNumber}</p>
+                            )}
+                          </div>
+                          <div>
+                            <input
+                              type="text"
+                              required
+                              minLength={11}
+                              maxLength={11}
+                              value={bankForm.ifsc}
+                              onChange={(e) => {
+                                setBankForm((p) => ({ ...p, ifsc: sanitizeIfscCode(e.target.value) }));
+                                if (bankFieldErrors.ifsc) setBankFieldErrors((prev) => ({ ...prev, ifsc: undefined }));
+                              }}
+                              placeholder="IFSC Code * (e.g. HDFC0001234)"
+                              className={`w-full rounded-xl border bg-slate-50 px-3 py-2 text-xs font-mono font-semibold uppercase focus:outline-hidden focus:border-emerald-600 focus:bg-white ${bankFieldErrors.ifsc ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
+                            />
+                            {bankFieldErrors.ifsc && (
+                              <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFieldErrors.ifsc}</p>
+                            )}
+                          </div>
                         </div>
                         <div className="flex justify-end">
                           <button
@@ -1829,6 +1864,14 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
+                  const validationErrors = validateBankDetails(bankForm);
+                  if (validationErrors) {
+                    setBankFieldErrors(validationErrors);
+                    setBankError(validationErrors.accountNumber || validationErrors.ifsc || 'Invalid bank details.');
+                    setBankSuccess(null);
+                    return;
+                  }
+                  setBankFieldErrors({});
                   setBankSaving(true);
                   setBankError(null);
                   setBankSuccess(null);
@@ -1883,22 +1926,38 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       type="text"
                       required
                       inputMode="numeric"
+                      minLength={9}
+                      maxLength={18}
                       value={bankForm.accountNumber}
-                      onChange={(e) => setBankForm((p) => ({ ...p, accountNumber: e.target.value }))}
-                      placeholder="Enter account number"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white"
+                      onChange={(e) => {
+                        setBankForm((p) => ({ ...p, accountNumber: sanitizeAccountNumber(e.target.value) }));
+                        if (bankFieldErrors.accountNumber) setBankFieldErrors((prev) => ({ ...prev, accountNumber: undefined }));
+                      }}
+                      placeholder="Enter 9-18 digit account number"
+                      className={`w-full rounded-xl border bg-slate-50 px-3 py-2 text-xs font-mono font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white ${bankFieldErrors.accountNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                     />
+                    {bankFieldErrors.accountNumber && (
+                      <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFieldErrors.accountNumber}</p>
+                    )}
                   </div>
                   <div>
                     <label className="text-xs font-bold text-slate-700 block mb-1">IFSC Code *</label>
                     <input
                       type="text"
                       required
+                      minLength={11}
+                      maxLength={11}
                       value={bankForm.ifsc}
-                      onChange={(e) => setBankForm((p) => ({ ...p, ifsc: e.target.value.toUpperCase() }))}
+                      onChange={(e) => {
+                        setBankForm((p) => ({ ...p, ifsc: sanitizeIfscCode(e.target.value) }));
+                        if (bankFieldErrors.ifsc) setBankFieldErrors((prev) => ({ ...prev, ifsc: undefined }));
+                      }}
                       placeholder="e.g. HDFC0001234"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono font-semibold uppercase focus:outline-hidden focus:border-emerald-600 focus:bg-white"
+                      className={`w-full rounded-xl border bg-slate-50 px-3 py-2 text-xs font-mono font-semibold uppercase focus:outline-hidden focus:border-emerald-600 focus:bg-white ${bankFieldErrors.ifsc ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                     />
+                    {bankFieldErrors.ifsc && (
+                      <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFieldErrors.ifsc}</p>
+                    )}
                   </div>
                 </div>
 

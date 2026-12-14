@@ -7,12 +7,14 @@ import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { LeaveType, LeaveRequest, LeaveDaySession, LeaveDayBreakdown } from '../../types/hrms';
 import { useModalOverlay } from '../../lib/useModalOverlay';
+import { ThemedSelect } from '../common/ThemedControls';
 
 interface LeaveModalProps {
   isOpen: boolean;
   onClose: () => void;
   onRefresh: () => void;
   availableLeaveTypes?: Array<{ id: string; name: string }>;
+  initialLeaveType?: string;
 }
 
 const getTodayDate = () => {
@@ -258,7 +260,7 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
   );
 };
 
-export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefresh, availableLeaveTypes }) => {
+export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefresh, availableLeaveTypes, initialLeaveType }) => {
   const { user } = useAuth();
   const { emitLeaveApplied, showToast } = useSocket();
   const [leaveType, setLeaveType] = useState<LeaveType>(
@@ -348,6 +350,9 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     setFieldErrors({});
     setError('');
     setTypeDropdownOpen(false);
+    if (initialLeaveType) {
+      setLeaveType(initialLeaveType as LeaveType);
+    }
 
     let active = true;
     void api.listLeaveApprovers().then((list: Array<{
@@ -384,7 +389,17 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             return true;
           });
           setBackendLeaveTypes(uniqueList);
-          if (uniqueList[0]?.name) {
+          const matchedInitial = initialLeaveType
+            ? uniqueList.find(
+                (lt: any) =>
+                  String(lt.name || '').trim().toLowerCase() === initialLeaveType.trim().toLowerCase()
+              )
+            : null;
+          if (matchedInitial?.name) {
+            setLeaveType(matchedInitial.name as LeaveType);
+          } else if (initialLeaveType) {
+            setLeaveType(initialLeaveType as LeaveType);
+          } else if (uniqueList[0]?.name) {
             setLeaveType(uniqueList[0].name as LeaveType);
           }
         } else {
@@ -404,7 +419,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     return () => {
       active = false;
     };
-  }, [isOpen, availableLeaveTypes, user?.companyId]);
+  }, [isOpen, availableLeaveTypes, user?.companyId, initialLeaveType]);
 
   const clearFieldError = (f: string) => {
     setFieldErrors((prev) => {
@@ -585,8 +600,6 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
         <form onSubmit={handleSubmit} className="space-y-4 mt-5">
           <div
             ref={typeDropdownRef}
-            onMouseEnter={() => setTypeDropdownOpen(true)}
-            onMouseLeave={() => setTypeDropdownOpen(false)}
             className="relative"
           >
             <label htmlFor="leave-type-select" className="block text-xs font-bold text-slate-800 mb-1.5">
@@ -673,20 +686,20 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
               <label htmlFor="leave-approver-select" className="block text-xs font-bold text-slate-800 mb-1.5">
                 Assign to Team Leader / Approver
               </label>
-              <select
+              <ThemedSelect
                 id="leave-approver-select"
                 value={assignedTo}
                 onChange={(e) => setAssignedTo(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f] transition-all cursor-pointer"
+                className="w-full h-11 px-3.5 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] text-xs font-medium text-slate-800 hover:border-[#2d6a4f]/50 cursor-pointer"
               >
-                <option value="">Auto / HR & Admin</option>
+                <option value="">Auto / HR &amp; Admin</option>
                 {approvers.map((ap) => (
                   <option key={ap.id} value={ap.id}>
                     {ap.fullName} ({ap.role === 'TEAM_LEADER' ? 'Team Leader' : ap.role})
                     {ap.isMyTeamLeader ? ' — Your Team Leader' : ''}
                   </option>
                 ))}
-              </select>
+              </ThemedSelect>
             </div>
           )}
 

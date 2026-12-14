@@ -116,7 +116,6 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
     unreadNoticesCount,
     markNoticeRead,
     markAllNoticesRead,
-    dismissNotice,
     clearNotices,
     fcmPermission,
     fcmConfigured,
@@ -182,38 +181,16 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
 
   const handleViewNotice = (notice: AppNotice) => {
     markNoticeRead(notice.id);
-    dismissNotice(notice.id);
     if (notice.module) {
       onNavigateModule?.(notice.module);
     }
   };
 
   return (
-    <div className="relative overflow-hidden rounded-[20px] bg-[#F0F9F4] p-6 space-y-5 w-full animate-in fade-in select-none">
-      {/* Subtle decorative top-right wave */}
-      <img
-        src="/images/notifications/notifications-wave.svg"
-        alt=""
-        aria-hidden="true"
-        className="hidden sm:block absolute top-0 right-0 w-[400px] max-w-none h-auto pointer-events-none select-none opacity-85"
-      />
-
-      {/* 2. Compact Page Header */}
-      <div className="relative z-10 flex items-center gap-3.5">
-        <div className="w-11 h-11 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-          <Bell className="w-5 h-5" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-[24px] sm:text-[26px] font-bold text-[#111827] tracking-tight leading-tight truncate">
-            Notifications
-          </h1>
-         
-        </div>
-      </div>
-
+    <div className="relative min-h-full w-full bg-white flex flex-col animate-in fade-in select-none">
       {/* Push Notification Settings Bar (hidden once enabled) */}
       {!(fcmEnabled && fcmPermission === 'granted') && (
-        <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+        <div className="relative z-10 bg-[#F4FAF6] border-b border-[#E2EAE5] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
               <BellRing className="w-4 h-4" />
@@ -248,7 +225,7 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
       )}
 
       {/* 3 & 4. Notification Filter Toolbar */}
-      <div className="relative z-30 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[#E2EAE5] bg-[#F8FBF9]">
         {/* Left: Category Tabs */}
         <div className="h-[42px] inline-flex items-center gap-1 px-1 rounded-[14px] bg-[#EAF1ED] border border-[#DDE7E1] overflow-x-auto max-w-full">
           {tabs.map((tab) => {
@@ -280,49 +257,62 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
         </div>
 
         {/* Right: Date Filters + Clear */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="h-[42px] inline-flex items-center gap-1 px-1.5 rounded-[14px] border border-[#E2EAE5] bg-white shadow-2xs">
-            <button
-              type="button"
-              onClick={() => setSelectedDate(selectedDate === todayDateKey ? '' : todayDateKey)}
-              className={`h-[32px] px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                selectedDate === todayDateKey
-                  ? 'bg-[#166534] text-white'
-                  : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
-              }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedDate(selectedDate === yesterdayDateKey ? '' : yesterdayDateKey)}
-              className={`h-[32px] px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                selectedDate === yesterdayDateKey
-                  ? 'bg-[#166534] text-white'
-                  : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
-              }`}
-            >
-              Yesterday
-            </button>
-            <ThemedDatePicker
-              id="notifications-date-picker"
-              value={selectedDate && selectedDate !== todayDateKey && selectedDate !== yesterdayDateKey ? selectedDate : ''}
-              maxDate={todayDateKey}
-              onChange={setSelectedDate}
-              placeholder="Pick Date"
-              align="right"
-              compact
-            />
-            {selectedDate && (
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-2 flex-1 sm:flex-initial min-w-0">
+            <div className="h-[42px] inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 rounded-[14px] border border-[#E2EAE5] bg-white shadow-2xs min-w-0">
               <button
                 type="button"
-                onClick={() => setSelectedDate('')}
-                title="Clear date filter"
-                className="p-1 rounded-lg text-[#64748B] hover:text-[#111827] hover:bg-[#F6F8F7] cursor-pointer"
+                onClick={() => setSelectedDate(selectedDate === todayDateKey ? '' : todayDateKey)}
+                className={`h-[32px] px-2.5 sm:px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  selectedDate === todayDateKey
+                    ? 'bg-[#166534] text-white'
+                    : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
+                }`}
               >
-                <X className="w-3.5 h-3.5" />
+                Today
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() => setSelectedDate(selectedDate === yesterdayDateKey ? '' : yesterdayDateKey)}
+                className={`h-[32px] px-2.5 sm:px-3 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  selectedDate === yesterdayDateKey
+                    ? 'bg-[#166534] text-white'
+                    : 'text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#111827]'
+                }`}
+              >
+                Yesterday
+              </button>
+              <ThemedDatePicker
+                id="notifications-date-picker"
+                value={selectedDate && selectedDate !== todayDateKey && selectedDate !== yesterdayDateKey ? selectedDate : ''}
+                maxDate={todayDateKey}
+                onChange={setSelectedDate}
+                placeholder="Pick Date"
+                align="right"
+                compact
+              />
+              {selectedDate && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate('')}
+                  title="Clear date filter"
+                  className="p-1 rounded-lg text-[#64748B] hover:text-[#111827] hover:bg-[#F6F8F7] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={clearNotices}
+              disabled={notices.length === 0}
+              title="Clear all notifications"
+              aria-label="Clear all notifications"
+              className="h-[42px] w-[42px] shrink-0 inline-flex items-center justify-center rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#F6F8F7] text-[#111827] disabled:text-[#9CA3AF] shadow-2xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4 text-current" />
+            </button>
           </div>
 
           {unreadNoticesCount > 0 && (
@@ -335,21 +325,11 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
               <span>Mark all read</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={clearNotices}
-            disabled={notices.length === 0}
-            className="h-[42px] inline-flex items-center gap-1.5 px-4 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#F6F8F7] text-[#111827] disabled:text-[#9CA3AF] font-semibold text-xs shadow-2xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4 text-current" />
-            <span>Clear</span>
-          </button>
         </div>
       </div>
 
-      {/* 5. Notification Content Container */}
-      <div className="relative z-10 bg-white rounded-[20px] border border-[#E2EAE5] shadow-2xs p-6">
+      {/* 5. Notification Content Area (Flat Edge-to-Edge) */}
+      <div className="relative z-10 flex-1 bg-white">
         {noticesLoading && notices.length === 0 ? (
           <div className="min-h-[360px] flex items-center justify-center text-xs text-[#64748B]">
             Loading notifications...
@@ -395,10 +375,10 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
           </div>
         ) : (
           /* 7. Notification List Design */
-          <div className="rounded-[14px] border border-[#EEF2F0] overflow-hidden">
+          <div className="divide-y divide-[#EEF2F0]">
             {groupedNotices.map((group) => (
               <div key={group.dateKey || 'earlier'}>
-                <div className="px-4 sm:px-5 py-2.5 bg-[#F7FAF8] border-y first:border-t-0 border-[#EEF2F0] flex items-center justify-between">
+                <div className="px-4 sm:px-6 py-2.5 bg-[#F7FAF8] border-b border-[#EEF2F0] flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                     {group.heading}
                   </span>
@@ -413,7 +393,7 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                       <div
                         key={notice.id}
                         onClick={() => handleViewNotice(notice)}
-                        className={`flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 transition-colors cursor-pointer ${
+                        className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 transition-colors cursor-pointer ${
                           isUnread
                             ? 'bg-[#F3FAF6] hover:bg-[#EBF7F0]'
                             : 'bg-white hover:bg-[#F8FAF9]'

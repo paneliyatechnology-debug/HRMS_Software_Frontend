@@ -536,7 +536,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
   }, [filteredCandidates, selectedStage, candidateSearchQuery]);
 
   return (
-    <div className="space-y-5 w-full select-none animate-in fade-in relative">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 select-none animate-in fade-in relative">
       {/* Top Action Section: Left Heading, Right Controls */}
       <div className="relative rounded-2xl px-1 pt-1 pb-1 overflow-hidden">
         <img

@@ -67,6 +67,7 @@ import { ChatAttachmentPreviewModal } from '../chat/ChatAttachmentPreviewModal';
 interface ChatModuleProps {
   employees?: Employee[];
   initialEmployeeId?: string | null;
+  initialEmployeeMeta?: { name?: string; email?: string } | null;
   onClearInitialEmployee?: () => void;
   portalMode?: 'admin' | 'employee';
 }
@@ -74,6 +75,7 @@ interface ChatModuleProps {
 export const ChatModule: React.FC<ChatModuleProps> = ({
   employees = [],
   initialEmployeeId,
+  initialEmployeeMeta,
   onClearInitialEmployee,
   portalMode: propPortalMode,
 }) => {
@@ -337,32 +339,85 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     };
   }, [myStaffId]);
 
+  const initialEmployeeMetaRef = useRef(initialEmployeeMeta);
+  initialEmployeeMetaRef.current = initialEmployeeMeta;
+  const onClearInitialEmployeeRef = useRef(onClearInitialEmployee);
+  onClearInitialEmployeeRef.current = onClearInitialEmployee;
+
   // Handle initial targeted employee chat from directory or dashboard
   useEffect(() => {
-    if (teamMode) return;
-    if (initialEmployeeId) {
-      const targetConvId = `direct-${initialEmployeeId}`;
-      const found = conversations.find((c) => c.id === targetConvId);
+    if (!initialEmployeeId) return;
+    const meta = initialEmployeeMetaRef.current;
+    if (teamMode) {
+      if (conversations.length === 0) return;
+      const targetEmp = employees.find(
+        (e) =>
+          e.id === initialEmployeeId ||
+          (e as any).userId === initialEmployeeId ||
+          (meta?.email &&
+            String(e.email || '').trim().toLowerCase() === meta.email.trim().toLowerCase())
+      );
+      const candidateIds = new Set(
+        [
+          initialEmployeeId,
+          targetEmp?.id,
+          (targetEmp as any)?.userId,
+        ]
+          .filter(Boolean)
+          .map((id) => `direct-${id}`)
+      );
+      const targetName = (
+        meta?.name ||
+        (targetEmp ? `${targetEmp.firstName || ''} ${targetEmp.lastName || ''}`.trim() : '')
+      )
+        .trim()
+        .toLowerCase();
+      const targetEmail = (meta?.email || targetEmp?.email || '').trim().toLowerCase();
+
+      const found =
+        conversations.find((c) => candidateIds.has(c.id)) ||
+        (targetEmail
+          ? conversations.find(
+              (c) =>
+                c.type === 'direct' &&
+                !c.id.startsWith('group-') &&
+                Object.values(c.participantEmails || {}).some((em) => String(em || '').trim().toLowerCase() === targetEmail)
+            )
+          : undefined) ||
+        (targetName
+          ? conversations.find(
+              (c) => c.type === 'direct' && !c.id.startsWith('group-') && (c.title || '').trim().toLowerCase() === targetName
+            )
+          : undefined);
+
       if (found) {
+        setFilterTab('all');
+        setActiveConversationId(found.id);
+        setMobileShowThread(true);
+        onClearInitialEmployeeRef.current?.();
+      }
+      return;
+    }
+
+    const targetConvId = `direct-${initialEmployeeId}`;
+    const found = conversations.find((c) => c.id === targetConvId);
+    if (found) {
+      setActiveConversationId(targetConvId);
+      setMobileShowThread(true);
+    } else {
+      const targetEmp = employees.find((e) => e.id === initialEmployeeId);
+      if (targetEmp) {
+        syncConversationsWithEmployees(employees);
         setActiveConversationId(targetConvId);
         setMobileShowThread(true);
-      } else {
-        // Find employee object to create conversation
-        const targetEmp = employees.find((e) => e.id === initialEmployeeId);
-        if (targetEmp) {
-          syncConversationsWithEmployees(employees);
-          setActiveConversationId(targetConvId);
-          setMobileShowThread(true);
-        }
-      }
-      if (onClearInitialEmployee) {
-        onClearInitialEmployee();
       }
     }
-  }, [initialEmployeeId, conversations, employees]);
+    onClearInitialEmployeeRef.current?.();
+  }, [initialEmployeeId, teamMode, conversations, employees]);
 
   // Open the direct HR/staff thread first. General broadcast stays available, but it is not the default inbox.
   useEffect(() => {
+    if (initialEmployeeId) return;
     if (conversations.length === 0) return;
     if (activeConversationId && conversations.some((c) => c.id === activeConversationId)) return;
     const preferred = conversations.find((c) => c.type === 'direct') || conversations[0];
@@ -1044,7 +1099,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
           if (groupId) {
             await api.clearGroupChat(groupId);
           } else if (directId) {
-            await api.clearDirectChat(directId);
+            await api.deleteDirectChat(directId);
           }
           clearConversationMessages(convId);
           clearChatUnread(convId);
@@ -1056,7 +1111,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 : c,
             ),
           );
-          loadConversations();
+          if (!teamMode) loadConversations();
           showToast({ title: 'Chat', message: 'Chat cleared.', type: 'success', module: 'chat' });
         } catch (err: any) {
           showToast({ title: 'Chat', message: err?.message || 'Could not clear chat.', type: 'error', module: 'chat' });
@@ -1085,7 +1140,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               lastSenderId: undefined,
             })),
           );
-          loadConversations();
+          if (!teamMode) loadConversations();
           showToast({ title: 'Chat', message: 'All chats cleared.', type: 'success', module: 'chat' });
         } catch (err: any) {
           showToast({ title: 'Chat', message: err?.message || 'Could not clear all chats.', type: 'error', module: 'chat' });
@@ -1189,30 +1244,8 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   };
 
   return (
-    <div className="p-4 sm:p-6 space-y-4 flex flex-col h-[calc(100dvh-135px)] sm:h-[calc(100dvh-105px)] min-h-[540px] w-full bg-[#F0F9F4] rounded-[20px]">
-      {/* Compact Page Header */}
-      <div className="relative rounded-[16px] border border-[#E2EAE5] bg-white px-5 py-3.5 shadow-xs overflow-hidden shrink-0">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/team-chat/chat-wave.svg"
-          alt=""
-          aria-hidden="true"
-          className="pointer-events-none select-none hidden sm:block absolute top-0 right-0 h-full w-auto max-w-[45%] opacity-90"
-        />
-        <div className="relative z-10 flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-            <MessageSquare className="w-5 h-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-[22px] sm:text-[26px] font-bold text-[#111827] leading-tight tracking-tight">
-              Team Chat
-            </h1>
-
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-[16px] border border-[#E2EAE5] shadow-xs flex flex-1 h-full min-h-0 w-full overflow-hidden">
+    <div className="flex flex-col h-full min-h-0 w-full bg-white">
+      <div className="bg-white border-t border-[#E2EAE5] flex flex-1 h-full min-h-0 w-full overflow-hidden">
         {/* LEFT COLUMN: Conversation List */}
         <div
           className={`w-full md:w-[37%] md:min-w-[300px] md:max-w-[420px] border-r border-[#E2EAE5] flex flex-col min-h-0 bg-white shrink-0 ${mobileShowThread ? 'hidden md:flex' : 'flex'
@@ -2244,6 +2277,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               })()) && (
               <form
                 onSubmit={handleSendMessage}
+                autoComplete="off"
                 className="px-4 py-3 bg-white border-t border-[#E2EAE5] flex items-center gap-2.5 shrink-0"
               >
                 {/* Hidden File Input for Real Attachments */}
@@ -2325,6 +2359,8 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       ref={inputRef}
                       id="input-chat-message"
                       type="text"
+                      autoComplete="off"
+                      aria-autocomplete="none"
                       value={inputText}
                       onChange={(e) => {
                         const val = e.target.value;

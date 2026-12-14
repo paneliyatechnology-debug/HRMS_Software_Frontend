@@ -4843,6 +4843,7 @@ export const api = new Proxy({
   sendGroupChat,
   clearChatGroupMessages,
   listDirectChats,
+  clearDirectChat: deleteDirectChat,
   clearAllDirectChats: deleteAllDirectChats,
   getResignations,
   submitResignation,

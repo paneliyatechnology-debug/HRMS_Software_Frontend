@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import {
   Menu,
   Bell,
   ChevronDown,
+  ChevronRight,
   User,
   Settings,
   LogOut,
@@ -35,11 +37,14 @@ import {
   Plus,
   Play,
   Wallet,
+  Coffee,
+  LogIn,
   Download,
 } from 'lucide-react';
 import { triggerPwaInstall, isStandaloneMode } from './common/PwaInstallPrompt';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
+import { useWorkSession } from '../context/WorkSessionContext';
 import { LiveClock } from './common/LiveClock';
 import { getAllCompanies, resolveCompanyBrandAvatar } from '../lib/companyService';
 import { isModuleAllowedForUser, canCreateUser, canManageTasks } from '../lib/rolePermissions';
@@ -118,7 +123,45 @@ export const Header: React.FC<HeaderProps> = ({
     clearNotices,
     showToast,
   } = useSocket();
+  const {
+    status: punchStatus,
+    actionLoading: punchActionLoading,
+    checkIn,
+    takeBreak,
+    resumeWork,
+    checkOut,
+  } = useWorkSession();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [breakConfirmAction, setBreakConfirmAction] = useState<'start_break' | 'resume_work' | null>(null);
+  const [subRoute, setSubRoute] = useState<{ title: string; onBack?: () => void } | null>(null);
+
+  useEffect(() => {
+    setSubRoute(null);
+  }, [activeModule]);
+
+  useEffect(() => {
+    const onSubRoute = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail && detail.title) {
+        setSubRoute({ title: String(detail.title), onBack: detail.onBack });
+      } else {
+        setSubRoute(null);
+      }
+    };
+    window.addEventListener('hrms_header_subroute', onSubRoute);
+    return () => window.removeEventListener('hrms_header_subroute', onSubRoute);
+  }, []);
+
+  useEffect(() => {
+    const onConfirmBreak = (e: Event) => {
+      const action = (e as CustomEvent).detail;
+      if (action === 'start_break' || action === 'resume_work') {
+        setBreakConfirmAction(action);
+      }
+    };
+    window.addEventListener('hrms_confirm_break_action', onConfirmBreak);
+    return () => window.removeEventListener('hrms_confirm_break_action', onConfirmBreak);
+  }, []);
   const [canInstallPwa, setCanInstallPwa] = useState(false);
   const [payrollTab, setPayrollTab] = useState<'runs' | 'salaries' | 'advances' | 'reports' | 'my-payslips'>('runs');
 
@@ -436,7 +479,7 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div className={`flex items-center gap-2 lg:hidden min-w-0 transition-all duration-300 ${(!isDashboard || isScrolled) ? 'max-w-[32px]' : 'max-w-[130px] min-[400px]:max-w-[180px] sm:max-w-none'}`}>
+        <div className={`flex items-center gap-2 lg:hidden min-w-0 transition-all duration-300 ${isScrolled ? 'max-w-[32px]' : 'max-w-[140px] min-[400px]:max-w-[190px] sm:max-w-none'}`}>
           <div className={`w-7 h-7 rounded-[8px] bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800 text-xs shadow-xs shrink-0 overflow-hidden ${companyLogo ? '' : 'p-0.5'}`}>
             {companyLogo ? (
               <img
@@ -448,7 +491,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span className="text-[11px] font-bold text-slate-700">{companyInitial}</span>
             )}
           </div>
-          <div className={`min-w-0 ${(!isDashboard || isScrolled) ? 'hidden' : 'hidden min-[340px]:block'}`}>
+          <div className={`min-w-0 ${isScrolled ? 'hidden' : 'hidden min-[340px]:block'}`}>
             {!displayCompanyName || /^(my\s*own\s*hrms|my\s*organization)$/i.test(displayCompanyName.trim()) ? (
               <img src="/brand-name.png" alt="myown hrms" className="h-3.5 w-auto object-contain" />
             ) : (
@@ -466,20 +509,32 @@ export const Header: React.FC<HeaderProps> = ({
               <LiveClock showIndicator={false} showTimezone={false} />
             </div>
           ) : (
-            <div className="flex items-center shrink-0">
+            <div className="hidden sm:flex items-center min-w-0">
               <button
                 type="button"
-                onClick={onScrollToTop}
-                title="Click to scroll to top"
-                className="flex items-center gap-2 px-1.5 sm:px-2 py-1.5 rounded-[10px] hover:bg-[#f8f9fa] transition-all active:scale-95 cursor-pointer text-left group"
+                onClick={subRoute?.onBack || onScrollToTop}
+                title={subRoute?.onBack ? `Back to ${resolvedPageTitle}` : 'Click to scroll to top'}
+                className="flex items-center gap-2 px-1.5 sm:px-2 py-1.5 rounded-[10px] hover:bg-[#f8f9fa] transition-all active:scale-95 cursor-pointer text-left group shrink-0"
               >
                 <span className="w-6 h-6 text-[#1b4332] flex items-center justify-center shrink-0 transition-colors">
                   {resolvedPageIcon}
                 </span>
-                <span className="hrms-header-page-title text-xs sm:text-sm font-semibold tracking-tight text-[#0f172a] truncate max-w-[140px] min-[400px]:max-w-[190px] sm:max-w-[280px] md:max-w-[360px]">
+                <span
+                  className={`hrms-header-page-title text-xs sm:text-sm font-semibold tracking-tight truncate max-w-[140px] min-[400px]:max-w-[190px] sm:max-w-[240px] ${
+                    subRoute ? 'text-[#64748B] group-hover:text-[#166534]' : 'text-[#0f172a]'
+                  }`}
+                >
                   {resolvedPageTitle}
                 </span>
               </button>
+              {subRoute && (
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                  <span className="text-xs sm:text-sm font-semibold tracking-tight text-[#0f172a] truncate max-w-[160px] md:max-w-[260px]">
+                    {subRoute.title}
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -487,7 +542,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Actions, Notifications, Profile */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {activeModule === 'tasks' && canManageTasks(user) && (
+        {activeModule === 'tasks' && portalMode !== 'employee' && (
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('hrms_open_add_task_modal'))}
@@ -658,7 +713,97 @@ export const Header: React.FC<HeaderProps> = ({
           const tooltipCls =
             'pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-lg opacity-0 -translate-y-1 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-150 z-50';
           return (
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {!resigned && isModuleAllowedForUser('attendance', user) && (
+                <>
+                  {(punchStatus === 'not_started' || punchStatus === 'completed') && (
+                    <button
+                      id="btn-header-clock-in"
+                      type="button"
+                      disabled={punchActionLoading}
+                      onClick={() => void checkIn()}
+                      className="group relative inline-flex items-center justify-center h-9 px-2.5 md:px-3.5 rounded-full bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold gap-1.5 shadow-2xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer shrink-0"
+                      aria-label="Clock In"
+                    >
+                      <LogIn className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden md:inline">{punchActionLoading ? 'Clocking In...' : 'Clock In'}</span>
+                      <span className={tooltipCls}>
+                        <span className="absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900" />
+                        Clock In
+                      </span>
+                    </button>
+                  )}
+
+                  {punchStatus === 'working' && (
+                    <>
+                      <button
+                        id="btn-header-take-break"
+                        type="button"
+                        disabled={punchActionLoading}
+                        onClick={() => setBreakConfirmAction('start_break')}
+                        className="group relative inline-flex items-center justify-center h-9 px-2.5 md:px-3 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold gap-1.5 shadow-2xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer shrink-0"
+                        aria-label="Take Break"
+                      >
+                        <Coffee className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden md:inline">Break</span>
+                        <span className={tooltipCls}>
+                          <span className="absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900" />
+                          Take Break
+                        </span>
+                      </button>
+
+                      <button
+                        id="btn-header-clock-out"
+                        type="button"
+                        disabled={punchActionLoading}
+                        onClick={() => void checkOut()}
+                        className="group relative inline-flex items-center justify-center h-9 px-2.5 md:px-3 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold gap-1.5 shadow-2xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer shrink-0"
+                        aria-label="Clock Out"
+                      >
+                        <LogOut className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden md:inline">Clock Out</span>
+                        <span className={tooltipCls}>
+                          <span className="absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900" />
+                          Clock Out
+                        </span>
+                      </button>
+                    </>
+                  )}
+
+                  {punchStatus === 'on_break' && (
+                    <>
+                      <button
+                        id="btn-header-resume-work"
+                        type="button"
+                        disabled={punchActionLoading}
+                        onClick={() => setBreakConfirmAction('resume_work')}
+                        className="group relative inline-flex items-center justify-center h-9 px-2.5 md:px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold gap-1.5 shadow-2xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer shrink-0"
+                        aria-label="Resume Work"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current shrink-0" />
+                        <span className="hidden md:inline">Resume</span>
+                        <span className={tooltipCls}>
+                          <span className="absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900" />
+                          Resume Work
+                        </span>
+                      </button>
+
+                      <button
+                        id="btn-header-clock-out-disabled"
+                        type="button"
+                        disabled
+                        className="group relative inline-flex items-center justify-center h-9 px-2.5 md:px-3 rounded-full bg-slate-100 text-slate-400 border border-slate-200 text-xs font-semibold gap-1.5 cursor-not-allowed shrink-0"
+                        aria-label="Clock Out (Resume work first)"
+                        title="Resume work before clocking out"
+                      >
+                        <LogOut className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden md:inline">Clock Out</span>
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+
               {!resigned && isModuleAllowedForUser('leaves', user) && (
                 <button
                   id="btn-header-apply-leave"
@@ -890,6 +1035,82 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
       </div>
+
+      {typeof document !== 'undefined' &&
+        breakConfirmAction &&
+        createPortal(
+          <div
+            onClick={() => {
+              if (!punchActionLoading) setBreakConfirmAction(null);
+            }}
+            className="fixed inset-0 z-[105] flex items-center justify-center p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4"
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                    breakConfirmAction === 'start_break'
+                      ? 'border-amber-200 text-amber-700'
+                      : 'border-emerald-200 text-emerald-700'
+                  }`}
+                >
+                  {breakConfirmAction === 'start_break' ? (
+                    <Coffee className="w-5 h-5" />
+                  ) : (
+                    <Play className="w-5 h-5 fill-current" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {breakConfirmAction === 'start_break' ? 'Start Break?' : 'Resume Work?'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    {breakConfirmAction === 'start_break'
+                      ? 'Your active work timer will pause and your break timer will start.'
+                      : 'Your break will end and your active work timer will resume.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={punchActionLoading}
+                  onClick={() => setBreakConfirmAction(null)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={punchActionLoading}
+                  onClick={async () => {
+                    const action = breakConfirmAction;
+                    const ok = action === 'start_break' ? await takeBreak() : await resumeWork();
+                    if (ok) setBreakConfirmAction(null);
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold text-white shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50 ${
+                    breakConfirmAction === 'start_break'
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-[#166534] hover:bg-[#14532D]'
+                  }`}
+                >
+                  {punchActionLoading
+                    ? breakConfirmAction === 'start_break'
+                      ? 'Starting...'
+                      : 'Resuming...'
+                    : breakConfirmAction === 'start_break'
+                      ? 'Confirm Break'
+                      : 'Confirm Resume'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </header>
   );
 };

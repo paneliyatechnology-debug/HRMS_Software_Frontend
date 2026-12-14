@@ -13,6 +13,7 @@ import {
   Receipt,
   Building2,
   Award,
+  MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { isModuleAllowedForUser } from '../../lib/rolePermissions';
@@ -255,20 +256,22 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         <span className="text-[10px] tracking-tight mt-0.5 leading-none">Leave</span>
       </button>
 
-      {/* 5. More (Opens Sidebar Drawer) */}
+      {/* 5. Team Chat */}
       <button
-        id="btn-mobile-nav-more"
+        id="btn-mobile-nav-chat"
         type="button"
-        onClick={onOpenSidebar}
-        className={navItemClass(false)}
+        onClick={() => setActiveModule('chat')}
+        className={navItemClass(activeModule === 'chat')}
       >
-        <div className="relative px-2.5 py-1 rounded-xl">
-          <Menu className="w-5 h-5 stroke-[2.1]" />
+        <div className={`relative ${iconWrapClass(activeModule === 'chat')}`}>
+          <MessageSquare className="w-5 h-5 stroke-[2.1]" />
           {unreadChatCount > 0 && (
-            <span className="absolute top-0.5 right-1.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+              {unreadChatCount > 9 ? '9+' : unreadChatCount}
+            </span>
           )}
         </div>
-        <span className="text-[10px] tracking-tight mt-0.5 leading-none">More</span>
+        <span className="text-[10px] tracking-tight mt-0.5 leading-none">Team Chat</span>
       </button>
     </nav>
   );

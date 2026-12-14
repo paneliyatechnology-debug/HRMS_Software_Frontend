@@ -155,32 +155,32 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
           </div>
 
           {/* Center: Dual Timers in sleek compact badges */}
-          <div className="flex items-center gap-3 shrink-0 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-3 w-full sm:w-auto shrink-0">
             {/* Work Timer Badge */}
-            <div className="px-4 py-2 rounded-full border flex items-center gap-2 bg-[#E8F5EC] border-[#bde4cc] text-[#087A50]">
-              <Play className="w-3.5 h-3.5 fill-[#087A50] text-[#087A50] shrink-0" />
-              <span className="text-xs font-bold uppercase tracking-wider text-[#087A50]">WORK</span>
-              <span className="font-mono font-bold text-sm text-[#17251F]">
+            <div className="px-2.5 sm:px-4 py-2 rounded-full border flex items-center justify-center gap-1.5 sm:gap-2 bg-[#E8F5EC] border-[#bde4cc] text-[#087A50] min-w-0">
+              <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#087A50] text-[#087A50] shrink-0" />
+              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#087A50] shrink-0">WORK</span>
+              <span className="font-mono font-bold text-xs sm:text-sm text-[#17251F] tabular-nums truncate">
                 {status === 'completed'
                   ? '00:00:00'
                   : liveWorkedHMS || '00:00:00'}
               </span>
               {status === 'working' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#087A50] animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#087A50] animate-pulse shrink-0" />
               )}
             </div>
 
             {/* Break Timer Badge */}
-            <div className="px-4 py-2 rounded-full border flex items-center gap-2 bg-slate-50/90 border-slate-200/90 text-slate-700">
-              <Coffee className="w-3.5 h-3.5 text-[#5c6b63] shrink-0" />
-              <span className="text-xs font-bold uppercase tracking-wider text-[#5c6b63]">BREAK</span>
-              <span className="font-mono font-bold text-sm text-[#17251F]">
+            <div className="px-2.5 sm:px-4 py-2 rounded-full border flex items-center justify-center gap-1.5 sm:gap-2 bg-slate-50/90 border-slate-200/90 text-slate-700 min-w-0">
+              <Coffee className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#5c6b63] shrink-0" />
+              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#5c6b63] shrink-0">BREAK</span>
+              <span className="font-mono font-bold text-xs sm:text-sm text-[#17251F] tabular-nums truncate">
                 {status === 'completed'
                   ? '00:00:00'
                   : liveBreakHMS || '00:00:00'}
               </span>
               {status === 'on_break' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
               )}
             </div>
           </div>
@@ -203,7 +203,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
               <>
                 <button
                   id="btn-shift-take-break-banner"
-                  onClick={() => takeBreak()}
+                  onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'start_break' }))}
                   disabled={actionLoading}
                   className="px-4 py-2 rounded-xl bg-white hover:bg-[#E8F5EC] text-[#087A50] font-semibold text-xs border border-[#087A50] transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
                 >
@@ -226,7 +226,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
               <>
                 <button
                   id="btn-shift-resume-work-banner"
-                  onClick={() => resumeWork()}
+                  onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'resume_work' }))}
                   disabled={actionLoading}
                   className="px-5 py-2 rounded-xl bg-[#087A50] hover:bg-[#066140] text-white font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
                 >
@@ -451,7 +451,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
                 <div className="grid grid-cols-2 gap-2 pt-0.5">
                   <button
                     id="btn-shift-take-break"
-                    onClick={() => takeBreak()}
+                    onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'start_break' }))}
                     disabled={actionLoading}
                     className="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-xs border border-amber-200 transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-2xs min-w-0 cursor-pointer disabled:opacity-50"
                   >
@@ -535,7 +535,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
                 <div className="grid grid-cols-2 gap-2 pt-0.5">
                   <button
                     id="btn-shift-resume-work"
-                    onClick={() => resumeWork()}
+                    onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'resume_work' }))}
                     disabled={actionLoading}
                     className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 shadow-sm min-w-0 cursor-pointer disabled:opacity-50"
                   >

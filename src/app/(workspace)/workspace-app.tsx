@@ -126,6 +126,7 @@ export function WorkspaceApp() {
   // Modals state
   const [clockModalOpen, setClockModalOpen] = useState(false);
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+  const [preselectedLeaveType, setPreselectedLeaveType] = useState<string>('');
   const [addEmployeeModalOpen, setAddEmployeeModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
@@ -133,6 +134,7 @@ export function WorkspaceApp() {
   // Chat integration state
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
   const [targetChatEmployeeId, setTargetChatEmployeeId] = useState<string | null>(null);
+  const [targetChatPersonMeta, setTargetChatPersonMeta] = useState<{ name?: string; email?: string } | null>(null);
 
   const pendingLeavesCount = leaves.filter((l) => (l.status || '').toLowerCase() === 'pending').length;
 
@@ -604,8 +606,25 @@ export function WorkspaceApp() {
           unreadChatCount={unreadChatCount}
         />
 
-        <main className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-5 lg:px-6 py-4 sm:py-5 pb-28 sm:pb-6 w-full min-w-0 [scrollbar-width:thin] bg-transparent relative z-10">
-          <div key={activeModule} className="max-w-[1700px] mx-auto animate-module-fade-in">
+        <main
+          className={`flex-1 overflow-x-hidden w-full min-w-0 [scrollbar-width:thin] bg-transparent relative z-10 ${
+            activeModule === 'chat'
+              ? 'overflow-hidden p-0 pb-[64px] sm:pb-0'
+              : activeModule === 'dashboard'
+                ? 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 sm:pb-6'
+                : 'overflow-y-auto p-0 pb-[68px] sm:pb-0'
+          }`}
+        >
+          <div
+            key={activeModule}
+            className={`${
+              activeModule === 'dashboard'
+                ? 'max-w-[1700px] mx-auto'
+                : activeModule === 'chat'
+                  ? 'w-full min-h-full h-full'
+                  : 'w-full min-h-full'
+            } animate-module-fade-in`}
+          >
             {activeModule === 'dashboard' && (
               <DashboardView
                 stats={stats}
@@ -665,7 +684,10 @@ export function WorkspaceApp() {
             {activeModule === 'leaves' && (
               <LeaveModule
                 leaves={leaves}
-                onOpenApplyModal={() => setLeaveModalOpen(true)}
+                onOpenApplyModal={(leaveType) => {
+                  setPreselectedLeaveType(leaveType || '');
+                  setLeaveModalOpen(true);
+                }}
                 onRefresh={loadData}
                 portalMode={portalMode}
               />
@@ -743,7 +765,11 @@ export function WorkspaceApp() {
               <ChatModule
                 employees={employees}
                 initialEmployeeId={targetChatEmployeeId}
-                onClearInitialEmployee={() => setTargetChatEmployeeId(null)}
+                initialEmployeeMeta={targetChatPersonMeta}
+                onClearInitialEmployee={() => {
+                  setTargetChatEmployeeId(null);
+                  setTargetChatPersonMeta(null);
+                }}
                 portalMode={portalMode}
               />
             )}
@@ -765,8 +791,9 @@ export function WorkspaceApp() {
             {activeModule === 'team-directory' && (
               <TeamDirectoryModule
                 employees={employees}
-                onOpenChatWithEmployee={(empId) => {
+                onOpenChatWithEmployee={(empId, meta) => {
                   setTargetChatEmployeeId(empId);
+                  setTargetChatPersonMeta(meta || null);
                   navigateToModule('chat');
                 }}
               />
@@ -800,8 +827,12 @@ export function WorkspaceApp() {
 
       <LeaveModal
         isOpen={leaveModalOpen}
-        onClose={() => setLeaveModalOpen(false)}
+        onClose={() => {
+          setLeaveModalOpen(false);
+          setPreselectedLeaveType('');
+        }}
         onRefresh={loadData}
+        initialLeaveType={preselectedLeaveType}
       />
 
       <EmployeeDrawer

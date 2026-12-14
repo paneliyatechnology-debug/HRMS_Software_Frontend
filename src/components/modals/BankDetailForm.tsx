@@ -4,6 +4,12 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
+import {
+  BankValidationErrors,
+  sanitizeAccountNumber,
+  sanitizeIfscCode,
+  validateBankDetails,
+} from '../../lib/bankValidation';
 
 const ROLES = ['HR', 'MANAGER', 'EMPLOYEE'];
 
@@ -13,6 +19,7 @@ export const BankDetailForm: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ bankName: '', accountHolderName: '', accountNumber: '', ifsc: '' });
+  const [errors, setErrors] = useState<BankValidationErrors>({});
 
   useEffect(() => {
     if (!user?.id || !ROLES.includes(user.role)) return;
@@ -32,6 +39,17 @@ export const BankDetailForm: React.FC = () => {
 
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
+    const validationErrors = validateBankDetails(form);
+    if (validationErrors) {
+      setErrors(validationErrors);
+      showToast({
+        title: 'Invalid Bank Details',
+        message: validationErrors.accountNumber || validationErrors.ifsc || 'Please check the bank details.',
+        type: 'error',
+      });
+      return;
+    }
+    setErrors({});
     setSaving(true);
     try {
       await api.saveBankDetails(form);
@@ -51,8 +69,37 @@ export const BankDetailForm: React.FC = () => {
         <p className="text-xs text-slate-500">One bank only. After you save, this form will not open again.</p>
         <input required value={form.bankName} onChange={(event) => setForm({ ...form, bankName: event.target.value })} placeholder="Bank name" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
         <input required value={form.accountHolderName} onChange={(event) => setForm({ ...form, accountHolderName: event.target.value })} placeholder="Account holder name" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-        <input required inputMode="numeric" value={form.accountNumber} onChange={(event) => setForm({ ...form, accountNumber: event.target.value })} placeholder="Account number" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
-        <input required value={form.ifsc} onChange={(event) => setForm({ ...form, ifsc: event.target.value.toUpperCase() })} placeholder="IFSC" className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+        <div>
+          <input
+            required
+            inputMode="numeric"
+            minLength={9}
+            maxLength={18}
+            value={form.accountNumber}
+            onChange={(event) => {
+              setForm({ ...form, accountNumber: sanitizeAccountNumber(event.target.value) });
+              if (errors.accountNumber) setErrors((prev) => ({ ...prev, accountNumber: undefined }));
+            }}
+            placeholder="Account number (9-18 digits)"
+            className={`w-full rounded-xl border px-3 py-2 text-sm font-mono ${errors.accountNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
+          />
+          {errors.accountNumber && <p className="text-[11px] text-rose-600 font-medium mt-1">{errors.accountNumber}</p>}
+        </div>
+        <div>
+          <input
+            required
+            minLength={11}
+            maxLength={11}
+            value={form.ifsc}
+            onChange={(event) => {
+              setForm({ ...form, ifsc: sanitizeIfscCode(event.target.value) });
+              if (errors.ifsc) setErrors((prev) => ({ ...prev, ifsc: undefined }));
+            }}
+            placeholder="IFSC (e.g. HDFC0001234)"
+            className={`w-full rounded-xl border px-3 py-2 text-sm font-mono uppercase ${errors.ifsc ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
+          />
+          {errors.ifsc && <p className="text-[11px] text-rose-600 font-medium mt-1">{errors.ifsc}</p>}
+        </div>
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-slate-900 text-white py-2 text-sm font-bold disabled:opacity-60">
           {saving ? 'Saving...' : 'Save bank'}
         </button>

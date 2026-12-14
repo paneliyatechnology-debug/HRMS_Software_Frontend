@@ -10,7 +10,6 @@ import {
   Check,
   X,
   Link as LinkIcon,
-  Filter,
   ChevronDown,
   Users,
   Copy,
@@ -461,34 +460,13 @@ export const MeetingsModule: React.FC = () => {
   };
 
   return (
-    <div className="rounded-[20px] bg-[#F0F9F4] p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5 w-full select-none animate-in fade-in">
-      {/* 1. Full-Width Page Header */}
-      <div className="relative overflow-hidden rounded-[20px] bg-white border border-[#E2E8E5] px-6 py-5 shadow-2xs">
-        <img
-          src="/images/meetings/meetings-wave.svg"
-          alt=""
-          aria-hidden="true"
-          className="hidden sm:block absolute top-0 right-0 w-[380px] max-w-none h-auto pointer-events-none select-none opacity-85"
-        />
-        <div className="relative z-10 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-            <Video className="w-6 h-6" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl lg:text-[28px] font-bold text-[#111827] tracking-tight leading-tight truncate">
-              Meetings
-            </h1>
-            
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Two-Column Layout (30% Left / 70% Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-10 gap-5 items-start">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none animate-in fade-in">
+      {/* 2. Two-Column Flat Layout */}
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-10 bg-white">
         {/* Left Section (30%) */}
-        <div className="lg:col-span-3 space-y-5 lg:sticky lg:top-0">
-          {/* 3. Meeting Actions Card */}
-          <div className="bg-white rounded-[20px] border border-[#E2E8E5] p-5 shadow-2xs space-y-4">
+        <div className="lg:col-span-3 p-4 sm:p-6 lg:border-r border-[#E2EAE5] space-y-5">
+          {/* 3. Meeting Actions */}
+          <div className="space-y-4">
             <img
               src="/images/meetings/video-meeting-illustration.png"
               alt="Video Meeting"
@@ -585,21 +563,21 @@ export const MeetingsModule: React.FC = () => {
         </div>
 
         {/* Right Section (70%) — 5. Meetings Dashboard */}
-        <div className="lg:col-span-7 bg-white rounded-[20px] border border-[#E2E8E5] p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="lg:col-span-7 p-4 sm:p-6 bg-white space-y-4 border-t lg:border-t-0 border-[#E2EAE5]">
           {/* Status Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EEF2F0]">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setActiveTab('UPCOMING')}
-                className={`h-[40px] px-4 rounded-[12px] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                className={`h-[36px] sm:h-[40px] px-1.5 sm:px-4 rounded-[10px] sm:rounded-[12px] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                   activeTab === 'UPCOMING'
                     ? 'bg-[#E5F5EB] text-[#166534]'
                     : 'bg-[#F6F8F7] text-[#64748B] hover:text-[#111827]'
                 }`}
               >
-                <span>Upcoming</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-white text-[11px] font-bold text-[#166534]">
+                <span className="truncate">Upcoming</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-white text-[10px] sm:text-[11px] font-bold text-[#166534] shrink-0">
                   {upcomingCount}
                 </span>
               </button>
@@ -607,16 +585,16 @@ export const MeetingsModule: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('LIVE')}
-                className={`h-[40px] px-4 rounded-[12px] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                className={`h-[36px] sm:h-[40px] px-1.5 sm:px-4 rounded-[10px] sm:rounded-[12px] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-2 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                   activeTab === 'LIVE'
                     ? 'bg-[#E5F5EB] text-[#166534]'
                     : 'bg-[#F6F8F7] text-[#64748B] hover:text-[#111827]'
                 }`}
               >
-                {liveCount > 0 && <span className="w-2 h-2 rounded-full bg-rose-500" />}
-                <Radio className="w-3.5 h-3.5" />
-                <span>Live</span>
-                <span className="px-1.5 py-0.5 rounded-full bg-white text-[11px] font-bold text-[#166534]">
+                {liveCount > 0 && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />}
+                <Radio className="w-3.5 h-3.5 hidden sm:inline-block shrink-0" />
+                <span className="truncate">Live</span>
+                <span className="px-1.5 py-0.5 rounded-full bg-white text-[10px] sm:text-[11px] font-bold text-[#166534] shrink-0">
                   {liveCount}
                 </span>
               </button>
@@ -624,39 +602,29 @@ export const MeetingsModule: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setActiveTab('COMPLETED')}
-                className={`h-[40px] px-4 rounded-[12px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`h-[36px] sm:h-[40px] px-1.5 sm:px-4 rounded-[10px] sm:rounded-[12px] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                   activeTab === 'COMPLETED'
                     ? 'bg-[#E5F5EB] text-[#166534]'
                     : 'bg-[#F6F8F7] text-[#64748B] hover:text-[#111827]'
                 }`}
               >
-                <Check className="w-3.5 h-3.5" />
-                <span>Completed</span>
+                <Check className="w-3.5 h-3.5 hidden sm:inline-block shrink-0" />
+                <span className="truncate">Completed</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveTab('CANCELLED')}
-                className={`h-[40px] px-4 rounded-[12px] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`h-[36px] sm:h-[40px] px-1.5 sm:px-4 rounded-[10px] sm:rounded-[12px] text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                   activeTab === 'CANCELLED'
                     ? 'bg-[#E5F5EB] text-[#166534]'
                     : 'bg-[#F6F8F7] text-[#64748B] hover:text-[#111827]'
                 }`}
               >
-                <X className="w-3.5 h-3.5" />
-                <span>Cancelled</span>
+                <X className="w-3.5 h-3.5 hidden sm:inline-block shrink-0" />
+                <span className="truncate">Cancelled</span>
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={loadMeetings}
-              disabled={loading}
-              className="h-[40px] w-[40px] rounded-[12px] border border-[#E2E8E5] bg-white hover:bg-[#F6F8F7] text-[#64748B] flex items-center justify-center cursor-pointer"
-              title="Refresh"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
           </div>
 
           {/* Section Title & Filter Dropdown */}
@@ -664,17 +632,16 @@ export const MeetingsModule: React.FC = () => {
             <h2 className="text-base font-bold text-[#111827]">{tabHeadingMap[activeTab]}</h2>
 
             <div className="inline-flex items-center gap-2">
-              <Filter className="w-3.5 h-3.5 text-[#64748B]" />
-              <select
+              <ThemedSelect
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value as any)}
-                className="h-[38px] px-3 rounded-[10px] border border-[#E2E8E5] bg-[#F6F8F7] text-xs font-semibold text-[#111827] cursor-pointer focus:outline-none"
+                className="h-[38px] px-3.5 rounded-xl border border-[#E2E8E5] bg-white text-xs font-semibold text-[#111827] hover:border-[#166534]/40 cursor-pointer"
               >
                 <option value="ALL">All Meetings</option>
                 <option value="INSTANT">Instant</option>
                 <option value="SCHEDULED">Scheduled</option>
                 <option value="RECURRING">Recurring</option>
-              </select>
+              </ThemedSelect>
             </div>
           </div>
 

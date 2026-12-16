@@ -93,6 +93,10 @@ export function WorkspaceApp() {
 
   useEffect(() => {
     if (!isAuthenticated || typeof window === 'undefined') return;
+    if ((user as any)?.faceKioskOnly) {
+      router.replace('/face-clock');
+      return;
+    }
     const initMod = localStorage.getItem('hrms_initial_module');
     if (initMod) {
       localStorage.removeItem('hrms_initial_module');

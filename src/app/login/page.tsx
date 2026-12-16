@@ -11,13 +11,18 @@ export default function DirectLoginPage() {
 
   useEffect(() => {
     if (isLoading || !isAuthenticated) return;
+    if ((user as any)?.faceKioskOnly) {
+      window.sessionStorage.removeItem('hrms_pending_plan');
+      router.replace('/face-clock');
+      return;
+    }
     const role = String(user?.role || '').toUpperCase();
     if (!role) return;
     const pendingPlan = window.sessionStorage.getItem('hrms_pending_plan');
     const canBuy = role === 'ADMIN' || role === 'COMPANY_ADMIN' || role === 'ORG_ADMIN';
     if (!pendingPlan || !canBuy) window.sessionStorage.removeItem('hrms_pending_plan');
     router.push(pendingPlan && canBuy ? '/settings' : '/dashboard');
-  }, [isAuthenticated, isLoading, router, user?.role]);
+  }, [isAuthenticated, isLoading, router, user]);
 
   if (isLoading || isAuthenticated) {
     return (

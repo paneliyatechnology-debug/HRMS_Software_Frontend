@@ -630,7 +630,7 @@ export default function FaceClockPage() {
             setPendingChoice(null);
             holdRef.current = false;
             holdUntilRef.current = 0;
-            paintScan(overlayRef.current, video, null, 'idle');
+            paintScan(overlayRef.current, video, null, 'ok');
             updateStatus('Look at the camera.');
           }
         } else {

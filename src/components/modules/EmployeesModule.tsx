@@ -1028,7 +1028,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                           const roleList = Array.isArray(emp.roles) && emp.roles.length
                             ? emp.roles
                             : [emp.role || 'EMPLOYEE'];
-                          const hasCustomAccess = Array.isArray(emp.customModules) || Array.isArray(emp.customPermissions);
                           return (
                             <div className="inline-flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
                               {roleList.map((r) => {
@@ -1044,15 +1043,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                                   </span>
                                 );
                               })}
-                              {hasCustomAccess && (
-                                <span
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
-                                  title="Admin configured custom access for this user"
-                                >
-                                  <KeyRound className="w-2.5 h-2.5 shrink-0" />
-                                  <span>Custom</span>
-                                </span>
-                              )}
                             </div>
                           );
                         })()}

@@ -82,6 +82,19 @@ export function getRoleDefinition(role?: Role | string): RoleDefinition {
   const employee = ROLE_DEFINITIONS.find((r) => r.role === 'EMPLOYEE') || ROLE_DEFINITIONS[ROLE_DEFINITIONS.length - 1];
   if (!role) return employee;
   const normalized = role.trim().toUpperCase();
+  if (normalized === 'TEAM_LEADER' || normalized === 'SUPERVISOR' || normalized === 'TEAM_LEAD') {
+    return {
+      ...employee,
+      role: normalized as Role,
+      label: 'Team Leader',
+      shortLabel: 'Team Leader',
+      description: 'Team leader overseeing assigned team members, tasks, and leave approvals.',
+      badgeClass: 'bg-teal-50 text-teal-700 border-teal-200',
+      bgLight: 'bg-teal-50',
+      borderClass: 'border-teal-200',
+      textColor: 'text-teal-700',
+    };
+  }
   return ROLE_DEFINITIONS.find((r) => r.role === normalized) || {
     ...employee,
     label: role,

@@ -569,6 +569,7 @@ export default function FaceClockPage() {
     let stopped = false;
     let inFlight = false;
     let lastStatus = '';
+    let pendingNoFaceCount = 0;
     const updateStatus = (next: string) => {
       if (lastStatus === next) return;
       lastStatus = next;
@@ -579,10 +580,12 @@ export default function FaceClockPage() {
       const video = videoRef.current;
       if (!video || stopped || inFlight) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (pendingChoiceRef.current || checkingRef.current) return;
-      if (holdRef.current && Date.now() < holdUntilRef.current) return;
-      holdRef.current = false;
-      holdUntilRef.current = 0;
+      if (checkingRef.current) return;
+      if (!pendingChoiceRef.current && holdRef.current && Date.now() < holdUntilRef.current) return;
+      if (!pendingChoiceRef.current) {
+        holdRef.current = false;
+        holdUntilRef.current = 0;
+      }
 
       inFlight = true;
       const t0 = performance.now();
@@ -618,6 +621,24 @@ export default function FaceClockPage() {
         }
         : undefined;
       paintScan(overlayRef.current, video, scaledBox ? { box: scaledBox } : null, scanToneRef.current);
+
+      if (pendingChoiceRef.current) {
+        if (!analysis.ok) {
+          pendingNoFaceCount += 1;
+          if (pendingNoFaceCount >= 2) {
+            pendingNoFaceCount = 0;
+            setPendingChoice(null);
+            holdRef.current = false;
+            holdUntilRef.current = 0;
+            paintScan(overlayRef.current, video, null, 'idle');
+            updateStatus('Look at the camera.');
+          }
+        } else {
+          pendingNoFaceCount = 0;
+        }
+        return;
+      }
+      pendingNoFaceCount = 0;
 
       if (!analysis.ok) {
         missedRef.current += 1;

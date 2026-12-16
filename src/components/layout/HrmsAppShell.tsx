@@ -353,7 +353,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         }
       }
     }
-  }, [pathname, searchParams, router, user]);
+  }, [pathname, searchParams, router, user, isAuthenticated]);
 
   // Browser Back and Forward navigation handling
   useEffect(() => {
@@ -959,7 +959,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     }
   }, [mounted, isLoading, isAuthenticated, router]);
 
-  if (!mounted || isLoading || !isAuthenticated) {
+  if (!mounted || isLoading || !isAuthenticated || (user as any)?.faceKioskOnly) {
     return (
       <div className="h-screen w-full bg-[#f4f8f5] flex flex-col items-center justify-center gap-3">
         <BouncingDotsLoader size="lg" />

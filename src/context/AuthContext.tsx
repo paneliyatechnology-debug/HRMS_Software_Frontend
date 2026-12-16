@@ -151,6 +151,7 @@ function saveAuthUserCookie(u: any): void {
     employeeCode: u.employeeCode || '',
     departmentName: u.departmentName || '',
     designationTitle: u.designationTitle || '',
+    faceKioskOnly: Boolean(u.faceKioskOnly),
   };
   setCookie('hrms_auth_user', JSON.stringify(compact));
 }

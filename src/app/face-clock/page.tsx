@@ -457,9 +457,10 @@ export default function FaceClockPage() {
     }
     let cancelled = false;
     setPremiumState((prev) => ({ ...prev, loading: true }));
-    api.getCompanyPremium()
-      .then((res: any) => {
+    api.getCompanyFeatures()
+      .then((raw: any) => {
         if (cancelled) return;
+        const res = raw?.data || raw;
         const active = Boolean(res?.premium);
         const features = Array.isArray(res?.features) ? (res.features as string[]) : null;
         const hasFaceClock = active && (!features || features.includes('face_clock'));
@@ -1087,21 +1088,25 @@ export default function FaceClockPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={() => router.push('/dashboard?module=plans')}
-            className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Crown className="w-4 h-4" />
-            <span>Upgrade to Premium</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => router.push('/dashboard')}
-            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold cursor-pointer"
-          >
-            Back to Dashboard
-          </button>
+          {!(user as any)?.faceKioskOnly && (
+            <>
+              <button
+                type="button"
+                onClick={() => router.push('/dashboard?module=plans')}
+                className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Crown className="w-4 h-4" />
+                <span>Upgrade to Premium</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/dashboard')}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold cursor-pointer"
+              >
+                Back to Dashboard
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => logout()}

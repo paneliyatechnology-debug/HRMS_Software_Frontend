@@ -170,7 +170,17 @@ export default function FaceClockPage() {
       kioskSessionRef.current = fresh;
       token = fresh.token;
     }
-    return api.faceKioskClock({ ...payload, kioskSessionToken: token });
+    try {
+      return await api.faceKioskClock({ ...payload, kioskSessionToken: token });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/kiosk session/i.test(msg)) {
+        const fresh = await api.getKioskSession();
+        kioskSessionRef.current = fresh;
+        return api.faceKioskClock({ ...payload, kioskSessionToken: fresh.token });
+      }
+      throw err;
+    }
   };
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);

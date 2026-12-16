@@ -4624,7 +4624,20 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             </div>
 
             <div className="p-5 sm:p-6 space-y-6 overflow-y-auto">
-              {/* Create Kiosk User Card */}
+              {/* Create Kiosk User Card (Only 1 allowed per company) */}
+              {kioskUsers.length >= 1 ? (
+                <div className="p-4 rounded-2xl border border-[#CBEAD8] bg-[#F4FBF7] flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-[#D8F3DC] text-[#086B43] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div className="text-xs text-[#1F2937] leading-relaxed">
+                    <p className="font-bold text-[#0F2A1D]">Face Kiosk User Limit Reached (1 / 1)</p>
+                    <p className="text-[#526D5F] mt-0.5">
+                      Only one Face Scan Kiosk account is allowed per company. Remove the existing user below if you want to create a different one.
+                    </p>
+                  </div>
+                </div>
+              ) : (
               <form
                 onSubmit={handleCreateKioskUser}
                 className="p-5 rounded-2xl border border-[#DCE5E1] bg-gradient-to-br from-[#F6FCF8] to-[#ECF8F0] space-y-4"
@@ -4728,6 +4741,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   </button>
                 </div>
               </form>
+              )}
 
               {/* Active Kiosk Users List */}
               <div className="space-y-3">

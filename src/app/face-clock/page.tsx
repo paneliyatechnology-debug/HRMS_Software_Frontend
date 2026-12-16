@@ -1250,9 +1250,9 @@ export default function FaceClockPage() {
 
               <button
                 type="button"
-                onClick={() => router.push('/dashboard')}
-                aria-label="Back to Dashboard"
-                title="Back to Dashboard"
+                onClick={() => ((user as any)?.faceKioskOnly ? logout() : router.push('/dashboard'))}
+                aria-label={(user as any)?.faceKioskOnly ? 'Logout' : 'Back to Dashboard'}
+                title={(user as any)?.faceKioskOnly ? 'Logout' : 'Back to Dashboard'}
                 className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-900/75 hover:bg-[#166534] border border-white/15 text-white backdrop-blur-md transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />

@@ -358,6 +358,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
         setErrorMessage(
           res.message || 'Invalid credentials. Please verify your email, mobile number or employee code and password.'
         );
+      } else if (res.faceKioskOnly) {
+        window.sessionStorage.removeItem('hrms_pending_plan');
+        router.push('/face-clock');
       } else {
         const pendingPlan = window.sessionStorage.getItem('hrms_pending_plan');
         const role = String(res.role || '').toUpperCase();
@@ -381,6 +384,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
       const res = await loginWithGoogle();
       if (!res.success) {
         setErrorMessage(res.message || 'Google sign-in failed.');
+      } else if (res.faceKioskOnly) {
+        window.sessionStorage.removeItem('hrms_pending_plan');
+        router.push('/face-clock');
       } else {
         const pendingPlan = window.sessionStorage.getItem('hrms_pending_plan');
         const role = String(res.role || '').toUpperCase();

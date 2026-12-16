@@ -323,6 +323,10 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
 
   // Synchronize route with activeModule and support backward-compatible query redirection
   useEffect(() => {
+    if (isAuthenticated && (user as any)?.faceKioskOnly) {
+      router.replace('/face-clock');
+      return;
+    }
     if (typeof window !== 'undefined') {
       // 1. Backward compatibility: if an old URL such as /?module=attendance is accessed, redirect to /attendance
       const urlParams = new URLSearchParams(window.location.search);

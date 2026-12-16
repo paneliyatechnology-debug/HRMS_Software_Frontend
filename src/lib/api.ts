@@ -667,14 +667,43 @@ async function deleteCompany(companyId: string) {
   }
 }
 
-async function getGeofence() {
-  const response = await http.get('/companies/geofence');
-  return response.data as { officeName: string; latitude: number; longitude: number; radiusMeters: number; enabled: boolean };
+async function getMyIp() {
+  const response = await http.get('/companies/my-ip');
+  return response.data as { ip: string };
 }
 
-async function saveGeofence(data: { latitude: number; longitude: number; radiusMeters: number; enabled: boolean; companyId?: string }) {
+async function getGeofence() {
+  const response = await http.get('/companies/geofence');
+  return response.data as {
+    officeName: string;
+    latitude: number;
+    longitude: number;
+    radiusMeters: number;
+    enabled: boolean;
+    ipCheckEnabled?: boolean;
+    allowedIpAddresses?: string[];
+  };
+}
+
+async function saveGeofence(data: {
+  latitude: number;
+  longitude: number;
+  radiusMeters: number;
+  enabled: boolean;
+  ipCheckEnabled?: boolean;
+  allowedIpAddresses?: string[];
+  companyId?: string;
+}) {
   const response = await http.put('/companies/geofence', data, { headers: { 'Content-Type': 'application/json' } });
-  return response.data as { officeName: string; latitude: number; longitude: number; radiusMeters: number; enabled: boolean };
+  return response.data as {
+    officeName: string;
+    latitude: number;
+    longitude: number;
+    radiusMeters: number;
+    enabled: boolean;
+    ipCheckEnabled?: boolean;
+    allowedIpAddresses?: string[];
+  };
 }
 
 async function registerCompany(data: CompanyRegisterInput) {
@@ -4793,6 +4822,7 @@ export const api = new Proxy({
   listCompanies,
   updateCompanyStatus,
   deleteCompany,
+  getMyIp,
   getGeofence,
   saveGeofence,
 

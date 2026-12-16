@@ -64,6 +64,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   const rawRole = (user?.role || role || '').toUpperCase();
   const [hasFaceSelfie, setHasFaceSelfie] = useState(false);
   const [hasGeofence, setHasGeofence] = useState(false);
+  const [ipCheckEnabled, setIpCheckEnabled] = useState(false);
   const [wfhApprovedToday, setWfhApprovedToday] = useState(false);
   useEffect(() => {
     if (!isOpen) return;
@@ -71,13 +72,15 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     Promise.all([
       api.getCompanyFeatures().catch(() => null),
       api.getMyWfhToday().catch(() => ({ isWfhToday: false })),
-    ]).then(([res, wfhRes]: any[]) => {
+      api.getGeofence().catch(() => null),
+    ]).then(([res, wfhRes, fenceRes]: any[]) => {
       if (!active) return;
       const data = res?.data || res;
       const feats = Array.isArray(data?.features) ? data.features : [];
       const isActivePlan = Boolean(data?.premium);
       setHasFaceSelfie(isActivePlan && feats.includes('face_selfie'));
       setHasGeofence(isActivePlan && feats.includes('geofence'));
+      setIpCheckEnabled(Boolean(fenceRes?.ipCheckEnabled));
       setWfhApprovedToday(Boolean(wfhRes?.isWfhToday));
     });
     return () => {
@@ -493,7 +496,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         try {
           const coords = (await locationRequest) || undefined;
           const geo = await verifyCurrentGeofence(coords);
-          if (geo.errorCode === 'OUTSIDE_GEOFENCE') {
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
             const message = geo.errorMessage || 'You are outside the office area.';
             setPunchNotice(message);
             notifyPunchError('Clock in blocked', message);
@@ -518,7 +521,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         try {
           const coords = (await locationRequest) || undefined;
           const geo = await verifyCurrentGeofence(coords);
-          if (geo.errorCode === 'OUTSIDE_GEOFENCE') {
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
             const message = geo.errorMessage || 'You are outside the office area.';
             setPunchNotice(message);
             notifyPunchError('Clock in blocked', message);
@@ -582,7 +585,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         try {
           const coords = (await locationRequest) || undefined;
           const geo = await verifyCurrentGeofence(coords);
-          if (geo.errorCode === 'OUTSIDE_GEOFENCE') {
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
             const message = geo.errorMessage || 'You are outside the office area.';
             setPunchNotice(message);
             notifyPunchError('Clock out blocked', message);
@@ -606,7 +609,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         try {
           const coords = (await locationRequest) || undefined;
           const geo = await verifyCurrentGeofence(coords);
-          if (geo.errorCode === 'OUTSIDE_GEOFENCE') {
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
             const message = geo.errorMessage || 'You are outside the office area.';
             setPunchNotice(message);
             notifyPunchError('Clock out blocked', message);
@@ -814,7 +817,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
           try {
             const coords = (await locationRequest) || undefined;
             const geo = await verifyCurrentGeofence(coords);
-            if (geo.errorCode === 'OUTSIDE_GEOFENCE') {
+            if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
               const message = geo.errorMessage || 'You are outside the office area.';
               setPunchNotice(message);
               notifyPunchError('Punch blocked', message);

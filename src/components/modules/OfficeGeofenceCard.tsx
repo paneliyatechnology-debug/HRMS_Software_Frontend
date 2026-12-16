@@ -11,6 +11,8 @@ type Fence = {
   longitude: number | string | null;
   radiusMeters: number;
   enabled: boolean;
+  ipCheckEnabled?: boolean;
+  allowedIpAddresses?: string[];
 };
 
 type LeafletMap = {
@@ -204,6 +206,8 @@ export function OfficeGeofenceCard() {
         longitude: lng,
         radiusMeters,
         enabled: fence.enabled !== false,
+        ipCheckEnabled: Boolean(fence.ipCheckEnabled),
+        allowedIpAddresses: Array.isArray(fence.allowedIpAddresses) ? fence.allowedIpAddresses : [],
       });
       setFence(saved);
       saveOfficeGeofenceConfig({
@@ -317,6 +321,60 @@ export function OfficeGeofenceCard() {
         />
         Geofence is required for employee punch
       </label>
+
+      {/* Office IP Verification (Fallback / App Network Verification) */}
+      <div className="pt-3 border-t border-slate-100 space-y-2.5">
+        <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
+          <input
+            type="checkbox"
+            checked={Boolean(fence.ipCheckEnabled)}
+            onChange={(event) => setFence({ ...fence, ipCheckEnabled: event.target.checked })}
+          />
+          Allow &amp; verify attendance via Office IP Address (fallback if GPS location fails)
+        </label>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={Array.isArray(fence.allowedIpAddresses) ? fence.allowedIpAddresses.join(', ') : ''}
+            onChange={(event) =>
+              setFence({
+                ...fence,
+                allowedIpAddresses: event.target.value
+                  .split(/[\n,]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              })
+            }
+            placeholder="e.g., 103.21.45.10, 49.36.12.* or 103.21.45.0/24"
+            className="flex-1 h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
+          />
+          <button
+            type="button"
+            onClick={async () => {
+              setMessage('Detecting your current office IP...');
+              try {
+                const res = await api.getMyIp();
+                if (!res?.ip) {
+                  setMessage('Could not detect current IP address.');
+                  return;
+                }
+                const existing = Array.isArray(fence.allowedIpAddresses) ? fence.allowedIpAddresses : [];
+                const merged = Array.from(new Set([...existing, res.ip]));
+                setFence({ ...fence, ipCheckEnabled: true, allowedIpAddresses: merged });
+                setMessage(`Added your current IP (${res.ip}). Click Save office area to apply.`);
+              } catch {
+                setMessage('Could not detect current IP address.');
+              }
+            }}
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-xs font-bold text-slate-700 cursor-pointer shrink-0"
+          >
+            Use my current IP
+          </button>
+        </div>
+        <p className="text-[11px] text-slate-500">
+          Supports comma-separated public IPs, wildcards (<code>103.21.45.*</code>), or CIDR ranges (<code>103.21.45.0/24</code>).
+        </p>
+      </div>
       <div className="flex items-center gap-3">
         <button
           type="button"

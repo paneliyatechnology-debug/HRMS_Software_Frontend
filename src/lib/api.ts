@@ -4517,6 +4517,34 @@ async function regularizeAttendance(payload: {
 }
 
 // WFH Requests (Day-wise Work From Home)
+async function listFaceKioskUsers() {
+  try {
+    const res = await http.get('/users/face-kiosk-users');
+    const data = res.data;
+    return Array.isArray(data) ? data : (data?.data || []);
+  } catch {
+    return [];
+  }
+}
+
+async function createFaceKioskUser(payload: {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+}) {
+  try {
+    const res = await http.post('/users/face-kiosk-user', payload, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/users');
+    return res.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to create Face Kiosk user.');
+  }
+}
+
 async function getAppClockSetting(userId?: string) {
   try {
     const res = await http.get('/attendance/app-clock', {
@@ -4886,6 +4914,8 @@ export const api = new Proxy({
   saveKioskVoice,
   getAppClockSetting,
   saveAppClockSetting,
+  listFaceKioskUsers,
+  createFaceKioskUser,
   getTodayCelebrations,
   getMyWfhToday,
   listWfhRequests,

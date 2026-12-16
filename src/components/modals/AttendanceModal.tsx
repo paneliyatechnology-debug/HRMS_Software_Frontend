@@ -158,6 +158,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
 
   // Selfie Camera states
   const [selfieMode, setSelfieMode] = useState<'idle' | 'check_in' | 'check_out'>('idle');
+  const [captureMode, setCaptureMode] = useState<'auto' | 'manual'>('auto');
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraStarting, setCameraStarting] = useState(false);
@@ -415,9 +416,15 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
 
   useEffect(() => {
     if (!cameraReady || selfieMode === 'idle' || capturedPhoto || !user.avatarUrl) return;
+    if (captureMode !== 'auto') {
+      setFaceState('none');
+      setFaceError(null);
+      return;
+    }
     let stopped = false;
     setFaceState('checking');
     let busy = false;
+    let straightStreak = 0;
     const timer = window.setInterval(async () => {
       const video = videoRef.current;
       if (!video || stopped || captureLock.current || busy) return;
@@ -436,11 +443,39 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.86));
         if (!blob || stopped || captureLock.current) return;
 
-        const analysis = await api.analyzeFaceFrame(blob, true);
+        const analysis: any = await api.analyzeFaceFrame(blob, true);
         if (stopped || captureLock.current) return;
         if (!analysis.ok) {
+          straightStreak = 0;
           setFaceState(analysis.code === 'FAKE_FACE' ? 'mismatch' : 'none');
           setFaceError(analysis.message || 'Position your face inside the frame.');
+          return;
+        }
+        if (typeof analysis.yaw === 'number' && Math.abs(analysis.yaw) > 0.14) {
+          straightStreak = 0;
+          setFaceState('none');
+          setFaceError('Keep your face straight and look directly at the camera.');
+          return;
+        }
+        if (analysis.box && typeof analysis.box.width === 'number' && analysis.box.width > 0) {
+          const isNorm = analysis.box.width <= 1.2 && analysis.box.height <= 1.2;
+          const cx = isNorm
+            ? analysis.box.x + analysis.box.width / 2
+            : (analysis.box.x + analysis.box.width / 2) / canvas.width;
+          const cy = isNorm
+            ? analysis.box.y + analysis.box.height / 2
+            : (analysis.box.y + analysis.box.height / 2) / canvas.height;
+          if (Math.abs(cx - 0.5) > 0.18 || Math.abs(cy - 0.5) > 0.22) {
+            straightStreak = 0;
+            setFaceState('none');
+            setFaceError('Center your face straight inside the oval frame.');
+            return;
+          }
+        }
+        straightStreak += 1;
+        if (straightStreak < 2) {
+          setFaceState('checking');
+          setFaceError('Hold steady, keep your face straight...');
           return;
         }
         await api.verifyFaceSelfie(blob);
@@ -452,6 +487,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         setFaceError(null);
         captureRef.current([], canvas);
       } catch (error) {
+        straightStreak = 0;
         if (!stopped) {
           const message = error instanceof Error ? error.message : 'Face check failed.';
           setFaceState(/fake|not registered|match|spoof/i.test(message) ? 'mismatch' : 'none');
@@ -460,12 +496,12 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       } finally {
         busy = false;
       }
-    }, 250);
+    }, 280);
     return () => {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [cameraReady, selfieMode, capturedPhoto, user.avatarUrl]);
+  }, [cameraReady, selfieMode, capturedPhoto, user.avatarUrl, captureMode]);
 
   useModalOverlay({ isOpen, onClose: handleModalClose });
 
@@ -1101,24 +1137,57 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
                 </p>
               )}
               {!capturedPhoto ? (
-                <button
-                  type="button"
-                  onClick={() => { void handleMatchAndPunch(); }}
-                  disabled={!cameraReady || cameraStarting || Boolean(cameraError) || loading}
-                  className="w-full py-3.5 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] active:scale-98 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {!cameraReady ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 animate-spin" />
-                      <span>Initializing Live Camera...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Camera className="w-4 h-4" />
-                      <span>Match Profile Face &amp; Punch</span>
-                    </>
-                  )}
-                </button>
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/80">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCaptureMode('auto');
+                        setFaceError(null);
+                      }}
+                      className={`py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        captureMode === 'auto'
+                          ? 'bg-[#2d6a4f] text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Auto Scan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCaptureMode('manual');
+                        setFaceState('none');
+                        setFaceError(null);
+                      }}
+                      className={`py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        captureMode === 'manual'
+                          ? 'bg-[#2d6a4f] text-white shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Manual
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { void handleMatchAndPunch(); }}
+                    disabled={!cameraReady || cameraStarting || Boolean(cameraError) || loading}
+                    className="w-full py-3.5 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] active:scale-98 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {!cameraReady ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Initializing Live Camera...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Camera className="w-4 h-4" />
+                        <span>{captureMode === 'manual' ? 'Capture & Punch' : 'Match Profile Face & Punch'}</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2">
                   <button

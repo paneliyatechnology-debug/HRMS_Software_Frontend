@@ -1573,6 +1573,56 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [wfhReason, setWfhReason] = useState('');
   const [wfhSubmitting, setWfhSubmitting] = useState(false);
   const [wfhProcessingId, setWfhProcessingId] = useState<string | null>(null);
+  const [isKioskUsersOpen, setIsKioskUsersOpen] = useState(false);
+  const [kioskUsers, setKioskUsers] = useState<any[]>([]);
+  const [kioskUsersLoading, setKioskUsersLoading] = useState(false);
+  const [kioskFirstName, setKioskFirstName] = useState('Face');
+  const [kioskLastName, setKioskLastName] = useState('Kiosk');
+  const [kioskEmail, setKioskEmail] = useState('');
+  const [kioskPassword, setKioskPassword] = useState('');
+  const [kioskSubmitting, setKioskSubmitting] = useState(false);
+
+  const loadKioskUsers = useCallback(async () => {
+    setKioskUsersLoading(true);
+    try {
+      const rows = await api.listFaceKioskUsers();
+      setKioskUsers(Array.isArray(rows) ? rows : []);
+    } catch {
+      setKioskUsers([]);
+    } finally {
+      setKioskUsersLoading(false);
+    }
+  }, []);
+
+  const handleCreateKioskUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!kioskEmail.trim() || kioskPassword.length < 6) return;
+    setKioskSubmitting(true);
+    try {
+      await api.createFaceKioskUser({
+        firstName: kioskFirstName.trim() || 'Face',
+        lastName: kioskLastName.trim() || 'Kiosk',
+        email: kioskEmail.trim(),
+        password: kioskPassword,
+      });
+      showToast({
+        type: 'success',
+        title: 'Face Kiosk User Created',
+        message: 'This user can log in to the mobile app and will only see the Face Scan screen.',
+      });
+      setKioskEmail('');
+      setKioskPassword('');
+      await loadKioskUsers();
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Creation Failed',
+        message: err?.message || 'Could not create Face Kiosk user.',
+      });
+    } finally {
+      setKioskSubmitting(false);
+    }
+  };
 
   const loadWfhRequests = useCallback(async () => {
     setWfhLoading(true);
@@ -2065,14 +2115,29 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             {/* Face Clock Navigation */}
             {!isEmployeeView && canUseFaceClock(user) && planStatus.premium && planStatus.features.includes('face_clock') && (
-              <button
-                type="button"
-                onClick={() => { window.location.href = '/face-clock'; }}
-                className="h-[42px] inline-flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
-              >
-                <ScanFace className="w-4 h-4" />
-                <span>Face Clock</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => { window.location.href = '/face-clock'; }}
+                  className="h-[42px] inline-flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+                >
+                  <ScanFace className="w-4 h-4" />
+                  <span>Face Clock</span>
+                </button>
+                {['ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void loadKioskUsers();
+                      setIsKioskUsersOpen(true);
+                    }}
+                    className="h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+                  >
+                    <Users className="w-4 h-4 text-[#166534]" />
+                    <span>Kiosk Users</span>
+                  </button>
+                )}
+              </>
             )}
             <button
               type="button"
@@ -4498,6 +4563,136 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         </div>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {/* Modal: Face Scan-Only Kiosk Users (Per Company) */}
+      {isKioskUsersOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-150"
+          onClick={() => setIsKioskUsersOpen(false)}
+        >
+          <div
+            className="w-full max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[88dvh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#F6F8F7] shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center">
+                  <ScanFace className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Face Scan Kiosk Users</h3>
+                  <p className="text-[11px] text-slate-500">
+                    Dedicated company accounts that open only the Face Scan screen in the app
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsKioskUsersOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 overflow-y-auto">
+              <form onSubmit={handleCreateKioskUser} className="p-4 rounded-2xl border border-[#DCE5E1] bg-[#F8FCFA] space-y-3">
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Create Kiosk User</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    value={kioskFirstName}
+                    onChange={(e) => setKioskFirstName(e.target.value)}
+                    placeholder="First Name (e.g., Gate)"
+                    className="h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs text-slate-800"
+                  />
+                  <input
+                    type="text"
+                    value={kioskLastName}
+                    onChange={(e) => setKioskLastName(e.target.value)}
+                    placeholder="Last Name (e.g., Kiosk)"
+                    className="h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs text-slate-800"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="email"
+                    required
+                    value={kioskEmail}
+                    onChange={(e) => setKioskEmail(e.target.value)}
+                    placeholder="Kiosk Login Email *"
+                    className="h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs text-slate-800"
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={kioskPassword}
+                    onChange={(e) => setKioskPassword(e.target.value)}
+                    placeholder="Password (min 6 chars) *"
+                    className="h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs text-slate-800"
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={kioskSubmitting || !kioskEmail.trim() || kioskPassword.length < 6}
+                    className="h-9 px-4 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+                  >
+                    {kioskSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Create Face Kiosk User</span>
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Active Kiosk Users ({kioskUsers.length})
+                </h4>
+                {kioskUsersLoading ? (
+                  <div className="py-6 text-center text-xs text-slate-500">Loading kiosk users...</div>
+                ) : kioskUsers.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-slate-500 border border-dashed border-slate-200 rounded-2xl">
+                    No Face Kiosk users created yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {kioskUsers.map((ku) => (
+                      <div key={ku.id} className="p-3 rounded-2xl border border-slate-200 bg-white flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 truncate">
+                            {ku.firstName} {ku.lastName}
+                            <span className="ml-2 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                              Face Scan Only
+                            </span>
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">{ku.email}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.deleteUser(ku.id);
+                              await loadKioskUsers();
+                            } catch (err: any) {
+                              showToast({ type: 'error', title: 'Delete Failed', message: err?.message || 'Could not remove user.' });
+                            }
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer shrink-0"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

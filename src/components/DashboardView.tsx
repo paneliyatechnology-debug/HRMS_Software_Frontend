@@ -261,9 +261,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         : `🎉 Happy ${item.years ? `${item.years}-Year ` : ''}Work Anniversary, ${firstName}! Thank you for being a valued part of the team!`;
     try {
       await api.sendDirectChat(item.userId, { text });
-      setCelebrations((prev) =>
-        prev.map((c) => (c.id === item.id ? { ...c, wishedToday: true } : c))
-      );
+      setCelebrations((prev) => prev.filter((c) => c.id !== item.id));
       showToast?.({
         type: 'success',
         title: 'Wish Sent!',
@@ -281,7 +279,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const renderCelebrationsBanner = () => {
-    if (!celebrations.length) return null;
+    const pendingCelebrations = celebrations.filter((c) => !c.wishedToday);
+    if (!pendingCelebrations.length) return null;
     return (
       <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-4 sm:p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
@@ -299,11 +298,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
           <span className="px-2.5 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[11px] font-bold">
-            {celebrations.length} Today
+            {pendingCelebrations.length} Today
           </span>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {celebrations.map((item) => {
+          {pendingCelebrations.map((item) => {
             const isBirthday = item.type === 'birthday';
             const busy = wishingId === item.id;
             return (
@@ -2285,7 +2284,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         /* EMPLOYEE SELF-SERVICE VIEW (HIGH-CLARITY & SIMPLE)             */
         /* ============================================================== */
         <div className="space-y-4">
-          {renderCelebrationsBanner()}
           {/* â•â•â• EMPLOYEE STAT CARDS â•â•â• */}
           {(() => {
             const myLeaves = leaves.filter((l) => {
@@ -2601,6 +2599,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             );
           })()}
+
+          {renderCelebrationsBanner()}
 
           {/* â•â•â• EMPLOYEE PANELS GRID â•â•â• */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">

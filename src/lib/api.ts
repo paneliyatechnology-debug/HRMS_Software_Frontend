@@ -4488,6 +4488,33 @@ async function regularizeAttendance(payload: {
 }
 
 // WFH Requests (Day-wise Work From Home)
+async function getAppClockSetting(userId?: string) {
+  try {
+    const res = await http.get('/attendance/app-clock', {
+      params: userId ? { userId } : undefined,
+    });
+    return res.data as { userId?: string; companyId: string; appClockEnabled: boolean; updatedAt?: string | null };
+  } catch {
+    return { userId: userId || '', companyId: '', appClockEnabled: false, updatedAt: null };
+  }
+}
+
+async function saveAppClockSetting(enabled: boolean, userId?: string) {
+  try {
+    const res = await http.put(
+      '/attendance/app-clock',
+      userId ? { userId, enabled } : { enabled },
+      { headers: { 'Content-Type': 'application/json' } },
+    );
+    clearApiCache('/attendance');
+    clearApiCache('/users');
+    return res.data as { message: string; userId?: string; companyId: string; appClockEnabled: boolean; updatedAt?: string | null };
+  } catch (error) {
+    const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to update app clock-in setting.');
+  }
+}
+
 async function getTodayCelebrations() {
   try {
     const res = await http.get('/attendance/celebrations');
@@ -4827,6 +4854,8 @@ export const api = new Proxy({
   getWorkHistory,
   getKioskVoice,
   saveKioskVoice,
+  getAppClockSetting,
+  saveAppClockSetting,
   getTodayCelebrations,
   getMyWfhToday,
   listWfhRequests,

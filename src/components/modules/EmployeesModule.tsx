@@ -18,6 +18,7 @@ import {
   RotateCcw,
   Pencil,
   KeyRound,
+  Smartphone,
 } from 'lucide-react';
 import { Employee, Department } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
@@ -87,6 +88,36 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   const [selectedRole, setSelectedRole] = useState('All');
   const [selectedJoining, setSelectedJoining] = useState('Any');
   const [statusLoadingId, setStatusLoadingId] = useState<string | null>(null);
+  const [appClockLoadingId, setAppClockLoadingId] = useState<string | null>(null);
+
+  const handleToggleEmployeeAppClock = async (emp: Employee) => {
+    const empId = String(emp.id || '').trim();
+    if (!empId || appClockLoadingId === empId) return;
+    const nextVal = !Boolean((emp as any).appClockEnabled);
+    setAppClockLoadingId(empId);
+    try {
+      await api.saveAppClockSetting(nextVal, empId);
+      setLocalEmployees((prev) =>
+        prev.map((item) => (item.id === empId ? { ...item, appClockEnabled: nextVal } : item))
+      );
+      setServerPageEmployees((prev) =>
+        prev ? prev.map((item) => (item.id === empId ? { ...item, appClockEnabled: nextVal } : item)) : prev
+      );
+      showToast({
+        type: 'success',
+        title: nextVal ? 'App Clock-In Enabled' : 'App Clock-In Disabled',
+        message: `${emp.firstName} ${emp.lastName} ${nextVal ? 'can now clock in from the mobile app.' : 'mobile app clock-in has been disabled.'}`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err?.message || 'Could not update mobile app clock-in.',
+      });
+    } finally {
+      setAppClockLoadingId(null);
+    }
+  };
   const [serverRefreshTick, setServerRefreshTick] = useState(0);
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoRequestBusy, setPhotoRequestBusy] = useState<string | null>(null);
@@ -1115,6 +1146,27 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                                 <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
                               </span>
                             </button>
+
+                            {!isCurrentUser && String(emp.role || '').toUpperCase() !== 'ADMIN' && (
+                              <button
+                                type="button"
+                                id={`btn-app-clock-${emp.id}`}
+                                disabled={appClockLoadingId === emp.id}
+                                onClick={() => handleToggleEmployeeAppClock(emp)}
+                                aria-label="Toggle Mobile App Clock-In"
+                                className={`group relative inline-flex items-center justify-center rounded-xl border text-xs font-semibold p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer disabled:opacity-50 ${
+                                  (emp as any).appClockEnabled
+                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700'
+                                }`}
+                              >
+                                <Smartphone className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                                <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
+                                  {(emp as any).appClockEnabled ? 'App Clock: ON' : 'App Clock: OFF'}
+                                  <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
+                                </span>
+                              </button>
+                            )}
 
                             {!isCurrentUser && String(emp.role || '').toUpperCase() !== 'ADMIN' && (String(user.role || '').toUpperCase() === 'ADMIN' || String(user.role || '').toUpperCase() === 'SUPER_ADMIN') && (
                               <button

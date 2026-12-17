@@ -1378,7 +1378,7 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
   else status = 'Present';
 
   const lastPunchType = punches.length > 0 ? String(punches[punches.length - 1]?.type || '').toUpperCase() : '';
-  const isOnBreak = Boolean(a.isOnBreak) || lastPunchType === 'BREAK';
+  const isOnBreak = Boolean(a.isOnBreak) || lastPunchType === 'BREAK' || lastPunchType === 'BREAK_START';
   const isCompleted = Boolean(a.isCompleted || checkOut) || lastPunchType === 'OUT';
 
   return {

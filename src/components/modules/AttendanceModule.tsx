@@ -3946,7 +3946,54 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       totalWorkMins > 0
                         ? `${Math.floor(totalWorkMins / 60)}h ${String(totalWorkMins % 60).padStart(2, '0')}m`
                         : todaySummary?.totalDurationFormatted || '0h 00m';
-                    const totalBreakStr = todaySummary?.totalBreakFormatted || detailEmpStatusData?.formattedTotalBreak || `${m.allRecords.reduce((acc, r) => acc + (r.breakDurationMinutes || 0), 0)}m`;
+                    const formatMins = (mins: number) => {
+                      const mVal = Math.max(0, Math.round(mins));
+                      if (mVal >= 60) return `${Math.floor(mVal / 60)}h ${String(mVal % 60).padStart(2, '0')}m`;
+                      return `${mVal}m`;
+                    };
+                    const getBreakDetails = (rec: any) => {
+                      const punches = Array.isArray(rec?.punches)
+                        ? [...rec.punches].sort((a, b) => new Date(a.punchedAt).getTime() - new Date(b.punchedAt).getTime())
+                        : [];
+                      const sessions: Array<{ start: string; end: string | null; minutes: number; active: boolean }> = [];
+                      let openStart: Date | null = null;
+                      const fmtTime = (d: Date) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                      for (const p of punches) {
+                        const t = String(p?.type || '').toUpperCase();
+                        const at = p?.punchedAt ? new Date(p.punchedAt) : null;
+                        if (!at || Number.isNaN(at.getTime())) continue;
+                        if (t === 'BREAK_START' || t === 'BREAK') {
+                          openStart = at;
+                        } else if ((t === 'BREAK_END' || t === 'OUT') && openStart) {
+                          const mins = Math.max(0, Math.round((at.getTime() - openStart.getTime()) / 60000));
+                          sessions.push({
+                            start: fmtTime(openStart),
+                            end: t === 'BREAK_END' ? fmtTime(at) : null,
+                            minutes: mins,
+                            active: false,
+                          });
+                          openStart = null;
+                        }
+                      }
+                      if (openStart) {
+                        const mins = Math.max(0, Math.round((Date.now() - openStart.getTime()) / 60000));
+                        sessions.push({ start: fmtTime(openStart), end: null, minutes: mins, active: true });
+                      }
+                      const punchMins = sessions.reduce((acc, s) => acc + s.minutes, 0);
+                      const totalMinutes = Math.max(Number(rec?.breakDurationMinutes || 0), punchMins);
+                      return { sessions, count: sessions.length, totalMinutes };
+                    };
+                    const breakTotals = m.allRecords.reduce(
+                      (acc, r) => {
+                        const d = getBreakDetails(r);
+                        return { minutes: acc.minutes + d.totalMinutes, count: acc.count + d.count };
+                      },
+                      { minutes: 0, count: 0 },
+                    );
+                    const totalBreakStr =
+                      breakTotals.minutes > 0 || breakTotals.count > 0
+                        ? formatMins(breakTotals.minutes)
+                        : todaySummary?.totalBreakFormatted || detailEmpStatusData?.formattedTotalBreak || '0m';
                     const avgHrsStr = Number(m.avgDailyHours) > 0 ? `${m.avgDailyHours} h/day` : (todaySummary?.totalDurationFormatted ? `${todaySummary.totalDurationFormatted}/day` : '0.0 h/day');
 
                     return (
@@ -3957,7 +4004,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         </div>
                         <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80">
                           <div className="text-[10px] font-semibold text-amber-700 uppercase tracking-wider">Total Break Taken</div>
-                          <div className="text-lg font-semibold tracking-tight text-amber-800 mt-0.5">{totalBreakStr}</div>
+                          <div className="text-lg font-semibold tracking-tight text-amber-800 mt-0.5">
+                            {totalBreakStr}
+                            {breakTotals.count > 0 && (
+                              <span className="ml-1.5 text-xs font-semibold text-amber-700/90">
+                                ({breakTotals.count} {breakTotals.count === 1 ? 'time' : 'times'})
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
                           <div className="text-[10px] font-semibold text-indigo-700 uppercase tracking-wider">Total Work Hours</div>
@@ -4131,8 +4185,71 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       rec.checkOut || '—'
                                     )}
                                   </td>
-                                  <td className="py-2.5 px-3 text-slate-600 font-mono">
-                                    {(rec as any).formattedTotalBreak || (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0m')}
+                                  <td className="py-2.5 px-3 text-slate-700 font-mono align-top">
+                                    {(() => {
+                                      const punches = Array.isArray((rec as any)?.punches)
+                                        ? [...(rec as any).punches].sort((a: any, b: any) => new Date(a.punchedAt).getTime() - new Date(b.punchedAt).getTime())
+                                        : [];
+                                      const sessions: Array<{ start: string; end: string | null; minutes: number; active: boolean }> = [];
+                                      let openStart: Date | null = null;
+                                      const fmtTime = (d: Date) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                                      for (const p of punches) {
+                                        const t = String(p?.type || '').toUpperCase();
+                                        const at = p?.punchedAt ? new Date(p.punchedAt) : null;
+                                        if (!at || Number.isNaN(at.getTime())) continue;
+                                        if (t === 'BREAK_START' || t === 'BREAK') {
+                                          openStart = at;
+                                        } else if ((t === 'BREAK_END' || t === 'OUT') && openStart) {
+                                          const mins = Math.max(0, Math.round((at.getTime() - openStart.getTime()) / 60000));
+                                          sessions.push({
+                                            start: fmtTime(openStart),
+                                            end: t === 'BREAK_END' ? fmtTime(at) : null,
+                                            minutes: mins,
+                                            active: false,
+                                          });
+                                          openStart = null;
+                                        }
+                                      }
+                                      if (openStart) {
+                                        const mins = Math.max(0, Math.round((Date.now() - openStart.getTime()) / 60000));
+                                        sessions.push({ start: fmtTime(openStart), end: null, minutes: mins, active: true });
+                                      }
+                                      const totalMins = Math.max(
+                                        Number(rec.breakDurationMinutes || 0),
+                                        sessions.reduce((acc, s) => acc + s.minutes, 0),
+                                      );
+                                      const totalLabel = totalMins >= 60
+                                        ? `${Math.floor(totalMins / 60)}h ${String(totalMins % 60).padStart(2, '0')}m`
+                                        : `${totalMins}m`;
+
+                                      if (sessions.length === 0) {
+                                        return <span>{(rec as any).formattedTotalBreak || totalLabel}</span>;
+                                      }
+
+                                      return (
+                                        <div className="space-y-1">
+                                          <div className="flex items-center gap-1.5 font-semibold text-amber-800">
+                                            <span>{totalLabel}</span>
+                                            <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-700">
+                                              {sessions.length}×
+                                            </span>
+                                          </div>
+                                          <div className="space-y-0.5">
+                                            {sessions.map((s, idx) => (
+                                              <div key={idx} className="text-[10.5px] leading-tight text-slate-600 whitespace-nowrap">
+                                                <span>{s.start}</span>
+                                                <span className="mx-1 text-slate-400">→</span>
+                                                {s.active ? (
+                                                  <span className="text-amber-700 font-semibold">Active ({s.minutes}m)</span>
+                                                ) : (
+                                                  <span>{s.end || '—'} ({s.minutes}m)</span>
+                                                )}
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      );
+                                    })()}
                                   </td>
                                   <td className="py-2.5 px-3 font-mono font-normal text-slate-900">
                                     {(() => {

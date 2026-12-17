@@ -16,6 +16,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useWorkSession } from '../../context/WorkSessionContext';
 import { isModuleAllowedForUser } from '../../lib/rolePermissions';
 
 interface MobileBottomNavProps {
@@ -40,6 +41,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   punchStatus = 'not_started',
 }) => {
   const { user } = useAuth();
+  const { status: livePunchStatus } = useWorkSession();
+  const resolvedPunchStatus = livePunchStatus || punchStatus;
   const resigned = Boolean(user?.resigned);
 
   const navItemClass = (isActive: boolean) =>
@@ -196,13 +199,13 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       </button>
 
       {/* 3. Center Elevated Action (Employees for Admin, Punch for Staff) */}
-      <div className="relative -mt-5 flex flex-col items-center">
+      <div className="relative -mt-3 flex flex-col items-center">
         {isAdminCenter ? (
           <button
             id="btn-mobile-nav-center-staff"
             type="button"
             onClick={() => setActiveModule('employees')}
-            className="w-13 h-13 rounded-full bg-gradient-to-tr from-[#1b4332] via-[#2d6a4f] to-[#40916c] text-white flex items-center justify-center shadow-lg shadow-emerald-900/25 active:scale-95 transition-transform cursor-pointer border-4 border-white"
+            className="w-11 h-11 rounded-full bg-gradient-to-tr from-[#1b4332] via-[#2d6a4f] to-[#40916c] text-white flex items-center justify-center shadow-lg shadow-emerald-900/25 active:scale-95 transition-transform cursor-pointer border-2 border-white"
             title="Employees"
           >
             <Users className="w-5 h-5" />
@@ -212,27 +215,27 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             id="btn-mobile-nav-center-punch"
             type="button"
             onClick={onOpenClockModal}
-            className="w-13 h-13 rounded-full bg-gradient-to-tr from-[#1b4332] via-[#2d6a4f] to-[#40916c] text-white flex items-center justify-center shadow-lg shadow-emerald-900/25 active:scale-95 transition-transform cursor-pointer border-4 border-white"
+            className="w-11 h-11 rounded-full bg-gradient-to-tr from-[#1b4332] via-[#2d6a4f] to-[#40916c] text-white flex items-center justify-center shadow-lg shadow-emerald-900/25 active:scale-95 transition-transform cursor-pointer border-2 border-white"
             title="Attendance Punch Clock"
           >
-            {punchStatus === 'working' ? (
+            {resolvedPunchStatus === 'working' ? (
               <div className="relative flex items-center justify-center">
                 <span className="w-2 h-2 rounded-full bg-white animate-ping absolute" />
-                <Square className="w-5 h-5 fill-current" />
+                <Square className="w-4 h-4 fill-current" />
               </div>
-            ) : punchStatus === 'on_break' ? (
-              <Coffee className="w-5 h-5" />
+            ) : resolvedPunchStatus === 'on_break' ? (
+              <Coffee className="w-4 h-4" />
             ) : (
-              <Play className="w-5 h-5 fill-current ml-0.5" />
+              <Play className="w-4 h-4 fill-current ml-0.5" />
             )}
           </button>
         )}
         <span className="text-[10px] font-bold text-[#1b4332] tracking-tight mt-0.5 leading-none">
           {isAdminCenter
             ? 'Employees'
-            : punchStatus === 'working'
+            : resolvedPunchStatus === 'working'
               ? 'Clock Out'
-              : punchStatus === 'on_break'
+              : resolvedPunchStatus === 'on_break'
                 ? 'On Break'
                 : 'Punch In'}
         </span>

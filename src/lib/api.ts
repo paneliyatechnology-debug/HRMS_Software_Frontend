@@ -681,6 +681,7 @@ async function getGeofence() {
     radiusMeters: number;
     enabled: boolean;
     ipCheckEnabled?: boolean;
+    autoSyncIp?: boolean;
     allowedIpAddresses?: string[];
   };
 }
@@ -691,6 +692,7 @@ async function saveGeofence(data: {
   radiusMeters: number;
   enabled: boolean;
   ipCheckEnabled?: boolean;
+  autoSyncIp?: boolean;
   allowedIpAddresses?: string[];
   companyId?: string;
 }) {
@@ -702,7 +704,29 @@ async function saveGeofence(data: {
     radiusMeters: number;
     enabled: boolean;
     ipCheckEnabled?: boolean;
+    autoSyncIp?: boolean;
     allowedIpAddresses?: string[];
+  };
+}
+
+async function syncOfficeIp(data: { latitude?: number; longitude?: number; accuracy?: number; companyId?: string }) {
+  const response = await http.post('/companies/geofence/sync-ip', data, {
+    headers: { 'Content-Type': 'application/json' },
+  });
+  return response.data as {
+    synced: boolean;
+    ip?: string;
+    reason?: string;
+    geofence?: {
+      officeName: string;
+      latitude: number;
+      longitude: number;
+      radiusMeters: number;
+      enabled: boolean;
+      ipCheckEnabled?: boolean;
+      autoSyncIp?: boolean;
+      allowedIpAddresses?: string[];
+    };
   };
 }
 
@@ -4853,6 +4877,7 @@ export const api = new Proxy({
   getMyIp,
   getGeofence,
   saveGeofence,
+  syncOfficeIp,
 
   // Documents (5)
   createDocument,

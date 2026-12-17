@@ -609,10 +609,23 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         if (isMounted && c) setCurrentCompany(c);
       })
       .catch(() => { });
+    if (String(user?.role || '').toUpperCase() === 'ADMIN' && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          void api.syncOfficeIp({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+          }).catch(() => {});
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
+      );
+    }
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.role]);
 
   // Page-Wise Data Loader: strictly calls ONLY the APIs needed by that module
   const loadDataForModule = useCallback(async (targetModule: string) => {

@@ -2412,7 +2412,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             if (loading) {
               return (
-                <div className="-mt-14 sm:-mt-16 px-2.5 sm:px-4 relative z-20 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 animate-pulse">
+                <div className="mt-3 sm:-mt-16 px-2.5 sm:px-4 relative z-20 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 animate-pulse">
                   {[0, 1, 2, 3, 4].map((idx) => (
                     <div key={idx} className="bg-white rounded-[16px] border border-[#E4EDE7] px-3.5 py-2.5 min-h-[84px] sm:min-h-[90px] flex items-center gap-2.5">
                       <div className="w-10 h-10 rounded-full bg-slate-200/70 shrink-0" />
@@ -2427,7 +2427,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             }
 
             return (
-              <div className="-mt-16 sm:-mt-20 px-2.5 sm:px-5 relative z-20 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 items-stretch">
+              <div className="mt-3 sm:-mt-20 px-2.5 sm:px-5 relative z-20 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 items-stretch">
                 {isModuleAllowedForUser('attendance', user) && (
                   <div
                     onClick={() => onNavigateModule('attendance')}

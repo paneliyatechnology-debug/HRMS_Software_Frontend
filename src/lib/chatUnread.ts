@@ -30,3 +30,12 @@ export function clearChatUnread(conversationId: string) {
   counts = next;
   publish();
 }
+
+export function setChatUnreadCounts(nextMap: UnreadMap) {
+  const cleaned: UnreadMap = {};
+  for (const [id, count] of Object.entries(nextMap)) {
+    if (id && count > 0) cleaned[id] = count;
+  }
+  counts = cleaned;
+  publish();
+}

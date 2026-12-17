@@ -355,9 +355,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
           });
         }
 
-        setErrorMessage(
-          res.message || 'Invalid credentials. Please verify your email, mobile number or employee code and password.'
-        );
+        const msg = res.message || 'Login failed. Please check your details.';
+        const lower = msg.toLowerCase();
+        if (lower.includes('password') && !lower.includes('email')) {
+          setFieldErrors({ password: msg });
+        } else if (lower.includes('email') || lower.includes('account')) {
+          setFieldErrors({ identifier: msg });
+        }
+        setErrorMessage(msg);
       } else if (res.faceKioskOnly) {
         window.sessionStorage.removeItem('hrms_pending_plan');
         router.push('/face-clock');

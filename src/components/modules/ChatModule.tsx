@@ -616,8 +616,22 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       )));
       if (conversationId !== activeConversationId) return;
       setMessages((prev) => (prev.some((item) => item.id === row.id) ? prev : [...prev, toTeamMessage(row, conversationId)]));
+      if (row.userId !== myStaffId) api.listGroupChat(row.groupId).catch(() => undefined);
     };
     window.addEventListener('hrms_group_chat_message', onGroup);
+    const onGroupRead = (event: Event) => {
+      const read = (event as CustomEvent).detail as { groupId?: string };
+      if (!read?.groupId) return;
+      const conversationId = `group-${read.groupId}`;
+      if (conversationId !== activeConversationId) return;
+      api.listGroupChat(read.groupId)
+        .then((res: { data?: Array<{ id: string; userId: string; userName: string; text: string; createdAt: string; readAt?: string | null }> }) => {
+          const rows = Array.isArray(res?.data) ? res.data : [];
+          setMessages(rows.map((row) => toTeamMessage(row, conversationId)));
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener('hrms_group_chat_read', onGroupRead);
     const onGroupList = () => {
       api.listChatGroups()
         .then((groupRes: { data?: Array<{ id: string; name: string; memberCount?: number; lastMessage?: string; lastMessageAt?: string }> }) => {
@@ -634,6 +648,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       window.removeEventListener('hrms_direct_chat_message', onMessage);
       window.removeEventListener('hrms_direct_chat_read', onRead);
       window.removeEventListener('hrms_group_chat_message', onGroup);
+      window.removeEventListener('hrms_group_chat_read', onGroupRead);
       window.removeEventListener('hrms_group_chat_list', onGroupList);
     };
   }, [activeConversationId, myStaffId]);
@@ -2201,7 +2216,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                               {isMe && (
                                 <span title={msg.status === 'read' ? 'Read' : msg.status === 'delivered' ? 'Delivered' : 'Sent'}>
                                   {msg.status === 'read' ? (
-                                    <CheckCheck className="w-[15px] h-[15px] text-[#166534] inline" style={{ color: '#166534' }} />
+                                    <CheckCheck className="w-[15px] h-[15px] text-[#2563EB] inline" style={{ color: '#2563EB' }} />
                                   ) : msg.status === 'delivered' ? (
                                     <CheckCheck className="w-[15px] h-[15px] text-[#64748B] inline" />
                                   ) : (

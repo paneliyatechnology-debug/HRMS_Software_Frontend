@@ -19,6 +19,7 @@ import {
   Pencil,
   KeyRound,
   Smartphone,
+  Copy,
 } from 'lucide-react';
 import { Employee, Department } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
@@ -119,6 +120,17 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     }
   };
   const [serverRefreshTick, setServerRefreshTick] = useState(0);
+  const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
+  const copyEmail = (email: string | undefined, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const clean = String(email || '').trim();
+    if (!clean) return;
+    void navigator.clipboard?.writeText(clean).then(() => {
+      setCopiedEmail(clean);
+      showToast({ type: 'success', title: 'Copied', message: `${clean} copied to clipboard.`, module: 'employees' });
+      window.setTimeout(() => setCopiedEmail((curr) => (curr === clean ? null : curr)), 1800);
+    }).catch(() => {});
+  };
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoRequestBusy, setPhotoRequestBusy] = useState<string | null>(null);
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
@@ -856,7 +868,19 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   </div>
 
                   <div className="flex items-center justify-between text-xs text-slate-500 gap-2 pt-1 border-t border-slate-50">
-                    <span className="truncate text-[11px]">{emp.email}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => copyEmail(emp.email, e)}
+                      title="Copy email"
+                      className="inline-flex items-center gap-1.5 min-w-0 text-[11px] text-slate-600 hover:text-[#166534] transition cursor-pointer"
+                    >
+                      <span className="truncate">{emp.email}</span>
+                      {copiedEmail === emp.email ? (
+                        <Check className="w-3 h-3 text-[#166534] shrink-0" />
+                      ) : (
+                        <Copy className="w-3 h-3 text-slate-400 shrink-0" />
+                      )}
+                    </button>
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border shrink-0 ${roleDef.badgeClass}`}
                       title={roleDef.description}
@@ -1021,7 +1045,19 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                         </div>
                       </td>
                       <td className="py-3 px-4 text-slate-600 font-medium">
-                        {emp.email}
+                        <button
+                          type="button"
+                          onClick={(e) => copyEmail(emp.email, e)}
+                          title="Click to copy email"
+                          className="group inline-flex items-center gap-1.5 text-left hover:text-[#166534] transition cursor-pointer"
+                        >
+                          <span>{emp.email}</span>
+                          {copiedEmail === emp.email ? (
+                            <Check className="w-3.5 h-3.5 text-[#166534] shrink-0" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-slate-400 opacity-70 group-hover:opacity-100 group-hover:text-[#166534] shrink-0" />
+                          )}
+                        </button>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         {(() => {

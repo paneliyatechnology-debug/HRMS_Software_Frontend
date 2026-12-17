@@ -415,7 +415,9 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     startDate: string,
     dueDate: string
   ) => {
-    const resolvedStartDate = startDate || getTodayLocalDate();
+    const fallbackStart = dueDate || getTodayLocalDate();
+    const rawStart = startDate || task.startDate?.split('T')[0] || fallbackStart;
+    const resolvedStartDate = dueDate && rawStart > dueDate ? dueDate : rawStart;
     const resolvedTeamId = task.teamId || (task.team as any)?.id || undefined;
     const resolvedAssigneeId = task.assigneeId || (task.assignee as any)?.id || undefined;
     const matchedTeam = teams.find((t) => String(t.id) === String(resolvedTeamId));

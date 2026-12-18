@@ -39,15 +39,46 @@ const RTC_CONFIG: RTCConfiguration = {
     { urls: 'stun:stun2.l.google.com:19302' },
     ...(process.env.NEXT_PUBLIC_TURN_URL
       ? [
-          {
-            urls: process.env.NEXT_PUBLIC_TURN_URL,
-            username: process.env.NEXT_PUBLIC_TURN_USER || undefined,
-            credential: process.env.NEXT_PUBLIC_TURN_PASS || undefined,
-          },
-        ]
+        {
+          urls: process.env.NEXT_PUBLIC_TURN_URL,
+          username: process.env.NEXT_PUBLIC_TURN_USER || undefined,
+          credential: process.env.NEXT_PUBLIC_TURN_PASS || undefined,
+        },
+      ]
       : []),
   ],
 };
+
+const HD_VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+  width: { ideal: 1280, min: 640 },
+  height: { ideal: 720, min: 360 },
+  frameRate: { ideal: 30, min: 15 },
+  facingMode: 'user',
+};
+
+const CLEAR_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+
+async function tuneVideoSender(pc: RTCPeerConnection) {
+  for (const sender of pc.getSenders()) {
+    if (sender.track?.kind !== 'video') continue;
+    try {
+      const params = sender.getParameters();
+      if (!params.encodings || params.encodings.length === 0) {
+        params.encodings = [{}];
+      }
+      params.encodings[0].maxBitrate = 1_500_000;
+      params.encodings[0].maxFramerate = 30;
+      (params as RTCSetParameterOptions & { degradationPreference?: string }).degradationPreference = 'maintain-framerate';
+      await sender.setParameters(params);
+    } catch {
+      // ignore if browser does not support setParameters tuning
+    }
+  }
+}
 
 function fmtDuration(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -165,7 +196,7 @@ export const ChatCallOverlay: React.FC<{
           }
           if (track.kind === 'video') {
             track.onunmute = () => {
-              remoteVideoRef.current?.play().catch(() => {});
+              remoteVideoRef.current?.play().catch(() => { });
             };
           }
         });
@@ -187,6 +218,7 @@ export const ChatCallOverlay: React.FC<{
 
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'connected') {
+          void tuneVideoSender(pc);
           setCall((prev) => (prev ? { ...prev, status: 'connected' } : prev));
         } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
           if (callRef.current?.callId === callId) {
@@ -248,12 +280,19 @@ export const ChatCallOverlay: React.FC<{
     }
     if (callType === 'video') {
       try {
-        return await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        return await navigator.mediaDevices.getUserMedia({
+          audio: CLEAR_AUDIO_CONSTRAINTS,
+          video: HD_VIDEO_CONSTRAINTS,
+        });
       } catch {
-        return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        try {
+          return await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        } catch {
+          return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        }
       }
     }
-    return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    return await navigator.mediaDevices.getUserMedia({ audio: CLEAR_AUDIO_CONSTRAINTS, video: false });
   }, []);
 
   const acceptCall = useCallback(async () => {
@@ -438,33 +477,33 @@ export const ChatCallOverlay: React.FC<{
         return;
       }
 
-        if (type === 'call_reject' && current && (data.callId === current.callId || !data.callId || data.fromUserId === current.peerId)) {
+      if (type === 'call_reject' && current && (data.callId === current.callId || !data.callId || data.fromUserId === current.peerId)) {
+        onToast({
+          title: 'Call Declined',
+          message: `${current.peerName} ${data.reason === 'Busy' ? 'is on another call.' : 'declined the call.'}`,
+          type: 'info',
+        });
+        cleanupMedia();
+        setCall(null);
+        return;
+      }
+
+      if (type === 'call_end' && current && (data.callId === current.callId || !data.callId || data.fromUserId === current.peerId || data.answeredElsewhere)) {
+        if (!data.answeredElsewhere) {
           onToast({
-            title: 'Call Declined',
-            message: `${current.peerName} ${data.reason === 'Busy' ? 'is on another call.' : 'declined the call.'}`,
+            title: 'Call Ended',
+            message: `Call with ${current.peerName} ended.`,
             type: 'info',
           });
-          cleanupMedia();
-          setCall(null);
-          return;
         }
+        cleanupMedia();
+        setCall(null);
+      }
+    };
 
-          if (type === 'call_end' && current && (data.callId === current.callId || !data.callId || data.fromUserId === current.peerId || data.answeredElsewhere)) {
-            if (!data.answeredElsewhere) {
-              onToast({
-                title: 'Call Ended',
-                message: `Call with ${current.peerName} ended.`,
-                type: 'info',
-              });
-            }
-            cleanupMedia();
-            setCall(null);
-          }
-        };
-
-        window.addEventListener('hrms_call_event', onCallEvent);
-        return () => window.removeEventListener('hrms_call_event', onCallEvent);
-      }, [socket, flushIce, cleanupMedia, onToast]);
+    window.addEventListener('hrms_call_event', onCallEvent);
+    return () => window.removeEventListener('hrms_call_event', onCallEvent);
+  }, [socket, flushIce, cleanupMedia, onToast]);
 
   const toggleMute = () => {
     if (!localStreamRef.current) return;

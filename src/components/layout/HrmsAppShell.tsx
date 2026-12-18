@@ -323,6 +323,10 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
 
   // Synchronize route with activeModule and support backward-compatible query redirection
   useEffect(() => {
+    if (isAuthenticated && (user as any)?.faceKioskOnly) {
+      router.replace('/face-clock');
+      return;
+    }
     if (typeof window !== 'undefined') {
       // 1. Backward compatibility: if an old URL such as /?module=attendance is accessed, redirect to /attendance
       const urlParams = new URLSearchParams(window.location.search);
@@ -349,7 +353,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         }
       }
     }
-  }, [pathname, searchParams, router, user]);
+  }, [pathname, searchParams, router, user, isAuthenticated]);
 
   // Browser Back and Forward navigation handling
   useEffect(() => {
@@ -605,10 +609,23 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         if (isMounted && c) setCurrentCompany(c);
       })
       .catch(() => { });
+    if (String(user?.role || '').toUpperCase() === 'ADMIN' && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          void api.syncOfficeIp({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+          }).catch(() => {});
+        },
+        () => {},
+        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
+      );
+    }
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.role]);
 
   // Page-Wise Data Loader: strictly calls ONLY the APIs needed by that module
   const loadDataForModule = useCallback(async (targetModule: string) => {
@@ -955,7 +972,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     }
   }, [mounted, isLoading, isAuthenticated, router]);
 
-  if (!mounted || isLoading || !isAuthenticated) {
+  if (!mounted || isLoading || !isAuthenticated || (user as any)?.faceKioskOnly) {
     return (
       <div className="h-screen w-full bg-[#f4f8f5] flex flex-col items-center justify-center gap-3">
         <BouncingDotsLoader size="lg" />

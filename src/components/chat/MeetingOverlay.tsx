@@ -74,6 +74,16 @@ const RTC_CONFIG: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    ...(process.env.NEXT_PUBLIC_TURN_URL
+      ? [
+          {
+            urls: process.env.NEXT_PUBLIC_TURN_URL,
+            username: process.env.NEXT_PUBLIC_TURN_USER || undefined,
+            credential: process.env.NEXT_PUBLIC_TURN_PASS || undefined,
+          },
+        ]
+      : []),
   ],
 };
 
@@ -81,6 +91,37 @@ function fmtDuration(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+const HD_VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+  width: { ideal: 1280, min: 640 },
+  height: { ideal: 720, min: 360 },
+  frameRate: { ideal: 30, min: 15 },
+  facingMode: 'user',
+};
+
+const CLEAR_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+
+async function tuneVideoSender(pc: RTCPeerConnection) {
+  for (const sender of pc.getSenders()) {
+    if (sender.track?.kind !== 'video') continue;
+    try {
+      const params = sender.getParameters();
+      if (!params.encodings || params.encodings.length === 0) {
+        params.encodings = [{}];
+      }
+      params.encodings[0].maxBitrate = 1_500_000;
+      params.encodings[0].maxFramerate = 30;
+      (params as RTCSetParameterOptions & { degradationPreference?: string }).degradationPreference = 'maintain-framerate';
+      await sender.setParameters(params);
+    } catch {
+      // ignore if unsupported
+    }
+  }
 }
 
 const RemoteVideoTile: React.FC<{
@@ -342,6 +383,7 @@ export const MeetingOverlay: React.FC<{
         localStreamRef.current.getTracks().forEach((track) => {
           pc.addTrack(track, localStreamRef.current!);
         });
+        void tuneVideoSender(pc);
         if (isOfferer && localStreamRef.current.getVideoTracks().length === 0) {
           pc.addTransceiver('video', { direction: 'recvonly' });
         }
@@ -518,14 +560,22 @@ export const MeetingOverlay: React.FC<{
       setCamOff(isAudioOnly);
       if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
         try {
-          stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: !isAudioOnly });
+          stream = await navigator.mediaDevices.getUserMedia({
+            audio: CLEAR_AUDIO_CONSTRAINTS,
+            video: isAudioOnly ? false : HD_VIDEO_CONSTRAINTS,
+          });
           if (isAudioOnly) setCamOff(true);
         } catch {
           try {
-            stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-            setCamOff(true);
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: !isAudioOnly });
+            if (isAudioOnly) setCamOff(true);
           } catch {
-            stream = null;
+            try {
+              stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+              setCamOff(true);
+            } catch {
+              stream = null;
+            }
           }
         }
       }
@@ -727,34 +777,55 @@ export const MeetingOverlay: React.FC<{
 
       if (type === 'meeting_signal' && data.fromSocketId && data.signal) {
         const fromSid = String(data.fromSocketId);
-        const sig = data.signal as { type?: string; sdp?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit };
+        const sig = data.signal as {
+          type?: string;
+          sdp?: RTCSessionDescriptionInit | string;
+          candidate?: RTCIceCandidateInit & { sdpMlineIndex?: number };
+        };
         const pc = getPeerConnection(fromSid, active.roomId, {
           userId: String(data.fromUserId || ''),
           name: String(data.fromName || 'Participant'),
           avatarUrl: data.fromAvatarUrl ? String(data.fromAvatarUrl) : undefined,
         });
 
-        if (sig.type === 'offer' && sig.sdp) {
-          await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-          await flushIce(fromSid, pc);
-          const answer = await pc.createAnswer();
-          await pc.setLocalDescription(answer);
-          socket?.emit('meeting_signal', {
-            roomId: active.roomId,
-            targetSocketId: fromSid,
-            signal: { type: 'answer', sdp: { type: answer.type, sdp: answer.sdp } },
-          });
-        } else if (sig.type === 'answer' && sig.sdp) {
-          await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
-          await flushIce(fromSid, pc);
-        } else if (sig.type === 'ice' && sig.candidate) {
-          if (pc.remoteDescription) {
-            await pc.addIceCandidate(new RTCIceCandidate(sig.candidate)).catch(() => {});
-          } else {
-            const list = pendingIceRef.current.get(fromSid) || [];
-            list.push(sig.candidate);
-            pendingIceRef.current.set(fromSid, list);
+        try {
+          if (sig.type === 'offer' && sig.sdp) {
+            const desc: RTCSessionDescriptionInit =
+              typeof sig.sdp === 'string' ? { type: 'offer', sdp: sig.sdp } : sig.sdp;
+            if (pc.signalingState !== 'stable') {
+              await pc.setLocalDescription({ type: 'rollback' }).catch(() => {});
+            }
+            await pc.setRemoteDescription(new RTCSessionDescription(desc));
+            await flushIce(fromSid, pc);
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            socket?.emit('meeting_signal', {
+              roomId: active.roomId,
+              targetSocketId: fromSid,
+              signal: { type: 'answer', sdp: { type: answer.type, sdp: answer.sdp } },
+            });
+          } else if (sig.type === 'answer' && sig.sdp) {
+            const desc: RTCSessionDescriptionInit =
+              typeof sig.sdp === 'string' ? { type: 'answer', sdp: sig.sdp } : sig.sdp;
+            await pc.setRemoteDescription(new RTCSessionDescription(desc));
+            await flushIce(fromSid, pc);
+          } else if ((sig.type === 'ice' || sig.type === 'candidate') && sig.candidate) {
+            const rawCand = sig.candidate;
+            const normalizedCand: RTCIceCandidateInit = {
+              candidate: rawCand.candidate,
+              sdpMid: rawCand.sdpMid,
+              sdpMLineIndex: rawCand.sdpMLineIndex ?? rawCand.sdpMlineIndex,
+            };
+            if (pc.remoteDescription) {
+              await pc.addIceCandidate(new RTCIceCandidate(normalizedCand)).catch(() => {});
+            } else {
+              const list = pendingIceRef.current.get(fromSid) || [];
+              list.push(normalizedCand);
+              pendingIceRef.current.set(fromSid, list);
+            }
           }
+        } catch {
+          // ignore malformed remote signal
         }
       }
     };
@@ -782,7 +853,7 @@ export const MeetingOverlay: React.FC<{
       const hasLiveTrack = existingTracks.some((t) => t.readyState === 'live');
       if (!hasLiveTrack && typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
         try {
-          const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const camStream = await navigator.mediaDevices.getUserMedia({ video: HD_VIDEO_CONSTRAINTS });
           const newTrack = camStream.getVideoTracks()[0];
           if (newTrack) {
             if (!localStreamRef.current) {

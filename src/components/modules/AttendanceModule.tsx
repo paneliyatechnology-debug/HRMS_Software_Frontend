@@ -34,6 +34,12 @@ import {
   MapPin,
   LocateFixed,
   Eye,
+  EyeOff,
+  Mail,
+  Lock,
+  Store,
+  UserPlus,
+  Trash2,
   Users,
   TrendingUp,
   LayoutGrid,
@@ -1573,6 +1579,57 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [wfhReason, setWfhReason] = useState('');
   const [wfhSubmitting, setWfhSubmitting] = useState(false);
   const [wfhProcessingId, setWfhProcessingId] = useState<string | null>(null);
+  const [isKioskUsersOpen, setIsKioskUsersOpen] = useState(false);
+  const [kioskUsers, setKioskUsers] = useState<any[]>([]);
+  const [kioskUsersLoading, setKioskUsersLoading] = useState(false);
+  const [kioskFirstName, setKioskFirstName] = useState('Face');
+  const [kioskLastName, setKioskLastName] = useState('Kiosk');
+  const [kioskEmail, setKioskEmail] = useState('');
+  const [kioskPassword, setKioskPassword] = useState('');
+  const [kioskShowPassword, setKioskShowPassword] = useState(false);
+  const [kioskSubmitting, setKioskSubmitting] = useState(false);
+
+  const loadKioskUsers = useCallback(async () => {
+    setKioskUsersLoading(true);
+    try {
+      const rows = await api.listFaceKioskUsers();
+      setKioskUsers(Array.isArray(rows) ? rows : []);
+    } catch {
+      setKioskUsers([]);
+    } finally {
+      setKioskUsersLoading(false);
+    }
+  }, []);
+
+  const handleCreateKioskUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!kioskEmail.trim() || kioskPassword.length < 6) return;
+    setKioskSubmitting(true);
+    try {
+      await api.createFaceKioskUser({
+        firstName: kioskFirstName.trim() || 'Face',
+        lastName: kioskLastName.trim() || 'Kiosk',
+        email: kioskEmail.trim(),
+        password: kioskPassword,
+      });
+      showToast({
+        type: 'success',
+        title: 'Face Kiosk User Created',
+        message: 'This user can log in to the mobile app and will only see the Face Scan screen.',
+      });
+      setKioskEmail('');
+      setKioskPassword('');
+      await loadKioskUsers();
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Creation Failed',
+        message: err?.message || 'Could not create Face Kiosk user.',
+      });
+    } finally {
+      setKioskSubmitting(false);
+    }
+  };
 
   const loadWfhRequests = useCallback(async () => {
     setWfhLoading(true);
@@ -2065,14 +2122,29 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             {/* Face Clock Navigation */}
             {!isEmployeeView && canUseFaceClock(user) && planStatus.premium && planStatus.features.includes('face_clock') && (
-              <button
-                type="button"
-                onClick={() => { window.location.href = '/face-clock'; }}
-                className="h-[42px] inline-flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
-              >
-                <ScanFace className="w-4 h-4" />
-                <span>Face Clock</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => { window.location.href = '/face-clock'; }}
+                  className="h-[42px] inline-flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+                >
+                  <ScanFace className="w-4 h-4" />
+                  <span>Face Clock</span>
+                </button>
+                {['ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void loadKioskUsers();
+                      setIsKioskUsersOpen(true);
+                    }}
+                    className="h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+                  >
+                    <Users className="w-4 h-4 text-[#166534]" />
+                    <span>Kiosk Users</span>
+                  </button>
+                )}
+              </>
             )}
             <button
               type="button"
@@ -3874,7 +3946,54 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       totalWorkMins > 0
                         ? `${Math.floor(totalWorkMins / 60)}h ${String(totalWorkMins % 60).padStart(2, '0')}m`
                         : todaySummary?.totalDurationFormatted || '0h 00m';
-                    const totalBreakStr = todaySummary?.totalBreakFormatted || detailEmpStatusData?.formattedTotalBreak || `${m.allRecords.reduce((acc, r) => acc + (r.breakDurationMinutes || 0), 0)}m`;
+                    const formatMins = (mins: number) => {
+                      const mVal = Math.max(0, Math.round(mins));
+                      if (mVal >= 60) return `${Math.floor(mVal / 60)}h ${String(mVal % 60).padStart(2, '0')}m`;
+                      return `${mVal}m`;
+                    };
+                    const getBreakDetails = (rec: any) => {
+                      const punches = Array.isArray(rec?.punches)
+                        ? [...rec.punches].sort((a, b) => new Date(a.punchedAt).getTime() - new Date(b.punchedAt).getTime())
+                        : [];
+                      const sessions: Array<{ start: string; end: string | null; minutes: number; active: boolean }> = [];
+                      let openStart: Date | null = null;
+                      const fmtTime = (d: Date) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                      for (const p of punches) {
+                        const t = String(p?.type || '').toUpperCase();
+                        const at = p?.punchedAt ? new Date(p.punchedAt) : null;
+                        if (!at || Number.isNaN(at.getTime())) continue;
+                        if (t === 'BREAK_START' || t === 'BREAK') {
+                          openStart = at;
+                        } else if ((t === 'BREAK_END' || t === 'OUT') && openStart) {
+                          const mins = Math.max(0, Math.round((at.getTime() - openStart.getTime()) / 60000));
+                          sessions.push({
+                            start: fmtTime(openStart),
+                            end: t === 'BREAK_END' ? fmtTime(at) : null,
+                            minutes: mins,
+                            active: false,
+                          });
+                          openStart = null;
+                        }
+                      }
+                      if (openStart) {
+                        const mins = Math.max(0, Math.round((Date.now() - openStart.getTime()) / 60000));
+                        sessions.push({ start: fmtTime(openStart), end: null, minutes: mins, active: true });
+                      }
+                      const punchMins = sessions.reduce((acc, s) => acc + s.minutes, 0);
+                      const totalMinutes = Math.max(Number(rec?.breakDurationMinutes || 0), punchMins);
+                      return { sessions, count: sessions.length, totalMinutes };
+                    };
+                    const breakTotals = m.allRecords.reduce(
+                      (acc, r) => {
+                        const d = getBreakDetails(r);
+                        return { minutes: acc.minutes + d.totalMinutes, count: acc.count + d.count };
+                      },
+                      { minutes: 0, count: 0 },
+                    );
+                    const totalBreakStr =
+                      breakTotals.minutes > 0 || breakTotals.count > 0
+                        ? formatMins(breakTotals.minutes)
+                        : todaySummary?.totalBreakFormatted || detailEmpStatusData?.formattedTotalBreak || '0m';
                     const avgHrsStr = Number(m.avgDailyHours) > 0 ? `${m.avgDailyHours} h/day` : (todaySummary?.totalDurationFormatted ? `${todaySummary.totalDurationFormatted}/day` : '0.0 h/day');
 
                     return (
@@ -3885,7 +4004,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         </div>
                         <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80">
                           <div className="text-[10px] font-semibold text-amber-700 uppercase tracking-wider">Total Break Taken</div>
-                          <div className="text-lg font-semibold tracking-tight text-amber-800 mt-0.5">{totalBreakStr}</div>
+                          <div className="text-lg font-semibold tracking-tight text-amber-800 mt-0.5">
+                            {totalBreakStr}
+                            {breakTotals.count > 0 && (
+                              <span className="ml-1.5 text-xs font-semibold text-amber-700/90">
+                                ({breakTotals.count} {breakTotals.count === 1 ? 'time' : 'times'})
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
                           <div className="text-[10px] font-semibold text-indigo-700 uppercase tracking-wider">Total Work Hours</div>
@@ -4059,8 +4185,71 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       rec.checkOut || '—'
                                     )}
                                   </td>
-                                  <td className="py-2.5 px-3 text-slate-600 font-mono">
-                                    {(rec as any).formattedTotalBreak || (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0m')}
+                                  <td className="py-2.5 px-3 text-slate-700 font-mono align-top">
+                                    {(() => {
+                                      const punches = Array.isArray((rec as any)?.punches)
+                                        ? [...(rec as any).punches].sort((a: any, b: any) => new Date(a.punchedAt).getTime() - new Date(b.punchedAt).getTime())
+                                        : [];
+                                      const sessions: Array<{ start: string; end: string | null; minutes: number; active: boolean }> = [];
+                                      let openStart: Date | null = null;
+                                      const fmtTime = (d: Date) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+                                      for (const p of punches) {
+                                        const t = String(p?.type || '').toUpperCase();
+                                        const at = p?.punchedAt ? new Date(p.punchedAt) : null;
+                                        if (!at || Number.isNaN(at.getTime())) continue;
+                                        if (t === 'BREAK_START' || t === 'BREAK') {
+                                          openStart = at;
+                                        } else if ((t === 'BREAK_END' || t === 'OUT') && openStart) {
+                                          const mins = Math.max(0, Math.round((at.getTime() - openStart.getTime()) / 60000));
+                                          sessions.push({
+                                            start: fmtTime(openStart),
+                                            end: t === 'BREAK_END' ? fmtTime(at) : null,
+                                            minutes: mins,
+                                            active: false,
+                                          });
+                                          openStart = null;
+                                        }
+                                      }
+                                      if (openStart) {
+                                        const mins = Math.max(0, Math.round((Date.now() - openStart.getTime()) / 60000));
+                                        sessions.push({ start: fmtTime(openStart), end: null, minutes: mins, active: true });
+                                      }
+                                      const totalMins = Math.max(
+                                        Number(rec.breakDurationMinutes || 0),
+                                        sessions.reduce((acc, s) => acc + s.minutes, 0),
+                                      );
+                                      const totalLabel = totalMins >= 60
+                                        ? `${Math.floor(totalMins / 60)}h ${String(totalMins % 60).padStart(2, '0')}m`
+                                        : `${totalMins}m`;
+
+                                      if (sessions.length === 0) {
+                                        return <span>{(rec as any).formattedTotalBreak || totalLabel}</span>;
+                                      }
+
+                                      return (
+                                        <div className="space-y-1">
+                                          <div className="flex items-center gap-1.5 font-semibold text-amber-800">
+                                            <span>{totalLabel}</span>
+                                            <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-700">
+                                              {sessions.length}×
+                                            </span>
+                                          </div>
+                                          <div className="space-y-0.5">
+                                            {sessions.map((s, idx) => (
+                                              <div key={idx} className="text-[10.5px] leading-tight text-slate-600 whitespace-nowrap">
+                                                <span>{s.start}</span>
+                                                <span className="mx-1 text-slate-400">→</span>
+                                                {s.active ? (
+                                                  <span className="text-amber-700 font-semibold">Active ({s.minutes}m)</span>
+                                                ) : (
+                                                  <span>{s.end || '—'} ({s.minutes}m)</span>
+                                                )}
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      );
+                                    })()}
                                   </td>
                                   <td className="py-2.5 px-3 font-mono font-normal text-slate-900">
                                     {(() => {
@@ -4498,6 +4687,237 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         </div>
                       );
                     })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {/* Modal: Face Scan-Only Kiosk Users (Per Company) */}
+      {isKioskUsersOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/30 backdrop-blur-xs animate-in fade-in duration-150"
+          onClick={() => setIsKioskUsersOpen(false)}
+        >
+          <div
+            className="w-full max-w-[850px] bg-white rounded-[24px] shadow-2xl border border-[#DCE5E1] max-h-[90dvh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="relative px-6 py-4 border-b border-[#DCE5E1]/80 bg-gradient-to-r from-[#EEF8F2] via-[#F4FBF7] to-[#E2F3E9] flex items-center justify-between gap-4 shrink-0 overflow-hidden">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 360 100"
+                className="pointer-events-none select-none absolute right-0 top-0 h-full w-auto opacity-50"
+              >
+                <path d="M40,100 C110,40 190,95 270,35 C310,8 340,18 360,30 L360,100 Z" fill="#BCE8CE" />
+                <path d="M120,100 C190,60 260,85 360,50 L360,100 Z" fill="#9EDBB8" opacity="0.65" />
+              </svg>
+              <div className="relative z-10 flex items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#D8F3DC] border border-[#B7E4C7] text-[#086B43] flex items-center justify-center shrink-0">
+                  <ScanFace className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-[#0F2A1D] leading-tight">
+                    Face Scan Kiosk Users
+                  </h3>
+                  <p className="text-xs text-[#526D5F] mt-0.5">
+                    Dedicated company accounts that open only the Face Scan screen in the app
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsKioskUsersOpen(false)}
+                aria-label="Close modal"
+                className="relative z-10 w-9 h-9 rounded-full bg-white/90 border border-[#DCE5E1] text-slate-500 hover:text-slate-800 hover:bg-white flex items-center justify-center transition cursor-pointer shrink-0 shadow-2xs"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-6 space-y-6 overflow-y-auto">
+              {/* Create Kiosk User Card (Only 1 allowed per company) */}
+              {kioskUsers.length >= 1 ? (
+                <div className="p-4 rounded-2xl border border-[#CBEAD8] bg-[#F4FBF7] flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-[#D8F3DC] text-[#086B43] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div className="text-xs text-[#1F2937] leading-relaxed">
+                    <p className="font-bold text-[#0F2A1D]">Face Kiosk User Limit Reached (1 / 1)</p>
+                    <p className="text-[#526D5F] mt-0.5">
+                      Only one Face Scan Kiosk account is allowed per company. Remove the existing user below if you want to create a different one.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+              <form
+                onSubmit={handleCreateKioskUser}
+                className="p-5 rounded-2xl border border-[#DCE5E1] bg-gradient-to-br from-[#F6FCF8] to-[#ECF8F0] space-y-4"
+              >
+                <div>
+                  <h4 className="text-xs font-extrabold text-[#111827] uppercase tracking-wider">
+                    Create Kiosk User
+                  </h4>
+                  <div className="w-16 h-0.5 bg-[#086B43] rounded-full mt-1.5" />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
+                      First Name
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={kioskFirstName}
+                        onChange={(e) => setKioskFirstName(e.target.value)}
+                        placeholder="e.g., Face"
+                        className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
+                      Last Name
+                    </label>
+                    <div className="relative">
+                      <Store className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={kioskLastName}
+                        onChange={(e) => setKioskLastName(e.target.value)}
+                        placeholder="e.g., Kiosk"
+                        className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
+                      Email Address <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="email"
+                        required
+                        value={kioskEmail}
+                        onChange={(e) => setKioskEmail(e.target.value)}
+                        placeholder="kiosk@company.com"
+                        className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
+                      Password <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type={kioskShowPassword ? 'text' : 'password'}
+                        required
+                        minLength={6}
+                        value={kioskPassword}
+                        onChange={(e) => setKioskPassword(e.target.value)}
+                        placeholder="Minimum 6 characters"
+                        className="w-full h-11 pl-10 pr-10 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setKioskShowPassword((prev) => !prev)}
+                        aria-label={kioskShowPassword ? 'Hide password' : 'Show password'}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        {kioskShowPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={kioskSubmitting || !kioskEmail.trim() || kioskPassword.length < 6}
+                    className="h-11 px-5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition disabled:opacity-50 cursor-pointer"
+                  >
+                    {kioskSubmitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <UserPlus className="w-4 h-4" />
+                    )}
+                    <span>Create Face Kiosk User</span>
+                  </button>
+                </div>
+              </form>
+              )}
+
+              {/* Active Kiosk Users List */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <h4 className="text-xs font-extrabold text-[#111827] uppercase tracking-wider">
+                    Active Kiosk Users ({kioskUsers.length})
+                  </h4>
+                  <div className="w-12 h-0.5 bg-[#086B43] rounded-full" />
+                </div>
+
+                {kioskUsersLoading ? (
+                  <div className="py-10 text-center text-xs text-slate-500 rounded-2xl border border-dashed border-[#CBEAD8] bg-[#F8FCFA]">
+                    Loading kiosk users...
+                  </div>
+                ) : kioskUsers.length === 0 ? (
+                  <div className="py-9 px-4 text-center rounded-2xl border border-dashed border-[#CBEAD8] bg-[#F8FCFA] space-y-2.5">
+                    <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E2F5E9] text-[#086B43] flex items-center justify-center">
+                      <ScanFace className="w-7 h-7" />
+                    </div>
+                    <p className="text-sm font-medium text-slate-700">No Face Kiosk users created yet.</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 rounded-2xl border border-[#DCE5E1] bg-white overflow-hidden">
+                    {kioskUsers.map((ku) => (
+                      <div key={ku.id} className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F8FCFA] transition">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-full bg-[#E5F5EB] text-[#086B43] font-bold text-xs flex items-center justify-center shrink-0">
+                            {(ku.firstName?.[0] || 'F').toUpperCase()}
+                            {(ku.lastName?.[0] || 'K').toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-bold text-slate-900 truncate">
+                                {ku.firstName} {ku.lastName}
+                              </p>
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#E5F5EB] text-[#086B43] text-[10px] font-bold">
+                                Face Scan Only
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 truncate mt-0.5">{ku.email}</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.deleteUser(ku.id);
+                              await loadKioskUsers();
+                            } catch (err: any) {
+                              showToast({ type: 'error', title: 'Delete Failed', message: err?.message || 'Could not remove user.' });
+                            }
+                          }}
+                          className="h-9 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>

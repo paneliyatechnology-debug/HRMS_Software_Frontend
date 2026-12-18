@@ -51,7 +51,7 @@ import {
   ADMIN_USER_ID,
   ADMIN_NAME,
 } from '../../lib/chatService';
-import { clearChatUnread, subscribeChatUnread } from '../../lib/chatUnread';
+import { clearChatUnread, setChatUnreadCounts, subscribeChatUnread } from '../../lib/chatUnread';
 import { api } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import {
@@ -199,6 +199,17 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   ];
   const activeBgTheme = chatBgThemes.find((t) => t.id === chatBgTheme) || chatBgThemes[0];
 
+  const sortConversationsList = (list: ChatConversation[]): ChatConversation[] => (
+    [...list].sort((a, b) => {
+      if (a.type === 'broadcast' && b.type !== 'broadcast') return -1;
+      if (b.type === 'broadcast' && a.type !== 'broadcast') return 1;
+      const tA = a.lastMessageTimestamp ? new Date(a.lastMessageTimestamp).getTime() : 0;
+      const tB = b.lastMessageTimestamp ? new Date(b.lastMessageTimestamp).getTime() : 0;
+      if (tA !== tB) return tB - tA;
+      return (a.title || '').localeCompare(b.title || '');
+    })
+  );
+
   // Load and sync conversations
   const loadConversations = () => {
     const list = syncConversationsWithEmployees(employees);
@@ -217,15 +228,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       };
     });
     // Pin General (broadcast) chat at the very top, followed by all employees below
-    withPreview.sort((a, b) => {
-      if (a.type === 'broadcast' && b.type !== 'broadcast') return -1;
-      if (b.type === 'broadcast' && a.type !== 'broadcast') return 1;
-      const tA = a.lastMessageTimestamp ? new Date(a.lastMessageTimestamp).getTime() : 0;
-      const tB = b.lastMessageTimestamp ? new Date(b.lastMessageTimestamp).getTime() : 0;
-      if (tA !== tB) return tB - tA;
-      return (a.title || '').localeCompare(b.title || '');
-    });
-    setConversations(withPreview);
+    setConversations(sortConversationsList(withPreview));
   };
 
   const toTeamMessage = (row: { id: string; userId: string; userName: string; text: string; attachment?: ChatAttachment | null; createdAt: string; readAt?: string | null }, teamId: string): ChatMessage => ({
@@ -331,7 +334,19 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
         }
         setStaffAvatarMap(nextAvatarMap);
         setChatPeople(people);
-        setConversations([...groups.map(toGroupConversation), ...people.map(toDirectConversation)]);
+        const unreadInit: Record<string, number> = {};
+        for (const g of groups as Array<{ id?: string; unreadCount?: number }>) {
+          if (g?.id && Number(g.unreadCount) > 0 && `group-${g.id}` !== activeConversationId) {
+            unreadInit[`group-${g.id}`] = Number(g.unreadCount);
+          }
+        }
+        for (const p of people as Array<{ userId?: string; unreadCount?: number }>) {
+          if (p?.userId && Number(p.unreadCount) > 0 && `direct-${p.userId}` !== activeConversationId) {
+            unreadInit[`direct-${p.userId}`] = Number(p.unreadCount);
+          }
+        }
+        setChatUnreadCounts(unreadInit);
+        setConversations(sortConversationsList([...groups.map(toGroupConversation), ...people.map(toDirectConversation)]));
       })
       .catch((err: { message?: string }) => {
         if (!cancelled) showToast({ title: 'Chat', message: err?.message || 'Could not load chat.', type: 'error', module: 'chat' });
@@ -583,11 +598,11 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       const otherId = row.senderId === myStaffId ? row.recipientId : row.senderId;
       const conversationId = `direct-${otherId}`;
       const preview = row.text || getAttachmentPreviewText(row.attachment ? [row.attachment] : undefined);
-      setConversations((prev) => prev.map((conv) => (
+      setConversations((prev) => sortConversationsList(prev.map((conv) => (
         conv.id === conversationId
           ? { ...conv, lastMessage: preview, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
           : conv
-      )));
+      ))));
       if (conversationId !== activeConversationId) return;
       setMessages((prev) => (prev.some((item) => item.id === row.id) ? prev : [...prev, toTeamMessage(row, conversationId)]));
       if (row.senderId !== myStaffId) api.listDirectChat(otherId).catch(() => undefined);
@@ -609,23 +624,37 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       const conversationId = `group-${row.groupId}`;
       const rawText = row.text || getAttachmentPreviewText(row.attachment ? [row.attachment] : undefined);
       const preview = rawText.startsWith('system:') ? rawText.slice(7) : rawText;
-      setConversations((prev) => prev.map((conv) => (
+      setConversations((prev) => sortConversationsList(prev.map((conv) => (
         conv.id === conversationId
           ? { ...conv, lastMessage: preview, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
           : conv
-      )));
+      ))));
       if (conversationId !== activeConversationId) return;
       setMessages((prev) => (prev.some((item) => item.id === row.id) ? prev : [...prev, toTeamMessage(row, conversationId)]));
+      if (row.userId !== myStaffId) api.listGroupChat(row.groupId).catch(() => undefined);
     };
     window.addEventListener('hrms_group_chat_message', onGroup);
+    const onGroupRead = (event: Event) => {
+      const read = (event as CustomEvent).detail as { groupId?: string };
+      if (!read?.groupId) return;
+      const conversationId = `group-${read.groupId}`;
+      if (conversationId !== activeConversationId) return;
+      api.listGroupChat(read.groupId)
+        .then((res: { data?: Array<{ id: string; userId: string; userName: string; text: string; createdAt: string; readAt?: string | null }> }) => {
+          const rows = Array.isArray(res?.data) ? res.data : [];
+          setMessages(rows.map((row) => toTeamMessage(row, conversationId)));
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener('hrms_group_chat_read', onGroupRead);
     const onGroupList = () => {
       api.listChatGroups()
         .then((groupRes: { data?: Array<{ id: string; name: string; memberCount?: number; lastMessage?: string; lastMessageAt?: string }> }) => {
           const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
-          setConversations((prev) => [
+          setConversations((prev) => sortConversationsList([
             ...groups.map(toGroupConversation),
             ...prev.filter((conv) => !conv.id.startsWith('group-')),
-          ]);
+          ]));
         })
         .catch(() => undefined);
     };
@@ -634,6 +663,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       window.removeEventListener('hrms_direct_chat_message', onMessage);
       window.removeEventListener('hrms_direct_chat_read', onRead);
       window.removeEventListener('hrms_group_chat_message', onGroup);
+      window.removeEventListener('hrms_group_chat_read', onGroupRead);
       window.removeEventListener('hrms_group_chat_list', onGroupList);
     };
   }, [activeConversationId, myStaffId]);
@@ -827,11 +857,11 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       if (row?.id) {
         const preview = row.text || getAttachmentPreviewText(row.attachment ? [row.attachment] : undefined);
         setMessages((prev) => (prev.some((item) => item.id === row.id) ? prev : [...prev, toTeamMessage(row, activeConversation.id)]));
-        setConversations((prev) => prev.map((conv) => (
+        setConversations((prev) => sortConversationsList(prev.map((conv) => (
           conv.id === activeConversation.id
             ? { ...conv, lastMessage: preview, lastMessageTimestamp: row.createdAt, lastSenderId: row.userId }
             : conv
-        )));
+        ))));
       }
     } catch (err: any) {
       showToast({
@@ -2201,7 +2231,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                               {isMe && (
                                 <span title={msg.status === 'read' ? 'Read' : msg.status === 'delivered' ? 'Delivered' : 'Sent'}>
                                   {msg.status === 'read' ? (
-                                    <CheckCheck className="w-[15px] h-[15px] text-[#166534] inline" style={{ color: '#166534' }} />
+                                    <CheckCheck className="w-[15px] h-[15px] text-[#2563EB] inline" style={{ color: '#2563EB' }} />
                                   ) : msg.status === 'delivered' ? (
                                     <CheckCheck className="w-[15px] h-[15px] text-[#64748B] inline" />
                                   ) : (

@@ -36,8 +36,49 @@ const RTC_CONFIG: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    ...(process.env.NEXT_PUBLIC_TURN_URL
+      ? [
+        {
+          urls: process.env.NEXT_PUBLIC_TURN_URL,
+          username: process.env.NEXT_PUBLIC_TURN_USER || undefined,
+          credential: process.env.NEXT_PUBLIC_TURN_PASS || undefined,
+        },
+      ]
+      : []),
   ],
 };
+
+const HD_VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+  width: { ideal: 1280, min: 640 },
+  height: { ideal: 720, min: 360 },
+  frameRate: { ideal: 30, min: 15 },
+  facingMode: 'user',
+};
+
+const CLEAR_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
+
+async function tuneVideoSender(pc: RTCPeerConnection) {
+  for (const sender of pc.getSenders()) {
+    if (sender.track?.kind !== 'video') continue;
+    try {
+      const params = sender.getParameters();
+      if (!params.encodings || params.encodings.length === 0) {
+        params.encodings = [{}];
+      }
+      params.encodings[0].maxBitrate = 1_500_000;
+      params.encodings[0].maxFramerate = 30;
+      (params as RTCSetParameterOptions & { degradationPreference?: string }).degradationPreference = 'maintain-framerate';
+      await sender.setParameters(params);
+    } catch {
+      // ignore if browser does not support setParameters tuning
+    }
+  }
+}
 
 function fmtDuration(sec: number): string {
   const m = Math.floor(sec / 60);
@@ -112,7 +153,7 @@ export const ChatCallOverlay: React.FC<{
       if (localVideoRef.current.srcObject !== localStreamRef.current) {
         localVideoRef.current.srcObject = localStreamRef.current;
       }
-      localVideoRef.current.play().catch(() => {});
+      localVideoRef.current.play().catch(() => { });
     }
     const activeRemote = remoteStreamState || remoteStreamRef.current;
     if (activeRemote) {
@@ -120,13 +161,13 @@ export const ChatCallOverlay: React.FC<{
         if (remoteVideoRef.current.srcObject !== activeRemote) {
           remoteVideoRef.current.srcObject = activeRemote;
         }
-        remoteVideoRef.current.play().catch(() => {});
+        remoteVideoRef.current.play().catch(() => { });
       }
       if (remoteAudioRef.current) {
         if (remoteAudioRef.current.srcObject !== activeRemote) {
           remoteAudioRef.current.srcObject = activeRemote;
         }
-        remoteAudioRef.current.play().catch(() => {});
+        remoteAudioRef.current.play().catch(() => { });
       }
     }
   }, [call?.status, call?.callType, minimized, remoteStreamState]);
@@ -148,10 +189,15 @@ export const ChatCallOverlay: React.FC<{
       };
 
       pc.ontrack = (event) => {
-        const streams = event.streams && event.streams.length ? event.streams : [new MediaStream([event.track])];
-        streams[0].getTracks().forEach((track) => {
+        const tracks = event.streams?.[0]?.getTracks()?.length ? event.streams[0].getTracks() : [event.track];
+        tracks.forEach((track) => {
           if (!remoteStream.getTracks().some((t) => t.id === track.id)) {
             remoteStream.addTrack(track);
+          }
+          if (track.kind === 'video') {
+            track.onunmute = () => {
+              remoteVideoRef.current?.play().catch(() => { });
+            };
           }
         });
         // Create a fresh MediaStream snapshot so React & <video>.srcObject always detect newly added tracks
@@ -161,19 +207,40 @@ export const ChatCallOverlay: React.FC<{
 
         if (remoteVideoRef.current) {
           remoteVideoRef.current.srcObject = updatedStream;
-          remoteVideoRef.current.play().catch(() => {});
+          remoteVideoRef.current.play().catch(() => { });
         }
         if (remoteAudioRef.current) {
           remoteAudioRef.current.srcObject = updatedStream;
-          remoteAudioRef.current.play().catch(() => {});
+          remoteAudioRef.current.play().catch(() => { });
         }
         setCall((prev) => (prev ? { ...prev, status: 'connected' } : prev));
       };
 
+      let disconnectTimer: number | null = null;
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'connected') {
+          if (disconnectTimer) {
+            window.clearTimeout(disconnectTimer);
+            disconnectTimer = null;
+          }
+          void tuneVideoSender(pc);
           setCall((prev) => (prev ? { ...prev, status: 'connected' } : prev));
+        } else if (pc.connectionState === 'disconnected') {
+          if (!disconnectTimer) {
+            disconnectTimer = window.setTimeout(() => {
+              if (pcRef.current === pc && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed')) {
+                if (callRef.current?.callId === callId) {
+                  cleanupMedia();
+                  setCall(null);
+                }
+              }
+            }, 2500);
+          }
         } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          if (disconnectTimer) {
+            window.clearTimeout(disconnectTimer);
+            disconnectTimer = null;
+          }
           if (callRef.current?.callId === callId) {
             cleanupMedia();
             setCall(null);
@@ -233,12 +300,19 @@ export const ChatCallOverlay: React.FC<{
     }
     if (callType === 'video') {
       try {
-        return await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        return await navigator.mediaDevices.getUserMedia({
+          audio: CLEAR_AUDIO_CONSTRAINTS,
+          video: HD_VIDEO_CONSTRAINTS,
+        });
       } catch {
-        return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        try {
+          return await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+        } catch {
+          return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        }
       }
     }
-    return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    return await navigator.mediaDevices.getUserMedia({ audio: CLEAR_AUDIO_CONSTRAINTS, video: false });
   }, []);
 
   const acceptCall = useCallback(async () => {
@@ -283,8 +357,14 @@ export const ChatCallOverlay: React.FC<{
         return;
       }
       if (callRef.current) {
-        onToast({ title: 'Call', message: 'Another call is already active.', type: 'info' });
-        return;
+        const pcState = pcRef.current?.connectionState;
+        if (pcState === 'closed' || pcState === 'failed') {
+          cleanupMedia();
+          setCall(null);
+        } else {
+          onToast({ title: 'Call', message: 'Another call is already active.', type: 'info' });
+          return;
+        }
       }
       const callId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `call-${Date.now()}`;
       try {
@@ -352,8 +432,17 @@ export const ChatCallOverlay: React.FC<{
 
       if (type === 'call_offer') {
         if (current) {
-          socket?.emit('call_reject', { callId: data.callId, toUserId: data.fromUserId, reason: 'Busy' });
-          return;
+          if (current.callId === data.callId) return;
+          const pcState = pcRef.current?.connectionState;
+          const genuinelyInConnectedCall =
+            current.status === 'connected' &&
+            pcState === 'connected' &&
+            current.peerId !== String(data.fromUserId || '');
+          if (genuinelyInConnectedCall) {
+            socket?.emit('call_reject', { callId: data.callId, toUserId: data.fromUserId, reason: 'Busy' });
+            return;
+          }
+          cleanupMedia();
         }
         setCall({
           callId: String(data.callId || ''),
@@ -363,14 +452,24 @@ export const ChatCallOverlay: React.FC<{
           callType: data.callType === 'audio' ? 'audio' : 'video',
           direction: 'incoming',
           status: 'ringing',
-          offer: data.offer,
+          offer:
+            typeof data.offer === 'string'
+              ? { type: 'offer', sdp: data.offer }
+              : data.offer
+                ? { type: data.offer.type || 'offer', sdp: data.offer.sdp }
+                : undefined,
         });
         return;
       }
 
       if (type === 'call_answer' && current && pcRef.current && data.callId === current.callId) {
         try {
-          await pcRef.current.setRemoteDescription(new RTCSessionDescription(data.answer));
+          const rawAns = data.answer;
+          const answerDesc: RTCSessionDescriptionInit =
+            typeof rawAns === 'string'
+              ? { type: 'answer', sdp: rawAns }
+              : { type: rawAns?.type || 'answer', sdp: rawAns?.sdp || '' };
+          await pcRef.current.setRemoteDescription(new RTCSessionDescription(answerDesc));
           await flushIce(pcRef.current);
           setCall((prev) => (prev ? { ...prev, status: 'connected' } : prev));
         } catch {
@@ -380,19 +479,25 @@ export const ChatCallOverlay: React.FC<{
       }
 
       if (type === 'call_ice' && current && data.callId === current.callId && data.candidate) {
+        const rawCand = data.candidate;
+        const normalizedCand: RTCIceCandidateInit = {
+          candidate: rawCand.candidate,
+          sdpMid: rawCand.sdpMid,
+          sdpMLineIndex: rawCand.sdpMLineIndex ?? rawCand.sdpMlineIndex,
+        };
         if (pcRef.current && pcRef.current.remoteDescription) {
           try {
-            await pcRef.current.addIceCandidate(new RTCIceCandidate(data.candidate));
+            await pcRef.current.addIceCandidate(new RTCIceCandidate(normalizedCand));
           } catch {
             // ignore
           }
         } else {
-          pendingIceRef.current.push(data.candidate);
+          pendingIceRef.current.push(normalizedCand);
         }
         return;
       }
 
-      if (type === 'call_reject' && current && data.callId === current.callId) {
+      if (type === 'call_reject' && current && (data.callId === current.callId || !data.callId || data.fromUserId === current.peerId)) {
         onToast({
           title: 'Call Declined',
           message: `${current.peerName} ${data.reason === 'Busy' ? 'is on another call.' : 'declined the call.'}`,
@@ -403,12 +508,14 @@ export const ChatCallOverlay: React.FC<{
         return;
       }
 
-      if (type === 'call_end' && current && data.callId === current.callId) {
-        onToast({
-          title: 'Call Ended',
-          message: `Call with ${current.peerName} ended.`,
-          type: 'info',
-        });
+      if (type === 'call_end' && current && (data.callId === current.callId || !data.callId || data.fromUserId === current.peerId || data.answeredElsewhere)) {
+        if (!data.answeredElsewhere) {
+          onToast({
+            title: 'Call Ended',
+            message: `Call with ${current.peerName} ended.`,
+            type: 'info',
+          });
+        }
         cleanupMedia();
         setCall(null);
       }
@@ -595,9 +702,8 @@ export const ChatCallOverlay: React.FC<{
           <button
             type="button"
             onClick={toggleMute}
-            className={`p-3.5 rounded-full transition cursor-pointer ${
-              muted ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
-            }`}
+            className={`p-3.5 rounded-full transition cursor-pointer ${muted ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
+              }`}
             title={muted ? 'Unmute Mic' : 'Mute Mic'}
           >
             {muted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
@@ -607,9 +713,8 @@ export const ChatCallOverlay: React.FC<{
             <button
               type="button"
               onClick={toggleCamera}
-              className={`p-3.5 rounded-full transition cursor-pointer ${
-                camOff ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
-              }`}
+              className={`p-3.5 rounded-full transition cursor-pointer ${camOff ? 'bg-amber-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-white'
+                }`}
               title={camOff ? 'Turn Camera On' : 'Turn Camera Off'}
             >
               {camOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}

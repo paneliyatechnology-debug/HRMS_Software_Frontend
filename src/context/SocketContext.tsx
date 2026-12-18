@@ -877,6 +877,10 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       window.dispatchEvent(new CustomEvent('hrms_direct_chat_read', { detail: payload }));
     });
 
+    s.on('group_chat_read', (payload: any) => {
+      window.dispatchEvent(new CustomEvent('hrms_group_chat_read', { detail: payload }));
+    });
+
     s.on('force_logout', (payload: { userId?: string; reason?: string }) => {
       if (payload?.userId && user?.id && payload.userId !== user.id) return;
       ['hrms_is_authenticated', 'hrms_auth_user', 'hrms_auth_token', 'bearerToken', 'accessToken', 'token'].forEach((k) =>

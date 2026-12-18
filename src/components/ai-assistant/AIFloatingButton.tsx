@@ -163,10 +163,11 @@ export const AIFloatingButton: React.FC = () => {
     if (!drag.moved) return;
 
     const size = 56;
+    const minY = 80;
     const maxX = Math.max(12, window.innerWidth - size - 12);
-    const maxY = Math.max(12, window.innerHeight - size - 12);
+    const maxY = Math.max(minY, window.innerHeight - size - 12);
     const nextX = Math.min(Math.max(12, drag.originX + dx), maxX);
-    const nextY = Math.min(Math.max(12, drag.originY + dy), maxY);
+    const nextY = Math.min(Math.max(minY, drag.originY + dy), maxY);
     drag.lastX = nextX;
     drag.lastY = nextY;
     setPos({ x: nextX, y: nextY });
@@ -187,12 +188,12 @@ export const AIFloatingButton: React.FC = () => {
     } else if (drag.moved) {
       const size = 56;
       const margin = 16;
+      const minY = 80;
       const maxX = Math.max(margin, window.innerWidth - size - margin);
-      const maxY = Math.max(margin, window.innerHeight - size - margin);
+      const maxY = Math.max(minY, window.innerHeight - size - margin);
       const snapX = drag.lastX + size / 2 < window.innerWidth / 2 ? margin : maxX;
-      const clampedY = Math.min(Math.max(margin, drag.lastY), maxY);
-      const snapY =
-        clampedY < 48 ? margin : maxY - clampedY < 48 ? maxY : clampedY;
+      const clampedY = Math.min(Math.max(minY, drag.lastY), maxY);
+      const snapY = maxY - clampedY < 48 ? maxY : clampedY;
 
       setPos({ x: snapX, y: snapY });
       wakeUpRobot('happy');

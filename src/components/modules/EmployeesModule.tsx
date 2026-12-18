@@ -18,6 +18,8 @@ import {
   RotateCcw,
   Pencil,
   KeyRound,
+  Smartphone,
+  Copy,
 } from 'lucide-react';
 import { Employee, Department } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
@@ -87,7 +89,48 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   const [selectedRole, setSelectedRole] = useState('All');
   const [selectedJoining, setSelectedJoining] = useState('Any');
   const [statusLoadingId, setStatusLoadingId] = useState<string | null>(null);
+  const [appClockLoadingId, setAppClockLoadingId] = useState<string | null>(null);
+
+  const handleToggleEmployeeAppClock = async (emp: Employee) => {
+    const empId = String(emp.id || '').trim();
+    if (!empId || appClockLoadingId === empId) return;
+    const nextVal = !Boolean((emp as any).appClockEnabled);
+    setAppClockLoadingId(empId);
+    try {
+      await api.saveAppClockSetting(nextVal, empId);
+      setLocalEmployees((prev) =>
+        prev.map((item) => (item.id === empId ? { ...item, appClockEnabled: nextVal } : item))
+      );
+      setServerPageEmployees((prev) =>
+        prev ? prev.map((item) => (item.id === empId ? { ...item, appClockEnabled: nextVal } : item)) : prev
+      );
+      showToast({
+        type: 'success',
+        title: nextVal ? 'App Clock-In Enabled' : 'App Clock-In Disabled',
+        message: `${emp.firstName} ${emp.lastName} ${nextVal ? 'can now clock in from the mobile app.' : 'mobile app clock-in has been disabled.'}`,
+      });
+    } catch (err: any) {
+      showToast({
+        type: 'error',
+        title: 'Update Failed',
+        message: err?.message || 'Could not update mobile app clock-in.',
+      });
+    } finally {
+      setAppClockLoadingId(null);
+    }
+  };
   const [serverRefreshTick, setServerRefreshTick] = useState(0);
+  const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
+  const copyEmail = (email: string | undefined, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const clean = String(email || '').trim();
+    if (!clean) return;
+    void navigator.clipboard?.writeText(clean).then(() => {
+      setCopiedEmail(clean);
+      showToast({ type: 'success', title: 'Copied', message: `${clean} copied to clipboard.`, module: 'employees' });
+      window.setTimeout(() => setCopiedEmail((curr) => (curr === clean ? null : curr)), 1800);
+    }).catch(() => {});
+  };
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoRequestBusy, setPhotoRequestBusy] = useState<string | null>(null);
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
@@ -825,7 +868,19 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   </div>
 
                   <div className="flex items-center justify-between text-xs text-slate-500 gap-2 pt-1 border-t border-slate-50">
-                    <span className="truncate text-[11px]">{emp.email}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => copyEmail(emp.email, e)}
+                      title="Copy email"
+                      className="inline-flex items-center gap-1.5 min-w-0 text-[11px] text-slate-600 hover:text-[#166534] transition cursor-pointer"
+                    >
+                      <span className="truncate">{emp.email}</span>
+                      {copiedEmail === emp.email ? (
+                        <Check className="w-3 h-3 text-[#166534] shrink-0" />
+                      ) : (
+                        <Copy className="w-3 h-3 text-slate-400 shrink-0" />
+                      )}
+                    </button>
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border shrink-0 ${roleDef.badgeClass}`}
                       title={roleDef.description}
@@ -990,14 +1045,25 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                         </div>
                       </td>
                       <td className="py-3 px-4 text-slate-600 font-medium">
-                        {emp.email}
+                        <button
+                          type="button"
+                          onClick={(e) => copyEmail(emp.email, e)}
+                          title="Click to copy email"
+                          className="group inline-flex items-center gap-1.5 text-left hover:text-[#166534] transition cursor-pointer"
+                        >
+                          <span>{emp.email}</span>
+                          {copiedEmail === emp.email ? (
+                            <Check className="w-3.5 h-3.5 text-[#166534] shrink-0" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5 text-slate-400 opacity-70 group-hover:opacity-100 group-hover:text-[#166534] shrink-0" />
+                          )}
+                        </button>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         {(() => {
                           const roleList = Array.isArray(emp.roles) && emp.roles.length
                             ? emp.roles
                             : [emp.role || 'EMPLOYEE'];
-                          const hasCustomAccess = Array.isArray(emp.customModules) || Array.isArray(emp.customPermissions);
                           return (
                             <div className="inline-flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
                               {roleList.map((r) => {
@@ -1013,15 +1079,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                                   </span>
                                 );
                               })}
-                              {hasCustomAccess && (
-                                <span
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200"
-                                  title="Admin configured custom access for this user"
-                                >
-                                  <KeyRound className="w-2.5 h-2.5 shrink-0" />
-                                  <span>Custom</span>
-                                </span>
-                              )}
                             </div>
                           );
                         })()}
@@ -1115,6 +1172,27 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                                 <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
                               </span>
                             </button>
+
+                            {!isCurrentUser && String(emp.role || '').toUpperCase() !== 'ADMIN' && (
+                              <button
+                                type="button"
+                                id={`btn-app-clock-${emp.id}`}
+                                disabled={appClockLoadingId === emp.id}
+                                onClick={() => handleToggleEmployeeAppClock(emp)}
+                                aria-label="Toggle Mobile App Clock-In"
+                                className={`group relative inline-flex items-center justify-center rounded-xl border text-xs font-semibold p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer disabled:opacity-50 ${
+                                  (emp as any).appClockEnabled
+                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                    : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700'
+                                }`}
+                              >
+                                <Smartphone className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                                <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
+                                  {(emp as any).appClockEnabled ? 'App Clock: ON' : 'App Clock: OFF'}
+                                  <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
+                                </span>
+                              </button>
+                            )}
 
                             {!isCurrentUser && String(emp.role || '').toUpperCase() !== 'ADMIN' && (String(user.role || '').toUpperCase() === 'ADMIN' || String(user.role || '').toUpperCase() === 'SUPER_ADMIN') && (
                               <button

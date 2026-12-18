@@ -11,6 +11,9 @@ type Fence = {
   longitude: number | string | null;
   radiusMeters: number;
   enabled: boolean;
+  ipCheckEnabled?: boolean;
+  autoSyncIp?: boolean;
+  allowedIpAddresses?: string[];
 };
 
 type LeafletMap = {
@@ -204,6 +207,11 @@ export function OfficeGeofenceCard() {
         longitude: lng,
         radiusMeters,
         enabled: fence.enabled !== false,
+        ipCheckEnabled: Boolean(fence.ipCheckEnabled),
+        autoSyncIp: fence.autoSyncIp !== false,
+        allowedIpAddresses: Array.isArray(fence.allowedIpAddresses)
+          ? fence.allowedIpAddresses.map((s) => s.trim()).filter(Boolean)
+          : [],
       });
       setFence(saved);
       saveOfficeGeofenceConfig({
@@ -317,6 +325,102 @@ export function OfficeGeofenceCard() {
         />
         Geofence is required for employee punch
       </label>
+
+      {/* Office IP Verification (2 Office Wi-Fi IPs + Daily Auto-Sync) */}
+      <div className="pt-3 border-t border-slate-100 space-y-3">
+        <label className="flex items-center gap-2 text-xs font-bold text-slate-700">
+          <input
+            type="checkbox"
+            checked={Boolean(fence.ipCheckEnabled)}
+            onChange={(event) => setFence({ ...fence, ipCheckEnabled: event.target.checked })}
+          />
+          Verify attendance via Office Wi-Fi IP Address (blocks mobile data)
+        </label>
+
+        <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 pl-1">
+          <input
+            type="checkbox"
+            checked={fence.autoSyncIp !== false}
+            onChange={(event) => setFence({ ...fence, autoSyncIp: event.target.checked })}
+          />
+          Auto-update daily dynamic IP when Admin or Face Kiosk is in office
+        </label>
+
+        {(() => {
+          const ips = Array.isArray(fence.allowedIpAddresses) ? fence.allowedIpAddresses : [];
+          const wifi1 = ips[0] || '';
+          const wifi2 = ips[1] || '';
+          const extra = ips.slice(2);
+          const updateSlot = (slot: 0 | 1, val: string) => {
+            const next = [slot === 0 ? val : wifi1, slot === 1 ? val : wifi2, ...extra];
+            while (next.length > 0 && !next[next.length - 1]) next.pop();
+            setFence({ ...fence, allowedIpAddresses: next });
+          };
+          const detectForSlot = async (slot: 0 | 1) => {
+            setMessage(`Detecting Wi-Fi ${slot + 1} IP...`);
+            try {
+              const res = await api.getMyIp();
+              if (!res?.ip) {
+                setMessage('Could not detect current IP address.');
+                return;
+              }
+              const next = [slot === 0 ? res.ip : wifi1, slot === 1 ? res.ip : wifi2, ...extra]
+                .map((s) => s.trim())
+                .filter(Boolean);
+              setFence({ ...fence, ipCheckEnabled: true, allowedIpAddresses: Array.from(new Set(next)) });
+              setMessage(`Set Wi-Fi ${slot + 1} IP to ${res.ip}. Click Save office area to apply.`);
+            } catch {
+              setMessage('Could not detect current IP address.');
+            }
+          };
+
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-600 block">Office Wi-Fi 1 IP</label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={wifi1}
+                    onChange={(e) => updateSlot(0, e.target.value)}
+                    placeholder="e.g., 103.21.45.10"
+                    className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void detectForSlot(0)}
+                    className="px-2.5 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-[11px] font-bold text-slate-700 cursor-pointer shrink-0"
+                  >
+                    Detect 1
+                  </button>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-600 block">Office Wi-Fi 2 IP</label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={wifi2}
+                    onChange={(e) => updateSlot(1, e.target.value)}
+                    placeholder="e.g., 49.36.12.25"
+                    className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void detectForSlot(1)}
+                    className="px-2.5 h-9 rounded-xl border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-300 text-[11px] font-bold text-slate-700 cursor-pointer shrink-0"
+                  >
+                    Detect 2
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+        <p className="text-[11px] text-slate-500">
+          Connect to Wi-Fi 1 and click <strong>Detect 1</strong>, then connect to Wi-Fi 2 and click <strong>Detect 2</strong>, then click <strong>Save office area</strong>. Wildcards (<code>103.21.45.*</code>) and CIDR (<code>103.21.45.0/24</code>) are also supported.
+        </p>
+      </div>
       <div className="flex items-center gap-3">
         <button
           type="button"

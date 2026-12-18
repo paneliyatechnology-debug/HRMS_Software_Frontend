@@ -504,7 +504,16 @@ export function canManageNotices(user?: User | null): boolean {
 export function canManageTasks(user?: User | null): boolean {
   if (!user) return false;
   const role = normalizeRoleKey(user.role);
-  if (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'TEAM_LEADER' || role === 'SUPERVISOR') return true;
+  const rolesList = Array.isArray(user.roles) ? user.roles.map((r) => normalizeRoleKey(r)) : [];
+  const allRoles = new Set([role, ...rolesList]);
+  if (
+    allRoles.has('ADMIN') ||
+    allRoles.has('SUPER_ADMIN') ||
+    allRoles.has('TEAM_LEADER') ||
+    allRoles.has('SUPERVISOR')
+  ) {
+    return true;
+  }
   const custom = (user as User & { customPermissions?: string[] | null }).customPermissions;
   if (Array.isArray(custom) && custom.length > 0) {
     return custom.includes('task.manage');

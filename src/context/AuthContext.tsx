@@ -86,8 +86,8 @@ interface AuthContextType {
   setPortalMode: (mode: PortalMode) => void;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (identifier: string, password?: string) => Promise<{ success: boolean; message?: string; role?: string; notInOrganization?: boolean }>;
-  loginWithGoogle: () => Promise<{ success: boolean; message?: string; role?: string }>;
+  login: (identifier: string, password?: string) => Promise<{ success: boolean; message?: string; role?: string; faceKioskOnly?: boolean; notInOrganization?: boolean }>;
+  loginWithGoogle: () => Promise<{ success: boolean; message?: string; role?: string; faceKioskOnly?: boolean }>;
   loginAsAdmin: (emailOrPhone: string, password?: string) => Promise<{ success: boolean; message?: string; notInOrganization?: boolean }>;
   loginAsEmployee: (codeOrEmail: string, passwordOrPin?: string) => Promise<{ success: boolean; message?: string; notInOrganization?: boolean }>;
   loginWithDemoAccount: (accountKey: 'admin' | 'employee') => Promise<{ success: boolean; role?: string; message?: string }>;
@@ -151,6 +151,7 @@ function saveAuthUserCookie(u: any): void {
     employeeCode: u.employeeCode || '',
     departmentName: u.departmentName || '',
     designationTitle: u.designationTitle || '',
+    faceKioskOnly: Boolean(u.faceKioskOnly),
   };
   setCookie('hrms_auth_user', JSON.stringify(compact));
 }
@@ -564,13 +565,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCookie('hrms_current_role', userRole);
     saveAuthUserCookie(enriched);
     purgeAuthLocalStorage();
-    return userRole;
+    return { userRole, faceKioskOnly: Boolean((enriched as any)?.faceKioskOnly) };
   };
 
   const login = async (
     identifier: string,
     password?: string
-  ): Promise<{ success: boolean; message?: string; role?: string; notInOrganization?: boolean }> => {
+  ): Promise<{ success: boolean; message?: string; role?: string; faceKioskOnly?: boolean; notInOrganization?: boolean }> => {
     if (!password || password.trim().length === 0) {
       return { success: false, message: 'Password is required.' };
     }
@@ -581,8 +582,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await api.login(identifier.trim(), password);
       if (res && res.user) {
-        const userRole = await finalizeAuthSession(res, org);
-        return { success: true, role: userRole };
+        const { userRole, faceKioskOnly } = await finalizeAuthSession(res, org);
+        return { success: true, role: userRole, faceKioskOnly };
       }
       return { success: false, message: res?.message || 'Invalid credentials.' };
     } catch (err: any) {
@@ -590,14 +591,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const loginWithGoogle = async (): Promise<{ success: boolean; message?: string; role?: string }> => {
+  const loginWithGoogle = async (): Promise<{ success: boolean; message?: string; role?: string; faceKioskOnly?: boolean }> => {
     try {
       const { idToken } = await signInWithGooglePopup();
       const res = await api.googleLogin(idToken, 'Web');
       if (res && res.user) {
         const org = findOrganizationByEmail(res.user.email || '');
-        const userRole = await finalizeAuthSession(res, org);
-        return { success: true, role: userRole };
+        const { userRole, faceKioskOnly } = await finalizeAuthSession(res, org);
+        return { success: true, role: userRole, faceKioskOnly };
       }
       return { success: false, message: res?.message || 'Google sign-in failed.' };
     } catch (err: any) {

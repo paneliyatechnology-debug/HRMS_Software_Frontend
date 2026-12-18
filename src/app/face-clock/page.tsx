@@ -170,7 +170,17 @@ export default function FaceClockPage() {
       kioskSessionRef.current = fresh;
       token = fresh.token;
     }
-    return api.faceKioskClock({ ...payload, kioskSessionToken: token });
+    try {
+      return await api.faceKioskClock({ ...payload, kioskSessionToken: token });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/kiosk session/i.test(msg)) {
+        const fresh = await api.getKioskSession();
+        kioskSessionRef.current = fresh;
+        return api.faceKioskClock({ ...payload, kioskSessionToken: fresh.token });
+      }
+      throw err;
+    }
   };
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
@@ -457,9 +467,10 @@ export default function FaceClockPage() {
     }
     let cancelled = false;
     setPremiumState((prev) => ({ ...prev, loading: true }));
-    api.getCompanyPremium()
-      .then((res: any) => {
+    api.getCompanyFeatures()
+      .then((raw: any) => {
         if (cancelled) return;
+        const res = raw?.data || raw;
         const active = Boolean(res?.premium);
         const features = Array.isArray(res?.features) ? (res.features as string[]) : null;
         const hasFaceClock = active && (!features || features.includes('face_clock'));
@@ -569,6 +580,7 @@ export default function FaceClockPage() {
     let stopped = false;
     let inFlight = false;
     let lastStatus = '';
+    let pendingNoFaceCount = 0;
     const updateStatus = (next: string) => {
       if (lastStatus === next) return;
       lastStatus = next;
@@ -579,10 +591,12 @@ export default function FaceClockPage() {
       const video = videoRef.current;
       if (!video || stopped || inFlight) return;
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (pendingChoiceRef.current || checkingRef.current) return;
-      if (holdRef.current && Date.now() < holdUntilRef.current) return;
-      holdRef.current = false;
-      holdUntilRef.current = 0;
+      if (checkingRef.current) return;
+      if (!pendingChoiceRef.current && holdRef.current && Date.now() < holdUntilRef.current) return;
+      if (!pendingChoiceRef.current) {
+        holdRef.current = false;
+        holdUntilRef.current = 0;
+      }
 
       inFlight = true;
       const t0 = performance.now();
@@ -618,6 +632,24 @@ export default function FaceClockPage() {
         }
         : undefined;
       paintScan(overlayRef.current, video, scaledBox ? { box: scaledBox } : null, scanToneRef.current);
+
+      if (pendingChoiceRef.current) {
+        if (!analysis.ok) {
+          pendingNoFaceCount += 1;
+          if (pendingNoFaceCount >= 2) {
+            pendingNoFaceCount = 0;
+            setPendingChoice(null);
+            holdRef.current = false;
+            holdUntilRef.current = 0;
+            paintScan(overlayRef.current, video, null, 'ok');
+            updateStatus('Look at the camera.');
+          }
+        } else {
+          pendingNoFaceCount = 0;
+        }
+        return;
+      }
+      pendingNoFaceCount = 0;
 
       if (!analysis.ok) {
         missedRef.current += 1;
@@ -1066,21 +1098,25 @@ export default function FaceClockPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={() => router.push('/dashboard?module=plans')}
-            className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Crown className="w-4 h-4" />
-            <span>Upgrade to Premium</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => router.push('/dashboard')}
-            className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold cursor-pointer"
-          >
-            Back to Dashboard
-          </button>
+          {!(user as any)?.faceKioskOnly && (
+            <>
+              <button
+                type="button"
+                onClick={() => router.push('/dashboard?module=plans')}
+                className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Crown className="w-4 h-4" />
+                <span>Upgrade to Premium</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push('/dashboard')}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold cursor-pointer"
+              >
+                Back to Dashboard
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => logout()}
@@ -1250,9 +1286,9 @@ export default function FaceClockPage() {
 
               <button
                 type="button"
-                onClick={() => router.push('/dashboard')}
-                aria-label="Back to Dashboard"
-                title="Back to Dashboard"
+                onClick={() => ((user as any)?.faceKioskOnly ? logout() : router.push('/dashboard'))}
+                aria-label={(user as any)?.faceKioskOnly ? 'Logout' : 'Back to Dashboard'}
+                title={(user as any)?.faceKioskOnly ? 'Logout' : 'Back to Dashboard'}
                 className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-900/75 hover:bg-[#166534] border border-white/15 text-white backdrop-blur-md transition cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />

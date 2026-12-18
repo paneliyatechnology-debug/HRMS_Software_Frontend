@@ -542,7 +542,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Actions, Notifications, Profile */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {activeModule === 'tasks' && portalMode !== 'employee' && (
+        {activeModule === 'tasks' && canManageTasks(user) && (
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('hrms_open_add_task_modal'))}

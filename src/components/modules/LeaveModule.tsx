@@ -800,7 +800,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           const avatarUrl = getLeaveAvatar(viewingLeave);
           const isProcessing = processingId === viewingLeave.id;
           return (
-            <div className="space-y-4 w-full animate-in fade-in">
+            <div className="p-4 sm:p-6 space-y-4 w-full animate-in fade-in">
               {/* Top Back Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button

@@ -216,11 +216,31 @@ export const ChatCallOverlay: React.FC<{
         setCall((prev) => (prev ? { ...prev, status: 'connected' } : prev));
       };
 
+      let disconnectTimer: number | null = null;
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'connected') {
+          if (disconnectTimer) {
+            window.clearTimeout(disconnectTimer);
+            disconnectTimer = null;
+          }
           void tuneVideoSender(pc);
           setCall((prev) => (prev ? { ...prev, status: 'connected' } : prev));
+        } else if (pc.connectionState === 'disconnected') {
+          if (!disconnectTimer) {
+            disconnectTimer = window.setTimeout(() => {
+              if (pcRef.current === pc && (pc.connectionState === 'disconnected' || pc.connectionState === 'failed' || pc.connectionState === 'closed')) {
+                if (callRef.current?.callId === callId) {
+                  cleanupMedia();
+                  setCall(null);
+                }
+              }
+            }, 2500);
+          }
         } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          if (disconnectTimer) {
+            window.clearTimeout(disconnectTimer);
+            disconnectTimer = null;
+          }
           if (callRef.current?.callId === callId) {
             cleanupMedia();
             setCall(null);

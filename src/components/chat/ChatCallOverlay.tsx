@@ -36,6 +36,16 @@ const RTC_CONFIG: RTCConfiguration = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:stun2.l.google.com:19302' },
+    ...(process.env.NEXT_PUBLIC_TURN_URL
+      ? [
+          {
+            urls: process.env.NEXT_PUBLIC_TURN_URL,
+            username: process.env.NEXT_PUBLIC_TURN_USER || undefined,
+            credential: process.env.NEXT_PUBLIC_TURN_PASS || undefined,
+          },
+        ]
+      : []),
   ],
 };
 
@@ -148,10 +158,15 @@ export const ChatCallOverlay: React.FC<{
       };
 
       pc.ontrack = (event) => {
-        const streams = event.streams && event.streams.length ? event.streams : [new MediaStream([event.track])];
-        streams[0].getTracks().forEach((track) => {
+        const tracks = event.streams?.[0]?.getTracks()?.length ? event.streams[0].getTracks() : [event.track];
+        tracks.forEach((track) => {
           if (!remoteStream.getTracks().some((t) => t.id === track.id)) {
             remoteStream.addTrack(track);
+          }
+          if (track.kind === 'video') {
+            track.onunmute = () => {
+              remoteVideoRef.current?.play().catch(() => {});
+            };
           }
         });
         // Create a fresh MediaStream snapshot so React & <video>.srcObject always detect newly added tracks
@@ -378,14 +393,24 @@ export const ChatCallOverlay: React.FC<{
           callType: data.callType === 'audio' ? 'audio' : 'video',
           direction: 'incoming',
           status: 'ringing',
-          offer: data.offer,
+          offer:
+            typeof data.offer === 'string'
+              ? { type: 'offer', sdp: data.offer }
+              : data.offer
+                ? { type: data.offer.type || 'offer', sdp: data.offer.sdp }
+                : undefined,
         });
         return;
       }
 
       if (type === 'call_answer' && current && pcRef.current && data.callId === current.callId) {
         try {
-          await pcRef.current.setRemoteDescription(new RTCSessionDescription(data.answer));
+          const rawAns = data.answer;
+          const answerDesc: RTCSessionDescriptionInit =
+            typeof rawAns === 'string'
+              ? { type: 'answer', sdp: rawAns }
+              : { type: rawAns?.type || 'answer', sdp: rawAns?.sdp || '' };
+          await pcRef.current.setRemoteDescription(new RTCSessionDescription(answerDesc));
           await flushIce(pcRef.current);
           setCall((prev) => (prev ? { ...prev, status: 'connected' } : prev));
         } catch {
@@ -395,14 +420,20 @@ export const ChatCallOverlay: React.FC<{
       }
 
       if (type === 'call_ice' && current && data.callId === current.callId && data.candidate) {
+        const rawCand = data.candidate;
+        const normalizedCand: RTCIceCandidateInit = {
+          candidate: rawCand.candidate,
+          sdpMid: rawCand.sdpMid,
+          sdpMLineIndex: rawCand.sdpMLineIndex ?? rawCand.sdpMlineIndex,
+        };
         if (pcRef.current && pcRef.current.remoteDescription) {
           try {
-            await pcRef.current.addIceCandidate(new RTCIceCandidate(data.candidate));
+            await pcRef.current.addIceCandidate(new RTCIceCandidate(normalizedCand));
           } catch {
             // ignore
           }
         } else {
-          pendingIceRef.current.push(data.candidate);
+          pendingIceRef.current.push(normalizedCand);
         }
         return;
       }

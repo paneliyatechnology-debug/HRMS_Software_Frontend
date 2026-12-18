@@ -1632,59 +1632,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       </button>
                     </>
                   )}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setHeaderMenu(null);
-                        setBgThemeMenuOpen((prev) => !prev);
-                      }}
-                      className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#166534] flex items-center justify-center cursor-pointer transition"
-                      title="Change Chat Background"
-                    >
-                      <Palette className="w-4 h-4" />
-                    </button>
-                    {bgThemeMenuOpen && (
-                      <div
-                        className="absolute right-0 top-10 z-30 w-48 rounded-xl border border-[#dee2e6] bg-white p-2.5 shadow-lg space-y-2"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <p className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider px-1">
-                          Chat Background
-                        </p>
-                        <div className="grid grid-cols-3 gap-2">
-                          {chatBgThemes.map((theme) => {
-                            const isSelected = theme.id === activeBgTheme.id;
-                            return (
-                              <button
-                                key={theme.id}
-                                type="button"
-                                onClick={() => {
-                                  setChatBgTheme(theme.id);
-                                  setBgThemeMenuOpen(false);
-                                }}
-                                title={theme.label}
-                                className={`flex flex-col items-center gap-1 p-1.5 rounded-lg border transition cursor-pointer ${
-                                  isSelected
-                                    ? 'border-[#166534] bg-[#eef8f1]'
-                                    : 'border-slate-200 hover:border-slate-300'
-                                }`}
-                              >
-                                <span
-                                  className="w-7 h-7 rounded-md border border-slate-200/80 block"
-                                  style={theme.style}
-                                />
-                                <span className="text-[10px] font-medium text-[#334155] truncate w-full text-center">
-                                  {theme.label}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
                   <button
                     type="button"
                     onClick={(event) => {
@@ -1697,11 +1644,70 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                   >
                     <MoreVertical className="w-4 h-4" />
                   </button>
+                  {bgThemeMenuOpen && (
+                    <div
+                      className="absolute right-0 top-10 z-30 w-52 rounded-xl border border-[#dee2e6] bg-white p-3 shadow-lg space-y-2.5"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider">
+                          Chat Theme
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setBgThemeMenuOpen(false)}
+                          className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                          aria-label="Close theme picker"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {chatBgThemes.map((theme) => {
+                          const isSelected = theme.id === activeBgTheme.id;
+                          return (
+                            <button
+                              key={theme.id}
+                              type="button"
+                              onClick={() => {
+                                setChatBgTheme(theme.id);
+                                setBgThemeMenuOpen(false);
+                              }}
+                              title={theme.label}
+                              className={`flex flex-col items-center gap-1 p-1.5 rounded-lg border transition cursor-pointer ${
+                                isSelected
+                                  ? 'border-[#166534] bg-[#eef8f1]'
+                                  : 'border-slate-200 hover:border-slate-300'
+                              }`}
+                            >
+                              <span
+                                className="w-7 h-7 rounded-md border border-slate-200/80 block"
+                                style={theme.style}
+                              />
+                              <span className="text-[10px] font-medium text-[#334155] truncate w-full text-center">
+                                {theme.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                   {headerMenu === 'thread' && (
                     <div
                       className="absolute right-0 top-10 z-30 w-52 rounded-xl border border-[#dee2e6] bg-white py-1 shadow-lg"
                       onClick={(event) => event.stopPropagation()}
                     >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHeaderMenu(null);
+                          setBgThemeMenuOpen(true);
+                        }}
+                        className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
+                      >
+                        Chat theme
+                      </button>
                       {activeConversation.id.startsWith('group-') ? (
                         <>
                           <button

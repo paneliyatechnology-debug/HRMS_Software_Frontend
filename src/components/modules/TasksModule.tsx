@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { useCompanyLive } from '../../lib/useCompanyLive';
@@ -75,11 +75,39 @@ export interface TaskItem {
   updatedAt?: string;
 }
 
-const PRIORITY_BADGES: Record<string, { label: string; bg: string; text: string; border: string }> = {
-  LOW: { label: 'Low', bg: 'bg-slate-100', text: 'text-slate-700', border: 'border-slate-200' },
-  MEDIUM: { label: 'Medium', bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' },
-  HIGH: { label: 'High', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' },
-  URGENT: { label: 'Urgent', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200' },
+const PRIORITY_BADGES: Record<string, { label: string; bg: string; text: string; border: string; cardCls: string; cardStyle: React.CSSProperties }> = {
+  LOW: {
+    label: 'Low',
+    bg: 'bg-emerald-50',
+    text: 'text-emerald-700',
+    border: 'border-emerald-200',
+    cardCls: 'border-l-[3px]',
+    cardStyle: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', borderLeftColor: '#16A34A' },
+  },
+  MEDIUM: {
+    label: 'Medium',
+    bg: 'bg-blue-50',
+    text: 'text-blue-700',
+    border: 'border-blue-200',
+    cardCls: 'border-l-[3px]',
+    cardStyle: { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE', borderLeftColor: '#2563EB' },
+  },
+  HIGH: {
+    label: 'High',
+    bg: 'bg-amber-50',
+    text: 'text-amber-700',
+    border: 'border-amber-200',
+    cardCls: 'border-l-[3px]',
+    cardStyle: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A', borderLeftColor: '#D97706' },
+  },
+  URGENT: {
+    label: 'Urgent',
+    bg: 'bg-rose-50',
+    text: 'text-rose-700',
+    border: 'border-rose-200',
+    cardCls: 'border-l-[3px]',
+    cardStyle: { backgroundColor: '#FFF1F2', borderColor: '#FECDD3', borderLeftColor: '#E11D48' },
+  },
 };
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string }> = {
@@ -137,18 +165,23 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   const [formEndDate, setFormEndDate] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const hasLoadedOnceRef = useRef(false);
+
   // Fetch Tasks
-  const fetchTasks = useCallback(async () => {
-    setLoading(true);
+  const fetchTasks = useCallback(async (showFullLoader = !hasLoadedOnceRef.current) => {
+    if (showFullLoader) setLoading(true);
     setError(null);
     try {
       const res = await api.listTasks();
       const list = Array.isArray(res) ? res : res?.data || [];
       setTasks(list);
+      hasLoadedOnceRef.current = true;
     } catch (err: any) {
       console.warn('Could not fetch tasks:', err);
-      setError(err.message || 'Failed to connect to tasks backend service.');
-      setTasks([]);
+      if (!hasLoadedOnceRef.current) {
+        setError(err.message || 'Failed to connect to tasks backend service.');
+        setTasks([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -172,7 +205,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     fetchTasks();
   }, [fetchTasks, user]);
   useCompanyLive(['tasks', 'organization', 'employees'], () => {
-    fetchTasks();
+    void fetchTasks(false);
   });
 
   const getTodayLocalDate = () => {
@@ -615,6 +648,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             <option value="ALL">All Statuses</option>
             <option value="TODO">To Do</option>
             <option value="IN_PROGRESS">In Progress</option>
+            <option value="IN_REVIEW">In Review</option>
             <option value="COMPLETED">Completed</option>
           </ThemedSelect>
 
@@ -641,7 +675,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           </div>
           <button
             type="button"
-            onClick={fetchTasks}
+            onClick={() => void fetchTasks(true)}
             className="px-3 py-1 rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-900 font-bold text-[11px] transition cursor-pointer"
           >
             Retry
@@ -716,7 +750,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           </div>
         </div>
       ) : (
-        <div className={`p-4 sm:p-6 grid grid-cols-1 ${statusFilter === 'ALL' ? 'lg:grid-cols-3' : 'max-w-xl'} gap-4 items-start`}>
+        <div className={`flex-1 grid grid-cols-1 ${statusFilter === 'ALL' ? 'md:grid-cols-2 xl:grid-cols-4' : 'max-w-xl'} divide-y md:divide-y-0 md:divide-x divide-[#E2EAE5] bg-white`}>
           {([
             {
               key: 'TODO',
@@ -725,21 +759,30 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
               dotCls: 'bg-amber-500',
               headerBg: 'bg-amber-50/70 border-amber-200/80 text-amber-900',
               cardBg: 'bg-white border-[#E2EAE5] border-l-[3px] border-l-amber-400 hover:border-[#cbd5e1] hover:border-l-amber-500',
-              items: filteredTasks.filter((t) => t.status !== 'IN_PROGRESS' && t.status !== 'COMPLETED'),
+              items: filteredTasks.filter((t) => t.status !== 'IN_PROGRESS' && t.status !== 'IN_REVIEW' && t.status !== 'COMPLETED'),
             },
             {
               key: 'IN_PROGRESS',
               title: 'In Progress',
-              subtitle: 'Currently active tasks',
+              subtitle: 'Currently active',
               dotCls: 'bg-sky-500 animate-pulse',
               headerBg: 'bg-sky-50/70 border-sky-200/80 text-sky-900',
               cardBg: 'bg-white border-[#E2EAE5] border-l-[3px] border-l-sky-500 hover:border-[#cbd5e1] hover:border-l-sky-600',
               items: filteredTasks.filter((t) => t.status === 'IN_PROGRESS'),
             },
             {
+              key: 'IN_REVIEW',
+              title: 'In Review',
+              subtitle: 'Awaiting review',
+              dotCls: 'bg-violet-500',
+              headerBg: 'bg-violet-50/70 border-violet-200/80 text-violet-900',
+              cardBg: 'bg-white border-[#E2EAE5] border-l-[3px] border-l-violet-500 hover:border-[#cbd5e1] hover:border-l-violet-600',
+              items: filteredTasks.filter((t) => t.status === 'IN_REVIEW'),
+            },
+            {
               key: 'COMPLETED',
               title: 'Completed',
-              subtitle: 'Finished deliverables',
+              subtitle: 'Finished',
               dotCls: 'bg-emerald-600',
               headerBg: 'bg-emerald-50/70 border-emerald-200/80 text-emerald-900',
               cardBg: 'bg-white border-[#E2EAE5] border-l-[3px] border-l-emerald-500 hover:border-[#cbd5e1] hover:border-l-emerald-600',
@@ -760,11 +803,10 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     void handleDropStatusChange(dragged, lane.key);
                   }
                 }}
-                className="bg-white rounded-2xl border border-[#E2EAE5] shadow-2xs p-4 sm:p-5 space-y-3.5"
+                className="p-4 sm:p-5 flex flex-col gap-3 min-h-[260px] bg-white"
               >
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#EEF4F0]">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${lane.dotCls}`} />
+                  <div className="flex items-center gap-2 min-w-0">
                     <h3 className="text-sm font-bold text-[#111827] truncate">{lane.title}</h3>
                     <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${lane.headerBg}`}>
                       {lane.items.length}
@@ -774,15 +816,15 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                 </div>
 
                 {lane.items.length === 0 ? (
-                  <div className="py-6 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center text-xs text-slate-400">
+                  <div className="flex-1 flex items-center justify-center py-8 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/40 text-center text-xs text-slate-400">
                     {lane.key === 'IN_PROGRESS'
-                      ? 'No tasks in progress. Click "Start Task" on a To Do card to begin.'
+                      ? 'No tasks in progress. Click "Start" on a To Do card to begin.'
                       : `No ${lane.title.toLowerCase()} tasks.`}
                   </div>
                 ) : (
-                  <div className="space-y-1.5 max-h-[calc(100dvh-330px)] min-h-[180px] overflow-y-auto pr-1 [scrollbar-width:thin]">
+                  <div className="space-y-1.5 flex-1 max-h-[calc(100dvh-310px)] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                     {lane.items.map((task) => {
-                      const pBadge = PRIORITY_BADGES[task.priority] || PRIORITY_BADGES.MEDIUM;
+                      const pBadge = PRIORITY_BADGES[String(task.priority || 'MEDIUM').toUpperCase()] || PRIORITY_BADGES.MEDIUM;
                       const matchedEmp = employees.find((e) => e.id === task.assigneeId);
                       const assigneeName =
                         task.assignee?.fullName ||
@@ -802,7 +844,8 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                           onDragStart={(e) => {
                             e.dataTransfer.setData('text/plain', task.id);
                           }}
-                          className={`group rounded-lg border px-2.5 py-2 shadow-2xs hover:shadow-xs transition-all cursor-grab active:cursor-grabbing ${lane.cardBg}`}
+                          style={pBadge.cardStyle}
+                          className={`group rounded-lg border px-2.5 py-2 shadow-2xs hover:shadow-xs transition-all cursor-grab active:cursor-grabbing ${pBadge.cardCls}`}
                         >
                           {/* Row 1: Title + Priority + Quick Icons */}
                           <div className="flex items-center justify-between gap-1.5">
@@ -859,7 +902,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                               )}
                             </div>
 
-                            {lane.key !== 'IN_PROGRESS' && lane.key !== 'COMPLETED' ? (
+                            {lane.key === 'TODO' ? (
                               <button
                                 type="button"
                                 onClick={() => void handleQuickStatusChange(task, 'IN_PROGRESS')}
@@ -869,6 +912,15 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                                 <span>Start</span>
                               </button>
                             ) : lane.key === 'IN_PROGRESS' ? (
+                              <button
+                                type="button"
+                                onClick={() => void handleQuickStatusChange(task, 'IN_REVIEW')}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-[10px] font-semibold transition cursor-pointer active:scale-95 shrink-0"
+                              >
+                                <Eye className="w-2.5 h-2.5" />
+                                <span>Review</span>
+                              </button>
+                            ) : lane.key === 'IN_REVIEW' ? (
                               <button
                                 type="button"
                                 onClick={() => void handleQuickStatusChange(task, 'COMPLETED')}
@@ -1290,6 +1342,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   >
                     <option value="TODO">To Do</option>
                     <option value="IN_PROGRESS">In Progress</option>
+                    <option value="IN_REVIEW">In Review</option>
                     <option value="COMPLETED">Completed</option>
                   </ThemedSelect>
                 </div>

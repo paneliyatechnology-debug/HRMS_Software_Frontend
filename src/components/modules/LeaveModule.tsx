@@ -1711,13 +1711,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     paginatedLeaves.map((leave, rowIdx) => {
                       const isProcessing = processingId === leave.id;
                       const avatarUrl = getLeaveAvatar(leave);
-                      const tipBelow = rowIdx === 0;
-                      const tipPos = tipBelow
-                        ? 'top-full mt-2 -translate-y-1 group-hover:translate-y-0'
-                        : 'bottom-full mb-2 translate-y-1 group-hover:translate-y-0';
-                      const arrowPos = tipBelow
-                        ? 'bottom-full border-b-slate-900'
-                        : 'top-full border-t-slate-900';
+                      const tipPos = 'bottom-full mb-2 translate-y-1 group-hover:translate-y-0';
+                      const arrowPos = 'top-full border-t-slate-900';
                       return (
                         <tr
                           key={leave.id}

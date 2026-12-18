@@ -2936,7 +2936,8 @@ function toApiTaskStatus(status?: string) {
   const text = String(status || '').trim().toLowerCase().replace(/_/g, ' ');
   if (!text) return undefined;
   if (text === 'todo' || text === 'to do' || text === 'pending') return 'Pending';
-  if (text === 'in progress' || text === 'in review') return 'In Progress';
+  if (text === 'in progress') return 'In Progress';
+  if (text === 'in review') return 'In Review';
   if (text === 'completed' || text === 'done') return 'Done';
   return status;
 }
@@ -2956,7 +2957,7 @@ function fromApiTask(task: any) {
   const priority = String(task.priority || '');
   return {
     ...task,
-    status: status === 'Pending' ? 'TODO' : status === 'In Progress' ? 'IN_PROGRESS' : status === 'Done' ? 'COMPLETED' : status,
+    status: status === 'Pending' ? 'TODO' : status === 'In Progress' ? 'IN_PROGRESS' : status === 'In Review' ? 'IN_REVIEW' : status === 'Done' ? 'COMPLETED' : status,
     priority: priority === 'Low' ? 'LOW' : priority === 'Medium' ? 'MEDIUM' : priority === 'High' ? 'HIGH' : priority,
   };
 }

@@ -3843,24 +3843,26 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
       {/* PUNCH LOGS DEDICATED PAGE */}
       {viewingLogDetail && !detailEmp && (
-        <div className="relative z-10 space-y-4 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between gap-3">
+        <div className="flex-1 flex flex-col bg-white animate-in fade-in duration-200">
+          <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setViewingLogDetail(null)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#dee2e6] bg-white hover:bg-[#f8f9fa] text-xs font-semibold text-[#212529] transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#dce6e0] bg-white hover:bg-[#eef6f1] text-xs font-semibold text-[#1b4332] transition cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
               <span>Back to Attendance</span>
             </button>
           </div>
-          {renderPunchTimeline(
-            viewingLogDetail.punchesList,
-            viewingLogDetail.rec,
-            viewingLogDetail.isWorking,
-            viewingLogDetail.isOnBreak,
-            viewingLogDetail.dateFormatted
-          )}
+          <div className="p-4 sm:p-6">
+            {renderPunchTimeline(
+              viewingLogDetail.punchesList,
+              viewingLogDetail.rec,
+              viewingLogDetail.isWorking,
+              viewingLogDetail.isOnBreak,
+              viewingLogDetail.dateFormatted
+            )}
+          </div>
         </div>
       )}
 
@@ -3871,19 +3873,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             const todayStr = getTodayDateString();
 
             return (
-              <div className="space-y-4 animate-in fade-in duration-200">
-                <div className="flex items-center justify-between gap-3">
+              <div className="flex-1 flex flex-col bg-white animate-in fade-in duration-200">
+                <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setDetailEmp(null)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#dee2e6] bg-white hover:bg-[#f8f9fa] text-xs font-semibold text-[#212529] transition cursor-pointer shadow-2xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#dce6e0] bg-white hover:bg-[#eef6f1] text-xs font-semibold text-[#1b4332] transition cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>Back to Attendance</span>
                   </button>
                 </div>
 
-                <div className="bg-white rounded-2xl w-full p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-5 flex flex-col">
+                <div className="w-full p-4 sm:p-6 space-y-5 flex flex-col">
                   {/* Page Header */}
                   <div className="flex items-start justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-3">

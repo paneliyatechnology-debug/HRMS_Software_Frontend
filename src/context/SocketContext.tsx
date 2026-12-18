@@ -1027,7 +1027,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
               return (
                 <div
                   key={toast.id}
-                  className={`pointer-events-auto pl-3 pr-2.5 py-2.5 rounded-xl bg-white/85 backdrop-blur-xl shadow-[0_8px_24px_-6px_rgba(6,45,31,0.18)] border border-white/70 ring-1 ring-black/5 border-l-4 animate-in slide-in-from-top-3 transition-all duration-200 flex items-start gap-2.5 ${isSuccess
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                    backdropFilter: 'blur(14px) saturate(180%)',
+                    WebkitBackdropFilter: 'blur(14px) saturate(180%)',
+                  }}
+                  className={`pointer-events-auto pl-3 pr-2.5 py-2.5 rounded-xl shadow-[0_8px_32px_-4px_rgba(15,23,42,0.18)] border border-white/55 ring-1 ring-black/5 border-l-4 animate-in slide-in-from-top-3 transition-all duration-200 flex items-start gap-2.5 ${isSuccess
                     ? 'border-l-emerald-600'
                     : isWarning
                       ? 'border-l-amber-500'

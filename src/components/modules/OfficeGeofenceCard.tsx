@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { MapPin } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import { getCurrentGPSLocation, saveOfficeGeofenceConfig } from '../../lib/geoService';
 
@@ -112,11 +113,14 @@ function OfficeAreaMap({
 }
 
 export function OfficeGeofenceCard() {
+  const { planStatus } = useAuth();
+  const hasGeofenceFeature = !planStatus.checked || (planStatus.premium && (!planStatus.features.length || planStatus.features.includes('geofence')));
   const [fence, setFence] = useState<Fence | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
 
   useEffect(() => {
+    if (planStatus.checked && !hasGeofenceFeature) return;
     let cancelled = false;
     const placeHere = (data: Fence) => {
       const rawLat = (data as any)?.latitude;
@@ -184,7 +188,7 @@ export function OfficeGeofenceCard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [planStatus.checked, hasGeofenceFeature]);
 
   const save = async () => {
     if (!fence) return;
@@ -228,6 +232,14 @@ export function OfficeGeofenceCard() {
       setSaving(false);
     }
   };
+
+  if (planStatus.checked && !hasGeofenceFeature) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
+        Office Geofence & IP Verification requires an active plan that includes the Geofence feature.
+      </div>
+    );
+  }
 
   if (!fence) {
     return <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs text-slate-500">{message || 'Loading office area...'}</div>;

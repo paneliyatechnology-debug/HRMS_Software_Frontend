@@ -72,16 +72,21 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     Promise.all([
       api.getCompanyFeatures().catch(() => null),
       api.getMyWfhToday().catch(() => ({ isWfhToday: false })),
-      api.getGeofence().catch(() => null),
-    ]).then(([res, wfhRes, fenceRes]: any[]) => {
+    ]).then(async ([res, wfhRes]: any[]) => {
       if (!active) return;
       const data = res?.data || res;
       const feats = Array.isArray(data?.features) ? data.features : [];
       const isActivePlan = Boolean(data?.premium);
+      const geoAllowed = isActivePlan && feats.includes('geofence');
       setHasFaceSelfie(isActivePlan && feats.includes('face_selfie'));
-      setHasGeofence(isActivePlan && feats.includes('geofence'));
-      setIpCheckEnabled(Boolean(fenceRes?.ipCheckEnabled));
+      setHasGeofence(geoAllowed);
       setWfhApprovedToday(Boolean(wfhRes?.isWfhToday));
+      if (geoAllowed) {
+        const fenceRes = await api.getGeofence().catch(() => null);
+        if (active) setIpCheckEnabled(Boolean(fenceRes?.ipCheckEnabled));
+      } else {
+        setIpCheckEnabled(false);
+      }
     });
     return () => {
       active = false;

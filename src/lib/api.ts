@@ -1544,6 +1544,8 @@ function backendLeaveTypeToFrontend(lt: any) {
     name: lt.name || lt.title || lt.leaveType || '',
     daysPerYear: days,
     daysAllowed: days,
+    preDays: lt.preDays !== undefined && lt.preDays !== null && lt.preDays !== '' ? Number(lt.preDays) : null,
+    postDays: lt.postDays !== undefined && lt.postDays !== null && lt.postDays !== '' ? Number(lt.postDays) : null,
     companyId: lt.companyId || '',
     createdAt: lt.createdAt || '',
     code: lt.code || '',
@@ -1555,9 +1557,14 @@ function backendLeaveTypeToFrontend(lt: any) {
 }
 
 // 31. POST /leave-types (Create leave type - Admin/HR only)
-async function createLeaveType(dataOrName: { name: string; daysPerYear?: number } | string, maybeDays?: number) {
+async function createLeaveType(
+  dataOrName: { name: string; daysPerYear?: number; preDays?: number | null; postDays?: number | null } | string,
+  maybeDays?: number,
+) {
   let name = '';
   let daysPerYear: number | undefined = undefined;
+  let preDays: number | null | undefined = undefined;
+  let postDays: number | null | undefined = undefined;
 
   if (typeof dataOrName === 'string') {
     name = dataOrName;
@@ -1569,6 +1576,8 @@ async function createLeaveType(dataOrName: { name: string; daysPerYear?: number 
     } else if (maybeDays !== undefined) {
       daysPerYear = Number(maybeDays);
     }
+    if ('preDays' in dataOrName) preDays = dataOrName.preDays;
+    if ('postDays' in dataOrName) postDays = dataOrName.postDays;
   }
 
   if (!name || !name.trim()) {
@@ -1578,6 +1587,12 @@ async function createLeaveType(dataOrName: { name: string; daysPerYear?: number 
   const payload: any = { name: name.trim() };
   if (daysPerYear !== undefined && !isNaN(daysPerYear)) {
     payload.daysPerYear = daysPerYear;
+  }
+  if (preDays !== undefined) {
+    payload.preDays = preDays === null ? null : Number(preDays);
+  }
+  if (postDays !== undefined) {
+    payload.postDays = postDays === null ? null : Number(postDays);
   }
 
   try {
@@ -1640,9 +1655,15 @@ async function listLeaveTypes(params?: { companyId?: string }) {
 }
 
 // 33. PATCH / PUT /leave-types/:leaveTypeId (Edit leave type - Admin/HR)
-async function updateLeaveType(leaveTypeId: string, dataOrName: { name: string; daysPerYear?: number } | string, maybeDays?: number) {
+async function updateLeaveType(
+  leaveTypeId: string,
+  dataOrName: { name: string; daysPerYear?: number; preDays?: number | null; postDays?: number | null } | string,
+  maybeDays?: number,
+) {
   let name = '';
   let daysPerYear: number | undefined = undefined;
+  let preDays: number | null | undefined = undefined;
+  let postDays: number | null | undefined = undefined;
 
   if (typeof dataOrName === 'string') {
     name = dataOrName;
@@ -1654,6 +1675,8 @@ async function updateLeaveType(leaveTypeId: string, dataOrName: { name: string; 
     } else if (maybeDays !== undefined) {
       daysPerYear = Number(maybeDays);
     }
+    if ('preDays' in dataOrName) preDays = dataOrName.preDays;
+    if ('postDays' in dataOrName) postDays = dataOrName.postDays;
   }
 
   if (!name || !name.trim()) {
@@ -1663,6 +1686,12 @@ async function updateLeaveType(leaveTypeId: string, dataOrName: { name: string; 
   const payload: any = { name: name.trim() };
   if (daysPerYear !== undefined && !isNaN(daysPerYear)) {
     payload.daysPerYear = daysPerYear;
+  }
+  if (preDays !== undefined) {
+    payload.preDays = preDays === null ? null : Number(preDays);
+  }
+  if (postDays !== undefined) {
+    payload.postDays = postDays === null ? null : Number(postDays);
   }
 
   try {

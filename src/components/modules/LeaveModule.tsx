@@ -56,7 +56,7 @@ import { useCompanyLive } from '../../lib/useCompanyLive';
 
 interface LeaveModuleProps {
   leaves: LeaveRequest[];
-  leaveTypes?: Array<{ id: string; name: string; daysPerYear?: number; daysAllowed?: number; code?: string; color?: string; isPaid?: boolean; usedDays?: number; remainingDays?: number }>;
+  leaveTypes?: Array<{ id: string; name: string; daysPerYear?: number; daysAllowed?: number; preDays?: number | null; postDays?: number | null; code?: string; color?: string; isPaid?: boolean; usedDays?: number; remainingDays?: number }>;
   onOpenApplyModal: (leaveType?: string) => void;
   onRefresh: () => void;
   portalMode?: 'employee' | 'admin';
@@ -355,13 +355,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   // Leave Types Modal State (Admin, HR, Employee, Manager)
   const [isLeaveTypesModalOpen, setIsLeaveTypesModalOpen] = useState(false);
-  const [leaveTypesList, setLeaveTypesList] = useState<Array<{ id: string; name: string; daysPerYear?: number; daysAllowed?: number; code?: string; color?: string; isPaid?: boolean; usedDays?: number; remainingDays?: number }>>(initialLeaveTypes || []);
+  const [leaveTypesList, setLeaveTypesList] = useState<Array<{ id: string; name: string; daysPerYear?: number; daysAllowed?: number; preDays?: number | null; postDays?: number | null; code?: string; color?: string; isPaid?: boolean; usedDays?: number; remainingDays?: number }>>(initialLeaveTypes || []);
   const [leaveTypesLoading, setLeaveTypesLoading] = useState(false);
   const [newLeaveTypeName, setNewLeaveTypeName] = useState('');
   const [newLeaveTypeDays, setNewLeaveTypeDays] = useState<string>('12');
+  const [newLeaveTypePreDays, setNewLeaveTypePreDays] = useState<string>('');
+  const [newLeaveTypePostDays, setNewLeaveTypePostDays] = useState<string>('');
   const [editingLeaveTypeId, setEditingLeaveTypeId] = useState<string | null>(null);
   const [editingLeaveTypeName, setEditingLeaveTypeName] = useState('');
   const [editingLeaveTypeDays, setEditingLeaveTypeDays] = useState<string>('12');
+  const [editingLeaveTypePreDays, setEditingLeaveTypePreDays] = useState<string>('');
+  const [editingLeaveTypePostDays, setEditingLeaveTypePostDays] = useState<string>('');
   const [isSubmittingLeaveType, setIsSubmittingLeaveType] = useState(false);
   const [deletingLeaveTypeId, setDeletingLeaveTypeId] = useState<string | null>(null);
 
@@ -429,10 +433,25 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
       return;
     }
+    const parsedPreDays = newLeaveTypePreDays.trim() === '' ? null : Number(newLeaveTypePreDays);
+    if (parsedPreDays !== null && (!Number.isInteger(parsedPreDays) || parsedPreDays < 0 || parsedPreDays > 366)) {
+      showToast({ type: 'warning', title: 'Invalid Pre Days', message: 'Pre days must be a whole number between 0 and 366.' });
+      return;
+    }
+    const parsedPostDays = newLeaveTypePostDays.trim() === '' ? null : Number(newLeaveTypePostDays);
+    if (parsedPostDays !== null && (!Number.isInteger(parsedPostDays) || parsedPostDays < 0 || parsedPostDays > 366)) {
+      showToast({ type: 'warning', title: 'Invalid Post Days', message: 'Post days must be a whole number between 0 and 366.' });
+      return;
+    }
 
     setIsSubmittingLeaveType(true);
     try {
-      const created = await api.createLeaveType({ name: nameToAdd, daysPerYear: parsedDays });
+      const created = await api.createLeaveType({
+        name: nameToAdd,
+        daysPerYear: parsedDays,
+        preDays: parsedPreDays,
+        postDays: parsedPostDays,
+      });
       showToast({
         type: 'success',
         title: 'Leave Type Created',
@@ -440,6 +459,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       });
       setNewLeaveTypeName('');
       setNewLeaveTypeDays('12');
+      setNewLeaveTypePreDays('');
+      setNewLeaveTypePostDays('');
       await loadLeaveTypes();
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('hrms_leave_types_updated'));
     } catch (err: any) {
@@ -464,10 +485,25 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
       return;
     }
+    const parsedPreDays = editingLeaveTypePreDays.trim() === '' ? null : Number(editingLeaveTypePreDays);
+    if (parsedPreDays !== null && (!Number.isInteger(parsedPreDays) || parsedPreDays < 0 || parsedPreDays > 366)) {
+      showToast({ type: 'warning', title: 'Invalid Pre Days', message: 'Pre days must be a whole number between 0 and 366.' });
+      return;
+    }
+    const parsedPostDays = editingLeaveTypePostDays.trim() === '' ? null : Number(editingLeaveTypePostDays);
+    if (parsedPostDays !== null && (!Number.isInteger(parsedPostDays) || parsedPostDays < 0 || parsedPostDays > 366)) {
+      showToast({ type: 'warning', title: 'Invalid Post Days', message: 'Post days must be a whole number between 0 and 366.' });
+      return;
+    }
 
     setIsSubmittingLeaveType(true);
     try {
-      const updated = await api.updateLeaveType(id, { name: nameToUpdate, daysPerYear: parsedDays });
+      const updated = await api.updateLeaveType(id, {
+        name: nameToUpdate,
+        daysPerYear: parsedDays,
+        preDays: parsedPreDays,
+        postDays: parsedPostDays,
+      });
       showToast({
         type: 'success',
         title: 'Leave Type Updated',
@@ -476,6 +512,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       setEditingLeaveTypeId(null);
       setEditingLeaveTypeName('');
       setEditingLeaveTypeDays('12');
+      setEditingLeaveTypePreDays('');
+      setEditingLeaveTypePostDays('');
       await loadLeaveTypes();
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('hrms_leave_types_updated'));
     } catch (err: any) {
@@ -2263,32 +2301,69 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               {isAdminOrHr && (
                 <form onSubmit={handleCreateLeaveType} className="space-y-2 p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-2xl">
                   <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Add Leave Type</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div className="sm:col-span-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-1">Leave Type Name</label>
                       <input
                         type="text"
                         value={newLeaveTypeName}
                         onChange={(e) => setNewLeaveTypeName(e.target.value)}
-                        placeholder="Leave type name (e.g. Privilege)..."
+                        placeholder="e.g. Privilege, Sick..."
                         disabled={isSubmittingLeaveType}
                         className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
                         required
                       />
                     </div>
-                    <div>
-                      <input
-                        type="number"
-                        min="0"
-                        step="1"
-                        value={newLeaveTypeDays}
-                        onChange={(e) => setNewLeaveTypeDays(e.target.value)}
-                        placeholder="Days / Year"
-                        disabled={isSubmittingLeaveType}
-                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
-                        required
-                      />
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-1">Days / Year</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={newLeaveTypeDays}
+                          onChange={(e) => setNewLeaveTypeDays(e.target.value)}
+                          placeholder="12"
+                          disabled={isSubmittingLeaveType}
+                          className="w-full px-2.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-1">Pre Days</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="366"
+                          step="1"
+                          value={newLeaveTypePreDays}
+                          onChange={(e) => setNewLeaveTypePreDays(e.target.value)}
+                          placeholder="Any"
+                          title="Minimum days before leave date to apply (empty = no limit)"
+                          disabled={isSubmittingLeaveType}
+                          className="w-full px-2.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-semibold text-slate-600 mb-1">Post Days</label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="366"
+                          step="1"
+                          value={newLeaveTypePostDays}
+                          onChange={(e) => setNewLeaveTypePostDays(e.target.value)}
+                          placeholder="Any"
+                          title="Maximum days after leave date to apply (0 = no past dates, empty = no limit)"
+                          disabled={isSubmittingLeaveType}
+                          className="w-full px-2.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        />
+                      </div>
                     </div>
                   </div>
+                  <p className="text-[10px] text-slate-500">
+                    Pre Days = min days before leave · Post Days = max days after leave (0 = past dates blocked, empty = no limit)
+                  </p>
                   <div className="flex justify-end pt-1">
                     <button
                       type="submit"
@@ -2328,28 +2403,53 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     {leaveTypesList.map((lt) => (
                       <div key={lt.id} className="p-3 flex items-center justify-between gap-2 hover:bg-slate-50/70">
                         {editingLeaveTypeId === lt.id ? (
-                          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                            <input
-                              type="text"
-                              value={editingLeaveTypeName}
-                              onChange={(e) => setEditingLeaveTypeName(e.target.value)}
-                              placeholder="Leave type name"
-                              className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
-                              autoFocus
-                            />
-                            <div className="flex items-center gap-1.5">
+                          <div className="flex-1 flex flex-col gap-2">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                               <input
-                                type="number"
-                                min="0"
-                                max="365"
-                                value={editingLeaveTypeDays}
-                                onChange={(e) => setEditingLeaveTypeDays(e.target.value)}
-                                placeholder="Days/Yr"
-                                className="w-20 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                type="text"
+                                value={editingLeaveTypeName}
+                                onChange={(e) => setEditingLeaveTypeName(e.target.value)}
+                                placeholder="Leave type name"
+                                className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                autoFocus
                               />
-                              <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">Days/Yr</span>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="365"
+                                  value={editingLeaveTypeDays}
+                                  onChange={(e) => setEditingLeaveTypeDays(e.target.value)}
+                                  placeholder="Days/Yr"
+                                  title="Days per year"
+                                  className="w-16 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                                <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">Days/Yr</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="366"
+                                  value={editingLeaveTypePreDays}
+                                  onChange={(e) => setEditingLeaveTypePreDays(e.target.value)}
+                                  placeholder="Pre"
+                                  title="Pre days (advance notice)"
+                                  className="w-14 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                                <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">Pre</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="366"
+                                  value={editingLeaveTypePostDays}
+                                  onChange={(e) => setEditingLeaveTypePostDays(e.target.value)}
+                                  placeholder="Post"
+                                  title="Post days (after leave date)"
+                                  className="w-14 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                                <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">Post</span>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                            <div className="flex items-center gap-1.5 justify-end">
                               <button
                                 type="button"
                                 onClick={() => handleUpdateLeaveType(lt.id)}
@@ -2371,6 +2471,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   setEditingLeaveTypeId(null);
                                   setEditingLeaveTypeName('');
                                   setEditingLeaveTypeDays('12');
+                                  setEditingLeaveTypePreDays('');
+                                  setEditingLeaveTypePostDays('');
                                 }}
                                 disabled={isSubmittingLeaveType}
                                 className="px-2.5 py-1.5 border border-slate-200 text-slate-600 text-xs rounded-lg hover:bg-slate-100 disabled:opacity-50 cursor-pointer transition-colors"
@@ -2381,11 +2483,21 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           </div>
                         ) : (
                           <>
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-xs text-slate-800">{lt.name}</span>
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
                                 {lt.daysPerYear ?? lt.daysAllowed ?? 0} Days/Year
                               </span>
+                              {lt.preDays != null && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                                  Pre: {lt.preDays}d
+                                </span>
+                              )}
+                              {lt.postDays != null && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                  {lt.postDays === 0 ? 'Post: 0d (No past)' : `Post: ${lt.postDays}d`}
+                                </span>
+                              )}
                             </div>
                             {isAdminOrHr && (
                               <div className="flex items-center gap-1">
@@ -2395,6 +2507,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                     setEditingLeaveTypeId(lt.id);
                                     setEditingLeaveTypeName(lt.name);
                                     setEditingLeaveTypeDays(String(lt.daysPerYear ?? lt.daysAllowed ?? 12));
+                                    setEditingLeaveTypePreDays(lt.preDays != null ? String(lt.preDays) : '');
+                                    setEditingLeaveTypePostDays(lt.postDays != null ? String(lt.postDays) : '');
                                   }}
                                   disabled={isSubmittingLeaveType || deletingLeaveTypeId !== null}
                                   className="p-1.5 rounded-md text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer transition-colors"

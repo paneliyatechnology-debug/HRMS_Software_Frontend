@@ -13,7 +13,7 @@ interface LeaveModalProps {
   isOpen: boolean;
   onClose: () => void;
   onRefresh: () => void;
-  availableLeaveTypes?: Array<{ id: string; name: string }>;
+  availableLeaveTypes?: Array<{ id: string; name: string; preDays?: number | null; postDays?: number | null }>;
   initialLeaveType?: string;
 }
 
@@ -275,7 +275,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [leaveTypesLoading, setLeaveTypesLoading] = useState(false);
-  const [backendLeaveTypes, setBackendLeaveTypes] = useState<Array<{ id: string; name: string }>>(availableLeaveTypes || []);
+  const [backendLeaveTypes, setBackendLeaveTypes] = useState<Array<{ id: string; name: string; preDays?: number | null; postDays?: number | null }>>(availableLeaveTypes || []);
   const [approvers, setApprovers] = useState<Array<{
     id: string;
     fullName: string;

@@ -4185,9 +4185,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         <div className="space-y-1">
                                           <div className="flex items-center gap-1.5 font-semibold text-amber-800">
                                             <span>{totalLabel}</span>
-                                            <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-700">
-                                              {sessions.length}×
-                                            </span>
                                           </div>
                                           <div className="space-y-0.5">
                                             {sessions.map((s, idx) => (

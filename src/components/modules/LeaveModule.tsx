@@ -1748,42 +1748,24 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             {leave.leaveType}
                           </td>
                           <td className="py-3 px-4 font-normal">
-                            {!isEmployeePortalView ? (
-                              <span
-                                className={`inline-flex items-center gap-1.5 rounded-[20px] px-3 py-1.5 text-[13px] font-medium whitespace-nowrap ${leave.status === 'Approved'
-                                    ? 'bg-[#DCFCE7] text-[#166534]'
-                                    : leave.status === 'Pending'
-                                      ? 'bg-[#FEF3C7] text-[#92400E]'
-                                      : leave.status === 'Cancelled'
-                                        ? 'bg-[#FCE7ED] text-[#9F1239]'
-                                        : 'bg-[#FEE2E2] text-[#B91C1C]'
-                                  }`}
-                              >
-                                {leave.status === 'Approved' && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
-                                {leave.status === 'Pending' && <Clock className="w-3.5 h-3.5 stroke-[2]" />}
-                                {leave.status === 'Rejected' && <X className="w-3.5 h-3.5 stroke-[2.5]" />}
-                                {leave.status === 'Cancelled' && (
-                                  <span className="w-1.5 h-1.5 rounded-full bg-[#9F1239]" />
-                                )}
-                                <span>{leave.status}</span>
-                              </span>
-                            ) : (
-                              <span
-                                className={`inline-flex items-center gap-1 text-xs font-normal ${leave.status === 'Approved'
-                                  ? 'text-emerald-700'
-                                  : leave.status === 'Pending'
-                                    ? 'text-amber-700'
-                                    : leave.status === 'Cancelled'
-                                      ? 'text-slate-600'
-                                      : 'text-rose-700'
-                                  }`}
-                              >
-                                {leave.status === 'Approved' && <Check className="w-3 h-3 stroke-[2.5]" />}
-                                {leave.status === 'Pending' && <Clock className="w-3 h-3 stroke-[2]" />}
-                                {leave.status === 'Rejected' && <X className="w-3 h-3 stroke-[2.5]" />}
-                                <span>{leave.status}</span>
-                              </span>
-                            )}
+                            <span
+                              className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${leave.status === 'Approved'
+                                ? 'text-emerald-700'
+                                : leave.status === 'Pending'
+                                  ? 'text-amber-700'
+                                  : leave.status === 'Cancelled'
+                                    ? 'text-[#9F1239]'
+                                    : 'text-rose-700'
+                                }`}
+                            >
+                              {leave.status === 'Approved' && <Check className="w-3.5 h-3.5 stroke-[2.5]" />}
+                              {leave.status === 'Pending' && <Clock className="w-3.5 h-3.5 stroke-[2]" />}
+                              {leave.status === 'Rejected' && <X className="w-3.5 h-3.5 stroke-[2.5]" />}
+                              {leave.status === 'Cancelled' && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#9F1239]" />
+                              )}
+                              <span>{leave.status}</span>
+                            </span>
                           </td>
                           {/* Action Column */}
                           <td className="py-3 px-4 text-right">

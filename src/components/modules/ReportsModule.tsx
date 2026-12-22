@@ -74,35 +74,51 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
     if (propLeaves) setLocalLeaves(propLeaves);
   }, [propEmployees, propDepartments, propAttendance, propPayroll, propLeaves]);
 
-  // Fetch any datasets not provided via props so KPIs, charts, and saved reports use real backend data
+  // Fetch only core datasets needed for KPIs on mount; leaves & payroll are lazy-loaded on demand
   useEffect(() => {
     let isMounted = true;
-    const fetchMissingData = async () => {
+    const fetchCoreData = async () => {
       try {
         setLoading(true);
-        const [emps, depts, atts, lvs, pays] = await Promise.all([
+        const [emps, depts, atts] = await Promise.all([
           !propEmployees && localEmployees.length === 0 ? api.getEmployees().catch(() => null) : Promise.resolve(null),
           !propDepartments && localDepartments.length === 0 ? api.getDepartments().catch(() => null) : Promise.resolve(null),
           !propAttendance && localAttendance.length === 0 ? api.getAttendance().catch(() => null) : Promise.resolve(null),
-          !propLeaves && localLeaves.length === 0 ? api.getLeaves().catch(() => null) : Promise.resolve(null),
-          !propPayroll && localPayroll.length === 0 ? api.getPayroll().catch(() => null) : Promise.resolve(null),
         ]);
         if (!isMounted) return;
         if (Array.isArray(emps)) setLocalEmployees(emps);
         if (Array.isArray(depts)) setLocalDepartments(depts);
         if (Array.isArray(atts)) setLocalAttendance(atts);
-        if (Array.isArray(lvs)) setLocalLeaves(lvs);
-        if (Array.isArray(pays)) setLocalPayroll(pays);
       } finally {
         if (isMounted) setLoading(false);
       }
     };
-    fetchMissingData();
+    fetchCoreData();
     return () => {
       isMounted = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propEmployees, propDepartments, propAttendance, propLeaves, propPayroll]);
+  }, [propEmployees, propDepartments, propAttendance]);
+
+  const ensureLeavesLoaded = async (): Promise<LeaveRequest[]> => {
+    if (localLeaves.length > 0 || propLeaves) return localLeaves;
+    const lvs = await api.getLeaves().catch(() => null);
+    if (Array.isArray(lvs)) {
+      setLocalLeaves(lvs);
+      return lvs;
+    }
+    return localLeaves;
+  };
+
+  const ensurePayrollLoaded = async (): Promise<PayrollRecord[]> => {
+    if (localPayroll.length > 0 || propPayroll) return localPayroll;
+    const pays = await api.getPayroll().catch(() => null);
+    if (Array.isArray(pays)) {
+      setLocalPayroll(pays);
+      return pays;
+    }
+    return localPayroll;
+  };
 
   // =========================================================================
   // GENUINE KPI CALCULATIONS (ZERO FABRICATED DATA)
@@ -328,6 +344,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
           csvContent += `"${a.date || ''}","${a.employeeId || ''}","${a.employeeName || ''}","${a.checkIn || ''}","${a.checkOut || ''}",${a.breakDurationMinutes || 0},${a.workingHours || 0},"${a.status || ''}"\n`;
         });
       } else if (type === 'employees' || type === 'dept-cost') {
+        if (type === 'dept-cost') await ensurePayrollLoaded();
         if (departmentRows.length === 0) {
           showToast?.({ type: 'warning', title: 'No Data', message: 'No department records available to export.' });
           return;
@@ -346,23 +363,25 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
           csvContent += `"${e.id}","${e.employeeCode || ''}","${e.firstName || ''} ${e.lastName || ''}","${e.departmentName || ''}","${e.designationTitle || ''}","${e.joiningDate || ''}","${e.email || ''}","${e.phone || ''}","${e.employmentType || ''}","${e.status || ''}"\n`;
         });
       } else if (type === 'leaves') {
-        if (localLeaves.length === 0) {
+        const leavesList = await ensureLeavesLoaded();
+        if (leavesList.length === 0) {
           showToast?.({ type: 'warning', title: 'No Data', message: 'No leave records available to export.' });
           return;
         }
         csvContent = 'Employee ID,Employee Name,Leave Type,Start Date,End Date,Days,Reason,Status\n';
-        localLeaves.forEach((l) => {
+        leavesList.forEach((l) => {
           const days = l.daysCount ?? (l as any).days ?? 1;
           const lType = l.leaveType ?? (l as any).type ?? 'Leave';
           csvContent += `"${l.employeeId || ''}","${l.employeeName || ''}","${lType}","${l.startDate || ''}","${l.endDate || ''}",${days},"${(l.reason || '').replace(/"/g, '""')}","${l.status || ''}"\n`;
         });
       } else if (type === 'payroll') {
-        if (localPayroll.length === 0) {
+        const payrollList = await ensurePayrollLoaded();
+        if (payrollList.length === 0) {
           showToast?.({ type: 'warning', title: 'No Data', message: 'No payroll records available to export.' });
           return;
         }
         csvContent = 'Employee ID,Employee Name,Period,Basic,Allowances,Deductions,Net Salary,Status\n';
-        localPayroll.forEach((p) => {
+        payrollList.forEach((p) => {
           const period = p.payrollMonth || `${(p as any).month || ''} ${(p as any).year || ''}`.trim();
           const deductions = (p as any).deductions ?? ((p.pfDeduction || 0) + (p.taxDeduction || 0));
           csvContent += `"${p.employeeId || ''}","${p.employeeName || ''}","${period}",${p.basicSalary || 0},${p.allowances || 0},${deductions},${p.netSalary || 0},"${(p as any).status || 'Paid'}"\n`;
@@ -392,6 +411,10 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
   const handleExportAll = async () => {
     setLoading(true);
     try {
+      const [leavesList, payrollList] = await Promise.all([
+        ensureLeavesLoaded(),
+        ensurePayrollLoaded(),
+      ]);
       const wb = XLSX.utils.book_new();
       let sheetsAdded = 0;
 
@@ -442,9 +465,9 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
         sheetsAdded++;
       }
 
-      if (localLeaves.length > 0) {
+      if (leavesList.length > 0) {
         const wsLeaves = XLSX.utils.json_to_sheet(
-          localLeaves.map((l) => ({
+          leavesList.map((l) => ({
             Employee: l.employeeName || l.employeeId,
             Type: l.leaveType || '',
             'Start Date': l.startDate || '',
@@ -458,9 +481,9 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
         sheetsAdded++;
       }
 
-      if (localPayroll.length > 0) {
+      if (payrollList.length > 0) {
         const wsPay = XLSX.utils.json_to_sheet(
-          localPayroll.map((p) => ({
+          payrollList.map((p) => ({
             Employee: p.employeeName || p.employeeId,
             Period: p.payrollMonth || '',
             'Basic Salary': p.basicSalary || 0,
@@ -490,11 +513,26 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
     }
   };
 
-  const handleOpenSavedReport = (id: SavedReportId) => {
+  const handleOpenSavedReport = async (id: SavedReportId) => {
     setActiveReport(id);
     setTimeout(() => {
       detailSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 60);
+    if (id === 'leaves') {
+      setLoading(true);
+      try {
+        await ensureLeavesLoaded();
+      } finally {
+        setLoading(false);
+      }
+    } else if (id === 'payroll' || id === 'dept-cost') {
+      setLoading(true);
+      try {
+        await ensurePayrollLoaded();
+      } finally {
+        setLoading(false);
+      }
+    }
   };
 
   const savedReportCards: Array<{
@@ -569,165 +607,151 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
   const hoveredMonth = hoveredMonthIdx !== null ? dynMonths[hoveredMonthIdx] : null;
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 animate-in fade-in select-none">
-      {/* Top Right Action Bar */}
-      <div className="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#dee2e6] bg-white text-slate-700 hover:bg-[#f8f9fa] font-semibold text-xs shadow-2xs transition cursor-pointer"
-          title="Print Report"
-        >
-          <Printer className="w-3.5 h-3.5 text-slate-600" />
-          <span className="hidden sm:inline">Print</span>
-        </button>
-        <button
-          type="button"
-          onClick={handleExportAll}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#dee2e6] bg-white hover:bg-[#f8f9fa] text-slate-800 font-semibold text-xs shadow-2xs active:scale-95 transition disabled:opacity-50 cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5 text-[#2d6a4f]" />
-          <span>{loading ? 'Exporting...' : 'Export All'}</span>
-        </button>
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col animate-in fade-in select-none">
+      {/* Top Action Bar */}
+      <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-sm font-bold text-slate-900">Reports &amp; Analytics</h2>
+          <p className="text-xs text-slate-500 truncate">
+            {company?.companyName || company?.name || 'Company'} • Real-time Datasets
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+            title="Print Report"
+          >
+            <Printer className="w-3.5 h-3.5 text-slate-600" />
+            <span className="hidden sm:inline">Print</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExportAll}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold text-xs active:scale-95 transition disabled:opacity-50 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{loading ? 'Exporting...' : 'Export All'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* Row 1: 4 KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Card 1: Active Headcount */}
-        <div className="rounded-2xl bg-white border border-[#dee2e6] shadow-2xs overflow-hidden flex flex-col justify-between">
-          <div className="p-5 pb-4">
-            <span className="text-slate-600 text-xs font-semibold block">Active Headcount</span>
-            <p className="text-3xl font-bold tracking-tight text-slate-900 mt-1.5">{totalHeadcount}</p>
-          </div>
-          <div className="px-5 py-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#d8f3dc] text-[#1b4332] font-bold">
-              <TrendingUp className="w-3 h-3" />
-              <span>{localEmployees.length} Total</span>
+      {/* KPI Summary Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-white">
+        <div className="px-4 sm:px-6 py-4">
+          <span className="text-xs font-medium text-slate-500 block">Active Headcount</span>
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <p className="text-2xl font-bold tracking-tight text-slate-900">{totalHeadcount}</p>
+            <span className="text-[11px] font-semibold text-[#1b4332] bg-[#d8f3dc]/70 px-2 py-0.5 rounded">
+              {localEmployees.length} Total
             </span>
-            <span className="text-slate-400 font-medium">{localDepartments.length} Depts</span>
           </div>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">{localDepartments.length} Depts</span>
         </div>
 
-        {/* Card 2: Attendance Rate */}
-        <div className="rounded-2xl bg-white border border-[#dee2e6] shadow-2xs overflow-hidden flex flex-col justify-between">
-          <div className="p-5 pb-4">
-            <span className="text-slate-600 text-xs font-semibold block">Attendance Rate</span>
-            <p className="text-3xl font-bold tracking-tight text-slate-900 mt-1.5">{attendanceRateDisplay}</p>
-          </div>
-          <div className="px-5 py-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#d8f3dc] text-[#1b4332] font-bold">
-              <TrendingUp className="w-3 h-3" />
-              <span>{presentCount} Present</span>
+        <div className="px-4 sm:px-6 py-4">
+          <span className="text-xs font-medium text-slate-500 block">Attendance Rate</span>
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <p className="text-2xl font-bold tracking-tight text-slate-900">{attendanceRateDisplay}</p>
+            <span className="text-[11px] font-semibold text-[#1b4332] bg-[#d8f3dc]/70 px-2 py-0.5 rounded">
+              {presentCount} Present
             </span>
-            <span className="text-slate-400 font-medium">{localAttendance.length} Shifts</span>
           </div>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">{localAttendance.length} Shifts</span>
         </div>
 
-        {/* Card 3: Attrition */}
-        <div className="rounded-2xl bg-white border border-[#dee2e6] shadow-2xs overflow-hidden flex flex-col justify-between">
-          <div className="p-5 pb-4">
-            <span className="text-slate-600 text-xs font-semibold block">Attrition</span>
-            <p className="text-3xl font-bold tracking-tight text-slate-900 mt-1.5">{attritionRateDisplay}</p>
-          </div>
-          <div className="px-5 py-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
+        <div className="px-4 sm:px-6 py-4">
+          <span className="text-xs font-medium text-slate-500 block">Attrition</span>
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <p className="text-2xl font-bold tracking-tight text-slate-900">{attritionRateDisplay}</p>
             <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold ${
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
                 exitedEmployees.length > 0
-                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                  : 'bg-[#d8f3dc] text-[#1b4332]'
+                  ? 'bg-rose-50 text-rose-700'
+                  : 'bg-[#d8f3dc]/70 text-[#1b4332]'
               }`}
             >
-              {exitedEmployees.length > 0 ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />}
-              <span>{exitedEmployees.length} Exits</span>
+              {exitedEmployees.length} Exits
             </span>
-            <span className="text-slate-400 font-medium">Staff Turnover</span>
           </div>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">Staff Turnover</span>
         </div>
 
-        {/* Card 4: Median Tenure */}
-        <div className="rounded-2xl bg-white border border-[#dee2e6] shadow-2xs overflow-hidden flex flex-col justify-between">
-          <div className="p-5 pb-4">
-            <span className="text-slate-600 text-xs font-semibold block">Median Tenure</span>
-            <p className="text-3xl font-bold tracking-tight text-slate-900 mt-1.5">{medianTenureInfo.display}</p>
-          </div>
-          <div className="px-5 py-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#d8f3dc] text-[#1b4332] font-bold">
-              <TrendingUp className="w-3 h-3" />
-              <span>{medianTenureInfo.pill}</span>
+        <div className="px-4 sm:px-6 py-4">
+          <span className="text-xs font-medium text-slate-500 block">Median Tenure</span>
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <p className="text-2xl font-bold tracking-tight text-slate-900">{medianTenureInfo.display}</p>
+            <span className="text-[11px] font-semibold text-[#1b4332] bg-[#d8f3dc]/70 px-2 py-0.5 rounded">
+              {medianTenureInfo.pill}
             </span>
-            <span className="text-slate-400 font-medium">{medianTenureInfo.avgLabel}</span>
           </div>
+          <span className="text-[11px] text-slate-400 mt-0.5 block">{medianTenureInfo.avgLabel}</span>
         </div>
       </div>
 
-      {/* Row 3: Saved Reports Section */}
-      <div className="rounded-2xl bg-white border border-[#dee2e6] shadow-2xs p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-slate-900">Saved reports</h3>
-          <span className="text-xs text-slate-400">
-            {company?.companyName || company?.name || 'Company'} • Real-time Datasets
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {savedReportCards.map((card) => {
-            const isSelected = activeReport === card.id;
-            return (
-              <div
-                key={card.id}
-                className={`rounded-xl border p-4 transition-all flex flex-col justify-between gap-3 ${
-                  isSelected
-                    ? 'border-[#2d6a4f] bg-[#d8f3dc]/20 shadow-xs'
-                    : 'border-[#dee2e6] bg-white hover:border-[#2d6a4f]/50'
-                }`}
-              >
-                <div className="flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-lg border border-[#b7e4c7] flex items-center justify-center shrink-0 mt-0.5">
-                    {card.icon}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="text-sm font-bold text-slate-900 truncate">{card.title}</h4>
-                      <span className="text-[10px] font-semibold text-[#1b4332] bg-[#d8f3dc]/60 px-2 py-0.5 rounded-full shrink-0">
-                        {card.countLabel}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{card.description}</p>
-                  </div>
+      {/* Saved Reports List (Edge-to-Edge) */}
+      <div className="divide-y divide-slate-100 border-b border-slate-200">
+        {savedReportCards.map((card) => {
+          const isSelected = activeReport === card.id;
+          return (
+            <div
+              key={card.id}
+              className={`px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors ${
+                isSelected ? 'bg-[#d8f3dc]/25' : 'bg-white hover:bg-slate-50/70'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <div className="w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0">
+                  {card.icon}
                 </div>
-
-                <div className="flex items-center gap-2 pl-11">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenSavedReport(card.id)}
-                    className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition cursor-pointer"
-                  >
-                    Open
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => exportSingleReport(card.id)}
-                    disabled={loading}
-                    className="px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
-                  >
-                    Export
-                  </button>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h4 className="text-sm font-semibold text-slate-900 truncate">{card.title}</h4>
+                    <span className="text-[11px] font-semibold text-[#1b4332] bg-[#d8f3dc]/60 px-2 py-0.5 rounded shrink-0">
+                      {card.countLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 truncate">{card.description}</p>
                 </div>
               </div>
-            );
-          })}
-        </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => (isSelected ? setActiveReport(null) : handleOpenSavedReport(card.id))}
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                    isSelected
+                      ? 'border-[#2d6a4f] bg-[#d8f3dc]/40 text-[#1b4332]'
+                      : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+                  }`}
+                >
+                  {isSelected ? 'Hide' : 'Open'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportSingleReport(card.id)}
+                  disabled={loading}
+                  className="px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
+                >
+                  Export
+                </button>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Expandable Detailed Report Table (Opens when clicking "Open" on any Saved Report) */}
+      {/* Expandable Detailed Report Table (Edge-to-Edge) */}
       {activeReport && (
         <div
           ref={detailSectionRef}
-          className="rounded-2xl bg-white border border-[#dee2e6] shadow-2xs p-5 space-y-4 animate-in fade-in"
+          className="flex-1 bg-white animate-in fade-in"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+          <div className="px-4 sm:px-6 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-[#2d6a4f]" />
               <span>{savedReportCards.find((c) => c.id === activeReport)?.title}</span>
             </h3>
@@ -743,7 +767,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveReport(null)}
-                className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition cursor-pointer"
+                className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition cursor-pointer"
                 aria-label="Close report view"
               >
                 <X className="w-4 h-4" />

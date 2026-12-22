@@ -679,7 +679,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <ThemedSelect
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="appearance-none pl-3 pr-7 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
+              className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
             >
               <option value="All">All Statuses</option>
               <option value="Active">Active</option>
@@ -692,7 +692,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <ThemedSelect
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
-              className="pl-3 pr-8 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
+              className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
             >
               <option value="All">All Roles</option>
               <option value="ADMIN">Admin</option>
@@ -708,7 +708,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <ThemedSelect
               value={selectedJoining}
               onChange={(e) => setSelectedJoining(e.target.value)}
-              className="pl-3 pr-8 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
+              className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
             >
               <option value="Any">Any joining date</option>
               <option value="Oct2026">October 2026</option>

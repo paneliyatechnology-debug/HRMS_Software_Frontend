@@ -354,9 +354,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     portalMode === 'admin' &&
     selectedRole === 'All' &&
     serverPageEmployees !== null &&
-    serverTotal !== null &&
-    serverPageEmployees.length <= PAGE_SIZE &&
-    (serverTotal > serverPageEmployees.length || (serverTotalPages ?? 1) > 1);
+    serverTotal !== null;
 
   const sourceEmployees = isBackendPaginated
     ? serverPageEmployees
@@ -687,7 +685,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
             </ThemedSelect>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {/* Role filter dropdown */}
@@ -695,7 +692,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <ThemedSelect
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
-              className="appearance-none pl-3 pr-7 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
+              className="pl-3 pr-8 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
             >
               <option value="All">All Roles</option>
               <option value="ADMIN">Admin</option>
@@ -704,7 +701,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="TEAM_LEADER">Team Leader</option>
               <option value="EMPLOYEE">Employee</option>
             </ThemedSelect>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {/* Any joining date dropdown */}
@@ -712,13 +708,12 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <ThemedSelect
               value={selectedJoining}
               onChange={(e) => setSelectedJoining(e.target.value)}
-              className="appearance-none pl-3 pr-7 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
+              className="pl-3 pr-8 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
             >
               <option value="Any">Any joining date</option>
               <option value="Oct2026">October 2026</option>
               <option value="ThisYear">This Year</option>
             </ThemedSelect>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
       </div>
@@ -893,7 +888,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   </div>
 
                   {portalMode === 'admin' && (
-                    <div className="flex items-center justify-end gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1" onClick={(e) => e.stopPropagation()}>
                       {onOpenChatWithEmployee && (
                         <button
                           type="button"
@@ -920,6 +915,33 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                           <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900" />
                         </span>
                       </button>
+                      {!isCurrentUser && String(emp.role || '').toUpperCase() !== 'ADMIN' && (
+                        <button
+                          type="button"
+                          disabled={appClockLoadingId === emp.id}
+                          onClick={() => handleToggleEmployeeAppClock(emp)}
+                          aria-label="Toggle Mobile App Clock-In"
+                          className={`group relative inline-flex items-center justify-center rounded-xl border text-xs font-semibold p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer disabled:opacity-50 ${
+                            (emp as any).appClockEnabled
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-700'
+                          }`}
+                          title={(emp as any).appClockEnabled ? 'App Clock: ON' : 'App Clock: OFF'}
+                        >
+                          <Smartphone className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                        </button>
+                      )}
+                      {!isCurrentUser && String(emp.role || '').toUpperCase() !== 'ADMIN' && (String(user?.role || '').toUpperCase() === 'ADMIN' || String(user?.role || '').toUpperCase() === 'SUPER_ADMIN') && (
+                        <button
+                          type="button"
+                          onClick={() => setAccessEmp(emp)}
+                          aria-label="Custom Access"
+                          className="group relative inline-flex items-center justify-center rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 hover:border-amber-300 text-xs font-semibold text-amber-700 hover:text-amber-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
+                          title="Custom Access"
+                        >
+                          <KeyRound className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
+                        </button>
+                      )}
                       {canDeleteUser(user) && !isCurrentUser && (
                         <button
                           type="button"

@@ -337,16 +337,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
     });
   }, [payslips, selectedYear, selectedStatus, searchQuery]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredPayslips.length / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const paginatedPayslips = useMemo(() => {
-    const start = (safePage - 1) * pageSize;
-    return filteredPayslips.slice(start, start + pageSize);
-  }, [filteredPayslips, safePage]);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [searchQuery, selectedStatus, selectedYear]);
+  const paginatedPayslips = filteredPayslips;
 
   // KPI calculations
   const latestPayslip = payslips[0];
@@ -791,46 +782,6 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
           </table>
         </div>
 
-        {/* Pagination Footer */}
-        {filteredPayslips.length > 0 && (
-          <div className="px-4 sm:px-5 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-            <span>
-              Showing {(safePage - 1) * pageSize + 1} to {Math.min(safePage * pageSize, filteredPayslips.length)} of {filteredPayslips.length} salary slips
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
-                <button
-                  key={pageNum}
-                  type="button"
-                  onClick={() => setCurrentPage(pageNum)}
-                  className={`w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center cursor-pointer ${
-                    pageNum === safePage
-                      ? 'bg-[#15803d] text-white'
-                      : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  {pageNum}
-                </button>
-              ))}
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="w-7 h-7 rounded-lg border border-slate-200 flex items-center justify-center hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* ========================================================================= */}

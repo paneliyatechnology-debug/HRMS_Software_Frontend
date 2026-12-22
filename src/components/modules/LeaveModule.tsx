@@ -234,15 +234,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           status: statusFilter !== 'All' ? statusFilter : undefined,
         });
         const rows = Array.isArray(res.leaves) ? res.leaves : [];
-        if (rows.length <= itemsPerPage && (res.total > rows.length || res.totalPages > 1)) {
-          setServerPageLeaves(rows);
-          setServerTotal(res.total);
-          setServerTotalPages(res.totalPages);
-        } else {
-          setServerPageLeaves(null);
-          setServerTotal(null);
-          setServerTotalPages(null);
-        }
+        setServerPageLeaves(rows);
+        setServerTotal(res.total);
+        setServerTotalPages(res.totalPages);
         setFetchedLeaves(rows);
       }
     } catch {
@@ -1271,7 +1265,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           ) : (
             <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
               {/* Status Segmented Tabs (Scrollable on mobile) */}
-              <div className="h-[42px] flex items-center gap-0.5 px-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden shrink-0 max-w-full">
+              <div className="min-h-[42px] flex flex-wrap sm:flex-nowrap items-center gap-0.5 p-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs shrink-0 max-w-full">
                 {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab, idx, arr) => {
                   const count =
                     tab === 'All'
@@ -1711,8 +1705,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     paginatedLeaves.map((leave, rowIdx) => {
                       const isProcessing = processingId === leave.id;
                       const avatarUrl = getLeaveAvatar(leave);
-                      const tipPos = 'bottom-full mb-2 translate-y-1 group-hover:translate-y-0';
-                      const arrowPos = 'top-full border-t-slate-900';
+                      const tipPos = 'right-full mr-2 top-1/2 -translate-y-1/2 translate-x-1 group-hover:translate-x-0';
+                      const arrowPos = 'left-full top-1/2 -translate-y-1/2 border-l-slate-900';
                       return (
                         <tr
                           key={leave.id}
@@ -1801,9 +1795,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                 className="group relative p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 inline-flex items-center justify-center transition-all cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5 text-[#2d6a4f]" />
-                                <span className={`pointer-events-none absolute left-1/2 -translate-x-1/2 ${tipPos} px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 z-50`}>
+                                <span className={`pointer-events-none absolute ${tipPos} px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 z-50`}>
                                   View
-                                  <span className={`absolute left-1/2 -translate-x-1/2 border-4 border-transparent ${arrowPos}`} />
+                                  <span className={`absolute border-4 border-transparent ${arrowPos}`} />
                                 </span>
                               </button>
                               {(portalMode === 'employee' || (myId && leave.employeeId === myId)) && (leave.status === 'Pending' || leave.status === 'Approved') && leave.endDate >= todayKey && (
@@ -1822,9 +1816,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   ) : (
                                     <XCircle className="w-3.5 h-3.5 text-slate-600" />
                                   )}
-                                  <span className={`pointer-events-none absolute right-0 ${tipPos} px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 z-50`}>
+                                  <span className={`pointer-events-none absolute ${tipPos} px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 z-50`}>
                                     {isProcessing ? 'Cancelling...' : 'Cancel'}
-                                    <span className={`absolute right-2.5 border-4 border-transparent ${arrowPos}`} />
+                                    <span className={`absolute border-4 border-transparent ${arrowPos}`} />
                                   </span>
                                 </button>
                               )}
@@ -1838,9 +1832,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                     className="group relative p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center shadow-xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                                   >
                                     <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                                    <span className={`pointer-events-none absolute left-1/2 -translate-x-1/2 ${tipPos} px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 z-50`}>
+                                    <span className={`pointer-events-none absolute ${tipPos} px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 z-50`}>
                                       Approve
-                                      <span className={`absolute left-1/2 -translate-x-1/2 border-4 border-transparent ${arrowPos}`} />
+                                      <span className={`absolute border-4 border-transparent ${arrowPos}`} />
                                     </span>
                                   </button>
                                   <button
@@ -1851,9 +1845,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                     className="group relative p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 inline-flex items-center justify-center transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
                                   >
                                     <X className="w-3.5 h-3.5 stroke-[2.5]" />
-                                    <span className={`pointer-events-none absolute right-0 ${tipPos} px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 z-50`}>
+                                    <span className={`pointer-events-none absolute ${tipPos} px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 z-50`}>
                                       Reject
-                                      <span className={`absolute right-2.5 border-4 border-transparent ${arrowPos}`} />
+                                      <span className={`absolute border-4 border-transparent ${arrowPos}`} />
                                     </span>
                                   </button>
                                 </>

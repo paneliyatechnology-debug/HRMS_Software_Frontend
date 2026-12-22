@@ -123,6 +123,51 @@ http.interceptors.request.use((config) => {
 let sessionEnding = false;
 let refreshPromise: Promise<string | null> | null = null;
 
+function extractAuthToken(data: any): string | null {
+  return (
+    data?.token ||
+    data?.accessToken ||
+    data?.access_token ||
+    data?.data?.token ||
+    data?.data?.accessToken ||
+    data?.data?.access_token ||
+    null
+  );
+}
+
+function extractRefreshToken(data: any): string | null {
+  return (
+    data?.refreshToken ||
+    data?.refresh_token ||
+    data?.data?.refreshToken ||
+    data?.data?.refresh_token ||
+    null
+  );
+}
+
+function persistAuthTokens(data: any): string | null {
+  const token = extractAuthToken(data);
+  const refresh = extractRefreshToken(data);
+  if (typeof window !== 'undefined') {
+    if (token) {
+      setCookie('hrms_auth_token', token);
+      setCookie('bearerToken', token);
+      setCookie('accessToken', token);
+    }
+    try {
+      if (token) {
+        localStorage.setItem('hrms_auth_token', token);
+      }
+      if (refresh) {
+        localStorage.setItem('hrms_refresh_token', String(refresh));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return token;
+}
+
 function endExpiredSession() {
   if (sessionEnding || typeof window === 'undefined') return;
   sessionEnding = true;
@@ -190,32 +235,20 @@ http.interceptors.response.use(
               storedRefresh ? { refreshToken: storedRefresh } : {},
               { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
             )
-            .then((refreshRes) => {
-              const data = refreshRes.data;
-              const token = data?.token || data?.accessToken || null;
-              if (token && typeof window !== 'undefined') {
-                setCookie('hrms_auth_token', token);
-                setCookie('bearerToken', token);
-                setCookie('accessToken', token);
-                try {
-                  localStorage.setItem('hrms_auth_token', token);
-                } catch {
-                  // ignore storage errors
-                }
-              }
-              return token;
-            })
+            .then((refreshRes) => persistAuthTokens(refreshRes.data))
             .finally(() => {
               refreshPromise = null;
             });
         }
         const token = await refreshPromise;
-        if (token) {
-          if (originalRequest.headers && typeof originalRequest.headers.set === 'function') {
-            originalRequest.headers.set('Authorization', `Bearer ${token}`);
-          } else if (originalRequest.headers) {
-            originalRequest.headers['Authorization'] = `Bearer ${token}`;
-          }
+        if (!token) {
+          endExpiredSession();
+          return Promise.reject(error);
+        }
+        if (originalRequest.headers && typeof originalRequest.headers.set === 'function') {
+          originalRequest.headers.set('Authorization', `Bearer ${token}`);
+        } else if (originalRequest.headers) {
+          originalRequest.headers['Authorization'] = `Bearer ${token}`;
         }
         return http(originalRequest);
       } catch {
@@ -319,27 +352,7 @@ async function login(email: string, password: string) {
     sessionEnding = false;
     clearApiCache();
     const data = response.data;
-    const token =
-      data?.token ||
-      data?.accessToken ||
-      data?.access_token ||
-      data?.data?.token ||
-      data?.data?.accessToken ||
-      data?.data?.access_token ||
-      null;
-    if (token && typeof window !== 'undefined') {
-      setCookie('hrms_auth_token', token);
-      setCookie('bearerToken', token);
-      setCookie('accessToken', token);
-      try {
-        localStorage.setItem('hrms_auth_token', token);
-        if (data?.refreshToken) {
-          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
+    persistAuthTokens(data);
     return data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -362,27 +375,7 @@ async function googleLogin(idToken: string, deviceName = 'Web') {
     sessionEnding = false;
     clearApiCache();
     const data = response.data;
-    const token =
-      data?.token ||
-      data?.accessToken ||
-      data?.access_token ||
-      data?.data?.token ||
-      data?.data?.accessToken ||
-      data?.data?.access_token ||
-      null;
-    if (token && typeof window !== 'undefined') {
-      setCookie('hrms_auth_token', token);
-      setCookie('bearerToken', token);
-      setCookie('accessToken', token);
-      try {
-        localStorage.setItem('hrms_auth_token', token);
-        if (data?.refreshToken) {
-          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
+    persistAuthTokens(data);
     return data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -452,22 +445,15 @@ async function logout() {
 // 7. POST /users/refresh
 async function refreshToken() {
   try {
-    const response = await http.post('/users/refresh');
+    const storedRefresh =
+      typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_refresh_token') || undefined : undefined;
+    const response = await http.post(
+      '/users/refresh',
+      storedRefresh ? { refreshToken: storedRefresh } : {},
+      { headers: { 'Content-Type': 'application/json' } }
+    );
     const data = response.data;
-    const token = data?.token || data?.accessToken;
-    if (token && typeof window !== 'undefined') {
-      setCookie('hrms_auth_token', token);
-      setCookie('bearerToken', token);
-      setCookie('accessToken', token);
-      try {
-        localStorage.setItem('hrms_auth_token', token);
-        if (data?.refreshToken) {
-          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
+    persistAuthTokens(data);
     return data;
   } catch (error) {
     return null;

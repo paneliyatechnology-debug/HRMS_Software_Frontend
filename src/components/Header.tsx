@@ -845,10 +845,14 @@ export const Header: React.FC<HeaderProps> = ({
             id="btn-header-notifications"
             type="button"
             onClick={() => setNotificationsOpen((open) => !open)}
-            className={`group relative inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 border shadow-2xs transition-all cursor-pointer shrink-0 ${
+            className={`group relative inline-flex items-center justify-center active:scale-95 border shadow-2xs transition-all cursor-pointer shrink-0 ${
+              portalMode === 'admin' ? 'p-2 rounded-[10px]' : 'w-9 h-9 rounded-full'
+            } ${
               notificationsOpen
                 ? 'bg-[#075B3D] text-white border-[#075B3D]'
-                : 'bg-[#f4f8f5] hover:bg-[#ddf3e5] text-[#176b4d] hover:text-[#075B3D] border-[#dce6df] hover:border-[#b7dec7]'
+                : portalMode === 'admin'
+                  ? 'bg-[#f8f9fa] hover:bg-[#d8f3dc] text-[#343a40] hover:text-[#1b4332] border-[#dee2e6] hover:border-[#95d5b2]'
+                  : 'bg-[#f4f8f5] hover:bg-[#ddf3e5] text-[#176b4d] hover:text-[#075B3D] border-[#dce6df] hover:border-[#b7dec7]'
             }`}
             aria-label="Notifications"
           >

@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useCompanyLive } from '../../lib/useCompanyLive';
@@ -22,8 +20,6 @@ export const OrdersModule: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const pageSize = 10;
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -81,14 +77,6 @@ export const OrdersModule: React.FC = () => {
     }
     return true;
   });
-
-  useEffect(() => {
-    setPage(1);
-  }, [search, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const paginatedOrders = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const activeOrdersCount = orders.filter((o) => o.status === 'Active').length;
   const pendingOrdersCount = orders.filter((o) => o.status === 'Pending').length;
@@ -186,7 +174,6 @@ export const OrdersModule: React.FC = () => {
         ) : filtered.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-500">No orders found.</div>
         ) : (
-          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -200,7 +187,7 @@ export const OrdersModule: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {paginatedOrders.map((ord) => {
+                {filtered.map((ord) => {
                   const isBusy = busyId === ord.id;
                   const badge =
                     ord.status === 'Active'
@@ -263,63 +250,6 @@ export const OrdersModule: React.FC = () => {
               </tbody>
             </table>
           </div>
-          {filtered.length > 0 && (
-            <div className="px-4 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-              <span className="text-slate-500 font-medium">
-                Showing <strong className="text-slate-800">{(safePage - 1) * pageSize + 1}</strong>–
-                <strong className="text-slate-800">{Math.min(safePage * pageSize, filtered.length)}</strong> of{' '}
-                <strong className="text-slate-800">{filtered.length}</strong> orders
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={safePage <= 1}
-                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-emerald-50/60 disabled:opacity-40 disabled:cursor-not-allowed font-medium inline-flex items-center gap-1 transition cursor-pointer"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Previous</span>
-                </button>
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
-                  if (totalPages > 7 && pageNum !== 1 && pageNum !== totalPages && Math.abs(pageNum - safePage) > 1) {
-                    if (pageNum === 2 || pageNum === totalPages - 1) {
-                      return (
-                        <span key={pageNum} className="px-1 text-slate-400 select-none">
-                          ...
-                        </span>
-                      );
-                    }
-                    return null;
-                  }
-                  const isActive = pageNum === safePage;
-                  return (
-                    <button
-                      type="button"
-                      key={pageNum}
-                      onClick={() => setPage(pageNum)}
-                      className={`w-8 h-8 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${
-                        isActive
-                          ? 'bg-emerald-700 text-white shadow-xs'
-                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-emerald-50/60'
-                      }`}
-                    >
-                      {pageNum}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={safePage >= totalPages}
-                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-emerald-50/60 disabled:opacity-40 disabled:cursor-not-allowed font-medium inline-flex items-center gap-1 transition cursor-pointer"
-                >
-                  <span className="hidden sm:inline">Next</span>
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-          </>
         )}
       </div>
     </div>

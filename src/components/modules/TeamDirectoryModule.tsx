@@ -340,7 +340,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         }
       }
 
-      if (user && !['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(String(user.role || '').toUpperCase())) {
+      if (user) {
         upsert({
           id: user.employeeId || user.id,
           userId: user.id,
@@ -383,8 +383,6 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
 
       const finalPeople = Array.from(byKey.values())
         .filter((p) => {
-          const rUpper = String(p.role || '').trim().toUpperCase();
-          if (rUpper === 'ADMIN' || rUpper === 'SUPER ADMIN' || rUpper === 'SUPER_ADMIN') return false;
           if (!isTeamLeaderOnly || ownTeamNames.size === 0) return true;
           return p.teamNames.some((tn) => ownTeamNames.has(tn.toLowerCase()));
         })

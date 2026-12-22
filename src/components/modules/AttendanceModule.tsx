@@ -2122,27 +2122,29 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             {/* Face Clock Navigation */}
             {!isEmployeeView && canUseFaceClock(user) && planStatus.premium && planStatus.features.includes('face_clock') && (
-              <button
-                type="button"
-                onClick={() => { window.location.href = '/face-clock'; }}
-                className="h-[42px] inline-flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
-              >
-                <ScanFace className="w-4 h-4" />
-                <span>Face Clock</span>
-              </button>
-            )}
-            {!isEmployeeView && ['ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && planStatus.premium && planStatus.features.includes('face_clock') && (
-              <button
-                type="button"
-                onClick={() => {
-                  void loadKioskUsers();
-                  setIsKioskUsersOpen(true);
-                }}
-                className="h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
-              >
-                <Users className="w-4 h-4 text-[#166534]" />
-                <span>Kiosk Users</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => { window.location.href = '/face-clock'; }}
+                  className="h-[42px] inline-flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+                >
+                  <ScanFace className="w-4 h-4" />
+                  <span>Face Clock</span>
+                </button>
+                {['ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void loadKioskUsers();
+                      setIsKioskUsersOpen(true);
+                    }}
+                    className="h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+                  >
+                    <Users className="w-4 h-4 text-[#166534]" />
+                    <span>Kiosk Users</span>
+                  </button>
+                )}
+              </>
             )}
             <button
               type="button"

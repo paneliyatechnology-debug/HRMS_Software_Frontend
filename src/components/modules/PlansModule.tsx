@@ -23,13 +23,6 @@ const PLAN_FEATURE_OPTIONS = [
   { key: 'geofence', label: 'Office Geofence' },
   { key: 'recruitment', label: 'Recruitment & Hiring' },
   { key: 'ai_assistant', label: 'AI Assistant' },
-  { key: 'employees', label: 'Employee Management' },
-  { key: 'reports', label: 'Reports & Analytics' },
-  { key: 'attendance', label: 'Attendance Tracking' },
-  { key: 'leaves', label: 'Leave Management' },
-  { key: 'tasks', label: 'Tasks & Projects' },
-  { key: 'chat', label: 'Team Chat & Calls' },
-  { key: 'meetings', label: 'Video Meetings' },
 ] as const;
 
 const ALL_FEATURE_KEYS = PLAN_FEATURE_OPTIONS.map((f) => f.key);
@@ -344,9 +337,9 @@ export const PlansModule: React.FC = () => {
           <form
             onClick={(e) => e.stopPropagation()}
             onSubmit={editingPlan ? handleEdit : handleCreate}
-            className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200"
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
+            <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900">
                 {editingPlan ? 'Edit Plan' : 'Create New Plan'}
               </h3>
@@ -361,7 +354,7 @@ export const PlansModule: React.FC = () => {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="space-y-3 text-xs min-h-0 flex-1 overflow-y-auto px-6 py-4 [scrollbar-width:thin]">
+            <div className="space-y-3 text-xs">
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Plan Name *</label>
                 <input
@@ -469,7 +462,7 @@ export const PlansModule: React.FC = () => {
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50/70 shrink-0">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => {

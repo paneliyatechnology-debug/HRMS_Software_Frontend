@@ -8,8 +8,6 @@ import {
   CheckCircle2,
   XCircle,
   Clock,
-  ChevronLeft,
-  ChevronRight,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useCompanyLive } from '../../lib/useCompanyLive';
@@ -22,8 +20,6 @@ export const OrdersModule: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const pageSize = 10;
 
   const loadOrders = useCallback(async () => {
     setLoading(true);
@@ -81,8 +77,6 @@ export const OrdersModule: React.FC = () => {
     }
     return true;
   });
-
-  const paginatedOrders = filtered;
 
   const activeOrdersCount = orders.filter((o) => o.status === 'Active').length;
   const pendingOrdersCount = orders.filter((o) => o.status === 'Pending').length;
@@ -180,7 +174,6 @@ export const OrdersModule: React.FC = () => {
         ) : filtered.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-500">No orders found.</div>
         ) : (
-          <>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
@@ -194,7 +187,7 @@ export const OrdersModule: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {paginatedOrders.map((ord) => {
+                {filtered.map((ord) => {
                   const isBusy = busyId === ord.id;
                   const badge =
                     ord.status === 'Active'
@@ -257,7 +250,6 @@ export const OrdersModule: React.FC = () => {
               </tbody>
             </table>
           </div>
-          </>
         )}
       </div>
     </div>

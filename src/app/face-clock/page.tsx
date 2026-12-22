@@ -264,7 +264,7 @@ export default function FaceClockPage() {
 
   // 24x7 Screen Wake Lock (prevents screen from turning off on mobile, tablet, and desktop)
   useEffect(() => {
-    if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
+    if (!isAuthenticated || !canOpenKiosk(user?.role, user) || (user as any)?.faceKioskOnly) return;
     let cancelled = false;
     api.getEmployees()
       .then((list: any[]) => {
@@ -383,7 +383,7 @@ export default function FaceClockPage() {
   }, [voiceGender]);
 
   useEffect(() => {
-    if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
+    if (!isAuthenticated || !canOpenKiosk(user?.role, user) || (user as any)?.faceKioskOnly) return;
     let cancelled = false;
     api.getEmployees()
       .then((list: any[]) => {
@@ -953,7 +953,7 @@ export default function FaceClockPage() {
       const res = await login(loginEmail.trim(), loginPassword);
       if (!res.success) {
         setLoginError(res.message || 'Invalid email or password.');
-      } else if (!canOpenKiosk(res.role)) {
+      } else if (!canOpenKiosk(res.role, res)) {
         setLoginError('Only a Company Admin account can start the Face Clock Kiosk.');
       }
     } catch (err: unknown) {

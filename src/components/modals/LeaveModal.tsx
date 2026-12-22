@@ -13,7 +13,7 @@ interface LeaveModalProps {
   isOpen: boolean;
   onClose: () => void;
   onRefresh: () => void;
-  availableLeaveTypes?: Array<{ id: string; name: string }>;
+  availableLeaveTypes?: Array<{ id: string; name: string; preDays?: number | null; postDays?: number | null }>;
   initialLeaveType?: string;
 }
 
@@ -275,7 +275,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [leaveTypesLoading, setLeaveTypesLoading] = useState(false);
-  const [backendLeaveTypes, setBackendLeaveTypes] = useState<Array<{ id: string; name: string }>>(availableLeaveTypes || []);
+  const [backendLeaveTypes, setBackendLeaveTypes] = useState<Array<{ id: string; name: string; preDays?: number | null; postDays?: number | null }>>(availableLeaveTypes || []);
   const [approvers, setApprovers] = useState<Array<{
     id: string;
     fullName: string;
@@ -464,6 +464,28 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     }
   }, [isOpen]);
 
+  const selectedLeaveTypeObj = useMemo(
+    () => backendLeaveTypes.find((lt) => String(lt?.name || '').toLowerCase() === String(leaveType || '').toLowerCase()) || null,
+    [backendLeaveTypes, leaveType],
+  );
+
+  const dynamicMinStartDate = useMemo(() => {
+    const todayStr = getTodayDate();
+    const postDays = selectedLeaveTypeObj?.postDays != null ? Number(selectedLeaveTypeObj.postDays) : null;
+    const preDays = selectedLeaveTypeObj?.preDays != null ? Number(selectedLeaveTypeObj.preDays) : null;
+    const shiftYmd = (ymd: string, delta: number) => {
+      const [y, m, d] = ymd.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + delta));
+      return dt.toISOString().slice(0, 10);
+    };
+    if (postDays !== null) {
+      if (postDays > 0) return shiftYmd(todayStr, -postDays);
+      if (preDays !== null && preDays > 0) return shiftYmd(todayStr, preDays);
+      return todayStr;
+    }
+    return undefined;
+  }, [selectedLeaveTypeObj]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -477,8 +499,22 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       errors.reason = 'Please provide a valid reason for leave.';
     }
     const today = getTodayDate();
-    if (startDate < today) {
-      errors.startDate = 'Leave cannot be applied for past dates.';
+    const [ty, tm, td] = today.split('-').map(Number);
+    const [sy, sm, sd] = startDate.split('-').map(Number);
+    const diffDays = Math.round((Date.UTC(sy, sm - 1, sd) - Date.UTC(ty, tm - 1, td)) / 86400000);
+    const postDays = selectedLeaveTypeObj?.postDays != null ? Number(selectedLeaveTypeObj.postDays) : null;
+    const preDays = selectedLeaveTypeObj?.preDays != null ? Number(selectedLeaveTypeObj.preDays) : null;
+    if (diffDays < 0) {
+      const daysAgo = Math.abs(diffDays);
+      if (postDays !== null) {
+        if (postDays === 0) {
+          errors.startDate = `${leaveType || 'This'} leave cannot be applied for past dates.`;
+        } else if (daysAgo > postDays) {
+          errors.startDate = `${leaveType || 'This'} leave can only be applied up to ${postDays} day(s) after the leave date.`;
+        }
+      }
+    } else if (preDays !== null && preDays > 0 && diffDays < preDays) {
+      errors.startDate = `${leaveType || 'This'} leave must be applied at least ${preDays} day(s) in advance.`;
     }
     if (endDate < startDate) {
       errors.endDate = 'End date cannot be earlier than start date.';
@@ -679,6 +715,20 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                 {fieldErrors.leaveType}
               </span>
             )}
+            {selectedLeaveTypeObj && (selectedLeaveTypeObj.preDays != null || selectedLeaveTypeObj.postDays != null) && (
+              <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px]">
+                {selectedLeaveTypeObj.preDays != null && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-semibold">
+                    Pre-apply: {selectedLeaveTypeObj.preDays === 0 ? 'Same day OK' : `${selectedLeaveTypeObj.preDays}d advance`}
+                  </span>
+                )}
+                {selectedLeaveTypeObj.postDays != null && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                    Post-apply: {selectedLeaveTypeObj.postDays === 0 ? 'No past dates' : `Up to ${selectedLeaveTypeObj.postDays}d after`}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           {approvers.length > 0 && (
@@ -711,11 +761,17 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
               <ThemedDatePicker
                 id="leave-start-date"
                 value={startDate}
-                minDate={getTodayDate()}
+                minDate={dynamicMinStartDate}
                 onChange={handleStartDateChange}
                 hasError={Boolean(fieldErrors.startDate)}
                 align="left"
               />
+              {fieldErrors.startDate && (
+                <span className="text-[10px] font-bold text-rose-600 flex items-center gap-1 mt-1 animate-in fade-in">
+                  <AlertCircle className="w-3 h-3 shrink-0" />
+                  {fieldErrors.startDate}
+                </span>
+              )}
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">

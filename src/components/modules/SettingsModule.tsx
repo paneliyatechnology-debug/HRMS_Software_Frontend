@@ -1757,21 +1757,17 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                                   <li key={featKey} className="flex items-center gap-2 text-xs text-slate-700">
                                     <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                                     <span>
-                                      {({
-                                        face_clock: 'Face Clock Kiosk',
-                                        face_selfie: 'Selfie Face Verification',
-                                        payroll: 'Payroll & Payslips',
-                                        geofence: 'Office Geofence',
-                                        recruitment: 'Recruitment & Hiring',
-                                        ai_assistant: 'AI Assistant',
-                                        employees: 'Employee Management',
-                                        reports: 'Reports & Analytics',
-                                        attendance: 'Attendance Tracking',
-                                        leaves: 'Leave Management',
-                                        tasks: 'Tasks & Projects',
-                                        chat: 'Team Chat & Calls',
-                                        meetings: 'Video Meetings',
-                                      } as Record<string, string>)[featKey] || featKey.replace(/_/g, ' ')}
+                                      {featKey === 'face_clock'
+                                        ? 'Face Clock Kiosk'
+                                        : featKey === 'face_selfie'
+                                          ? 'Selfie Face Verification'
+                                          : featKey === 'payroll'
+                                            ? 'Payroll & Payslips'
+                                            : featKey === 'geofence'
+                                              ? 'Office Geofence'
+                                              : featKey === 'recruitment'
+                                                ? 'Recruitment & Hiring'
+                                                : featKey}
                                     </span>
                                   </li>
                                 ))}

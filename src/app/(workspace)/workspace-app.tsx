@@ -462,16 +462,19 @@ export function WorkspaceApp() {
     if (!planGate.premium) {
       if (currentRole === 'ADMIN' || currentRole === 'HR') {
         return (
-          <UpgradePlanModal
-            isOpen={true}
-            mandatory={true}
-            expired={planGate.expired}
-            onClose={() => undefined}
-            onLogout={logout}
-            onPlanUpdated={() => {
-              void refreshPlanGate();
-            }}
-          />
+          <div className="h-screen w-full bg-[#f2f9f5] relative">
+            <WavyBackground />
+            <UpgradePlanModal
+              isOpen={true}
+              mandatory={true}
+              expired={planGate.expired}
+              onClose={() => undefined}
+              onLogout={logout}
+              onPlanUpdated={() => {
+                void refreshPlanGate();
+              }}
+            />
+          </div>
         );
       }
 

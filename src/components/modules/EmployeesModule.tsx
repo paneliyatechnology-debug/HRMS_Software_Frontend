@@ -363,8 +363,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
       : (employees || []);
   const query = search.trim().toLowerCase();
   const filtered = sourceEmployees.filter((emp) => {
-    const rawRoleUpper = String(emp.role || '').trim().toUpperCase();
-    if (['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(rawRoleUpper)) return false;
     const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.toLowerCase();
     const email = (emp.email || '').toLowerCase();
     const code = (emp.employeeCode || '').toLowerCase();

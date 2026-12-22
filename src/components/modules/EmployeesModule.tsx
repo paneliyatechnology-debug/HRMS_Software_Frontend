@@ -685,7 +685,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="Active">Active</option>
               <option value="Inactive">Inactive</option>
             </ThemedSelect>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {/* Role filter dropdown */}
@@ -702,7 +701,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="TEAM_LEADER">Team Leader</option>
               <option value="EMPLOYEE">Employee</option>
             </ThemedSelect>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           {/* Any joining date dropdown */}
@@ -716,7 +714,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               <option value="Oct2026">October 2026</option>
               <option value="ThisYear">This Year</option>
             </ThemedSelect>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
       </div>

@@ -377,7 +377,8 @@ export function isModuleAllowedForUser(moduleId: string, user?: User | null): bo
 function userHasPermissionKey(user: User | null | undefined, ...keys: string[]): boolean | null {
   if (!user) return false;
   const role = normalizeRoleKey(user.role);
-  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return true;
+  if (role === 'SUPER_ADMIN') return false;
+  if (role === 'ADMIN') return true;
   const custom = (user as User & { customPermissions?: string[] | null }).customPermissions;
   if (Array.isArray(custom)) {
     return keys.some((k) => custom.includes(k));
@@ -402,7 +403,8 @@ export function canUseFaceClock(user?: User | null): boolean {
   if (!user) return false;
   if ((user as User & { faceKioskOnly?: boolean }).faceKioskOnly) return true;
   const role = normalizeRoleKey(user.role);
-  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return true;
+  if (role === 'SUPER_ADMIN') return false;
+  if (role === 'ADMIN') return true;
   const custom = (user as User & { customPermissions?: string[] | null }).customPermissions;
   return Array.isArray(custom) && custom.includes('face.clock');
 }

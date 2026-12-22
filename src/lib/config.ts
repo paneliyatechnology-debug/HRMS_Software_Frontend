@@ -18,20 +18,6 @@ function cleanUrl(raw?: string): string {
   if (/^http:\/\/[^/]+\.up\.railway\.app\b/i.test(val)) {
     val = val.replace(/^http:\/\//i, 'https://');
   }
-  if (typeof window !== 'undefined' && val) {
-    try {
-      const parsed = new URL(val);
-      const isConfiguredLocal = /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/i.test(parsed.hostname);
-      const browserHost = window.location.hostname;
-      const isBrowserLocal = /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)$/i.test(browserHost);
-      if (isConfiguredLocal && isBrowserLocal && parsed.hostname !== browserHost) {
-        parsed.hostname = browserHost;
-        val = parsed.toString().replace(/\/+$/, '');
-      }
-    } catch {
-      // ignore invalid URL
-    }
-  }
   return val;
 }
 

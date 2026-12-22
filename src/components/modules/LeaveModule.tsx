@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { LeaveRequest } from '../../types/hrms';
 import { api } from '../../lib/api';
+import { ThemedSelect } from '../common/ThemedControls';
 import {
   fetchLeaveQuotaData,
   resolveLeaveQuotaSummary,
@@ -349,15 +350,20 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   // Leave Types Modal State (Admin, HR, Employee, Manager)
   const [isLeaveTypesModalOpen, setIsLeaveTypesModalOpen] = useState(false);
-  const [leaveTypesList, setLeaveTypesList] = useState<Array<{ id: string; name: string; daysPerYear?: number; daysAllowed?: number; code?: string; color?: string; isPaid?: boolean; usedDays?: number; remainingDays?: number }>>(initialLeaveTypes || []);
+  const [leaveTypesList, setLeaveTypesList] = useState<Array<{ id: string; name: string; daysPerYear?: number; daysAllowed?: number; applyType?: 'pre' | 'post' | 'both'; applyDays?: number; code?: string; color?: string; isPaid?: boolean; usedDays?: number; remainingDays?: number }>>(initialLeaveTypes || []);
   const [leaveTypesLoading, setLeaveTypesLoading] = useState(false);
   const [newLeaveTypeName, setNewLeaveTypeName] = useState('');
   const [newLeaveTypeDays, setNewLeaveTypeDays] = useState<string>('12');
+  const [newLeaveTypeApplyMode, setNewLeaveTypeApplyMode] = useState<'pre' | 'post' | 'both'>('both');
+  const [newLeaveTypeApplyDays, setNewLeaveTypeApplyDays] = useState<string>('0');
   const [editingLeaveTypeId, setEditingLeaveTypeId] = useState<string | null>(null);
   const [editingLeaveTypeName, setEditingLeaveTypeName] = useState('');
   const [editingLeaveTypeDays, setEditingLeaveTypeDays] = useState<string>('12');
+  const [editingLeaveTypeApplyMode, setEditingLeaveTypeApplyMode] = useState<'pre' | 'post' | 'both'>('both');
+  const [editingLeaveTypeApplyDays, setEditingLeaveTypeApplyDays] = useState<string>('0');
   const [isSubmittingLeaveType, setIsSubmittingLeaveType] = useState(false);
   const [deletingLeaveTypeId, setDeletingLeaveTypeId] = useState<string | null>(null);
+  const [deletingLeaveTypeTarget, setDeletingLeaveTypeTarget] = useState<{ id: string; name?: string; rawLt?: any } | null>(null);
 
   useEffect(() => {
     if (Array.isArray(initialLeaveTypes) && initialLeaveTypes.length > 0) {
@@ -423,10 +429,20 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
       return;
     }
+    const parsedApplyDays = newLeaveTypeApplyDays === '' ? 0 : Number(newLeaveTypeApplyDays);
+    if (isNaN(parsedApplyDays) || parsedApplyDays < 0) {
+      showToast({ type: 'warning', title: 'Invalid Apply Days', message: 'Pre/Post apply days must be 0 or greater.' });
+      return;
+    }
 
     setIsSubmittingLeaveType(true);
     try {
-      const created = await api.createLeaveType({ name: nameToAdd, daysPerYear: parsedDays });
+      const created = await api.createLeaveType({
+        name: nameToAdd,
+        daysPerYear: parsedDays,
+        applyType: newLeaveTypeApplyMode,
+        applyDays: parsedApplyDays,
+      });
       showToast({
         type: 'success',
         title: 'Leave Type Created',
@@ -434,6 +450,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       });
       setNewLeaveTypeName('');
       setNewLeaveTypeDays('12');
+      setNewLeaveTypeApplyMode('both');
+      setNewLeaveTypeApplyDays('0');
       await loadLeaveTypes();
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('hrms_leave_types_updated'));
     } catch (err: any) {
@@ -458,10 +476,20 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
       return;
     }
+    const parsedApplyDays = editingLeaveTypeApplyDays === '' ? 0 : Number(editingLeaveTypeApplyDays);
+    if (isNaN(parsedApplyDays) || parsedApplyDays < 0) {
+      showToast({ type: 'warning', title: 'Invalid Apply Days', message: 'Pre/Post apply days must be 0 or greater.' });
+      return;
+    }
 
     setIsSubmittingLeaveType(true);
     try {
-      const updated = await api.updateLeaveType(id, { name: nameToUpdate, daysPerYear: parsedDays });
+      const updated = await api.updateLeaveType(id, {
+        name: nameToUpdate,
+        daysPerYear: parsedDays,
+        applyType: editingLeaveTypeApplyMode,
+        applyDays: parsedApplyDays,
+      });
       showToast({
         type: 'success',
         title: 'Leave Type Updated',
@@ -470,6 +498,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       setEditingLeaveTypeId(null);
       setEditingLeaveTypeName('');
       setEditingLeaveTypeDays('12');
+      setEditingLeaveTypeApplyMode('both');
+      setEditingLeaveTypeApplyDays('0');
       await loadLeaveTypes();
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('hrms_leave_types_updated'));
     } catch (err: any) {
@@ -479,20 +509,24 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     }
   };
 
-  const handleDeleteLeaveType = async (id: string, name?: string, rawLt?: any) => {
+  const requestDeleteLeaveType = (id: string, name?: string, rawLt?: any) => {
     if (!isAdminOrHr) {
       showToast({ type: 'error', title: 'Unauthorized', message: 'Only Admin and HR can delete leave types.' });
       return;
     }
+    setDeletingLeaveTypeTarget({ id, name, rawLt });
+  };
+
+  const confirmDeleteLeaveType = async () => {
+    if (!deletingLeaveTypeTarget) return;
+    const { id, name, rawLt } = deletingLeaveTypeTarget;
     const nameStr = name ? ` "${name}"` : '';
-    if (!window.confirm(`Are you sure you want to delete leave type${nameStr}? This action cannot be undone.`)) {
-      return;
-    }
     setDeletingLeaveTypeId(id);
     try {
       const deleteIdentifier = rawLt?.slug || rawLt?._id || rawLt?.id || id;
       await api.deleteLeaveType(deleteIdentifier);
       showToast({ type: 'success', title: 'Leave Type Deleted', message: `Leave type${nameStr} removed successfully.` });
+      setDeletingLeaveTypeTarget(null);
       await loadLeaveTypes();
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('hrms_leave_types_updated'));
     } catch (err: any) {
@@ -2260,6 +2294,39 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       />
                     </div>
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Pre / Post Apply
+                      </label>
+                      <ThemedSelect
+                        value={newLeaveTypeApplyMode}
+                        onChange={(e) => setNewLeaveTypeApplyMode(e.target.value as 'pre' | 'post' | 'both')}
+                        disabled={isSubmittingLeaveType}
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-900"
+                      >
+                        <option value="both">Pre &amp; Post Apply</option>
+                        <option value="pre">Pre Apply</option>
+                        <option value="post">Post Apply</option>
+                      </ThemedSelect>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Pre/Post Days
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="365"
+                        step="1"
+                        value={newLeaveTypeApplyDays}
+                        onChange={(e) => setNewLeaveTypeApplyDays(e.target.value)}
+                        placeholder="0"
+                        disabled={isSubmittingLeaveType}
+                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                      />
+                    </div>
+                  </div>
                   <div className="flex justify-end pt-1">
                     <button
                       type="submit"
@@ -2299,63 +2366,100 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     {leaveTypesList.map((lt) => (
                       <div key={lt.id} className="p-3 flex items-center justify-between gap-2 hover:bg-slate-50/70">
                         {editingLeaveTypeId === lt.id ? (
-                          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                            <input
-                              type="text"
-                              value={editingLeaveTypeName}
-                              onChange={(e) => setEditingLeaveTypeName(e.target.value)}
-                              placeholder="Leave type name"
-                              className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
-                              autoFocus
-                            />
-                            <div className="flex items-center gap-1.5">
+                          <div className="flex-1 flex flex-col gap-2">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                               <input
-                                type="number"
-                                min="0"
-                                max="365"
-                                value={editingLeaveTypeDays}
-                                onChange={(e) => setEditingLeaveTypeDays(e.target.value)}
-                                placeholder="Days/Yr"
-                                className="w-20 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                type="text"
+                                value={editingLeaveTypeName}
+                                onChange={(e) => setEditingLeaveTypeName(e.target.value)}
+                                placeholder="Leave type name"
+                                className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                autoFocus
                               />
-                              <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">Days/Yr</span>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="365"
+                                  value={editingLeaveTypeDays}
+                                  onChange={(e) => setEditingLeaveTypeDays(e.target.value)}
+                                  placeholder="Days/Yr"
+                                  className="w-20 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                                <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">Days/Yr</span>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateLeaveType(lt.id)}
-                                disabled={isSubmittingLeaveType || !editingLeaveTypeName.trim()}
-                                className="px-3 py-1.5 bg-emerald-700 text-white text-xs font-semibold rounded-lg hover:bg-emerald-800 disabled:opacity-50 flex items-center gap-1 cursor-pointer transition-colors"
-                              >
-                                {isSubmittingLeaveType ? (
-                                  <>
-                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                    <span>Saving...</span>
-                                  </>
-                                ) : (
-                                  <span>Save</span>
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingLeaveTypeId(null);
-                                  setEditingLeaveTypeName('');
-                                  setEditingLeaveTypeDays('12');
-                                }}
-                                disabled={isSubmittingLeaveType}
-                                className="px-2.5 py-1.5 border border-slate-200 text-slate-600 text-xs rounded-lg hover:bg-slate-100 disabled:opacity-50 cursor-pointer transition-colors"
-                              >
-                                Cancel
-                              </button>
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 flex-1">
+                                <ThemedSelect
+                                  value={editingLeaveTypeApplyMode}
+                                  onChange={(e) => setEditingLeaveTypeApplyMode(e.target.value as 'pre' | 'post' | 'both')}
+                                  className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 w-36"
+                                >
+                                  <option value="both">Pre &amp; Post Apply</option>
+                                  <option value="pre">Pre Apply</option>
+                                  <option value="post">Post Apply</option>
+                                </ThemedSelect>
+                                <div className="flex items-center gap-1.5">
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="365"
+                                    value={editingLeaveTypeApplyDays}
+                                    onChange={(e) => setEditingLeaveTypeApplyDays(e.target.value)}
+                                    placeholder="0"
+                                    className="w-16 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                  />
+                                  <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">Days</span>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateLeaveType(lt.id)}
+                                  disabled={isSubmittingLeaveType || !editingLeaveTypeName.trim()}
+                                  className="px-3 py-1.5 bg-emerald-700 text-white text-xs font-semibold rounded-lg hover:bg-emerald-800 disabled:opacity-50 flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  {isSubmittingLeaveType ? (
+                                    <>
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                      <span>Saving...</span>
+                                    </>
+                                  ) : (
+                                    <span>Save</span>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingLeaveTypeId(null);
+                                    setEditingLeaveTypeName('');
+                                    setEditingLeaveTypeDays('12');
+                                    setEditingLeaveTypeApplyMode('both');
+                                    setEditingLeaveTypeApplyDays('0');
+                                  }}
+                                  disabled={isSubmittingLeaveType}
+                                  className="px-2.5 py-1.5 border border-slate-200 text-slate-600 text-xs rounded-lg hover:bg-slate-100 disabled:opacity-50 cursor-pointer transition-colors"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
                             </div>
                           </div>
                         ) : (
                           <>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-semibold text-xs text-slate-800">{lt.name}</span>
                               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
                                 {lt.daysPerYear ?? lt.daysAllowed ?? 0} Days/Year
+                              </span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                {lt.applyType === 'pre'
+                                  ? 'Pre Apply'
+                                  : lt.applyType === 'post'
+                                    ? 'Post Apply'
+                                    : 'Pre & Post'}
+                                {(lt.applyDays ?? 0) > 0 ? ` • ${lt.applyDays}d` : ''}
                               </span>
                             </div>
                             {isAdminOrHr && (
@@ -2366,6 +2470,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                     setEditingLeaveTypeId(lt.id);
                                     setEditingLeaveTypeName(lt.name);
                                     setEditingLeaveTypeDays(String(lt.daysPerYear ?? lt.daysAllowed ?? 12));
+                                    setEditingLeaveTypeApplyMode(lt.applyType || 'both');
+                                    setEditingLeaveTypeApplyDays(String(lt.applyDays ?? 0));
                                   }}
                                   disabled={isSubmittingLeaveType || deletingLeaveTypeId !== null}
                                   className="p-1.5 rounded-md text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer transition-colors"
@@ -2375,7 +2481,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteLeaveType((lt as any).slug || lt.id, lt.name, lt)}
+                                  onClick={() => requestDeleteLeaveType((lt as any).slug || lt.id, lt.name, lt)}
                                   disabled={isSubmittingLeaveType || deletingLeaveTypeId !== null}
                                   className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 cursor-pointer transition-colors"
                                   title="Delete leave type"
@@ -2405,6 +2511,64 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Close
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Delete Leave Type Confirmation Modal */}
+      {deletingLeaveTypeTarget && typeof document !== 'undefined' && createPortal(
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingLeaveTypeId) {
+              setDeletingLeaveTypeTarget(null);
+            }
+          }}
+          className="fixed inset-0 z-[250] bg-slate-900/25 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+        >
+          <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
+            <div className="p-5 space-y-3">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                  <Trash2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">Delete Leave Type</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    Are you sure you want to delete leave type
+                    {deletingLeaveTypeTarget.name ? (
+                      <span className="font-semibold text-slate-800"> &ldquo;{deletingLeaveTypeTarget.name}&rdquo;</span>
+                    ) : null}
+                    ? This action cannot be undone.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="px-5 py-3.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={Boolean(deletingLeaveTypeId)}
+                onClick={() => setDeletingLeaveTypeTarget(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingLeaveTypeId)}
+                onClick={() => void confirmDeleteLeaveType()}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {deletingLeaveTypeId ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deleting...</span>
+                  </>
+                ) : (
+                  <span>Delete</span>
+                )}
               </button>
             </div>
           </div>

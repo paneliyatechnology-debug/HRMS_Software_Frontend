@@ -1621,6 +1621,18 @@ function backendLeaveTypeToFrontend(lt: any) {
       ? Number(lt.remaining)
       : (lt.available !== undefined ? Number(lt.available) : undefined));
 
+  const rawApplyType = String(lt.applyType || lt.applyMode || 'both').toLowerCase();
+  const applyType: 'pre' | 'post' | 'both' =
+    rawApplyType === 'pre' || rawApplyType === 'post' ? rawApplyType : 'both';
+  const rawApplyDays =
+    lt.applyDays !== undefined
+      ? Number(lt.applyDays)
+      : lt.preApplyDays !== undefined
+        ? Number(lt.preApplyDays)
+        : lt.postApplyDays !== undefined
+          ? Number(lt.postApplyDays)
+          : 0;
+
   return {
     id: rawId || `lt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     _id: lt._id || rawId,
@@ -1628,6 +1640,8 @@ function backendLeaveTypeToFrontend(lt: any) {
     name: lt.name || lt.title || lt.leaveType || '',
     daysPerYear: days,
     daysAllowed: days,
+    applyType,
+    applyDays: !isNaN(rawApplyDays) ? rawApplyDays : 0,
     companyId: lt.companyId || '',
     createdAt: lt.createdAt || '',
     code: lt.code || '',
@@ -1639,9 +1653,14 @@ function backendLeaveTypeToFrontend(lt: any) {
 }
 
 // 31. POST /leave-types (Create leave type - Admin/HR only)
-async function createLeaveType(dataOrName: { name: string; daysPerYear?: number } | string, maybeDays?: number) {
+async function createLeaveType(
+  dataOrName: { name: string; daysPerYear?: number; applyType?: 'pre' | 'post' | 'both'; applyDays?: number } | string,
+  maybeDays?: number
+) {
   let name = '';
   let daysPerYear: number | undefined = undefined;
+  let applyType: 'pre' | 'post' | 'both' | undefined = undefined;
+  let applyDays: number | undefined = undefined;
 
   if (typeof dataOrName === 'string') {
     name = dataOrName;
@@ -1653,6 +1672,8 @@ async function createLeaveType(dataOrName: { name: string; daysPerYear?: number 
     } else if (maybeDays !== undefined) {
       daysPerYear = Number(maybeDays);
     }
+    if (dataOrName.applyType) applyType = dataOrName.applyType;
+    if (dataOrName.applyDays !== undefined) applyDays = Number(dataOrName.applyDays);
   }
 
   if (!name || !name.trim()) {
@@ -1662,6 +1683,12 @@ async function createLeaveType(dataOrName: { name: string; daysPerYear?: number 
   const payload: any = { name: name.trim() };
   if (daysPerYear !== undefined && !isNaN(daysPerYear)) {
     payload.daysPerYear = daysPerYear;
+  }
+  if (applyType) {
+    payload.applyType = applyType;
+  }
+  if (applyDays !== undefined && !isNaN(applyDays)) {
+    payload.applyDays = applyDays;
   }
 
   try {
@@ -1724,9 +1751,15 @@ async function listLeaveTypes(params?: { companyId?: string }) {
 }
 
 // 33. PATCH / PUT /leave-types/:leaveTypeId (Edit leave type - Admin/HR)
-async function updateLeaveType(leaveTypeId: string, dataOrName: { name: string; daysPerYear?: number } | string, maybeDays?: number) {
+async function updateLeaveType(
+  leaveTypeId: string,
+  dataOrName: { name: string; daysPerYear?: number; applyType?: 'pre' | 'post' | 'both'; applyDays?: number } | string,
+  maybeDays?: number
+) {
   let name = '';
   let daysPerYear: number | undefined = undefined;
+  let applyType: 'pre' | 'post' | 'both' | undefined = undefined;
+  let applyDays: number | undefined = undefined;
 
   if (typeof dataOrName === 'string') {
     name = dataOrName;
@@ -1738,6 +1771,8 @@ async function updateLeaveType(leaveTypeId: string, dataOrName: { name: string; 
     } else if (maybeDays !== undefined) {
       daysPerYear = Number(maybeDays);
     }
+    if (dataOrName.applyType) applyType = dataOrName.applyType;
+    if (dataOrName.applyDays !== undefined) applyDays = Number(dataOrName.applyDays);
   }
 
   if (!name || !name.trim()) {
@@ -1747,6 +1782,12 @@ async function updateLeaveType(leaveTypeId: string, dataOrName: { name: string; 
   const payload: any = { name: name.trim() };
   if (daysPerYear !== undefined && !isNaN(daysPerYear)) {
     payload.daysPerYear = daysPerYear;
+  }
+  if (applyType) {
+    payload.applyType = applyType;
+  }
+  if (applyDays !== undefined && !isNaN(applyDays)) {
+    payload.applyDays = applyDays;
   }
 
   try {

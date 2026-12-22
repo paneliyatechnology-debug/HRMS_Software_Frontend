@@ -35,7 +35,7 @@ export function getCookie(name: string): string | null {
  * Set a browser cookie with standard security attributes.
  * Defaults to 7-day expiration and SameSite=Lax.
  */
-export function setCookie(name: string, value: string, days = 7): void {
+export function setCookie(name: string, value: string, days = 365): void {
   if (typeof document === 'undefined') return;
 
   try {

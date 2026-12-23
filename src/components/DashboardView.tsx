@@ -249,7 +249,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   useEffect(() => {
     void loadCelebrations();
-  }, [loadCelebrations, liveTick]);
+  }, [loadCelebrations]);
 
   const handleSendCelebrationWish = async (item: any) => {
     if (!item?.userId || item.isSelf || item.wishedToday) return;
@@ -366,10 +366,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
   useCompanyLive(['employees'], () => {
     void loadPhotoRequests();
+    void loadCelebrations();
   });
   useCompanyLive(['all', 'employees', 'attendance', 'leaves', 'announcements', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
     setLiveTick((t) => t + 1);
-    onRefreshData?.();
   });
 
   // Current system clock

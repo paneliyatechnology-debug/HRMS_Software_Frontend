@@ -271,8 +271,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (isLoading || !isAuthenticated) return;
+    let lastCheckedAt = Date.now();
     void refreshPlanStatus();
     const onFocus = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastCheckedAt < 30000) return;
+      lastCheckedAt = now;
       void refreshPlanStatus();
     };
     window.addEventListener('focus', onFocus);
@@ -464,40 +469,47 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    let timer = 0;
     const onCompanyData = (event: Event) => {
       if (!isAuthenticated) return;
       const scope = String((event as CustomEvent).detail?.scope || '');
       if (scope !== 'all' && scope !== 'employees') return;
-      clearApiCache('/users/profile');
-      api.getProfile()
-        .then((profile) => {
-          if (!profile?.user) return;
-          const permissions = profile.permissions || [];
-          const nextPortal = portalFromPermissions(permissions) || 'employee';
-          const customMods = profile.user?.customModules;
-          const dynamicModules = Array.isArray(customMods)
-            ? customMods
-            : profile.allowedModules || profile.user?.allowedModules || undefined;
-          setPortalModeState(nextPortal);
-          setCookie('hrms_portal_mode', nextPortal);
-          setUser((prev) => {
-            const next = {
-              ...prev,
-              ...profile.user,
-              customModules: customMods ?? null,
-              customPermissions: profile.user?.customPermissions ?? null,
-              industryModules: industryModuleKeys(profile.industry),
-              allowedModules: dynamicModules,
-              permissions,
-            };
-            saveAuthUserCookie(next);
-            return next;
-          });
-        })
-        .catch(() => {});
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        clearApiCache('/users/profile');
+        api.getProfile()
+          .then((profile) => {
+            if (!profile?.user) return;
+            const permissions = profile.permissions || [];
+            const nextPortal = portalFromPermissions(permissions) || 'employee';
+            const customMods = profile.user?.customModules;
+            const dynamicModules = Array.isArray(customMods)
+              ? customMods
+              : profile.allowedModules || profile.user?.allowedModules || undefined;
+            setPortalModeState(nextPortal);
+            setCookie('hrms_portal_mode', nextPortal);
+            setUser((prev) => {
+              const next = {
+                ...prev,
+                ...profile.user,
+                customModules: customMods ?? null,
+                customPermissions: profile.user?.customPermissions ?? null,
+                industryModules: industryModuleKeys(profile.industry),
+                allowedModules: dynamicModules,
+                permissions,
+              };
+              saveAuthUserCookie(next);
+              return next;
+            });
+          })
+          .catch(() => {});
+      }, 500);
     };
     window.addEventListener('hrms_company_data', onCompanyData);
-    return () => window.removeEventListener('hrms_company_data', onCompanyData);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('hrms_company_data', onCompanyData);
+    };
   }, [isAuthenticated]);
 
   const setPortalMode = (mode: PortalMode) => {

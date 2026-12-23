@@ -141,7 +141,19 @@ http.interceptors.response.use(
   (response) => {
     const method = String(response?.config?.method || 'get').toLowerCase();
     if (method === 'post' || method === 'put' || method === 'patch' || method === 'delete') {
-      clearApiCache();
+      const reqUrl = String(response?.config?.url || '');
+      if (
+        reqUrl.includes('/users/fcm-token') ||
+        reqUrl.includes('/attendance/sync-ip') ||
+        reqUrl.includes('/chat/typing') ||
+        reqUrl.startsWith('/ai/')
+      ) {
+        // Non-entity telemetry/ack mutations do not invalidate the whole GET cache
+      } else if (reqUrl.includes('/notices')) {
+        clearApiCache('/notices');
+      } else {
+        clearApiCache();
+      }
     }
     return response;
   },

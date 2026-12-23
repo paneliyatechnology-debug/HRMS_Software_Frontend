@@ -339,12 +339,15 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         return;
       }
 
-      // 2. Synchronize module from current path
+      // 2. Synchronize module from current path (only check permissions after auth/user hydration finishes)
       const currentPath = window.location.pathname;
       const parsed = parseRoutePath(currentPath);
       if (parsed.isValid) {
-        if (!isModuleAllowedForUser(parsed.module, user)) {
-          router.replace(getRouteForModule('dashboard'));
+        const canCheckAccess = !isLoading && isAuthenticated && Boolean(user?.id);
+        if (canCheckAccess && !isModuleAllowedForUser(parsed.module, user)) {
+          if (currentPath !== '/dashboard') {
+            router.replace(getRouteForModule('dashboard'));
+          }
           setActiveModule('dashboard');
           setSubTab('');
         } else {
@@ -353,15 +356,18 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         }
       }
     }
-  }, [pathname, searchParams, router, user, isAuthenticated]);
+  }, [pathname, searchParams, router, user, isAuthenticated, isLoading]);
 
   // Browser Back and Forward navigation handling
   useEffect(() => {
     const handlePopState = () => {
       const parsed = parseRoutePath(window.location.pathname);
       if (parsed.isValid) {
-        if (!isModuleAllowedForUser(parsed.module, user)) {
-          router.replace(getRouteForModule('dashboard'));
+        const canCheckAccess = !isLoading && isAuthenticated && Boolean(user?.id);
+        if (canCheckAccess && !isModuleAllowedForUser(parsed.module, user)) {
+          if (window.location.pathname !== '/dashboard') {
+            router.replace(getRouteForModule('dashboard'));
+          }
           setActiveModule('dashboard');
           setSubTab('');
         } else {
@@ -372,7 +378,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [user, router]);
+  }, [user, router, isAuthenticated, isLoading]);
 
   useEffect(() => {
     // Enforce live database data: purge all stale cached business records
@@ -600,16 +606,22 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     });
   }, [activeCompanyId, portalMode, user?.id, (user as any)?.employeeId]);
 
-  // Company Brand Data - fetched once on authentication
+  // Company Brand Data - fetched once on authentication (skip when AuthContext already has companyProfile or SUPER_ADMIN)
   useEffect(() => {
     if (!isAuthenticated) return;
     let isMounted = true;
-    api.getMyCompany()
-      .then((c) => {
-        if (isMounted && c) setCurrentCompany(c);
-      })
-      .catch(() => { });
-    if (String(user?.role || '').toUpperCase() === 'ADMIN' && typeof navigator !== 'undefined' && navigator.geolocation) {
+    const roleUpper = String(user?.role || '').toUpperCase();
+    const cachedCompany = (user as { companyProfile?: unknown } | null)?.companyProfile;
+    if (cachedCompany) {
+      setCurrentCompany(cachedCompany);
+    } else if (roleUpper !== 'SUPER_ADMIN') {
+      api.getMyCompany()
+        .then((c) => {
+          if (isMounted && c) setCurrentCompany(c);
+        })
+        .catch(() => { });
+    }
+    if (roleUpper === 'ADMIN' && typeof navigator !== 'undefined' && navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           void api.syncOfficeIp({
@@ -625,7 +637,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     return () => {
       isMounted = false;
     };
-  }, [isAuthenticated, user?.role]);
+  }, [isAuthenticated, user?.role, user?.companyId]);
 
   // Page-Wise Data Loader: strictly calls ONLY the APIs needed by that module
   const loadDataForModule = useCallback(async (targetModule: string) => {
@@ -823,9 +835,11 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     if (!isAuthenticated) return;
     loadDataForModuleRef.current(activeModule);
 
-    // Lightweight 60s background refresh ONLY for the currently active module
+    // Lightweight 60s background refresh ONLY for the currently active module while tab is visible
     const pollTimer = setInterval(() => {
-      loadDataForModuleRef.current(activeModule);
+      if (document.visibilityState === 'visible') {
+        loadDataForModuleRef.current(activeModule);
+      }
     }, 60000);
 
     return () => clearInterval(pollTimer);

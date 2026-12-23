@@ -301,6 +301,10 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
   };
 
   const handleViewSupportReq = async (item: any) => {
+    if (item && item.message !== undefined && item.createdAt) {
+      setViewingSupport(item);
+      return;
+    }
     try {
       const details = await api.getSupportRequest(item.id);
       setViewingSupport(details?.data || details || item);
@@ -354,7 +358,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
     return () => {
       isMounted = false;
     };
-  }, [user]);
+  }, [user?.id, user?.companyId, user?.companyName]);
   useCompanyLive(['settings'], () => {
     api.getMyCompany().then((comp) => {
       if (!comp) return;

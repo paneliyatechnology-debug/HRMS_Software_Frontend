@@ -150,11 +150,11 @@ export function WorkspaceApp() {
       return;
     }
 
-    if (user && activeModule !== 'dashboard' && !isModuleAllowedForUser(activeModule, user)) {
+    if (!isLoading && isAuthenticated && user?.id && activeModule !== 'dashboard' && !isModuleAllowedForUser(activeModule, user)) {
       router.replace('/dashboard');
       return;
     }
-  }, [portalMode, activeModule, user, setPortalMode, router]);
+  }, [portalMode, activeModule, user, setPortalMode, router, isLoading, isAuthenticated]);
 
   const { showToast } = useSocket();
 
@@ -374,17 +374,15 @@ export function WorkspaceApp() {
         if (document.visibilityState === 'visible') {
           void loadData(activeModuleRef.current);
         }
-      }, 30000);
+      }, 60000);
       const handleUpdate = () => void loadData(activeModuleRef.current);
       let lastResumeAt = 0;
       const handleResumeSync = () => {
         if (document.visibilityState && document.visibilityState !== 'visible') return;
         const now = Date.now();
-        if (now - lastResumeAt < 3000) return;
+        if (now - lastResumeAt < 30000) return;
         lastResumeAt = now;
-        clearApiCache();
         void loadData(activeModuleRef.current);
-        window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
       };
       window.addEventListener('hrms_employees_updated', handleUpdate);
       window.addEventListener('hrms_announcements_updated', handleUpdate);

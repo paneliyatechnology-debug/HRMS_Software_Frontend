@@ -581,6 +581,7 @@ export default function FaceClockPage() {
     let inFlight = false;
     let lastStatus = '';
     let pendingNoFaceCount = 0;
+    let errorBackoffMs = 0;
     const updateStatus = (next: string) => {
       if (lastStatus === next) return;
       lastStatus = next;
@@ -609,10 +610,12 @@ export default function FaceClockPage() {
           return;
         }
         analysis = await api.analyzeFaceFrame(captured.blob, false);
+        errorBackoffMs = 0;
       } catch (err: unknown) {
         inFlight = false;
         if (stopped) return;
         const msg = err instanceof Error ? err.message : 'Face recognition service unavailable.';
+        errorBackoffMs = /too many|rate|wait/i.test(msg) ? 2500 : 1500;
         updateStatus(msg);
         return;
       }
@@ -851,8 +854,9 @@ export default function FaceClockPage() {
         });
     };
     const nextDelay = () => {
-      if (missedRef.current >= 2) return 260;
-      return 140;
+      if (errorBackoffMs > 0) return errorBackoffMs;
+      if (missedRef.current >= 2) return 500;
+      return 320;
     };
     const loop = async () => {
       if (stopped) return;

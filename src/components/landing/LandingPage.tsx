@@ -696,10 +696,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onOpenLogin }) => {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <Reveal3D>
             <div className="text-center mb-12 space-y-2.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#d8f3dc] text-[#1b4332] border border-[#95d5b2]">
-                <CreditCard className="w-3.5 h-3.5 text-[#2d6a4f]" />
-                <span>Flexible Workspace Pricing</span>
-              </span>
+              
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
                 Choose a Plan
               </h2>

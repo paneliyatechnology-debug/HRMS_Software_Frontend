@@ -585,9 +585,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(149,213,178,0.14),transparent_55%),radial-gradient(circle_at_bottom_left,rgba(45,106,79,0.28),transparent_55%)] pointer-events-none" />
 
               <div className="relative z-10 space-y-6">
-                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-[#d8f3dc] border border-white/15">
-                  Enterprise Workforce Platform
-                </span>
+              
 
                 <div className="space-y-2.5">
                   <h2 className="text-[26px] font-bold tracking-tight text-white leading-[1.2]">

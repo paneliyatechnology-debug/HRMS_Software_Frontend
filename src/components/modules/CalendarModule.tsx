@@ -1353,7 +1353,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           <h3 className="text-sm sm:text-base font-bold text-[#212529] tracking-tight truncate">
             {effectiveListScope === 'day' && activeDay
               ? `${activeDay} ${monthNames[month]} ${year}`
-              : 'Upcoming events & holidays'}
+              : 'events & holidays'}
           </h3>
           {effectiveListScope === 'day' && selectedDayInfo && (selectedDayInfo.holiday || selectedDayInfo.isWeekend) && (
             <p className="text-[11px] font-medium text-[#6c757d] mt-0.5 truncate">

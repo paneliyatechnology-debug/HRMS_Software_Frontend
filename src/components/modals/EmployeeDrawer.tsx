@@ -118,6 +118,13 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
     onClose();
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+    import('../../lib/faceMatch')
+      .then((m) => m.preloadFaceModels())
+      .catch(() => {});
+  }, [isOpen]);
+
   const clearFieldError = (field: string) => {
     setFieldErrors((prev) => {
       if (!prev[field]) return prev;
@@ -499,15 +506,19 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                         }
                         setPhotoUploading(true);
                         setFormError(null);
+                        const preview = URL.createObjectURL(file);
+                        setFormData((prev) => ({ ...prev, avatarUrl: preview }));
                         try {
                           const { assertFaceInPhoto } = await import('../../lib/faceMatch');
                           const face = await assertFaceInPhoto(file);
-                          const preview = URL.createObjectURL(file);
                           setPhotoFile(file);
                           setPhotoFace(face);
-                          setFormData((prev) => ({ ...prev, avatarUrl: preview }));
                           setFormError(null);
                         } catch (err: any) {
+                          URL.revokeObjectURL(preview);
+                          setPhotoFile(null);
+                          setPhotoFace(null);
+                          setFormData((prev) => ({ ...prev, avatarUrl: '' }));
                           setFormError(err.message || 'Could not process photo');
                         } finally {
                           setPhotoUploading(false);

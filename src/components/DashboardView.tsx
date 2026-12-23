@@ -120,11 +120,11 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   loading = false,
-  stats,
-  employees,
-  leaves,
+  stats: propStats,
+  employees: propEmployees,
+  leaves: propLeaves,
   leaveTypes,
-  attendance,
+  attendance: propAttendance,
   notices,
   onNavigateModule,
   onOpenClockModal,
@@ -145,42 +145,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   const [staffPage, setStaffPage] = useState(1);
   const [staffLimit, setStaffLimit] = useState(10);
-  const [pagedStaff, setPagedStaff] = useState<Employee[] | null>(null);
-  const [staffTotal, setStaffTotal] = useState(0);
-  const [staffTotalPages, setStaffTotalPages] = useState(1);
-  const [staffPageLoading, setStaffPageLoading] = useState(false);
+  const [dashPayload, setDashPayload] = useState<{
+    stats: any;
+    employees: Employee[];
+    leaves: LeaveRequest[];
+    attendance: AttendanceRecord[];
+    notices: any[];
+  } | null>(null);
+  const [dashLoading, setDashLoading] = useState<boolean>(true);
 
-  useEffect(() => {
-    if (!officeDashboard || isSuperAdmin || !isModuleAllowedForUser('employees', user)) return;
-    let active = true;
-    setStaffPageLoading(true);
-    api
-      .listUsersPaginated({ page: staffPage, limit: staffLimit })
-      .then((res) => {
-        if (!active) return;
-        if (res.employees.length > 0 || res.total > 0) {
-          setPagedStaff(res.employees);
-          setStaffTotal(res.total);
-          setStaffTotalPages(Math.max(1, res.totalPages || 1));
-        } else {
-          setPagedStaff(null);
-          setStaffTotal(employees.length);
-          setStaffTotalPages(Math.max(1, Math.ceil(employees.length / staffLimit)));
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        setPagedStaff(null);
-        setStaffTotal(employees.length);
-        setStaffTotalPages(Math.max(1, Math.ceil(employees.length / staffLimit)));
-      })
-      .finally(() => {
-        if (active) setStaffPageLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [officeDashboard, isSuperAdmin, user, staffPage, staffLimit, employees.length]);
+  const stats = dashPayload?.stats ?? propStats;
+  const employees = dashPayload?.employees ?? propEmployees;
+  const leaves = dashPayload?.leaves ?? propLeaves;
+  const attendance = dashPayload?.attendance ?? propAttendance;
+
+  const staffTotal = employees.length;
+  const staffTotalPages = Math.max(1, Math.ceil(staffTotal / staffLimit));
+  const pagedStaff = useMemo(
+    () => employees.slice((staffPage - 1) * staffLimit, staffPage * staffLimit),
+    [employees, staffPage, staffLimit]
+  );
+  const staffPageLoading = dashLoading;
 
   const [saStats, setSaStats] = useState<{
     stats: Record<string, any>;
@@ -197,25 +182,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }>({ stats: {}, charts: null, companies: [], plans: [], orders: [], support: [], loading: isSuperAdmin });
 
   useEffect(() => {
-    if (!isSuperAdmin) return;
     let active = true;
-    setSaStats((prev) => ({ ...prev, loading: true }));
+    setDashLoading(true);
+    if (isSuperAdmin) {
+      setSaStats((prev) => ({ ...prev, loading: true }));
+    }
     api.getDashboard()
       .then((res: any) => {
         if (!active) return;
-        setSaStats({
+        setDashPayload({
           stats: res?.stats || {},
-          charts: res?.charts || null,
-          companies: Array.isArray(res?.companies) ? res.companies : [],
-          plans: Array.isArray(res?.plans) ? res.plans : [],
-          orders: Array.isArray(res?.orders) ? res.orders : [],
-          support: Array.isArray(res?.support) ? res.support : [],
-          loading: false,
+          employees: Array.isArray(res?.employees) ? res.employees : [],
+          leaves: Array.isArray(res?.leaves) ? res.leaves : [],
+          attendance: Array.isArray(res?.attendance) ? res.attendance : [],
+          notices: Array.isArray(res?.notices) ? res.notices : [],
         });
+        setAnnouncements(Array.isArray(res?.notices) ? res.notices : []);
+        if (isSuperAdmin) {
+          setSaStats({
+            stats: res?.stats || {},
+            charts: res?.charts || null,
+            companies: Array.isArray(res?.companies) ? res.companies : [],
+            plans: Array.isArray(res?.plans) ? res.plans : [],
+            orders: Array.isArray(res?.orders) ? res.orders : [],
+            support: Array.isArray(res?.support) ? res.support : [],
+            loading: false,
+          });
+        }
       })
       .catch(() => {
         if (!active) return;
-        setSaStats((prev) => ({ ...prev, loading: false }));
+        if (isSuperAdmin) {
+          setSaStats((prev) => ({ ...prev, loading: false }));
+        }
+      })
+      .finally(() => {
+        if (active) setDashLoading(false);
       });
     return () => {
       active = false;
@@ -223,17 +225,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [isSuperAdmin]);
 
   const loadPhotoRequests = async () => {
-    if (!canReviewPhotos) return;
-    try {
-      setPhotoRequests(await api.listPhotoRequests());
-    } catch {
-      setPhotoRequests([]);
-    }
+    // Dashboard uses only /api/dashboard
   };
 
-  useEffect(() => {
-    void loadPhotoRequests();
-  }, [canReviewPhotos]);
   const [liveTick, setLiveTick] = useState(0);
   const [celebrations, setCelebrations] = useState<any[]>([]);
   const [wishingId, setWishingId] = useState<string | null>(null);
@@ -308,11 +302,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             return (
               <div
                 key={item.id}
-                className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
-                  isBirthday
+                className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${isBirthday
                     ? 'bg-pink-50/40 border-pink-200/80'
                     : 'bg-amber-50/40 border-amber-200/80'
-                }`}
+                  }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-700 shrink-0 overflow-hidden">
@@ -334,11 +327,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     type="button"
                     disabled={busy || item.wishedToday}
                     onClick={() => handleSendCelebrationWish(item)}
-                    className={`h-8 px-3 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-                      item.wishedToday
+                    className={`h-8 px-3 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${item.wishedToday
                         ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
                         : 'bg-[#086B43] hover:bg-[#065736] text-white shadow-2xs disabled:opacity-60'
-                    }`}
+                      }`}
                   >
                     {item.wishedToday ? (
                       <>
@@ -479,20 +471,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [announcementsLoading, setAnnouncementsLoading] = useState<boolean>(portalMode !== 'admin');
   const [announcementsError, setAnnouncementsError] = useState<string | null>(null);
   const [holidays, setHolidays] = useState<any[]>([]);
-  const [holidaysLoading, setHolidaysLoading] = useState<boolean>(portalMode !== 'admin');
+  const [holidaysLoading, setHolidaysLoading] = useState<boolean>(false);
   const [holidaysError, setHolidaysError] = useState<string | null>(null);
   const [leaveTypesList, setLeaveTypesList] = useState<any[]>(leaveTypes || []);
   const [leaveQuotaData, setLeaveQuotaData] = useState<RawLeaveQuotaPayload | null>(null);
-  const [leaveQuotaLoading, setLeaveQuotaLoading] = useState<boolean>(portalMode !== 'admin');
+  const [leaveQuotaLoading, setLeaveQuotaLoading] = useState<boolean>(false);
   const [leaveQuotaError, setLeaveQuotaError] = useState<string | null>(null);
   const [empTasks, setEmpTasks] = useState<any[]>([]);
-  const [empTasksLoading, setEmpTasksLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empTasksLoading, setEmpTasksLoading] = useState<boolean>(false);
   const [empTasksError, setEmpTasksError] = useState<string | null>(null);
   const [empMeetings, setEmpMeetings] = useState<any[]>([]);
-  const [empMeetingsLoading, setEmpMeetingsLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empMeetingsLoading, setEmpMeetingsLoading] = useState<boolean>(false);
   const [empMeetingsError, setEmpMeetingsError] = useState<string | null>(null);
   const [empPayslips, setEmpPayslips] = useState<any[]>([]);
-  const [empPayslipsLoading, setEmpPayslipsLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empPayslipsLoading, setEmpPayslipsLoading] = useState<boolean>(false);
   const [empPayslipsError, setEmpPayslipsError] = useState<string | null>(null);
   const [shiftTargetHours, setShiftTargetHours] = useState<number | null>(null);
   const [companyNameApi, setCompanyNameApi] = useState<string>('');
@@ -1851,8 +1843,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <strong className="text-xs font-semibold text-[#111827] truncate">{item.title}</strong>
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${item.priority === 'High' || item.priority === 'Urgent'
-                                ? 'bg-amber-50 text-amber-700'
-                                : 'bg-[#E5F5EB] text-[#166534]'
+                              ? 'bg-amber-50 text-amber-700'
+                              : 'bg-[#E5F5EB] text-[#166534]'
                               }`}
                           >
                             {item.priority || 'Notice'}
@@ -1993,8 +1985,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <thead>
                       <tr className="bg-[#E5F5EB] text-[#166534] text-[11px] font-bold uppercase tracking-wider">
                         <th className="py-3 px-4">EMPLOYEE</th>
-                        <th className="py-3 px-4">ID</th>
-                        <th className="py-3 px-4">DESIGNATION</th>
                         <th className="py-3 px-4">CLOCK IN</th>
                         <th className="py-3 px-4">CLOCK OUT</th>
                         <th className="py-3 px-4">TOTAL WORK TIME</th>
@@ -2013,7 +2003,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         if (staffPageLoading && visibleStaff.length === 0) {
                           return Array.from({ length: 4 }).map((_, idx) => (
                             <tr key={`staff-skel-${idx}`} className="animate-pulse">
-                              <td colSpan={8} className="py-3.5 px-4">
+                              <td colSpan={7} className="py-3.5 px-4">
                                 <div className="h-4 bg-slate-100 rounded w-full" />
                               </td>
                             </tr>
@@ -2023,7 +2013,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         if (visibleStaff.length === 0) {
                           return (
                             <tr>
-                              <td colSpan={8} className="py-10 text-center text-xs text-[#6c757d]">
+                              <td colSpan={7} className="py-10 text-center text-xs text-[#6c757d]">
                                 <div className="flex flex-col items-center justify-center gap-1.5">
                                   <Users className="w-8 h-8 text-emerald-500/50" />
                                   <p className="font-bold text-[#343a40]">No employees in this company yet</p>
@@ -2056,13 +2046,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             ? liveWorkSecs > 0
                               ? formatCompactHm(liveWorkSecs)
                               : (todayRec as any)?.durationFormatted ||
-                                (todayRec?.workingHours ? formatCompactHm(Math.round(Number(todayRec.workingHours) * 3600)) : '—')
+                              (todayRec?.workingHours ? formatCompactHm(Math.round(Number(todayRec.workingHours) * 3600)) : '—')
                             : '—';
                           const backendBreakTime = todayRec
                             ? liveBreakSecs > 0
                               ? formatSecondsToWords(liveBreakSecs)
                               : (todayRec as any)?.formattedTotalBreak ||
-                                (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s')
+                              (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s')
                             : '0s';
 
                           return (
@@ -2087,8 +2077,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   <span className="truncate">{emp.firstName} {emp.lastName}</span>
                                 </div>
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs">{emp.employeeCode}</td>
-                              <td className="py-3 px-4 text-[#111827] text-xs truncate">{emp.designationTitle || 'Staff'}</td>
                               <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
                                 {todayRec?.checkIn && todayRec.checkIn !== '—' ? todayRec.checkIn : <span className="text-slate-300">—</span>}
                               </td>
@@ -2253,8 +2241,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               onClick={() => setStaffPage(pageNum)}
                               disabled={staffPageLoading}
                               className={`w-8 h-8 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${isActive
-                                  ? 'bg-[#166534] text-white shadow-xs'
-                                  : 'bg-white border border-[#E2EAE5] text-[#64748B] hover:bg-[#E5F5EB]/60'
+                                ? 'bg-[#166534] text-white shadow-xs'
+                                : 'bg-white border border-[#E2EAE5] text-[#64748B] hover:bg-[#E5F5EB]/60'
                                 }`}
                             >
                               {pageNum}
@@ -3254,11 +3242,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 const isLive = st === 'LIVE';
                                 const timeLabel = m?.scheduledStart
                                   ? new Date(m.scheduledStart).toLocaleString('en-GB', {
-                                      day: '2-digit',
-                                      month: 'short',
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })
+                                    day: '2-digit',
+                                    month: 'short',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
                                   : 'Instant';
                                 return (
                                   <button

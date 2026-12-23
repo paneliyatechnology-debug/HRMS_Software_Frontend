@@ -206,38 +206,25 @@ export function WorkspaceApp() {
       const hasPayroll = isSuperAdmin || planGate.features.includes('payroll');
       const hasRecruitment = isSuperAdmin || planGate.features.includes('recruitment');
 
-      const needStats = targetModule === 'dashboard';
+      const needStats = false;
       const needEmployees =
         canReadCompanyLists &&
-        (targetModule === 'dashboard' ||
-          targetModule === 'employees' ||
-          targetModule === 'team' ||
-          ((targetModule === 'attendance' ||
-            targetModule === 'calendar' ||
-            targetModule === 'leave' ||
-            targetModule === 'payroll' ||
-            targetModule === 'payslips' ||
-            targetModule === 'assets' ||
-            targetModule === 'organization' ||
-            targetModule === 'tasks' ||
-            targetModule === 'performance' ||
-            targetModule === 'training' ||
-            targetModule === 'documents' ||
-            targetModule === 'resignations' ||
-            targetModule === 'reports') &&
-            employeesRef.current.length === 0));
+        (targetModule === 'team' ||
+          targetModule === 'assets' ||
+          (targetModule === 'organization' && employeesRef.current.length === 0));
       const needDepartments =
         canReadCompanyLists &&
-        ['employees', 'team', 'recruitment', 'organization', 'tasks', 'performance', 'training', 'documents', 'resignations', 'reports'].includes(targetModule);
+        ['team', 'recruitment', 'organization', 'tasks'].includes(targetModule) &&
+        departments.length === 0;
       const needDesignations =
         canReadCompanyLists &&
-        ['employees', 'team', 'organization', 'reports'].includes(targetModule);
+        ['team', 'organization'].includes(targetModule) &&
+        designations.length === 0;
       const needLeaves =
-        !isSuperAdmin && ['dashboard', 'leave', 'calendar', 'attendance'].includes(targetModule);
+        !isSuperAdmin && targetModule === 'calendar';
       const needAttendance =
-        !isSuperAdmin && ['dashboard', 'attendance', 'calendar'].includes(targetModule);
-      const needPayroll =
-        !isSuperAdmin && hasPayroll && ['payroll', 'payslips'].includes(targetModule);
+        !isSuperAdmin && targetModule === 'calendar';
+      const needPayroll = false;
       const needJobsAndCandidates =
         canReadCompanyLists && hasRecruitment && targetModule === 'recruitment';
       const needAssets = canReadCompanyLists && targetModule === 'assets';

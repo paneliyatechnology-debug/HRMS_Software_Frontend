@@ -479,16 +479,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [people, appliedSearch, deptFilter, desigFilter, teamFilter, statusFilter]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredPeople.length / PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const paginatedPeople = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filteredPeople.slice(start, start + PAGE_SIZE);
-  }, [filteredPeople, safePage]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [appliedSearch, deptFilter, desigFilter, teamFilter, statusFilter]);
+  const paginatedPeople = filteredPeople;
 
   const departmentBreakdown = useMemo(() => {
     return departmentOptions.map((dept) => ({
@@ -547,9 +538,6 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
     setAppliedSearch(searchInput);
     setActiveTab('all');
   };
-
-  const startIdx = filteredPeople.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
-  const endIdx = Math.min(safePage * PAGE_SIZE, filteredPeople.length);
 
   const openProfile = (person: DirectoryPerson) => {
     setSelectedPerson(person);
@@ -1344,46 +1332,6 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 </div>
               );
             })}
-          </div>
-
-          {/* 6. Pagination Footer */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 pt-2">
-            <span className="text-[14px] xl:text-[15px] text-[#64748B]">
-              Showing {startIdx} – {endIdx} of {filteredPeople.length} employees
-            </span>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="w-9 h-9 xl:w-10 xl:h-10 rounded-[10px] border border-[#E2EAE5] bg-white flex items-center justify-center text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((num) => (
-                <button
-                  key={num}
-                  type="button"
-                  onClick={() => setPage(num)}
-                  className={`w-9 h-9 xl:w-10 xl:h-10 rounded-[10px] text-[13px] xl:text-[14px] font-semibold border transition cursor-pointer ${
-                    num === safePage
-                      ? 'bg-[#166534] text-white border-[#166534]'
-                      : 'bg-white text-[#64748B] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
-                  }`}
-                >
-                  {num}
-                </button>
-              ))}
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="w-9 h-9 xl:w-10 xl:h-10 rounded-[10px] border border-slate-200 bg-white flex items-center justify-center text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
           </div>
         </>
       )}

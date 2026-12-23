@@ -326,8 +326,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
   useEffect(() => setPage(1), [searchQuery, statusFilter, selectedMonth]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
-  const pagedRecords = filteredRecords.slice((page - 1) * pageSize, page * pageSize);
+  const pagedRecords = filteredRecords;
 
   const handlePreviewPayroll = async (overrideBasis?: 'HOURS' | 'DAYS') => {
     const basis = overrideBasis || calculationBasis;
@@ -924,29 +923,6 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 </tbody>
               </table>
             </div>
-            {filteredRecords.length > pageSize && (
-              <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
-                <span>Page {page} of {totalPages} ({filteredRecords.length} records)</span>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => p - 1)}
-                    className="px-3 py-1 rounded-lg border border-slate-200 disabled:opacity-40 cursor-pointer"
-                  >
-                    Prev
-                  </button>
-                  <button
-                    type="button"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((p) => p + 1)}
-                    className="px-3 py-1 rounded-lg border border-slate-200 disabled:opacity-40 cursor-pointer"
-                  >
-                    Next
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </div>
       )}

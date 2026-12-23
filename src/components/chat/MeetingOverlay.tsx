@@ -449,13 +449,45 @@ export const MeetingOverlay: React.FC<{
     }
   }, []);
 
+  const ensureSocketConnected = useCallback(
+    (sock: Socket | null, timeoutMs = 5000): Promise<boolean> => {
+      if (!sock) return Promise.resolve(false);
+      if (sock.connected) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        let settled = false;
+        const done = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          sock.off('connect', onConnect);
+          resolve(ok);
+        };
+        const onConnect = () => done(true);
+        const timer = setTimeout(() => done(sock.connected), timeoutMs);
+        sock.once('connect', onConnect);
+        try {
+          sock.connect();
+        } catch {
+          // ignore if already connecting
+        }
+      });
+    },
+    [],
+  );
+
   const enterMeetingRoom = useCallback(
-    (target: StartMeetingDetail) => {
-      if (!socket || !socket.connected) {
-        onToast({ title: 'Meeting', message: 'Socket is not connected yet.', type: 'error' });
+    async (target: StartMeetingDetail) => {
+      if (!socket) {
+        onToast({ title: 'Meeting', message: 'Meeting service is not ready yet. Please try again.', type: 'error' });
         return;
       }
       setJoining(true);
+      const ready = await ensureSocketConnected(socket, 5000);
+      if (!ready || !socket.connected) {
+        setJoining(false);
+        onToast({ title: 'Meeting', message: 'Could not connect to meeting server. Please try again.', type: 'error' });
+        return;
+      }
       setLobby(null);
       setMeeting(target);
 
@@ -539,16 +571,23 @@ export const MeetingOverlay: React.FC<{
         },
       );
     },
-    [socket, muted, camOff, getPeerConnection, onToast],
+    [socket, muted, camOff, getPeerConnection, onToast, ensureSocketConnected],
   );
 
   // Open Pre-Join Lobby on hrms_start_meeting
   useEffect(() => {
     const onStartMeeting = async (event: Event) => {
       const detail = (event as CustomEvent<StartMeetingDetail>).detail;
-      if (!detail?.roomId || !socket || !socket.connected) {
-        onToast({ title: 'Meeting', message: 'Socket is not connected yet.', type: 'error' });
+      if (!detail?.roomId) {
+        onToast({ title: 'Meeting', message: 'Invalid meeting room.', type: 'error' });
         return;
+      }
+      if (socket && !socket.connected) {
+        try {
+          socket.connect();
+        } catch {
+          // ignore if already connecting
+        }
       }
       if (meetingRef.current || lobby) {
         onToast({ title: 'Meeting', message: 'You are already in a meeting.', type: 'info' });

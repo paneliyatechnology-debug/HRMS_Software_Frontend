@@ -585,9 +585,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(149,213,178,0.14),transparent_55%),radial-gradient(circle_at_bottom_left,rgba(45,106,79,0.28),transparent_55%)] pointer-events-none" />
 
               <div className="relative z-10 space-y-6">
-                <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-[#d8f3dc] border border-white/15">
-                  Enterprise Workforce Platform
-                </span>
+              
 
                 <div className="space-y-2.5">
                   <h2 className="text-[26px] font-bold tracking-tight text-white leading-[1.2]">
@@ -677,6 +675,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
               </div>
             )}
 
+                {/* Trap inputs to absorb browser autofill and auto-detection */}
+                <div
+                  aria-hidden="true"
+                  style={{ position: 'absolute', opacity: 0, height: 0, width: 0, zIndex: -1, pointerEvents: 'none', overflow: 'hidden' }}
+                >
+                  <input type="text" name="fake_user_trap_login" tabIndex={-1} autoComplete="off" aria-label="Ignore username" />
+                  <input type="password" name="fake_pwd_trap_login" tabIndex={-1} autoComplete="new-password" aria-label="Ignore password" />
+                </div>
+
                 {/* Login Form */}
               <form
                 onSubmit={handleLoginSubmit}
@@ -689,16 +696,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                 data-1p-ignore="true"
                 data-form-type="other"
               >
-                {/* Trap inputs to absorb browser autofill and auto-detection */}
-                <div style={{ position: 'absolute', opacity: 0, height: 0, width: 0, zIndex: -1, pointerEvents: 'none' }}>
-                  <input type="text" name="fake_user_trap_login" tabIndex={-1} autoComplete="off" />
-                  <input type="password" name="fake_pwd_trap_login" tabIndex={-1} autoComplete="new-password" />
-                </div>
 
                 {/* Identifier Input */}
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label htmlFor="input-login-identifier" className="text-xs font-bold text-slate-700">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1.5">
+                    <label htmlFor="input-login-identifier" className="text-xs font-bold text-slate-700 leading-tight">
                         Work Email, Mobile or Employee Code
                     </label>
                     {fieldErrors.identifier && (
@@ -743,7 +745,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
 
                 {/* Password Input */}
                 <div>
-                  <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1.5">
                     <label htmlFor="input-login-password" className="text-xs font-bold text-slate-700">
                       Password
                     </label>
@@ -1002,9 +1004,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                 </div>
               </div>
             ) : (
-              /* ========================================================== */
-              /* COMPANY REGISTRATION FORM (Only Company Owner Onboards)     */
-              /* ========================================================== */
+              <>
+              {/* ========================================================== */}
+              {/* COMPANY REGISTRATION FORM (Only Company Owner Onboards)     */
+              /* ========================================================== */}
+              {/* Trap inputs to absorb browser autofill */}
+              <div
+                style={{ position: 'absolute', opacity: 0, height: 0, width: 0, zIndex: -1, pointerEvents: 'none', overflow: 'hidden' }}
+                aria-hidden="true"
+              >
+                <input type="text" name="fake_username_trap" tabIndex={-1} autoComplete="off" aria-label="Ignore username" />
+                <input type="password" name="fake_password_trap" tabIndex={-1} autoComplete="new-password" aria-label="Ignore password" />
+              </div>
               <form
                 onSubmit={handleRegisterCompanySubmit}
                 className="space-y-4"
@@ -1013,14 +1024,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                 autoCapitalize="off"
                 spellCheck={false}
               >
-                {/* Trap inputs to absorb browser autofill */}
-                <div
-                  style={{ position: 'absolute', opacity: 0, height: 0, width: 0, zIndex: -1, pointerEvents: 'none' }}
-                  aria-hidden="true"
-                >
-                  <input type="text" name="fake_username_trap" tabIndex={-1} autoComplete="off" />
-                  <input type="password" name="fake_password_trap" tabIndex={-1} autoComplete="new-password" />
-                </div>
                 {/* 2-Step Progress Stepper */}
                 <div className="p-3.5 rounded-2xl bg-[#f3faf5] border border-[#95d5b2]/70 flex items-center justify-between gap-2 sm:gap-4">
                   <button
@@ -1105,7 +1108,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-bold text-slate-700">
+                        <label htmlFor="input-company-name" className="text-xs font-bold text-slate-700">
                           Company Legal Name <span className="text-red-500">*</span>
                         </label>
                         {fieldErrors.companyName && (
@@ -1138,7 +1141,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-bold text-slate-700">
+                        <label htmlFor="input-company-gst" className="text-xs font-bold text-slate-700">
                           GSTIN / Tax ID <span className="text-xs text-slate-400 font-normal">(Optional)</span>
                         </label>
                         {fieldErrors.companyGst && (
@@ -1173,7 +1176,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Industry Sector</label>
+                      <label htmlFor="select-company-industry" className="block text-xs font-bold text-slate-700 mb-1">Industry Sector</label>
                       <CustomSelect
                         id="select-company-industry"
                         value={companyIndustry}
@@ -1184,7 +1187,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">Office Address</label>
+                      <label htmlFor="input-company-address" className="block text-xs font-bold text-slate-700 mb-1">Office Address</label>
                       <input
                         id="input-company-address"
                         name="reg_company_office_address"
@@ -1202,7 +1205,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
 
                   <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">State</label>
+                      <label htmlFor="input-company-state" className="block text-xs font-bold text-slate-700 mb-1">State</label>
                       <CustomSelect
                         id="input-company-state"
                         name="reg_company_office_state"
@@ -1216,7 +1219,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">City</label>
+                      <label htmlFor="input-company-city" className="block text-xs font-bold text-slate-700 mb-1">City</label>
                       <CustomSelect
                         id="input-company-city"
                         name="reg_company_office_city"
@@ -1274,7 +1277,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                   <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-bold text-slate-700">
+                        <label htmlFor="input-owner-firstname" className="text-xs font-bold text-slate-700">
                           First Name <span className="text-red-500">*</span>
                         </label>
                         {fieldErrors.ownerFirstName && (
@@ -1306,7 +1309,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-bold text-slate-700">
+                        <label htmlFor="input-owner-lastname" className="text-xs font-bold text-slate-700">
                           Last Name <span className="text-red-500">*</span>
                         </label>
                         {fieldErrors.ownerLastName && (
@@ -1341,7 +1344,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-bold text-slate-700">
+                        <label htmlFor="input-owner-email" className="text-xs font-bold text-slate-700">
                           Official Owner Email <span className="text-red-500">*</span>
                         </label>
                         {fieldErrors.ownerEmail && (
@@ -1376,7 +1379,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-bold text-slate-700">
+                        <label htmlFor="input-owner-phone" className="text-xs font-bold text-slate-700">
                           Mobile Number <span className="text-red-500">*</span>
                         </label>
                         {fieldErrors.ownerPhone && (
@@ -1457,6 +1460,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                   </div>
                 )}
               </form>
+              </>
             )}
 
             {/* Bottom Switcher Link (for Signup Mode) */}

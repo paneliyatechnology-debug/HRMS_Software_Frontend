@@ -122,10 +122,146 @@ http.interceptors.request.use((config) => {
 
 let sessionEnding = false;
 let refreshPromise: Promise<string | null> | null = null;
+let proactiveRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearProactiveRefreshTimer() {
+  if (proactiveRefreshTimer) {
+    clearTimeout(proactiveRefreshTimer);
+    proactiveRefreshTimer = null;
+  }
+}
+
+function getJwtExpiryMs(token?: string | null): number | null {
+  if (!token || typeof window === 'undefined') return null;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(window.atob(padded));
+    const exp = Number(payload?.exp);
+    return Number.isFinite(exp) && exp > 0 ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+function getStoredAccessToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return (
+    getCookie('hrms_auth_token') ||
+    getCookie('bearerToken') ||
+    getCookie('accessToken') ||
+    getCookie('token') ||
+    (typeof localStorage !== 'undefined'
+      ? localStorage.getItem('hrms_auth_token') ||
+        localStorage.getItem('bearerToken') ||
+        localStorage.getItem('accessToken')
+      : null)
+  );
+}
+
+function isPublicAuthPath(): boolean {
+  if (typeof window === 'undefined') return true;
+  return /^\/(login|register|reset-password|set-password|features|how-it-works|faq|portals)?$/.test(
+    window.location.pathname
+  );
+}
+
+function scheduleProactiveRefresh(token?: string | null, expiresInSeconds?: number) {
+  if (typeof window === 'undefined' || sessionEnding) return;
+  const jwtExpMs = getJwtExpiryMs(token);
+  const ttlMs =
+    jwtExpMs !== null
+      ? jwtExpMs - Date.now()
+      : Number.isFinite(Number(expiresInSeconds)) && Number(expiresInSeconds) > 0
+        ? Number(expiresInSeconds) * 1000
+        : null;
+
+  if (ttlMs === null) return;
+  clearProactiveRefreshTimer();
+
+  // Refresh right as the access token is about to expire (~5% of TTL, capped at 30s)
+  const bufferMs = Math.min(30_000, Math.max(5_000, Math.floor(Math.max(ttlMs, 0) * 0.05)));
+  const delayMs = ttlMs - bufferMs;
+
+  if (delayMs <= 0) {
+    if (!isPublicAuthPath()) {
+      void refreshToken();
+    }
+    return;
+  }
+
+  proactiveRefreshTimer = setTimeout(() => {
+    void refreshToken();
+  }, delayMs);
+}
+
+if (typeof window !== 'undefined') {
+  const syncRefreshTimer = () => {
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    const activeToken = getStoredAccessToken();
+    if (activeToken) {
+      scheduleProactiveRefresh(activeToken);
+    }
+  };
+  setTimeout(syncRefreshTimer, 1000);
+  document.addEventListener('visibilitychange', syncRefreshTimer);
+}
+
+function extractAuthToken(data: any): string | null {
+  return (
+    data?.token ||
+    data?.accessToken ||
+    data?.access_token ||
+    data?.data?.token ||
+    data?.data?.accessToken ||
+    data?.data?.access_token ||
+    null
+  );
+}
+
+function extractRefreshToken(data: any): string | null {
+  return (
+    data?.refreshToken ||
+    data?.refresh_token ||
+    data?.data?.refreshToken ||
+    data?.data?.refresh_token ||
+    null
+  );
+}
+
+function persistAuthTokens(data: any): string | null {
+  const token = extractAuthToken(data);
+  const refresh = extractRefreshToken(data);
+  if (typeof window !== 'undefined') {
+    if (token) {
+      setCookie('hrms_auth_token', token);
+      setCookie('bearerToken', token);
+      setCookie('accessToken', token);
+    }
+    try {
+      if (token) {
+        localStorage.setItem('hrms_auth_token', token);
+      }
+      if (refresh) {
+        localStorage.setItem('hrms_refresh_token', String(refresh));
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const expiresIn = data?.accessTokenExpiresIn ?? data?.data?.accessTokenExpiresIn ?? data?.expiresIn;
+    if (token) {
+      scheduleProactiveRefresh(token, expiresIn ? Number(expiresIn) : undefined);
+    }
+  }
+  return token;
+}
 
 function endExpiredSession() {
   if (sessionEnding || typeof window === 'undefined') return;
   sessionEnding = true;
+  clearProactiveRefreshTimer();
   removeCookie('hrms_is_authenticated');
   removeCookie('hrms_auth_user');
   removeCookie('hrms_auth_token');
@@ -202,32 +338,20 @@ http.interceptors.response.use(
               storedRefresh ? { refreshToken: storedRefresh } : {},
               { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
             )
-            .then((refreshRes) => {
-              const data = refreshRes.data;
-              const token = data?.token || data?.accessToken || null;
-              if (token && typeof window !== 'undefined') {
-                setCookie('hrms_auth_token', token);
-                setCookie('bearerToken', token);
-                setCookie('accessToken', token);
-                try {
-                  localStorage.setItem('hrms_auth_token', token);
-                } catch {
-                  // ignore storage errors
-                }
-              }
-              return token;
-            })
+            .then((refreshRes) => persistAuthTokens(refreshRes.data))
             .finally(() => {
               refreshPromise = null;
             });
         }
         const token = await refreshPromise;
-        if (token) {
-          if (originalRequest.headers && typeof originalRequest.headers.set === 'function') {
-            originalRequest.headers.set('Authorization', `Bearer ${token}`);
-          } else if (originalRequest.headers) {
-            originalRequest.headers['Authorization'] = `Bearer ${token}`;
-          }
+        if (!token) {
+          endExpiredSession();
+          return Promise.reject(error);
+        }
+        if (originalRequest.headers && typeof originalRequest.headers.set === 'function') {
+          originalRequest.headers.set('Authorization', `Bearer ${token}`);
+        } else if (originalRequest.headers) {
+          originalRequest.headers['Authorization'] = `Bearer ${token}`;
         }
         return http(originalRequest);
       } catch {
@@ -331,27 +455,7 @@ async function login(email: string, password: string) {
     sessionEnding = false;
     clearApiCache();
     const data = response.data;
-    const token =
-      data?.token ||
-      data?.accessToken ||
-      data?.access_token ||
-      data?.data?.token ||
-      data?.data?.accessToken ||
-      data?.data?.access_token ||
-      null;
-    if (token && typeof window !== 'undefined') {
-      setCookie('hrms_auth_token', token);
-      setCookie('bearerToken', token);
-      setCookie('accessToken', token);
-      try {
-        localStorage.setItem('hrms_auth_token', token);
-        if (data?.refreshToken) {
-          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
+    persistAuthTokens(data);
     return data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -374,27 +478,7 @@ async function googleLogin(idToken: string, deviceName = 'Web') {
     sessionEnding = false;
     clearApiCache();
     const data = response.data;
-    const token =
-      data?.token ||
-      data?.accessToken ||
-      data?.access_token ||
-      data?.data?.token ||
-      data?.data?.accessToken ||
-      data?.data?.access_token ||
-      null;
-    if (token && typeof window !== 'undefined') {
-      setCookie('hrms_auth_token', token);
-      setCookie('bearerToken', token);
-      setCookie('accessToken', token);
-      try {
-        localStorage.setItem('hrms_auth_token', token);
-        if (data?.refreshToken) {
-          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
-        }
-      } catch {
-        // ignore storage errors
-      }
-    }
+    persistAuthTokens(data);
     return data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -444,6 +528,7 @@ async function resetPassword(data: { token?: string; password: string; confirmPa
 
 // 6. POST /users/logout
 async function logout() {
+  clearProactiveRefreshTimer();
   const storedRefresh =
     typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_refresh_token') || undefined : undefined;
   try {
@@ -464,23 +549,22 @@ async function logout() {
 // 7. POST /users/refresh
 async function refreshToken() {
   try {
-    const response = await http.post('/users/refresh');
-    const data = response.data;
-    const token = data?.token || data?.accessToken;
-    if (token && typeof window !== 'undefined') {
-      setCookie('hrms_auth_token', token);
-      setCookie('bearerToken', token);
-      setCookie('accessToken', token);
-      try {
-        localStorage.setItem('hrms_auth_token', token);
-        if (data?.refreshToken) {
-          localStorage.setItem('hrms_refresh_token', String(data.refreshToken));
-        }
-      } catch {
-        // ignore storage errors
-      }
+    if (!refreshPromise) {
+      const storedRefresh =
+        typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_refresh_token') || undefined : undefined;
+      refreshPromise = axios
+        .post(
+          `${getHttpApiBaseUrl()}/users/refresh`,
+          storedRefresh ? { refreshToken: storedRefresh } : {},
+          { withCredentials: true, headers: { 'Content-Type': 'application/json' } }
+        )
+        .then((refreshRes) => persistAuthTokens(refreshRes.data))
+        .finally(() => {
+          refreshPromise = null;
+        });
     }
-    return data;
+    const token = await refreshPromise;
+    return token ? { accessToken: token } : null;
   } catch (error) {
     return null;
   }
@@ -1548,6 +1632,18 @@ function backendLeaveTypeToFrontend(lt: any) {
     : (lt.remaining !== undefined
       ? Number(lt.remaining)
       : (lt.available !== undefined ? Number(lt.available) : undefined));
+
+  const rawApplyType = String(lt.applyType || lt.applyMode || 'both').toLowerCase();
+  const applyType: 'pre' | 'post' | 'both' =
+    rawApplyType === 'pre' || rawApplyType === 'post' ? rawApplyType : 'both';
+  const rawApplyDays =
+    lt.applyDays !== undefined
+      ? Number(lt.applyDays)
+      : lt.preApplyDays !== undefined
+        ? Number(lt.preApplyDays)
+        : lt.postApplyDays !== undefined
+          ? Number(lt.postApplyDays)
+          : 0;
 
   return {
     id: rawId || `lt-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -2977,7 +3073,8 @@ function toApiTaskStatus(status?: string) {
   const text = String(status || '').trim().toLowerCase().replace(/_/g, ' ');
   if (!text) return undefined;
   if (text === 'todo' || text === 'to do' || text === 'pending') return 'Pending';
-  if (text === 'in progress' || text === 'in review') return 'In Progress';
+  if (text === 'in progress') return 'In Progress';
+  if (text === 'in review') return 'In Review';
   if (text === 'completed' || text === 'done') return 'Done';
   return status;
 }
@@ -2997,7 +3094,7 @@ function fromApiTask(task: any) {
   const priority = String(task.priority || '');
   return {
     ...task,
-    status: status === 'Pending' ? 'TODO' : status === 'In Progress' ? 'IN_PROGRESS' : status === 'Done' ? 'COMPLETED' : status,
+    status: status === 'Pending' ? 'TODO' : status === 'In Progress' ? 'IN_PROGRESS' : status === 'In Review' ? 'IN_REVIEW' : status === 'Done' ? 'COMPLETED' : status,
     priority: priority === 'Low' ? 'LOW' : priority === 'Medium' ? 'MEDIUM' : priority === 'High' ? 'HIGH' : priority,
   };
 }

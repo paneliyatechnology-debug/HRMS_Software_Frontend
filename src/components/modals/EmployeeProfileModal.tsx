@@ -70,7 +70,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
 }) => {
   const isPageMode = variant === 'page';
   const { portalMode, user, updateUserProfile } = useAuth();
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState('personal');
   const [currentEmp, setCurrentEmp] = useState<Employee | null>(employee);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoAccess, setPhotoAccess] = useState<{ canUpload: boolean; locked: boolean; requestStatus: string | null } | null>(null);
@@ -533,7 +533,6 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
   const showLeave = !['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(profileRole);
 
   const tabs = [
-    { id: 'overview', label: 'Overview', icon: User },
     { id: 'personal', label: 'Personal & Photo', icon: UserCheck },
     { id: 'employment', label: 'Employment', icon: Briefcase },
     { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
@@ -542,7 +541,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     ...(hasSalaryData ? [{ id: 'payroll', label: 'Salary', icon: CreditCard }] : []),
   ];
 
-  const effectiveTab = tabs.some((t) => t.id === activeTab) ? activeTab : 'overview';
+  const effectiveTab = tabs.some((t) => t.id === activeTab) ? activeTab : 'personal';
 
   const firstLetter = (currentEmp.firstName || 'E').trim().charAt(0).toUpperCase();
   const lastLetter = (currentEmp.lastName || '').trim().charAt(0).toUpperCase();
@@ -721,32 +720,28 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
 
           {/* Right: Actions & Close Button */}
           <div className="flex items-center gap-2 self-start sm:self-center shrink-0">
-            {portalMode === 'admin' && (
+            {portalMode === 'admin' && !isEditingEmp && (
               <button
                 type="button"
-                onClick={() => (isEditingEmp ? setIsEditingEmp(false) : openEditEmployee())}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                  isEditingEmp
-                    ? 'bg-slate-100 text-slate-700 border-slate-200'
-                    : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                }`}
+                onClick={openEditEmployee}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#166534] text-white hover:bg-[#14532D] transition-colors cursor-pointer"
               >
-                {isEditingEmp ? 'Cancel Edit' : 'Edit Details'}
+                Edit Details
               </button>
             )}
             {!isPageMode && onClose && (
               <button
                 onClick={onClose}
-                className="w-9 h-9 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer border border-transparent hover:border-slate-200"
+                className="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
                 title="Close Profile"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
         </div>
 
-        {isEditingEmp && portalMode === 'admin' && (
+        {isEditingEmp && portalMode === 'admin' && isPageMode && (
           <form onSubmit={handleSaveEmployeeEdit} className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div>
               <label className="block font-semibold text-slate-600 mb-1">First Name</label>
@@ -1284,35 +1279,218 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           </div>
         </div>
       ) : (
-      <div className="flex flex-col md:flex-row flex-1 min-h-0 overflow-hidden">
-        <nav
-          ref={tabsRef as any}
-          aria-label="Employee profile sections"
-          className="w-full md:w-52 shrink-0 bg-[#f8f9fa] border-b md:border-b-0 md:border-r border-[#dee2e6] p-2.5 sm:p-3 flex md:flex-col gap-1 overflow-x-auto md:overflow-y-auto [scrollbar-width:none]"
-        >
-          {tabs.map((tab) => {
-            const isActive = effectiveTab === tab.id;
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 text-left ${
-                  isActive
-                    ? 'bg-[#2d6a4f] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-[#1b4332] hover:bg-white'
-                }`}
-              >
-                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-slate-400'}`} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
+      <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        {!isEditingEmp && (
+          <nav
+            ref={tabsRef as any}
+            aria-label="Employee profile sections"
+            className="w-full shrink-0 bg-slate-50/70 border-b border-slate-200 px-5 sm:px-6 flex items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+          >
+            {tabs.map((tab) => {
+              const isActive = effectiveTab === tab.id;
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-2 px-3 py-3 text-xs font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    isActive
+                      ? 'border-[#2d6a4f] text-[#1b4332]'
+                      : 'border-transparent text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[#2d6a4f]' : 'text-slate-400'}`} />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        )}
 
       {/* â•â•â• TAB CONTENT BODY â•â•â• */}
-      <div className={`${isPageMode ? 'p-4 sm:p-6' : 'flex-1 overflow-y-auto p-4 sm:p-6'} flex-1 min-w-0 text-xs text-slate-700 space-y-5 bg-white [scrollbar-width:thin]`}>
+      <div className={`${isPageMode ? 'p-4 sm:p-6' : 'flex-1 overflow-y-auto p-5 sm:p-6'} flex-1 min-w-0 text-xs text-slate-700 space-y-5 bg-white [scrollbar-width:thin]`}>
+        {isEditingEmp && portalMode === 'admin' ? (
+          <form onSubmit={handleSaveEmployeeEdit} className="space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h4 className="text-sm font-bold text-slate-900">Edit Employee Details</h4>
+                <p className="text-xs text-slate-500">Update personal, contact, and role information</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsEditingEmp(false)}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                Back to profile
+              </button>
+            </div>
+
+            {!isOwnProfile && ['ADMIN', 'SUPER_ADMIN', 'HR', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
+              <div className="pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                    {currentEmp.avatarUrl ? (
+                      <img src={currentEmp.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="text-[#1b4332] font-bold text-base">{initials}</span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">Profile Picture</p>
+                    <p className="text-[11px] text-slate-500">PNG, JPG, JPEG, WEBP supported.</p>
+                  </div>
+                </div>
+                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs cursor-pointer shrink-0">
+                  {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                  <span>Change employee photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingPhoto}
+                    className="hidden"
+                    onChange={async (event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      if (!file || !currentEmp) return;
+                      const employeeId = currentEmp.id || currentEmp.userId;
+                      if (!employeeId) return;
+                      setUploadingPhoto(true);
+                      setPhotoError(null);
+                      setPhotoSuccess(null);
+                      try {
+                        const saved = await api.uploadEmployeePhoto(employeeId, file);
+                        if (!saved.avatarUrl) throw new Error('Profile photo was not saved.');
+                        setCurrentEmp((prev) => (prev ? { ...prev, avatarUrl: saved.avatarUrl } : null));
+                        window.dispatchEvent(new Event('hrms_employees_updated'));
+                        onRefresh?.();
+                        setPhotoSuccess('Employee profile photo updated.');
+                      } catch (err: unknown) {
+                        setPhotoError(err instanceof Error ? err.message : 'Could not change the employee photo.');
+                      } finally {
+                        setUploadingPhoto(false);
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">First Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.firstName}
+                  onChange={(e) => setEditForm((f) => ({ ...f, firstName: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#2d6a4f]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Last Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.lastName}
+                  onChange={(e) => setEditForm((f) => ({ ...f, lastName: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#2d6a4f]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Email</label>
+                <input
+                  type="email"
+                  required
+                  value={editForm.email}
+                  onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#2d6a4f]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Phone</label>
+                <input
+                  type="text"
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#2d6a4f]"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Date of Birth</label>
+                <ThemedDateInput
+                  value={editForm.dateOfBirth}
+                  max={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => setEditForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Gender</label>
+                <ThemedSelect
+                  value={editForm.gender}
+                  onChange={(e) => setEditForm((f) => ({ ...f, gender: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                >
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </ThemedSelect>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Role</label>
+                <ThemedSelect
+                  value={editForm.role}
+                  onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                >
+                  <option value="EMPLOYEE">Employee</option>
+                  <option value="MANAGER">Manager</option>
+                  <option value="HR">HR</option>
+                  <option value="ADMIN">Admin</option>
+                </ThemedSelect>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Status</label>
+                <ThemedSelect
+                  value={editForm.status}
+                  onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Inactive">Inactive</option>
+                </ThemedSelect>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Address</label>
+                <input
+                  type="text"
+                  value={editForm.address}
+                  onChange={(e) => setEditForm((f) => ({ ...f, address: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:outline-none focus:border-[#2d6a4f]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsEditingEmp(false)}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEmp}
+                className="px-4 py-2 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white font-semibold disabled:opacity-50 cursor-pointer"
+              >
+                {savingEmp ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
+        ) : (
+        <>
         {/* ── 1. Overview (Only real, non-empty employee data) ── */}
         {effectiveTab === 'overview' && (() => {
           const overviewFields = [
@@ -1348,25 +1526,16 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
               )}
 
               {overviewFields.length > 0 ? (
-                <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs space-y-3">
-                  <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-[#1b4332]" />
-                    <span>Employee Details</span>
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                    {overviewFields.map((field) => (
-                      <div
-                        key={field.label}
-                        className="p-3.5 rounded-xl bg-slate-50/70 border border-slate-100 hover:bg-white hover:border-slate-200 transition-all min-w-0"
-                      >
-                        <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">{field.label}</span>
-                        <span className="font-bold text-slate-800 text-sm break-words block">{field.value}</span>
-                      </div>
-                    ))}
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4 text-xs">
+                  {overviewFields.map((field) => (
+                    <div key={field.label} className="pb-3 border-b border-slate-100 min-w-0">
+                      <span className="text-[11px] font-medium text-slate-400 block mb-0.5">{field.label}</span>
+                      <span className="font-semibold text-slate-900 text-sm break-words block">{field.value}</span>
+                    </div>
+                  ))}
                 </div>
               ) : (
-                <div className="p-6 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
                   No additional profile details recorded yet. Use the tabs above to manage photo, attendance, or leaves.
                 </div>
               )}
@@ -1409,25 +1578,23 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           ].filter((f) => f.value && String(f.value).trim() !== '');
 
           return (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="space-y-5">
               {isOwnProfile && ['EMPLOYEE', 'HR', 'MANAGER'].includes(String(user?.role || '').toUpperCase()) && (
-                <div className="col-span-1 sm:col-span-2">
-                  <ProfilePhotoCard />
-                </div>
+                <ProfilePhotoCard />
               )}
-              {/* Profile Photo Management Card */}
-              <div className="col-span-1 sm:col-span-2 p-4 sm:p-5 rounded-2xl bg-emerald-50/40 border border-emerald-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              {/* Profile Photo Row */}
+              <div className="pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border border-emerald-200 shadow-xs flex items-center justify-center overflow-hidden shrink-0">
+                  <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
                     {currentEmp.avatarUrl ? (
                       <img src={currentEmp.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
                     ) : (
-                      <span className="text-[#1b4332] font-bold text-lg">{initials}</span>
+                      <span className="text-[#1b4332] font-bold text-base">{initials}</span>
                     )}
                   </div>
                   <div className="min-w-0">
                     <h4 className="text-sm font-bold text-slate-900">Profile Picture</h4>
-                    <p className="text-[11px] text-slate-600 mt-0.5">
+                    <p className="text-[11px] text-slate-500 mt-0.5">
                       PNG, JPG, JPEG, WEBP supported.
                     </p>
                   </div>
@@ -1518,15 +1685,17 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 )}
               </div>
 
-              {personalFields.map((field) => (
-                <div
-                  key={field.label}
-                  className={`${field.fullSpan ? 'col-span-1 sm:col-span-2' : ''} p-4 rounded-2xl bg-slate-50 border border-slate-200/80 min-w-0`}
-                >
-                  <span className="text-[10px] font-bold uppercase text-slate-400">{field.label}</span>
-                  <p className="text-sm font-bold text-slate-900 mt-1 break-words">{field.value}</p>
-                </div>
-              ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                {personalFields.map((field) => (
+                  <div
+                    key={field.label}
+                    className={`${field.fullSpan ? 'sm:col-span-2' : ''} pb-3 border-b border-slate-100 min-w-0`}
+                  >
+                    <span className="text-[11px] font-medium text-slate-400 block mb-0.5">{field.label}</span>
+                    <p className="text-sm font-semibold text-slate-900 break-words">{field.value}</p>
+                  </div>
+                ))}
+              </div>
             </div>
           );
         })()}
@@ -1546,25 +1715,25 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           ].filter((f) => f.value && String(f.value).trim() !== '');
 
           return (
-            <div className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div className="col-span-1 sm:col-span-2 p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className="text-[10px] font-bold uppercase text-slate-400">System Role</span>
-                    <div className="flex flex-wrap items-center gap-2 mt-1">
-                      <span className={`px-2.5 py-1 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 ${roleDef.badgeClass}`}>
-                        <Shield className="w-3.5 h-3.5" />
-                        <span>{roleDef.label}</span>
-                      </span>
-                      <span className="text-xs text-slate-600 font-medium">{roleDef.description}</span>
-                    </div>
+            <div className="space-y-5">
+              <div className="pb-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[11px] font-medium text-slate-400 block mb-1">System Role</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`px-2.5 py-0.5 rounded-lg text-xs font-semibold border inline-flex items-center gap-1.5 ${roleDef.badgeClass}`}>
+                      <Shield className="w-3.5 h-3.5" />
+                      <span>{roleDef.label}</span>
+                    </span>
+                    <span className="text-xs text-slate-500">{roleDef.description}</span>
                   </div>
                 </div>
+              </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-4">
                 {employmentFields.map((field) => (
-                  <div key={field.label} className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 min-w-0">
-                    <span className="text-[10px] font-bold uppercase text-slate-400">{field.label}</span>
-                    <p className="text-sm font-bold text-slate-900 mt-1 break-words">{field.value}</p>
+                  <div key={field.label} className="pb-3 border-b border-slate-100 min-w-0">
+                    <span className="text-[11px] font-medium text-slate-400 block mb-0.5">{field.label}</span>
+                    <p className="text-sm font-semibold text-slate-900 break-words">{field.value}</p>
                   </div>
                 ))}
               </div>
@@ -1974,6 +2143,8 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
               </form>
             )}
           </div>
+        )}
+        </>
         )}
         </div>
       </div>

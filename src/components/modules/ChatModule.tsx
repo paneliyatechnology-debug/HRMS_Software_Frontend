@@ -30,7 +30,6 @@ import {
   Phone,
   Video,
   Ban,
-  Palette,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -177,27 +176,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileInputAccept, setFileInputAccept] = useState<string>('image/*');
-  const [chatBgTheme, setChatBgTheme] = useState<string>('default');
-  const [bgThemeMenuOpen, setBgThemeMenuOpen] = useState<boolean>(false);
-
-  const chatBgThemes: Array<{ id: string; label: string; swatch: string; style: React.CSSProperties }> = [
-    { id: 'default', label: 'Default', swatch: '#F1F5F4', style: { backgroundColor: '#F1F5F4' } },
-    { id: 'mint', label: 'Mint Leaf', swatch: '#EBF7F0', style: { backgroundColor: '#EBF7F0' } },
-    {
-      id: 'pattern',
-      label: 'Soft Pattern',
-      swatch: '#EAEFE9',
-      style: {
-        backgroundColor: '#EAEFE9',
-        backgroundImage: 'radial-gradient(rgba(22, 101, 52, 0.14) 1px, transparent 1px)',
-        backgroundSize: '16px 16px',
-      },
-    },
-    { id: 'sky', label: 'Calm Sky', swatch: '#EFF6FF', style: { backgroundColor: '#EFF6FF' } },
-    { id: 'warm', label: 'Warm Sand', swatch: '#FAF6F0', style: { backgroundColor: '#FAF6F0' } },
-    { id: 'slate', label: 'Soft Slate', swatch: '#E2E8F0', style: { backgroundColor: '#E2E8F0' } },
-  ];
-  const activeBgTheme = chatBgThemes.find((t) => t.id === chatBgTheme) || chatBgThemes[0];
 
   const sortConversationsList = (list: ChatConversation[]): ChatConversation[] => (
     [...list].sort((a, b) => {
@@ -1632,64 +1610,10 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       </button>
                     </>
                   )}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setHeaderMenu(null);
-                        setBgThemeMenuOpen((prev) => !prev);
-                      }}
-                      className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#F6F8F7] hover:text-[#166534] flex items-center justify-center cursor-pointer transition"
-                      title="Change Chat Background"
-                    >
-                      <Palette className="w-4 h-4" />
-                    </button>
-                    {bgThemeMenuOpen && (
-                      <div
-                        className="absolute right-0 top-10 z-30 w-48 rounded-xl border border-[#dee2e6] bg-white p-2.5 shadow-lg space-y-2"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <p className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider px-1">
-                          Chat Background
-                        </p>
-                        <div className="grid grid-cols-3 gap-2">
-                          {chatBgThemes.map((theme) => {
-                            const isSelected = theme.id === activeBgTheme.id;
-                            return (
-                              <button
-                                key={theme.id}
-                                type="button"
-                                onClick={() => {
-                                  setChatBgTheme(theme.id);
-                                  setBgThemeMenuOpen(false);
-                                }}
-                                title={theme.label}
-                                className={`flex flex-col items-center gap-1 p-1.5 rounded-lg border transition cursor-pointer ${
-                                  isSelected
-                                    ? 'border-[#166534] bg-[#eef8f1]'
-                                    : 'border-slate-200 hover:border-slate-300'
-                                }`}
-                              >
-                                <span
-                                  className="w-7 h-7 rounded-md border border-slate-200/80 block"
-                                  style={theme.style}
-                                />
-                                <span className="text-[10px] font-medium text-[#334155] truncate w-full text-center">
-                                  {theme.label}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
                   <button
                     type="button"
                     onClick={(event) => {
                       event.stopPropagation();
-                      setBgThemeMenuOpen(false);
                       setHeaderMenu((open) => (open === 'thread' ? null : 'thread'));
                     }}
                     className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#F6F8F7] flex items-center justify-center cursor-pointer transition"
@@ -1992,11 +1916,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               {/* Messages Scroll Area */}
               <div
                 ref={messagesContainerRef}
-                onClick={() => {
-                  if (bgThemeMenuOpen) setBgThemeMenuOpen(false);
-                }}
-                style={activeBgTheme.style}
-                className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-2.5 transition-colors duration-200 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-2.5 bg-[#F1F5F4] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
               >
                 <div className="flex items-center justify-center py-1.5">
                   <span className="px-3.5 py-1 rounded-full bg-white border border-[#E2EAE5] text-[#64748B] text-[11px] font-semibold shadow-2xs">

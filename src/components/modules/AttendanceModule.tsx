@@ -361,47 +361,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     setAttendancePage(1);
   }, [attendanceSearch, selectedDept, selectedEmp, selectedDesig, selectedDate, startDate, endDate, empStartDate, empEndDate, isEmployeeView, attendancePageSize]);
 
-  const renderPaginationBar = (totalItems: number) => {
-    if (totalItems <= 0) return null;
-    const totalPages = Math.max(1, Math.ceil(totalItems / attendancePageSize));
-    const safePage = Math.min(attendancePage, totalPages);
-    const startItem = (safePage - 1) * attendancePageSize + 1;
-    const endItem = Math.min(totalItems, safePage * attendancePageSize);
-    return (
-      <div className="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <div className="flex items-center gap-2">
-          <span>
-            Showing <span className="font-semibold text-slate-800">{startItem}–{endItem}</span> of{' '}
-            <span className="font-semibold text-slate-800">{totalItems}</span>
-          </span>
-          <span className="py-1 px-2 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600">
-            10 / page
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={safePage <= 1}
-            onClick={() => setAttendancePage((p) => Math.max(1, p - 1))}
-            className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
-          >
-            Prev
-          </button>
-          <span className="px-2 font-medium text-slate-700">
-            Page {safePage} of {totalPages}
-          </span>
-          <button
-            type="button"
-            disabled={safePage >= totalPages}
-            onClick={() => setAttendancePage((p) => Math.min(totalPages, p + 1))}
-            className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition"
-          >
-            Next
-          </button>
-        </div>
-      </div>
-    );
-  };
+  const renderPaginationBar = (_totalItems: number) => null;
 
   const isDataLoading = Boolean(loading);
 
@@ -525,7 +485,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     <th className="py-2.5 px-3.5 text-right">Audit</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
+                <tbody className="divide-y divide-slate-100 font-normal">
                   {displayList.map((p: any, idx: number) => {
                     const badge = getPunchTypeBadge(p.type);
                     const timeStr = formatIsoTo12HourTime(p.punchedAt || p.time || p.timestamp) || p.time || '—';
@@ -538,11 +498,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                     return (
                       <tr key={p.id || `punch-list-${idx}`} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-2.5 px-3.5 text-center font-mono font-bold text-slate-400">
+                        <td className="py-2.5 px-3.5 text-center font-mono font-normal text-slate-500">
                           #{idx + 1}
                         </td>
                         <td className="py-2.5 px-3.5">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${badge.color}`}>
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-normal border ${badge.color}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${badge.dotColor}`} />
                             {badge.label}
                           </span>
@@ -556,17 +516,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             <span className="text-[10px] text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3.5 font-mono font-bold text-slate-900 text-xs">
+                        <td className="py-2.5 px-3.5 font-mono font-normal text-slate-700 text-xs">
                           {timeStr}
                         </td>
-                        <td className="py-2.5 px-3.5 text-slate-500 font-mono text-[11px]">
+                        <td className="py-2.5 px-3.5 text-slate-500 font-mono font-normal text-[11px]">
                           {fullDateStr}
                         </td>
-                        <td className="py-2.5 px-3.5 text-slate-700 text-xs">
+                        <td className="py-2.5 px-3.5 text-slate-700 font-normal text-xs">
                           {desc}
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
-                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-normal text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                             <Check className="w-3 h-3 text-emerald-600" />
                             Logged
                           </span>
@@ -594,14 +554,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           <img src={faceUrl} alt={p.type === 'IN' ? 'Clock in face' : 'Clock out face'} className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0" />
                         </a>
                       ) : null}
-                      <span className="font-mono font-bold text-slate-400 text-xs shrink-0">#{idx + 1}</span>
-                      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${badge.color}`}>
+                      <span className="font-mono font-normal text-slate-400 text-xs shrink-0">#{idx + 1}</span>
+                      <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-normal border shrink-0 ${badge.color}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${badge.dotColor}`} />
                         {badge.label}
                       </span>
-                      <span className="text-xs text-slate-800 font-medium truncate">{desc}</span>
+                      <span className="text-xs text-slate-800 font-normal truncate">{desc}</span>
                     </div>
-                    <span className="font-mono font-bold text-xs text-slate-900 shrink-0 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+                    <span className="font-mono font-normal text-xs text-slate-700 shrink-0 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                       {timeStr}
                     </span>
                   </div>
@@ -2539,7 +2499,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       {/* Mobile Cards View (Visible on < md) */}
                       <div className="md:hidden divide-y divide-slate-100">
                         {filteredEmployeeDailyRecords
-                          .slice((attendancePage - 1) * attendancePageSize, attendancePage * attendancePageSize)
                           .map((rec, recIdx) => {
                             const dateInfo = formatDailyDate(rec.date);
                             const isToday = dateInfo.isToday;
@@ -2663,7 +2622,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           </thead>
                           <tbody className="divide-y divide-[#f0f6f2]">
                             {filteredEmployeeDailyRecords
-                              .slice((attendancePage - 1) * attendancePageSize, attendancePage * attendancePageSize)
                               .map((rec, recIdx) => {
                               const dateInfo = formatDailyDate(rec.date);
                               const isToday = dateInfo.isToday;
@@ -2828,7 +2786,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       </div>
                     ) : (
                       adminRows
-                        .slice((attendancePage - 1) * attendancePageSize, attendancePage * attendancePageSize)
                         .map(({ emp, rec, rowKey }) => {
                           const isRecToday = !rec?.date || rec.date === getTodayDateString();
                           const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '—') || (rec as any).status === 'Completed');
@@ -2987,7 +2944,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           </tr>
                         ) : (
                           adminRows
-                            .slice((attendancePage - 1) * attendancePageSize, attendancePage * attendancePageSize)
                             .map(({ emp, rec, rowKey }) => {
                               const isRecToday = !rec?.date || rec.date === getTodayDateString();
                               const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '—') || (rec as any).status === 'Completed');
@@ -3542,7 +3498,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           </tr>
                         ) : (
                           visibleEmployees
-                            .slice((attendancePage - 1) * attendancePageSize, attendancePage * attendancePageSize)
                             .map((emp) => {
                               const metrics = getEmployeeMonthlyMetrics(emp);
                               const todayRec = getEmpTodayRecord(emp);
@@ -3843,24 +3798,26 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
       {/* PUNCH LOGS DEDICATED PAGE */}
       {viewingLogDetail && !detailEmp && (
-        <div className="relative z-10 space-y-4 animate-in fade-in duration-200">
-          <div className="flex items-center justify-between gap-3">
+        <div className="flex-1 flex flex-col bg-white animate-in fade-in duration-200">
+          <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setViewingLogDetail(null)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#dee2e6] bg-white hover:bg-[#f8f9fa] text-xs font-semibold text-[#212529] transition cursor-pointer shadow-2xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#dce6e0] bg-white hover:bg-[#eef6f1] text-xs font-semibold text-[#1b4332] transition cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
               <span>Back to Attendance</span>
             </button>
           </div>
-          {renderPunchTimeline(
-            viewingLogDetail.punchesList,
-            viewingLogDetail.rec,
-            viewingLogDetail.isWorking,
-            viewingLogDetail.isOnBreak,
-            viewingLogDetail.dateFormatted
-          )}
+          <div className="p-4 sm:p-6">
+            {renderPunchTimeline(
+              viewingLogDetail.punchesList,
+              viewingLogDetail.rec,
+              viewingLogDetail.isWorking,
+              viewingLogDetail.isOnBreak,
+              viewingLogDetail.dateFormatted
+            )}
+          </div>
         </div>
       )}
 
@@ -3871,19 +3828,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             const todayStr = getTodayDateString();
 
             return (
-              <div className="space-y-4 animate-in fade-in duration-200">
-                <div className="flex items-center justify-between gap-3">
+              <div className="flex-1 flex flex-col bg-white animate-in fade-in duration-200">
+                <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => setDetailEmp(null)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#dee2e6] bg-white hover:bg-[#f8f9fa] text-xs font-semibold text-[#212529] transition cursor-pointer shadow-2xs"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#dce6e0] bg-white hover:bg-[#eef6f1] text-xs font-semibold text-[#1b4332] transition cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>Back to Attendance</span>
                   </button>
                 </div>
 
-                <div className="bg-white rounded-2xl w-full p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-5 flex flex-col">
+                <div className="w-full p-4 sm:p-6 space-y-5 flex flex-col">
                   {/* Page Header */}
                   <div className="flex items-start justify-between pb-3 border-b border-slate-100">
                     <div className="flex items-center gap-3">
@@ -4230,9 +4187,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         <div className="space-y-1">
                                           <div className="flex items-center gap-1.5 font-semibold text-amber-800">
                                             <span>{totalLabel}</span>
-                                            <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-700">
-                                              {sessions.length}×
-                                            </span>
                                           </div>
                                           <div className="space-y-0.5">
                                             {sessions.map((s, idx) => (

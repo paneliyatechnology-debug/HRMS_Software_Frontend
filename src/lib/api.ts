@@ -4453,6 +4453,43 @@ async function updateEmployeeAccess(
   }
 }
 
+async function getGlobalEmployeeAccess(roleScope: 'ALL_NON_ADMIN' | 'EMPLOYEE' = 'ALL_NON_ADMIN') {
+  try {
+    const response = await http.get('/users/access/global', {
+      params: { roleScope },
+    });
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Global access settings could not be loaded.');
+  }
+}
+
+async function updateGlobalEmployeeAccess(payload: {
+  featureKey: string;
+  enabled: boolean;
+  roleScope?: 'ALL_NON_ADMIN' | 'EMPLOYEE';
+}) {
+  try {
+    const response = await http.patch('/users/access/global', payload, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/users');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Global access could not be updated.');
+  }
+}
+
 async function deactivateEmployee(id: string) {
   try {
     const response = await http.patch(
@@ -4993,6 +5030,8 @@ export const api = new Proxy({
   createEmployee,
   updateEmployee,
   updateEmployeeAccess,
+  getGlobalEmployeeAccess,
+  updateGlobalEmployeeAccess,
   deleteEmployee,
   deleteUser,
   deactivateEmployee,

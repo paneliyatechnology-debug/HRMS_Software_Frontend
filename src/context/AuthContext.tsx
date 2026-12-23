@@ -273,15 +273,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (isLoading || !isAuthenticated) return;
     let lastCheckedAt = Date.now();
     void refreshPlanStatus();
-    const onFocus = () => {
-      if (document.visibilityState && document.visibilityState !== 'visible') return;
-      const now = Date.now();
-      if (now - lastCheckedAt < 30000) return;
-      lastCheckedAt = now;
-      void refreshPlanStatus();
-    };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
   }, [isLoading, isAuthenticated, refreshPlanStatus]);
 
   const enrichUserData = async (baseUser: any) => {

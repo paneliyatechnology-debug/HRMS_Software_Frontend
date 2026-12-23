@@ -632,9 +632,9 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
             latitude: pos.coords.latitude,
             longitude: pos.coords.longitude,
             accuracy: pos.coords.accuracy,
-          }).catch(() => {});
+          }).catch(() => { });
         },
-        () => {},
+        () => { },
         { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
       );
     }
@@ -723,24 +723,24 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           setLeaves(ownLeaves);
           setLiveLeaves(ownLeaves);
         } else {
-        const needEmployees = employeesRef.current.length === 0;
-        const [attendanceData, leavesData, employeesData] = await Promise.all([
-          api.getAttendance().catch(() => []),
-          api.getLeaves().catch(() => []),
-          needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
-        ]);
-        if (needEmployees && Array.isArray(employeesData) && employeesData.length > 0) {
-          const scopedEmps = scopeEmployees(employeesData);
-          setEmployees(scopedEmps);
-          setLiveEmployees(scopedEmps);
-        }
-        const activeEmps = employeesRef.current.length > 0 ? employeesRef.current : (Array.isArray(employeesData) ? scopeEmployees(employeesData) : []);
-        const scopedAtt = scopeAttendance(attendanceData, activeEmps);
-        setAttendance(scopedAtt);
-        setLiveAttendanceRecords(scopedAtt);
-        const scopedLvs = scopeLeaves(leavesData, activeEmps);
-        setLeaves(scopedLvs);
-        setLiveLeaves(scopedLvs);
+          const needEmployees = employeesRef.current.length === 0;
+          const [attendanceData, leavesData, employeesData] = await Promise.all([
+            api.getAttendance().catch(() => []),
+            api.getLeaves().catch(() => []),
+            needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
+          ]);
+          if (needEmployees && Array.isArray(employeesData) && employeesData.length > 0) {
+            const scopedEmps = scopeEmployees(employeesData);
+            setEmployees(scopedEmps);
+            setLiveEmployees(scopedEmps);
+          }
+          const activeEmps = employeesRef.current.length > 0 ? employeesRef.current : (Array.isArray(employeesData) ? scopeEmployees(employeesData) : []);
+          const scopedAtt = scopeAttendance(attendanceData, activeEmps);
+          setAttendance(scopedAtt);
+          setLiveAttendanceRecords(scopedAtt);
+          const scopedLvs = scopeLeaves(leavesData, activeEmps);
+          setLeaves(scopedLvs);
+          setLiveLeaves(scopedLvs);
         }
       } else if (targetModule === 'chat' || targetModule === 'announcements') {
         const role = String(user?.role || '').toUpperCase();
@@ -788,14 +788,14 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         );
         const enrichedRow: AttendanceRecord = matchedEmp
           ? {
-              ...row,
-              employeeName:
-                row.employeeName && row.employeeName !== 'Employee'
-                  ? row.employeeName
-                  : `${matchedEmp.firstName || ''} ${matchedEmp.lastName || ''}`.trim() || 'Employee',
-              employeeCode: matchedEmp.employeeCode || row.employeeCode,
-              departmentName: matchedEmp.departmentName || row.departmentName,
-            }
+            ...row,
+            employeeName:
+              row.employeeName && row.employeeName !== 'Employee'
+                ? row.employeeName
+                : `${matchedEmp.firstName || ''} ${matchedEmp.lastName || ''}`.trim() || 'Employee',
+            employeeCode: matchedEmp.employeeCode || row.employeeCode,
+            departmentName: matchedEmp.departmentName || row.departmentName,
+          }
           : row;
         setAttendance((current) => {
           const updated = mergeLiveAttendance(current, enrichedRow);
@@ -804,11 +804,11 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           setStats((prev: Record<string, unknown> | null) =>
             prev
               ? {
-                  ...prev,
-                  presentToday: todayRows.filter((r) => Boolean(r.checkIn || (r as { checkInAt?: unknown }).checkInAt)).length,
-                  workingNow: todayRows.filter((r) => Boolean(r.checkIn || (r as { checkInAt?: unknown }).checkInAt) && !r.checkOut && !(r as { isOnBreak?: boolean }).isOnBreak && !(r as { isCompleted?: boolean }).isCompleted).length,
-                  onBreak: todayRows.filter((r) => Boolean((r as { isOnBreak?: boolean }).isOnBreak)).length,
-                }
+                ...prev,
+                presentToday: todayRows.filter((r) => Boolean(r.checkIn || (r as { checkInAt?: unknown }).checkInAt)).length,
+                workingNow: todayRows.filter((r) => Boolean(r.checkIn || (r as { checkInAt?: unknown }).checkInAt) && !r.checkOut && !(r as { isOnBreak?: boolean }).isOnBreak && !(r as { isCompleted?: boolean }).isCompleted).length,
+                onBreak: todayRows.filter((r) => Boolean((r as { isOnBreak?: boolean }).isOnBreak)).length,
+              }
               : prev,
           );
           return updated;
@@ -868,6 +868,13 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
   useEffect(() => {
     if (!isAuthenticated) return;
     loadDataForModuleRef.current(activeModule);
+
+    // Lightweight 60s background refresh ONLY for the currently active module
+    const pollTimer = setInterval(() => {
+      loadDataForModuleRef.current(activeModule);
+    }, 60000);
+
+    return () => clearInterval(pollTimer);
   }, [isAuthenticated, activeModule]);
 
   // Real-time leave synchronization: strictly refreshes leaves only
@@ -924,7 +931,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       if (activeModuleRef.current !== 'dashboard') return;
       api.listLeaveTypes().then((types) => {
         if (Array.isArray(types)) setLeaveTypes(types);
-      }).catch(() => {});
+      }).catch(() => { });
     };
 
     window.addEventListener('hrms_leaves_updated', handleRefreshEvent);
@@ -1235,14 +1242,14 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
 
             {activeModule === 'team-directory' &&
               ['TEAM_LEADER', 'SUPERVISOR', 'MANAGER', 'HR', 'ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
-              <TeamDirectoryModule
-                employees={employees}
-                onOpenChatWithEmployee={(empId) => {
-                  setTargetChatEmployeeId(empId);
-                  navigateToModule('chat');
-                }}
-              />
-            )}
+                <TeamDirectoryModule
+                  employees={employees}
+                  onOpenChatWithEmployee={(empId) => {
+                    setTargetChatEmployeeId(empId);
+                    navigateToModule('chat');
+                  }}
+                />
+              )}
 
             {activeModule === 'tasks' && (
               <TasksModule

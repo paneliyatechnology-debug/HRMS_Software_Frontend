@@ -232,19 +232,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [celebrations, setCelebrations] = useState<any[]>([]);
   const [wishingId, setWishingId] = useState<string | null>(null);
 
-  const loadCelebrations = React.useCallback(async () => {
-    try {
-      const rows = await api.getTodayCelebrations();
-      setCelebrations(Array.isArray(rows) ? rows : []);
-    } catch {
-      setCelebrations([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadCelebrations();
-  }, [loadCelebrations]);
-
   const handleSendCelebrationWish = async (item: any) => {
     if (!item?.userId || item.isSelf || item.wishedToday) return;
     setWishingId(item.id);
@@ -303,8 +290,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div
                 key={item.id}
                 className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${isBirthday
-                    ? 'bg-pink-50/40 border-pink-200/80'
-                    : 'bg-amber-50/40 border-amber-200/80'
+                  ? 'bg-pink-50/40 border-pink-200/80'
+                  : 'bg-amber-50/40 border-amber-200/80'
                   }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -328,8 +315,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     disabled={busy || item.wishedToday}
                     onClick={() => handleSendCelebrationWish(item)}
                     className={`h-8 px-3 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${item.wishedToday
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
-                        : 'bg-[#086B43] hover:bg-[#065736] text-white shadow-2xs disabled:opacity-60'
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                      : 'bg-[#086B43] hover:bg-[#065736] text-white shadow-2xs disabled:opacity-60'
                       }`}
                   >
                     {item.wishedToday ? (

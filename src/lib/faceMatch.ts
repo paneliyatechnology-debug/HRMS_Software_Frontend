@@ -152,10 +152,30 @@ export function sameProfileFace(saved: number[] | null | undefined, live: number
   return Math.sqrt(sum) <= MATCH_DISTANCE;
 }
 
+export function preloadFaceModels() {
+  return faceApi().catch(() => null);
+}
+
+function scaleImageForDetection(image: HTMLImageElement, maxSide = 640): HTMLImageElement | HTMLCanvasElement {
+  const w = image.naturalWidth || image.width;
+  const h = image.naturalHeight || image.height;
+  if (!w || !h || Math.max(w, h) <= maxSide) return image;
+  const scale = maxSide / Math.max(w, h);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return image;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 export async function descriptorForImage(src: string) {
-  const faceapi = await faceApi();
-  const image = await loadImage(src);
-  return Array.from(await descriptorOf(faceapi, image));
+  const [faceapi, image] = await Promise.all([faceApi(), loadImage(src)]);
+  const scaled = scaleImageForDetection(image, 640);
+  // Yield one frame so any loading spinner paints smoothly before TF inference
+  await new Promise((resolve) => setTimeout(resolve, 16));
+  return Array.from(await descriptorOf(faceapi, scaled));
 }
 
 export async function assertFaceInPhoto(file: File) {

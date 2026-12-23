@@ -120,11 +120,11 @@ interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   loading = false,
-  stats,
-  employees,
-  leaves,
+  stats: propStats,
+  employees: propEmployees,
+  leaves: propLeaves,
   leaveTypes,
-  attendance,
+  attendance: propAttendance,
   notices,
   onNavigateModule,
   onOpenClockModal,
@@ -145,42 +145,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   const [staffPage, setStaffPage] = useState(1);
   const [staffLimit, setStaffLimit] = useState(10);
-  const [pagedStaff, setPagedStaff] = useState<Employee[] | null>(null);
-  const [staffTotal, setStaffTotal] = useState(0);
-  const [staffTotalPages, setStaffTotalPages] = useState(1);
-  const [staffPageLoading, setStaffPageLoading] = useState(false);
+  const [dashPayload, setDashPayload] = useState<{
+    stats: any;
+    employees: Employee[];
+    leaves: LeaveRequest[];
+    attendance: AttendanceRecord[];
+    notices: any[];
+  } | null>(null);
+  const [dashLoading, setDashLoading] = useState<boolean>(true);
 
-  useEffect(() => {
-    if (!officeDashboard || isSuperAdmin || !isModuleAllowedForUser('employees', user)) return;
-    let active = true;
-    setStaffPageLoading(true);
-    api
-      .listUsersPaginated({ page: staffPage, limit: staffLimit })
-      .then((res) => {
-        if (!active) return;
-        if (res.employees.length > 0 || res.total > 0) {
-          setPagedStaff(res.employees);
-          setStaffTotal(res.total);
-          setStaffTotalPages(Math.max(1, res.totalPages || 1));
-        } else {
-          setPagedStaff(null);
-          setStaffTotal(employees.length);
-          setStaffTotalPages(Math.max(1, Math.ceil(employees.length / staffLimit)));
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        setPagedStaff(null);
-        setStaffTotal(employees.length);
-        setStaffTotalPages(Math.max(1, Math.ceil(employees.length / staffLimit)));
-      })
-      .finally(() => {
-        if (active) setStaffPageLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [officeDashboard, isSuperAdmin, user, staffPage, staffLimit, employees.length]);
+  const stats = dashPayload?.stats ?? propStats;
+  const employees = dashPayload?.employees ?? propEmployees;
+  const leaves = dashPayload?.leaves ?? propLeaves;
+  const attendance = dashPayload?.attendance ?? propAttendance;
+
+  const staffTotal = employees.length;
+  const staffTotalPages = Math.max(1, Math.ceil(staffTotal / staffLimit));
+  const pagedStaff = useMemo(
+    () => employees.slice((staffPage - 1) * staffLimit, staffPage * staffLimit),
+    [employees, staffPage, staffLimit]
+  );
+  const staffPageLoading = dashLoading;
 
   const [saStats, setSaStats] = useState<{
     stats: Record<string, any>;
@@ -197,25 +182,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }>({ stats: {}, charts: null, companies: [], plans: [], orders: [], support: [], loading: isSuperAdmin });
 
   useEffect(() => {
-    if (!isSuperAdmin) return;
     let active = true;
-    setSaStats((prev) => ({ ...prev, loading: true }));
+    setDashLoading(true);
+    if (isSuperAdmin) {
+      setSaStats((prev) => ({ ...prev, loading: true }));
+    }
     api.getDashboard()
       .then((res: any) => {
         if (!active) return;
-        setSaStats({
+        setDashPayload({
           stats: res?.stats || {},
-          charts: res?.charts || null,
-          companies: Array.isArray(res?.companies) ? res.companies : [],
-          plans: Array.isArray(res?.plans) ? res.plans : [],
-          orders: Array.isArray(res?.orders) ? res.orders : [],
-          support: Array.isArray(res?.support) ? res.support : [],
-          loading: false,
+          employees: Array.isArray(res?.employees) ? res.employees : [],
+          leaves: Array.isArray(res?.leaves) ? res.leaves : [],
+          attendance: Array.isArray(res?.attendance) ? res.attendance : [],
+          notices: Array.isArray(res?.notices) ? res.notices : [],
         });
+        setAnnouncements(Array.isArray(res?.notices) ? res.notices : []);
+        if (isSuperAdmin) {
+          setSaStats({
+            stats: res?.stats || {},
+            charts: res?.charts || null,
+            companies: Array.isArray(res?.companies) ? res.companies : [],
+            plans: Array.isArray(res?.plans) ? res.plans : [],
+            orders: Array.isArray(res?.orders) ? res.orders : [],
+            support: Array.isArray(res?.support) ? res.support : [],
+            loading: false,
+          });
+        }
       })
       .catch(() => {
         if (!active) return;
-        setSaStats((prev) => ({ ...prev, loading: false }));
+        if (isSuperAdmin) {
+          setSaStats((prev) => ({ ...prev, loading: false }));
+        }
+      })
+      .finally(() => {
+        if (active) setDashLoading(false);
       });
     return () => {
       active = false;
@@ -223,33 +225,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [isSuperAdmin]);
 
   const loadPhotoRequests = async () => {
-    if (!canReviewPhotos) return;
-    try {
-      setPhotoRequests(await api.listPhotoRequests());
-    } catch {
-      setPhotoRequests([]);
-    }
+    // Dashboard uses only /api/dashboard
   };
 
-  useEffect(() => {
-    void loadPhotoRequests();
-  }, [canReviewPhotos]);
   const [liveTick, setLiveTick] = useState(0);
   const [celebrations, setCelebrations] = useState<any[]>([]);
   const [wishingId, setWishingId] = useState<string | null>(null);
-
-  const loadCelebrations = React.useCallback(async () => {
-    try {
-      const rows = await api.getTodayCelebrations();
-      setCelebrations(Array.isArray(rows) ? rows : []);
-    } catch {
-      setCelebrations([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadCelebrations();
-  }, [loadCelebrations, liveTick]);
 
   const handleSendCelebrationWish = async (item: any) => {
     if (!item?.userId || item.isSelf || item.wishedToday) return;
@@ -479,20 +460,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [announcementsLoading, setAnnouncementsLoading] = useState<boolean>(portalMode !== 'admin');
   const [announcementsError, setAnnouncementsError] = useState<string | null>(null);
   const [holidays, setHolidays] = useState<any[]>([]);
-  const [holidaysLoading, setHolidaysLoading] = useState<boolean>(portalMode !== 'admin');
+  const [holidaysLoading, setHolidaysLoading] = useState<boolean>(false);
   const [holidaysError, setHolidaysError] = useState<string | null>(null);
   const [leaveTypesList, setLeaveTypesList] = useState<any[]>(leaveTypes || []);
   const [leaveQuotaData, setLeaveQuotaData] = useState<RawLeaveQuotaPayload | null>(null);
-  const [leaveQuotaLoading, setLeaveQuotaLoading] = useState<boolean>(portalMode !== 'admin');
+  const [leaveQuotaLoading, setLeaveQuotaLoading] = useState<boolean>(false);
   const [leaveQuotaError, setLeaveQuotaError] = useState<string | null>(null);
   const [empTasks, setEmpTasks] = useState<any[]>([]);
-  const [empTasksLoading, setEmpTasksLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empTasksLoading, setEmpTasksLoading] = useState<boolean>(false);
   const [empTasksError, setEmpTasksError] = useState<string | null>(null);
   const [empMeetings, setEmpMeetings] = useState<any[]>([]);
-  const [empMeetingsLoading, setEmpMeetingsLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empMeetingsLoading, setEmpMeetingsLoading] = useState<boolean>(false);
   const [empMeetingsError, setEmpMeetingsError] = useState<string | null>(null);
   const [empPayslips, setEmpPayslips] = useState<any[]>([]);
-  const [empPayslipsLoading, setEmpPayslipsLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empPayslipsLoading, setEmpPayslipsLoading] = useState<boolean>(false);
   const [empPayslipsError, setEmpPayslipsError] = useState<string | null>(null);
   const [shiftTargetHours, setShiftTargetHours] = useState<number | null>(null);
   const [companyNameApi, setCompanyNameApi] = useState<string>('');
@@ -504,247 +485,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [leaveTypes]);
 
   useEffect(() => {
-    if (isSuperAdmin) {
-      setLeaveQuotaLoading(false);
-      setAnnouncementsLoading(false);
-      setHolidaysLoading(false);
-      setEmpTasksLoading(false);
-      setEmpMeetingsLoading(false);
-      setEmpPayslipsLoading(false);
-      return;
-    }
-    let isMounted = true;
-    const fetchExtraData = async () => {
-      if (portalMode !== 'admin' && isMounted) {
-        setHolidaysLoading(true);
-        setAnnouncementsLoading(true);
-        setEmpTasksLoading(true);
-        setEmpMeetingsLoading(true);
-        setEmpPayslipsLoading(true);
-        setLeaveQuotaLoading(true);
-        setHolidaysError(null);
-        setAnnouncementsError(null);
-        setEmpTasksError(null);
-        setEmpMeetingsError(null);
-        setEmpPayslipsError(null);
-        setLeaveQuotaError(null);
-      }
-
-      const holPromise = api.getHolidays()
-        .then((holRes: any) => {
-          if (!isMounted) return;
-          setHolidays(Array.isArray(holRes) ? holRes : Array.isArray(holRes?.data) ? holRes.data : []);
-        })
-        .catch((err: any) => {
-          if (isMounted) {
-            setHolidays([]);
-            setHolidaysError(err?.message || 'Unable to load holidays.');
-          }
-        })
-        .finally(() => {
-          if (isMounted) setHolidaysLoading(false);
-        });
-
-      const ltPromise = api.listLeaveTypes(user?.companyId ? { companyId: user.companyId } : undefined)
-        .then((ltRes: any) => {
-          if (!isMounted) return true;
-          if (Array.isArray(ltRes)) {
-            setLeaveTypesList(ltRes);
-          }
-          return true;
-        })
-        .catch(() => false);
-
-      const settingsPromise = api.getAttendanceSettings()
-        .then((settingsRes: any) => {
-          if (!isMounted || !settingsRes) return;
-          const payload = settingsRes?.data || settingsRes;
-          const explicitHours = Number(
-            payload?.workingHoursPerDay ??
-            payload?.dailyTargetHours ??
-            payload?.targetHours ??
-            payload?.expectedHours
-          );
-          if (Number.isFinite(explicitHours) && explicitHours > 0 && explicitHours <= 16) {
-            setShiftTargetHours(Math.round(explicitHours * 10) / 10);
-            return;
-          }
-          const startStr = String(payload?.shiftStart || '').trim();
-          const endStr = String(payload?.shiftEnd || '').trim();
-          if (startStr && endStr) {
-            const parseMins = (t: string) => {
-              const m = t.match(/(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
-              if (!m) return null;
-              let h = parseInt(m[1], 10);
-              const mins = parseInt(m[2], 10);
-              const ap = m[3]?.toUpperCase();
-              if (ap === 'PM' && h < 12) h += 12;
-              if (ap === 'AM' && h === 12) h = 0;
-              return h * 60 + mins;
-            };
-            const sM = parseMins(startStr);
-            const eM = parseMins(endStr);
-            if (sM !== null && eM !== null && eM > sM) {
-              const hrs = Math.round(((eM - sM) / 60) * 10) / 10;
-              if (hrs > 0 && hrs <= 16) setShiftTargetHours(hrs);
-            }
-          }
-        })
-        .catch(() => {
-          if (isMounted) setShiftTargetHours(null);
-        });
-
-      const companyPromise = api.getMyCompany()
-        .then((comp: any) => {
-          if (isMounted && comp?.name) {
-            setCompanyNameApi(String(comp.name).replace(/\s+Inc\.?$/i, '').trim());
-          }
-        })
-        .catch(() => undefined);
-
-      if (portalMode !== 'admin') {
-        const tasksPromise = api.listTasks()
-          .then((res: any) => {
-            if (!isMounted) return;
-            const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-            setEmpTasks(list);
-          })
-          .catch((err: any) => {
-            if (isMounted) {
-              setEmpTasks([]);
-              setEmpTasksError(err?.message || 'Unable to load tasks.');
-            }
-          })
-          .finally(() => {
-            if (isMounted) setEmpTasksLoading(false);
-          });
-
-        const meetingsPromise = api.getMeetings()
-          .then((res: any) => {
-            if (!isMounted) return;
-            const list = Array.isArray(res?.meetings)
-              ? res.meetings
-              : Array.isArray(res)
-                ? res
-                : Array.isArray(res?.data)
-                  ? res.data
-                  : [];
-            setEmpMeetings(list);
-          })
-          .catch((err: any) => {
-            if (isMounted) {
-              setEmpMeetings([]);
-              setEmpMeetingsError(err?.message || 'Unable to load meetings.');
-            }
-          })
-          .finally(() => {
-            if (isMounted) setEmpMeetingsLoading(false);
-          });
-
-        const payslipPromise = api.listPayslips(true)
-          .then((res: any) => {
-            if (!isMounted) return;
-            const list = Array.isArray(res)
-              ? res
-              : Array.isArray(res?.data)
-                ? res.data
-                : Array.isArray(res?.payslips)
-                  ? res.payslips
-                  : [];
-            setEmpPayslips(list);
-          })
-          .catch((err: any) => {
-            if (isMounted) {
-              setEmpPayslips([]);
-              setEmpPayslipsError(err?.message || 'Unable to load payslips.');
-            }
-          })
-          .finally(() => {
-            if (isMounted) setEmpPayslipsLoading(false);
-          });
-
-        const annPromise = api.getAnnouncements()
-          .then((res: any) => {
-            if (!isMounted) return;
-            const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-            setAnnouncements(list);
-          })
-          .catch((err: any) => {
-            if (isMounted) {
-              setAnnouncements([]);
-              setAnnouncementsError(err?.message || 'Unable to load announcements.');
-            }
-          })
-          .finally(() => {
-            if (isMounted) setAnnouncementsLoading(false);
-          });
-
-        const leavePromise = Promise.all([
-          ltPromise,
-          fetchLeaveQuotaData(activeEmpId)
-            .then((payload) => ({ ok: true as const, payload }))
-            .catch((err: any) => ({ ok: false as const, err })),
-        ])
-          .then(([ltOk, quotaRes]) => {
-            if (!isMounted) return;
-            if (quotaRes.ok) {
-              setLeaveQuotaData(quotaRes.payload);
-              if (!ltOk && !quotaRes.payload?.settings && !quotaRes.payload?.balances) {
-                setLeaveQuotaError('Unable to load leave balances.');
-              }
-            } else {
-              setLeaveQuotaData(null);
-              if (!ltOk) {
-                setLeaveQuotaError(quotaRes.err?.message || 'Unable to load leave balances.');
-              }
-            }
-          })
-          .finally(() => {
-            if (isMounted) setLeaveQuotaLoading(false);
-          });
-
-        await Promise.all([
-          holPromise,
-          settingsPromise,
-          companyPromise,
-          tasksPromise,
-          meetingsPromise,
-          payslipPromise,
-          annPromise,
-          leavePromise,
-        ]);
-      } else {
-        await Promise.all([holPromise, ltPromise, settingsPromise, companyPromise]);
-      }
-    };
-    fetchExtraData();
-
-    const handleLeaveQuotaSync = async () => {
-      if (portalMode === 'admin') return;
-      try {
-        const [payload, ltRes] = await Promise.all([
-          fetchLeaveQuotaData(activeEmpId),
-          api.listLeaveTypes(user?.companyId ? { companyId: user.companyId } : undefined).catch(() => []),
-        ]);
-        if (isMounted) {
-          setLeaveQuotaData(payload);
-          if (Array.isArray(ltRes) && ltRes.length > 0) {
-            setLeaveTypesList(ltRes);
-          }
-        }
-      } catch (_) { }
-    };
-
-    window.addEventListener('hrms_settings_updated', handleLeaveQuotaSync);
-    window.addEventListener('hrms_leaves_updated', handleLeaveQuotaSync);
-    window.addEventListener('hrms_leave_types_updated', handleLeaveQuotaSync);
-    return () => {
-      isMounted = false;
-      window.removeEventListener('hrms_settings_updated', handleLeaveQuotaSync);
-      window.removeEventListener('hrms_leaves_updated', handleLeaveQuotaSync);
-      window.removeEventListener('hrms_leave_types_updated', handleLeaveQuotaSync);
-    };
-  }, [portalMode, activeEmpId, user?.companyId, isSuperAdmin, liveTick]);
+    setLeaveQuotaLoading(false);
+    setAnnouncementsLoading(false);
+    setHolidaysLoading(false);
+    setEmpTasksLoading(false);
+    setEmpMeetingsLoading(false);
+    setEmpPayslipsLoading(false);
+  }, []);
 
   // Set of all identifier keys for this employee to match attendance records accurately
   const myCandidateIds = useMemo(() => {
@@ -1993,8 +1740,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <thead>
                       <tr className="bg-[#E5F5EB] text-[#166534] text-[11px] font-bold uppercase tracking-wider">
                         <th className="py-3 px-4">EMPLOYEE</th>
-                        <th className="py-3 px-4">ID</th>
-                        <th className="py-3 px-4">DESIGNATION</th>
                         <th className="py-3 px-4">CLOCK IN</th>
                         <th className="py-3 px-4">CLOCK OUT</th>
                         <th className="py-3 px-4">TOTAL WORK TIME</th>
@@ -2013,7 +1758,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         if (staffPageLoading && visibleStaff.length === 0) {
                           return Array.from({ length: 4 }).map((_, idx) => (
                             <tr key={`staff-skel-${idx}`} className="animate-pulse">
-                              <td colSpan={8} className="py-3.5 px-4">
+                              <td colSpan={7} className="py-3.5 px-4">
                                 <div className="h-4 bg-slate-100 rounded w-full" />
                               </td>
                             </tr>
@@ -2023,7 +1768,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         if (visibleStaff.length === 0) {
                           return (
                             <tr>
-                              <td colSpan={8} className="py-10 text-center text-xs text-[#6c757d]">
+                              <td colSpan={7} className="py-10 text-center text-xs text-[#6c757d]">
                                 <div className="flex flex-col items-center justify-center gap-1.5">
                                   <Users className="w-8 h-8 text-emerald-500/50" />
                                   <p className="font-bold text-[#343a40]">No employees in this company yet</p>
@@ -2087,8 +1832,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   <span className="truncate">{emp.firstName} {emp.lastName}</span>
                                 </div>
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs">{emp.employeeCode}</td>
-                              <td className="py-3 px-4 text-[#111827] text-xs truncate">{emp.designationTitle || 'Staff'}</td>
                               <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
                                 {todayRec?.checkIn && todayRec.checkIn !== '—' ? todayRec.checkIn : <span className="text-slate-300">—</span>}
                               </td>

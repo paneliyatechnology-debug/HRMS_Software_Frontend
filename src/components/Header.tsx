@@ -942,7 +942,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <img
                   src={getSharpAvatarUrl(user.avatarUrl, 128)}
                   alt={user.firstName || 'User'}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-top"
                 />
               ) : (
                 <>{readableInitials(user.firstName, user.lastName, user.email)}</>
@@ -964,7 +964,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="px-3.5 py-2.5 border-b border-[#f8f9fa] flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-full bg-[#f8f9fa] text-[#343a40] font-bold text-xs flex items-center justify-center shrink-0 border border-[#dee2e6] overflow-hidden">
                   {user.avatarUrl ? (
-                    <img src={getSharpAvatarUrl(user.avatarUrl, 128)} alt="Avatar" className="w-full h-full object-cover" />
+                    <img src={getSharpAvatarUrl(user.avatarUrl, 128)} alt="Avatar" className="w-full h-full object-cover object-top" />
                   ) : (
                     <>{readableInitials(user.firstName, user.lastName, user.email)}</>
                   )}

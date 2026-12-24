@@ -35,7 +35,7 @@ export function getSharpAvatarUrl(url?: string, size = 160): string {
     const afterUpload = clean.slice(idx);
     // Only inject transform if not already transformed (next segment is version v123... or public_id)
     if (/^v\d+\//.test(afterUpload) || !afterUpload.includes(',')) {
-      return `${clean.slice(0, idx)}c_fill,g_face,w_${size},h_${size},dpr_2.0,q_auto:best,f_auto/${afterUpload}`;
+      return `${clean.slice(0, idx)}c_fill,g_auto:face,w_${size},h_${size},dpr_2.0,q_auto:best,f_auto/${afterUpload}`;
     }
   }
   return clean;

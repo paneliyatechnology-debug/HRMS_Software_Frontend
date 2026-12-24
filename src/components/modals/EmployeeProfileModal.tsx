@@ -40,7 +40,7 @@ import {
   validateBankDetails,
 } from '../../lib/bankValidation';
 import { getTodayRecordForEmployee, getTodayDateString, parseTimeStringToTimestamp } from '../../lib/attendanceService';
-import { compressImage, validateImageFile } from '../../lib/imageUtils';
+import { compressImage, getSharpAvatarUrl, validateImageFile } from '../../lib/imageUtils';
 import { api, clearApiCache } from '../../lib/api';
 import { ProfilePhotoCard } from '../common/ProfilePhotoCard';
 import {
@@ -612,7 +612,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   <img
                     src={currentEmp.avatarUrl}
                     alt={currentEmp.firstName}
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-cover object-top"
                   />
                 ) : (
                   <span>{initials}</span>
@@ -1331,7 +1331,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
                     {currentEmp.avatarUrl ? (
-                      <img src={currentEmp.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                      <img src={getSharpAvatarUrl(currentEmp.avatarUrl, 128)} alt="Avatar" className="w-full h-full object-cover object-top" />
                     ) : (
                       <span className="text-[#1b4332] font-bold text-base">{initials}</span>
                     )}
@@ -1587,7 +1587,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 <div className="flex items-center gap-3.5 min-w-0">
                   <div className="w-12 h-12 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
                     {currentEmp.avatarUrl ? (
-                      <img src={currentEmp.avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+                      <img src={getSharpAvatarUrl(currentEmp.avatarUrl, 128)} alt="Avatar" className="w-full h-full object-cover object-top" />
                     ) : (
                       <span className="text-[#1b4332] font-bold text-base">{initials}</span>
                     )}

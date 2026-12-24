@@ -22,6 +22,7 @@ import {
   Search,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { getSharpAvatarUrl } from '../../lib/imageUtils';
 
 /* ==========================================================================
    TYPE DEFINITIONS (Strictly matching the /api/users/profile response)
@@ -264,9 +265,9 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
             <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-md shrink-0 tracking-wider overflow-hidden">
               {user?.avatarUrl ? (
                 <img
-                  src={user.avatarUrl}
+                  src={getSharpAvatarUrl(user.avatarUrl, 160)}
                   alt={fullName}
-                  className="w-full h-full object-cover rounded-full"
+                  className="w-full h-full object-cover object-top rounded-full"
                 />
               ) : (
                 <span>{initials}</span>

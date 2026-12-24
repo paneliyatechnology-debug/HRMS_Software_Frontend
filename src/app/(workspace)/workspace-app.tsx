@@ -151,12 +151,10 @@ export function WorkspaceApp() {
     }
 
     if (!isLoading && isAuthenticated && user?.id && activeModule !== 'dashboard' && !isModuleAllowedForUser(activeModule, user)) {
-      if (!isLoading && isAuthenticated && user?.id && activeModule !== 'dashboard' && !isModuleAllowedForUser(activeModule, user)) {
-        router.replace('/dashboard');
-        return;
-      }
-    }, [portalMode, activeModule, user, setPortalMode, router, isLoading, isAuthenticated]);
-}, [portalMode, activeModule, user, setPortalMode, router, isLoading, isAuthenticated]);
+      router.replace('/dashboard');
+      return;
+    }
+  }, [portalMode, activeModule, user, setPortalMode, router, isLoading, isAuthenticated]);
 
 const { showToast } = useSocket();
 

@@ -681,17 +681,23 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         setLiveEmployees(scopedEmps);
         setDepartments(Array.isArray(departmentsData) ? departmentsData : Array.isArray((departmentsData as any)?.data) ? (departmentsData as any).data : []);
       } else if (targetModule === 'attendance') {
-        const needEmployees = portalMode === 'admin' && employeesRef.current.length === 0;
+        const roleUpper = String(user?.role || '').toUpperCase();
+        const isAdminLike =
+          portalMode === 'admin' ||
+          ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(roleUpper);
+        const needEmployees = isAdminLike && employeesRef.current.length === 0;
         const [attendanceData, employeesData] = await Promise.all([
           api.getAttendance().catch(() => []),
           needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
         ]);
+        let activeEmps = employeesRef.current;
         if (needEmployees && Array.isArray(employeesData) && employeesData.length > 0) {
           const scopedEmps = scopeEmployees(employeesData);
+          employeesRef.current = scopedEmps;
+          activeEmps = scopedEmps;
           setEmployees(scopedEmps);
           setLiveEmployees(scopedEmps);
         }
-        const activeEmps = employeesRef.current.length > 0 ? employeesRef.current : (Array.isArray(employeesData) ? scopeEmployees(employeesData) : []);
         const scopedAtt = scopeAttendance(attendanceData, activeEmps);
         setAttendance((current) => {
           const updated = keepNewerPunch(scopedAtt, current);
@@ -859,20 +865,11 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     return () => window.removeEventListener('hrms_employees_updated', refreshEmployees);
   }, [activeModule]);
 
-  // Page-wise data loading: runs ONLY when activeModule changes or on user authentication (live updates come from Socket.IO)
+  // Page-wise data loading: runs after auth/role hydration when activeModule or portalMode changes (live updates come from Socket.IO)
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || isLoading || !user?.id) return;
     loadDataForModuleRef.current(activeModule);
-
-    // Lightweight 60s background refresh ONLY for the currently active module while tab is visible
-    const pollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        loadDataForModuleRef.current(activeModule);
-      }
-    }, 60000);
-
-    return () => clearInterval(pollTimer);
-  }, [isAuthenticated, activeModule]);
+  }, [isAuthenticated, isLoading, user?.id, user?.role, portalMode, activeModule]);
 
   // Real-time leave synchronization: strictly refreshes leaves only
   useEffect(() => {

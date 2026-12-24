@@ -272,11 +272,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (isLoading || !isAuthenticated) return;
     void refreshPlanStatus();
-    const onFocus = () => {
-      void refreshPlanStatus();
-    };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
   }, [isLoading, isAuthenticated, refreshPlanStatus]);
 
   const enrichUserData = async (baseUser: any) => {

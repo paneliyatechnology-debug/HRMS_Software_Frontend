@@ -1277,6 +1277,7 @@ async function saveAttendanceSettings(data: {
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/attendance/settings');
+    clearApiCache('/attendance/weekend-rules');
     return response.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -1290,8 +1291,7 @@ async function saveAttendanceSettings(data: {
 
 async function getWeekendRules() {
   try {
-    const response = await http.get('/attendance/weekend-rules');
-    return response.data;
+    return await deduplicatedGet('/attendance/weekend-rules');
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -1311,6 +1311,7 @@ async function saveWeekendRules(data: { weekendDays: number[]; saturdayRule: str
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/attendance/settings');
+    clearApiCache('/attendance/weekend-rules');
     return response.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2300,8 +2301,7 @@ async function createTeam(payload: { name: string; departmentId: string }) {
 
 async function listChatGroups() {
   try {
-    const res = await http.get('/chat/groups');
-    return res.data;
+    return await deduplicatedGet('/chat/groups');
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -2490,8 +2490,8 @@ async function clearChatGroupMessages(groupId: string) {
 
 async function getResignations() {
   try {
-    const res = await http.get('/resignations');
-    const rows = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.data) ? res.data.data : [];
+    const data = await deduplicatedGet('/resignations');
+    const rows = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [];
     return rows.filter((row: any) => row && row.id);
   } catch (error) {
     const data = axios.isAxiosError(error) ? error.response?.data : undefined;
@@ -2504,6 +2504,7 @@ async function getResignations() {
 async function submitResignation(payload: { employeeId?: string; reason: string }) {
   try {
     const res = await http.post('/resignations', payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/resignations');
     return res.data?.resignation || res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2518,6 +2519,7 @@ async function submitResignation(payload: { employeeId?: string; reason: string 
 async function assignResignationNotice(id: string, noticePeriodDays: number) {
   try {
     const res = await http.patch(`/resignations/${id}/notice`, { noticePeriodDays }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/resignations');
     return res.data?.resignation || res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2532,6 +2534,7 @@ async function assignResignationNotice(id: string, noticePeriodDays: number) {
 async function approveResignation(id: string, actorName?: string) {
   try {
     const res = await http.post(`/resignations/${id}/approve`, { actorName }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/resignations');
     return res.data?.resignation || res.data || { success: true };
   } catch (error) {
     const data = axios.isAxiosError(error) ? error.response?.data : undefined;
@@ -2547,6 +2550,7 @@ async function approveResignation(id: string, actorName?: string) {
 async function updateResignationClearance(id: string, payload: { clearance: Record<string, boolean>; actorName?: string }) {
   try {
     const res = await http.patch(`/resignations/${id}/clearance`, payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/resignations');
     return res.data?.resignation || res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2575,6 +2579,7 @@ async function createAnnouncement(payload: {
       targetEmployeeId: payload.targetEmployeeId,
       departmentName: payload.departmentName,
     }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/notices');
     return res.data?.notice || res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2588,8 +2593,8 @@ async function createAnnouncement(payload: {
 
 async function getAnnouncements(_employeeId?: string) {
   try {
-    const res = await http.get('/notices/board');
-    return Array.isArray(res.data) ? res.data : [];
+    const data = await deduplicatedGet('/notices/board');
+    return Array.isArray(data) ? data : [];
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -2603,6 +2608,7 @@ async function getAnnouncements(_employeeId?: string) {
 async function deleteAnnouncement(id: string) {
   try {
     const res = await http.delete(`/notices/board/${id}`);
+    clearApiCache('/notices');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2616,8 +2622,8 @@ async function deleteAnnouncement(id: string) {
 
 async function listNotices() {
   try {
-    const res = await http.get('/notices');
-    const rows = Array.isArray(res.data?.data) ? res.data.data : [];
+    const data = await deduplicatedGet('/notices');
+    const rows = Array.isArray(data?.data) ? data.data : [];
     return rows.map((row: any) => ({
       id: String(row.id || ''),
       kind: String(row.kind || 'message'),
@@ -2639,6 +2645,7 @@ async function listNotices() {
 async function dismissNotice(id: string) {
   try {
     const res = await http.delete(`/notices/${id}`);
+    clearApiCache('/notices');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2653,6 +2660,7 @@ async function dismissNotice(id: string) {
 async function clearNotices() {
   try {
     const res = await http.delete('/notices');
+    clearApiCache('/notices');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2689,8 +2697,7 @@ async function removeFcmToken(token?: string) {
 
 async function listDirectChats() {
   try {
-    const res = await http.get('/chat/direct');
-    return res.data;
+    return await deduplicatedGet('/chat/direct');
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -2703,8 +2710,7 @@ async function listDirectChats() {
 
 async function listDirectChat(userId: string) {
   try {
-    const res = await http.get(`/chat/direct/${userId}`);
-    return res.data;
+    return await deduplicatedGet(`/chat/direct/${userId}`);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -2823,8 +2829,7 @@ async function deleteAllDirectChats() {
 
 async function listStaffThreads() {
   try {
-    const res = await http.get('/chat/staff');
-    return res.data;
+    return await deduplicatedGet('/chat/staff');
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4743,8 +4748,7 @@ async function getMyWfhToday() {
 
 async function listWfhRequests(params?: { status?: string; userId?: string }) {
   try {
-    const res = await http.get('/attendance/wfh-requests', { params });
-    const data = res.data;
+    const data = await deduplicatedGet('/attendance/wfh-requests', { params });
     return Array.isArray(data) ? data : (data?.data || []);
   } catch (error) {
     const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
@@ -4894,8 +4898,7 @@ async function createMeeting(payload: Record<string, unknown>) {
 }
 
 async function getMeetings(status?: string) {
-  const res = await http.get('/meetings', { params: status ? { status } : undefined });
-  return res.data;
+  return deduplicatedGet('/meetings', { params: status ? { status } : undefined });
 }
 
 async function getMeetingDetails(codeOrId: string) {

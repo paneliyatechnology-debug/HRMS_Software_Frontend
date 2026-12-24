@@ -220,15 +220,22 @@ export function WorkspaceApp() {
         canReadCompanyLists &&
         ['team', 'organization'].includes(targetModule) &&
         designations.length === 0;
-      const needLeaves =
-        !isSuperAdmin && targetModule === 'calendar';
-      const needAttendance =
-        !isSuperAdmin && targetModule === 'calendar';
+      const needLeaves = false;
+      const needAttendance = false;
       const needPayroll = false;
       const needJobsAndCandidates =
         canReadCompanyLists && hasRecruitment && targetModule === 'recruitment';
       const needAssets = canReadCompanyLists && targetModule === 'assets';
 
+      const canManageTeamOrTasks = [
+        'ADMIN',
+        'COMPANY_ADMIN',
+        'ORG_ADMIN',
+        'HR',
+        'MANAGER',
+        'TEAM_LEADER',
+        'SUPERVISOR',
+      ].includes(role);
       const [
         statsData,
         employeesData,
@@ -243,8 +250,8 @@ export function WorkspaceApp() {
       ] = await Promise.all([
         needStats ? api.getDashboardStats().catch(() => null) : Promise.resolve(null),
         needEmployees
-          ? api.getEmployees().catch(() => api.getTeamCandidates().catch(() => []))
-          : (targetModule === 'organization' || targetModule === 'tasks') && !isSuperAdmin
+          ? api.getEmployees().catch(() => (canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : []))
+          : (targetModule === 'organization' || targetModule === 'tasks') && canManageTeamOrTasks && employeesRef.current.length === 0
             ? api.getTeamCandidates().catch(() => [])
             : Promise.resolve(null),
         needDepartments ? api.getDepartments().catch(() => []) : Promise.resolve(null),

@@ -72,32 +72,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   employees = [],
   onOpenProfile,
 }) => {
-  const { user } = useAuth();
+  const { user, planStatus } = useAuth();
   const { unreadNoticesCount } = useSocket();
   const resigned = Boolean(user?.resigned);
   const [internalCollapsed, setInternalCollapsed] = useState(false);
-  const [hasPremium, setHasPremium] = useState(false);
+  const hasPremium =
+    String(user?.role || '').toUpperCase() !== 'SUPER_ADMIN' &&
+    Boolean(planStatus?.premium) &&
+    Array.isArray(planStatus?.features) &&
+    planStatus.features.includes('face_clock');
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     people: true,
   });
-
-  useEffect(() => {
-    const role = String(user?.role || '').toUpperCase();
-    if (!role || role === 'SUPER_ADMIN') return;
-    let active = true;
-    api.getCompanyFeatures()
-      .then((res: any) => {
-        if (!active) return;
-        const data = res?.data || res;
-        const isPrem = Boolean(data?.premium);
-        const feats = Array.isArray(data?.features) ? (data.features as string[]) : [];
-        setHasPremium(isPrem && feats.includes('face_clock'));
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [user?.role]);
 
   // Dynamic White-label Company Branding
   const [companyInfo, setCompanyInfo] = useState<{ name: string; logoUrl?: string }>({

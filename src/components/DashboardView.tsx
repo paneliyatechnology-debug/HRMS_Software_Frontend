@@ -368,7 +368,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     void loadPhotoRequests();
     void loadCelebrations();
   });
-  useCompanyLive(['all', 'employees', 'attendance', 'leaves', 'announcements', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
+  useCompanyLive(['leaves', 'announcements', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
     setLiveTick((t) => t + 1);
   });
 
@@ -515,7 +515,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
     let isMounted = true;
     const fetchExtraData = async () => {
-      if (portalMode !== 'admin' && isMounted) {
+      if (portalMode !== 'admin' && isMounted && liveTick === 0) {
         setHolidaysLoading(true);
         setAnnouncementsLoading(true);
         setEmpTasksLoading(true);

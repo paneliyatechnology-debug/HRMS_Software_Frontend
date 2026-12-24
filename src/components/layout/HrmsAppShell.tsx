@@ -784,6 +784,8 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           setLiveAttendanceRecords(updated);
           return updated;
         });
+        // Live socket payload already updated attendance state — skip redundant API refetch
+        return;
       }
       const moduleName = activeModuleRef.current;
       if (moduleName === 'dashboard' || moduleName === 'attendance') {
@@ -792,9 +794,9 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     };
     window.addEventListener('hrms_attendance_live', reloadLiveAttendance);
     const watched: Record<string, string[]> = {
-      dashboard: ['employees', 'attendance', 'leaves', 'announcements', 'payroll', 'organization', 'all'],
+      dashboard: ['employees', 'leaves', 'announcements', 'payroll', 'organization'],
       employees: ['employees', 'all'],
-      attendance: ['attendance', 'employees', 'all'],
+      attendance: ['employees', 'all'],
       leaves: ['leaves', 'employees', 'all'],
       payroll: ['payroll', 'employees', 'all'],
       payslips: ['payroll', 'all'],
@@ -830,19 +832,10 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     return () => window.removeEventListener('hrms_employees_updated', refreshEmployees);
   }, [activeModule]);
 
-  // Page-wise data loading: runs ONLY when activeModule changes or on user authentication
+  // Page-wise data loading: runs ONLY when activeModule changes or on user authentication (live updates come from Socket.IO)
   useEffect(() => {
     if (!isAuthenticated) return;
     loadDataForModuleRef.current(activeModule);
-
-    // Lightweight 60s background refresh ONLY for the currently active module while tab is visible
-    const pollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        loadDataForModuleRef.current(activeModule);
-      }
-    }, 60000);
-
-    return () => clearInterval(pollTimer);
   }, [isAuthenticated, activeModule]);
 
   // Real-time leave synchronization: strictly refreshes leaves only

@@ -661,11 +661,14 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     s.on('leave_status_updated', handleIncomingLeaveStatus);
 
     const handleAttendanceLive = (payload?: any) => {
-      clearApiCache('attendance');
-      clearApiCache('/dashboard');
-      clearApiCache('work');
       window.dispatchEvent(new CustomEvent('hrms_attendance_live', { detail: payload || null }));
-      window.dispatchEvent(new CustomEvent('hrms_work_status_updated'));
+      // Only trigger API fallback when the socket event does not already carry full live logic/state
+      if (!payload?.logic) {
+        clearApiCache('attendance');
+        clearApiCache('/dashboard');
+        clearApiCache('work');
+        window.dispatchEvent(new CustomEvent('hrms_work_status_updated'));
+      }
     };
     s.on('attendance_live', handleAttendanceLive);
     s.on('attendance_updated', handleAttendanceLive);

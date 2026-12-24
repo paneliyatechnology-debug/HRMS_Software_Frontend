@@ -357,11 +357,6 @@ export function WorkspaceApp() {
     const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
     if (isAuthenticated && (isSuperAdmin || (planGate.checked && planGate.premium))) {
       void loadData(activeModule);
-      const pollInterval = setInterval(() => {
-        if (document.visibilityState === 'visible') {
-          void loadData(activeModuleRef.current);
-        }
-      }, 60000);
       const handleUpdate = () => void loadData(activeModuleRef.current);
       let lastResumeAt = 0;
       const handleResumeSync = () => {
@@ -377,7 +372,6 @@ export function WorkspaceApp() {
       document.addEventListener('visibilitychange', handleResumeSync);
       window.addEventListener('focus', handleResumeSync);
       return () => {
-        clearInterval(pollInterval);
         window.removeEventListener('hrms_employees_updated', handleUpdate);
         window.removeEventListener('hrms_announcements_updated', handleUpdate);
         window.removeEventListener('hrms_leaves_updated', handleUpdate);

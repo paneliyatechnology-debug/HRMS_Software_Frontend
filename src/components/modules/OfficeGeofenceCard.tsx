@@ -35,8 +35,23 @@ type StatusNotice = {
   text: string;
 };
 
+type LeafletLib = {
+  map: (el: HTMLDivElement) => LeafletMap;
+  tileLayer: (url: string, opts: { attribution: string }) => { addTo: (map: LeafletMap) => void };
+  divIcon: (opts: { className: string; html: string; iconSize: [number, number]; iconAnchor: [number, number] }) => unknown;
+  marker: (point: [number, number], opts: { icon: unknown }) => {
+    addTo: (map: LeafletMap) => { setLatLng: (point: [number, number]) => void };
+  };
+  circle: (
+    point: [number, number],
+    opts: { radius: number; color: string; weight: number; fillColor: string; fillOpacity: number },
+  ) => {
+    addTo: (map: LeafletMap) => { setLatLng: (point: [number, number]) => void; setRadius: (meters: number) => void };
+  };
+};
+
 type LeafletMap = {
-  setView: (center: [number, number], zoom: number) => void;
+  setView: (center: [number, number], zoom: number) => LeafletMap;
   panTo: (center: [number, number]) => void;
   on: (event: string, handler: (event: { latlng: { lat: number; lng: number } }) => void) => void;
   remove: () => void;
@@ -99,15 +114,20 @@ function OfficeAreaMap({
   const markerRef = useRef<{ setLatLng: (point: [number, number]) => void } | null>(null);
   const circleRef = useRef<{ setLatLng: (point: [number, number]) => void; setRadius: (meters: number) => void } | null>(null);
   const pickRef = useRef(onPick);
-  pickRef.current = onPick;
-
   const pointRef = useRef({ latitude, longitude, radiusMeters });
-  pointRef.current = { latitude, longitude, radiusMeters };
+
+  useEffect(() => {
+    pickRef.current = onPick;
+  }, [onPick]);
+
+  useEffect(() => {
+    pointRef.current = { latitude, longitude, radiusMeters };
+  }, [latitude, longitude, radiusMeters]);
 
   useEffect(() => {
     let cancelled = false;
     const draw = () => {
-      const leaflet = (window as unknown as { L?: any }).L;
+      const leaflet = (window as unknown as { L?: LeafletLib }).L;
       if (!leaflet || !holder.current || mapRef.current || cancelled) return;
       const here = pointRef.current;
       const map = leaflet.map(holder.current).setView([here.latitude, here.longitude], 16);
@@ -198,8 +218,8 @@ export function OfficeGeofenceCard() {
     if (planStatus.checked && !hasGeofenceFeature) return;
     let cancelled = false;
     const placeHere = (data: Fence) => {
-      const rawLat = (data as any)?.latitude;
-      const rawLng = (data as any)?.longitude;
+      const rawLat = data?.latitude;
+      const rawLng = data?.longitude;
       const hasCoords =
         rawLat !== null && rawLat !== undefined && rawLat !== '' && rawLng !== null && rawLng !== undefined && rawLng !== '';
       const latitude = hasCoords ? Number(rawLat) : NaN;

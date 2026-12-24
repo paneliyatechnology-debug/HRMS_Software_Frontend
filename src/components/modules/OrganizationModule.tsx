@@ -109,7 +109,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   const [loadingDepartments, setLoadingDepartments] = useState(false);
 
   useEffect(() => {
-    if (propEmployees.length > 0) return;
+    if (propEmployees.length > 0 || !canManageMembers) return;
     let active = true;
     void api.getTeamCandidates().then((list) => {
       if (active && Array.isArray(list) && list.length > 0) {
@@ -119,7 +119,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
     return () => {
       active = false;
     };
-  }, [propEmployees.length]);
+  }, [propEmployees.length, canManageMembers]);
 
   const loadDepartments = useCallback(async () => {
     setLoadingDepartments(true);

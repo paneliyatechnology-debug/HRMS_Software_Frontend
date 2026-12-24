@@ -160,6 +160,9 @@ export const MeetingsModule: React.FC = () => {
   const [detailData, setDetailData] = useState<any | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+
   const loadMeetings = useCallback(async () => {
     setLoading(true);
     try {
@@ -170,7 +173,7 @@ export const MeetingsModule: React.FC = () => {
       setMeetings(Array.isArray(mRes?.meetings) ? mRes.meetings : []);
       if (Array.isArray(empRes)) setEmployees(empRes);
     } catch (err: any) {
-      showToast({
+      showToastRef.current({
         title: 'Meetings',
         message: err?.response?.data?.message || err?.message || 'Could not load meetings.',
         type: 'error',
@@ -178,7 +181,7 @@ export const MeetingsModule: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => {
     loadMeetings();

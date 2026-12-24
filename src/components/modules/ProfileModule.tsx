@@ -21,8 +21,6 @@ import {
   Briefcase,
   Search,
 } from 'lucide-react';
-import axios from 'axios';
-import { getCookie } from '../../lib/cookies';
 import { api } from '../../lib/api';
 
 /* ==========================================================================
@@ -98,31 +96,8 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
     setError(null);
 
     try {
-      // Fetch directly from the profile endpoint
-      let data: ProfileResponseData | null = null;
-
-      try {
-        // 1. Try via Next.js route handler /api/users/profile
-        const res = await axios.get('/api/users/profile', {
-          withCredentials: true,
-          headers: {
-            Authorization: `Bearer ${getCookie('accessToken') || getCookie('hrms_auth_token') || getCookie('bearerToken') || ''}`,
-          },
-        });
-        if (res.data && res.data.user) {
-          data = res.data;
-        }
-      } catch (err: any) {
-        console.warn('[ProfileModule] /api/users/profile attempt:', err?.message);
-      }
-
-      // 2. If not loaded, fallback to api.getProfile()
-      if (!data) {
-        const apiRes = await api.getProfile();
-        if (apiRes && (apiRes as any).user) {
-          data = apiRes as ProfileResponseData;
-        }
-      }
+      const apiRes = await api.getProfile();
+      const data = apiRes && (apiRes as any).user ? (apiRes as ProfileResponseData) : null;
 
       if (data && data.user) {
         setProfileData(data);

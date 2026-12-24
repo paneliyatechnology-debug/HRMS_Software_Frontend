@@ -1948,6 +1948,16 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     assignedTo: l.assignedTo || null,
     assignedToName: l.assignedToName || null,
     assignedToRole: l.assignedToRole || null,
+    approvers: Array.isArray(l.approvers)
+      ? l.approvers.map((a: any) => ({
+          approverId: String(a.approverId || ''),
+          approverName: a.approverName || null,
+          approverRole: a.approverRole || null,
+          status: (a.status === 'Approved' || a.status === 'Rejected' ? a.status : 'Pending') as 'Pending' | 'Approved' | 'Rejected',
+          response: a.response || null,
+          reviewedAt: a.reviewedAt || null,
+        }))
+      : [],
     reviewedBy: l.reviewedBy || null,
     reviewedByName: l.reviewedByName || null,
     reviewedByRole: l.reviewedByRole || null,
@@ -1960,6 +1970,7 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
 export interface ApplyLeaveInput {
   userId?: string;
   assignedTo?: string;
+  assignedToIds?: string[];
   leaveType: string;
   reason: string;
   days?: Array<{ date: string; portion: string }>;
@@ -2011,9 +2022,15 @@ async function applyLeave(data: ApplyLeaveInput) {
       }
     }
 
+    const assignedToIds = Array.isArray(data.assignedToIds)
+      ? Array.from(new Set(data.assignedToIds.map((id) => String(id || '').trim()).filter(Boolean)))
+      : data.assignedTo
+        ? [data.assignedTo]
+        : [];
     const payload = {
       userId: data.userId || undefined,
-      assignedTo: data.assignedTo || undefined,
+      assignedTo: assignedToIds[0] || undefined,
+      assignedToIds: assignedToIds.length ? assignedToIds : undefined,
       leaveType: data.leaveType,
       reason: data.reason,
       days: daysArray,

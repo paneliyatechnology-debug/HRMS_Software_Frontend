@@ -644,6 +644,16 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     ? Math.min(startIndex + paginatedLeaves.length, totalItemsCount)
     : Math.min(startIndex + itemsPerPage, displayedLeaves.length);
 
+  const canDecideLeave = (leave: LeaveRequest) => {
+    if (leave.status !== 'Pending') return false;
+    if (myId && leave.employeeId === myId) return false;
+    if (Array.isArray(leave.approvers) && leave.approvers.length > 0) {
+      const mine = myId ? leave.approvers.find((a) => a.approverId === myId) : undefined;
+      return Boolean(mine && mine.status === 'Pending');
+    }
+    return canApproveRejectLeave(user);
+  };
+
   const handleOpenApproveModal = (leave: LeaveRequest) => {
     setApprovingLeave(leave);
     setApprovalRemarks('');
@@ -659,18 +669,24 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
     setProcessingId(id);
     try {
-      await api.acceptLeave(id, note);
+      const res = await api.acceptLeave(id, note);
+      const finalStatus: 'Approved' | 'Pending' =
+        res?.finalStatus === 'Pending' || res?.leave?.status === 'Pending' ? 'Pending' : 'Approved';
       showToast({
         type: 'success',
-        title: 'Leave Approved Successfully',
-        message: `${empName}'s ${leaveType} has been approved and leave balance deducted.`,
+        title: finalStatus === 'Pending' ? 'Approval Recorded' : 'Leave Approved Successfully',
+        message:
+          res?.message ||
+          (finalStatus === 'Pending'
+            ? 'Your approval is recorded. Waiting for remaining approver(s).'
+            : `${empName}'s ${leaveType} has been approved and leave balance deducted.`),
       });
       emitLeaveStatusUpdated({
         id,
         employeeId: empId,
         employeeName: empName,
         leaveType,
-        status: 'Approved',
+        status: finalStatus,
         reason: note,
       });
       setApprovingLeave(null);
@@ -679,7 +695,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('hrms_leaves_updated', {
-            detail: { id, employeeId: empId, status: 'Approved', response: note, comments: note },
+            detail: { id, employeeId: empId, status: finalStatus, response: note, comments: note },
           })
         );
       }
@@ -861,7 +877,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           {isProcessing ? 'Cancelling...' : 'Cancel Leave'}
                         </button>
                       )}
-                    {canApproveRejectLeave(user) && (!myId || viewingLeave.employeeId !== myId) && viewingLeave.status === 'Pending' && (
+                    {canDecideLeave(viewingLeave) && (
                       <>
                         <button
                           type="button"
@@ -947,7 +963,46 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         </span>
                       )}
                     </div>
-                    {viewingLeave.assignedToName && (
+                    {Array.isArray(viewingLeave.approvers) && viewingLeave.approvers.length > 0 ? (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[11px] font-semibold text-slate-500 block">
+                          Assigned Approvers ({viewingLeave.approvers.filter((a) => a.status === 'Approved').length}/{viewingLeave.approvers.length} Approved)
+                        </span>
+                        <div className="space-y-1">
+                          {viewingLeave.approvers.map((ap) => {
+                            const roleLabel =
+                              ap.approverRole === 'TEAM_LEADER' || ap.approverRole === 'SUPERVISOR'
+                                ? 'Team Leader'
+                                : ap.approverRole === 'ADMIN'
+                                  ? 'Admin'
+                                  : ap.approverRole || '';
+                            const pillClass =
+                              ap.status === 'Approved'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : ap.status === 'Rejected'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-amber-50 text-amber-700 border-amber-200';
+                            return (
+                              <div
+                                key={ap.approverId}
+                                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200/80 text-[11px]"
+                              >
+                                <span className="font-semibold text-slate-800">
+                                  {ap.approverName || 'Approver'}
+                                  {roleLabel ? <span className="text-slate-500 font-normal"> ({roleLabel})</span> : null}
+                                </span>
+                                <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${pillClass}`}>
+                                  {ap.status}
+                                </span>
+                                {ap.response && (
+                                  <span className="w-full text-[11px] text-slate-600">{ap.response}</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : viewingLeave.assignedToName ? (
                       <p className="text-[11px] text-slate-500">
                         Assigned to:{' '}
                         <span className="font-semibold text-slate-700">
@@ -962,7 +1017,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             : ''}
                         </span>
                       </p>
-                    )}
+                    ) : null}
                     <p
                       className={`text-xs sm:text-sm leading-relaxed ${viewingLeave.response || viewingLeave.comments
                         ? viewingLeave.status === 'Rejected'
@@ -1558,7 +1613,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             {isProcessing ? 'Cancelling...' : 'Cancel'}
                           </button>
                         )}
-                        {canApproveRejectLeave(user) && leave.status === 'Pending' && (
+                        {canDecideLeave(leave) && (
                           <>
                             <button
                               onClick={() => handleOpenApproveModal(leave)}
@@ -1810,7 +1865,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   </span>
                                 </button>
                               )}
-                              {canApproveRejectLeave(user) && (!myId || leave.employeeId !== myId) && leave.status === 'Pending' && (
+                              {canDecideLeave(leave) && (
                                 <>
                                   <button
                                     type="button"

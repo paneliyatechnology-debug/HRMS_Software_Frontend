@@ -172,7 +172,7 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/20 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/20 p-3 sm:p-4 animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
@@ -188,7 +188,7 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-sm sm:text-base font-bold text-[#111827] truncate">
-                  Custom Access — {employee.firstName} {employee.lastName}
+                  Custom Access - {employee.firstName} {employee.lastName}
                 </h3>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${

@@ -425,7 +425,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 text-sm truncate">{doc.title}</p>
                       <p className="text-[11px] text-slate-400 truncate">
-                        {doc.userName || doc.employeeName || '—'} • {doc.uploadDate}
+                        {doc.userName || doc.employeeName || '-'} • {doc.uploadDate}
                       </p>
                     </div>
                   </div>
@@ -559,7 +559,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                       </div>
                     </td>
                     <td className="py-3 px-3 font-medium text-slate-700">
-                      <span className="block font-semibold text-slate-900">{doc.userName || doc.employeeName || '—'}</span>
+                      <span className="block font-semibold text-slate-900">{doc.userName || doc.employeeName || '-'}</span>
                       {doc.companyName && (
                         <span className="text-[10px] text-slate-400 block">{doc.companyName}</span>
                       )}
@@ -645,7 +645,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
             onClick={(e) => {
               if (e.target === e.currentTarget) setIsUploadOpen(false);
             }}
-            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 animate-in fade-in duration-200 cursor-pointer"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -756,7 +756,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                         {selectedFile.name}
                       </span>
                       <span className="text-[10px] text-slate-500">
-                        {(selectedFile.size / 1024).toFixed(1)} KB — Click to change file
+                        {(selectedFile.size / 1024).toFixed(1)} KB - Click to change file
                       </span>
                     </div>
                   ) : (

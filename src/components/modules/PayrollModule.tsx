@@ -1255,10 +1255,10 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: PREVIEW PAYROLL */}
       {mounted && previewItems && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setPreviewItems(null)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setPreviewItems(null)}>
           <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3">
-              <h3 className="text-base font-bold text-slate-900">Payroll Preview — {selectedMonth}</h3>
+              <h3 className="text-base font-bold text-slate-900">Payroll Preview - {selectedMonth}</h3>
               <div className="flex items-center gap-2">
                 <div className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 bg-slate-50 text-xs">
                   <button
@@ -1345,10 +1345,10 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: MARK PAID */}
       {mounted && payingRecord && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setPayingRecord(null)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setPayingRecord(null)}>
           <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-bold text-slate-900">Record Payment — {payingRecord.userName}</h3>
+              <h3 className="text-base font-bold text-slate-900">Record Payment - {payingRecord.userName}</h3>
               <button onClick={() => setPayingRecord(null)} className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleConfirmPay} className="space-y-3 text-xs">
@@ -1407,7 +1407,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: CONFIGURE SALARY STRUCTURE */}
       {mounted && editingSalaryEmp && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setEditingSalaryEmp(null)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setEditingSalaryEmp(null)}>
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="p-4 border-b border-slate-100 flex justify-between items-center">
               <h3 className="text-base font-bold text-slate-900">Configure Salary Structure &amp; PF</h3>
@@ -1483,7 +1483,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: ISSUE ADVANCE */}
       {mounted && isAdvanceModalOpen && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsAdvanceModalOpen(false)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setIsAdvanceModalOpen(false)}>
           <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center">
               <h3 className="text-base font-bold text-slate-900">Issue Advance Salary</h3>
@@ -1528,10 +1528,10 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: SALARY REVISION HISTORY */}
       {mounted && revisionEmp && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setRevisionEmp(null)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setRevisionEmp(null)}>
           <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-bold text-slate-900">Salary Revisions — {revisionEmp.userName}</h3>
+              <h3 className="text-base font-bold text-slate-900">Salary Revisions - {revisionEmp.userName}</h3>
               <button onClick={() => setRevisionEmp(null)} className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             {loadingRevisions ? (
@@ -1559,7 +1559,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
       {/* MODAL: PAYSLIP DETAIL */}
       {mounted && selectedPayslip && createPortal(
         <div
-          className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={() => setSelectedPayslip(null)}
         >
           <div
@@ -1663,7 +1663,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
       {/* MODAL: ACTION INPUT (HOLD / REJECT / RECOVER) */}
       {mounted && promptModal && createPortal(
         <div
-          className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4"
           onClick={() => !promptBusy && setPromptModal(null)}
         >
           <form

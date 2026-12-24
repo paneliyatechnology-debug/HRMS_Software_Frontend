@@ -607,7 +607,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -719,8 +719,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             {selectedLeaveTypeObj && (selectedLeaveTypeObj.preDays != null || selectedLeaveTypeObj.postDays != null) && (
               <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px]">
                 {selectedLeaveTypeObj.preDays != null && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-semibold">
-                    Pre-apply: {selectedLeaveTypeObj.preDays === 0 ? 'Same day OK' : `${selectedLeaveTypeObj.preDays}d advance`}
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                    pre-apply: {selectedLeaveTypeObj.preDays === 0 ? 'No past dates' : `Up to ${selectedLeaveTypeObj.preDays}d after`}
                   </span>
                 )}
                 {selectedLeaveTypeObj.postDays != null && (

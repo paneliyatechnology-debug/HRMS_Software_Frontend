@@ -646,7 +646,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
     { module: 'System Audit Logs', companyAdmin: true, hrAdmin: true, manager: false, employee: false, recruiter: false, finance: false },
   ];
 
-  // ── Work Availability & Display Preferences Panel ──
+  // â”€â”€ Work Availability & Display Preferences Panel â”€â”€
   const renderWorkAndDisplayPanel = () => {
     const workStatusOptions = [
       {
@@ -842,8 +842,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:border-emerald-600"
               >
                 <option value="English">English</option>
-                <option value="Hindi">Hindi (हिंदी)</option>
-                <option value="Gujarati">Gujarati (ગુજરાતી)</option>
+                <option value="Hindi">Hindi (à¤¹à¤¿à¤‚à¤¦à¥€)</option>
+                <option value="Gujarati">Gujarati (àª—à«àªœàª°àª¾àª¤à«€)</option>
               </ThemedSelect>
             </div>
           </div>
@@ -891,9 +891,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
     );
   };
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
   // EMPLOYEE VIEW
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
   if (isEmployee) {
     const employeeNavItems = [
       { id: 'profile', label: 'Personal Profile', desc: 'Avatar, phone & emergency contact', icon: User },
@@ -1203,9 +1203,9 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
     );
   }
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
   // ADMIN VIEW: Clean Modern Two-Column Layout
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
   const allAdminNavItems = [
     { id: 'company', label: 'Company Profile', desc: 'Name, GSTIN, contacts & address', icon: Building },
     { id: 'geofence', label: 'Office Geofencing', desc: 'GPS coordinates, radius & punch lock', icon: MapPin },
@@ -1259,14 +1259,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
 
         {/* Right Main Content Area */}
         <div className="flex-1 min-w-0 w-full lg:h-full lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
-          {/* ── Tab: Office Geofencing ── */}
+          {/* â”€â”€ Tab: Office Geofencing â”€â”€ */}
           {adminActiveTab === 'geofence' && (
             <div className="animate-in fade-in duration-200">
               <OfficeGeofenceCard />
             </div>
           )}
 
-          {/* ── Tab 1: Company Profile ── */}
+          {/* â”€â”€ Tab 1: Company Profile â”€â”€ */}
           {adminActiveTab === 'company' && (
             <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-xs space-y-6 animate-in fade-in duration-200">
               <AvatarCropModal
@@ -1408,7 +1408,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
             </div>
           )}
 
-          {/* ── Tab 2: Shifts & Attendance ── */}
+          {/* â”€â”€ Tab 2: Shifts & Attendance â”€â”€ */}
           {adminActiveTab === 'schedule' && (
             <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-xs space-y-6 animate-in fade-in duration-200">
               <div>
@@ -1597,7 +1597,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                         <span>Calculated Daily Punch Window</span>
                       </div>
                       <p className="text-xl font-mono font-semibold tracking-tight text-white mt-1">
-                        {allowedStart} — {allowedEnd}
+                        {allowedStart} - {allowedEnd}
                       </p>
                       <p className="text-[11px] text-emerald-100/70 mt-0.5">
                         Allowed clock-in starts at {allowedStart} with a {scheduleData.gracePeriodMinutes || 15}-minute grace window
@@ -1636,7 +1636,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
             </div>
           )}
 
-          {/* ── Tab 4: Plans & Premium (GET /premium, GET /plans, POST /plans, PATCH /plans/:id, DELETE /plans/:id, POST /plans/:id/sell, GET /premium/orders, POST /premium/orders, PATCH /premium/orders/:id) ── */}
+          {/* â”€â”€ Tab 4: Plans & Premium (GET /premium, GET /plans, POST /plans, PATCH /plans/:id, DELETE /plans/:id, POST /plans/:id/sell, GET /premium/orders, POST /premium/orders, PATCH /premium/orders/:id) â”€â”€ */}
           {adminActiveTab === 'plans' && (
             <div className="space-y-6 animate-in fade-in duration-200">
               {!canManagePlans && (
@@ -1655,7 +1655,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                         </div>
                         <p className="mt-1 text-xs text-slate-500">
                           {premiumStatus?.order
-                            ? `₹${Number(premiumStatus.order.price || 0).toLocaleString('en-IN')} for ${premiumStatus.order.durationMonths || 1} month${Number(premiumStatus.order.durationMonths) === 1 ? '' : 's'} · ends ${premiumStatus.endsOn || '—'}`
+                            ? `₹${Number(premiumStatus.order.price || 0).toLocaleString('en-IN')} for ${premiumStatus.order.durationMonths || 1} month${Number(premiumStatus.order.durationMonths) === 1 ? '' : 's'} Â· ends ${premiumStatus.endsOn || '-'}`
                             : 'Pick a plan below and pay with Razorpay.'}
                         </p>
                       </div>
@@ -1663,8 +1663,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                   </div>
                   <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {[
-                      ['Price', premiumStatus?.order?.price != null ? `₹${Number(premiumStatus.order.price).toLocaleString('en-IN')}` : '—'],
-                      ['Duration', premiumStatus?.order?.durationMonths ? `${premiumStatus.order.durationMonths} month${Number(premiumStatus.order.durationMonths) === 1 ? '' : 's'}` : '—'],
+                      ['Price', premiumStatus?.order?.price != null ? `₹${Number(premiumStatus.order.price).toLocaleString('en-IN')}` : '-'],
+                      ['Duration', premiumStatus?.order?.durationMonths ? `${premiumStatus.order.durationMonths} month${Number(premiumStatus.order.durationMonths) === 1 ? '' : 's'}` : '-'],
                       ['Payment', 'Razorpay'],
                       ['Status', premiumStatus?.premium ? 'Paid' : premiumStatus?.order?.status || 'None'],
                     ].map(([label, value]) => (
@@ -1939,7 +1939,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
             </div>
           )}
 
-          {/* ── Tab 5: Support Inquiries (GET /support, GET /support/:id, PATCH /support/:id) ── */}
+          {/* â”€â”€ Tab 5: Support Inquiries (GET /support, GET /support/:id, PATCH /support/:id) â”€â”€ */}
           {adminActiveTab === 'support' && (
             <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-xs space-y-5 animate-in fade-in duration-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2050,10 +2050,10 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                               <p className="text-[10px] text-slate-400">{item.email} &bull; {item.phone || 'No phone'}</p>
                             </td>
                             <td className="px-4 py-3 text-slate-700 font-medium">
-                              {item.companyName || '—'}
+                              {item.companyName || '-'}
                             </td>
                             <td className="px-4 py-3 text-slate-500 max-w-xs truncate">
-                              {item.message || '—'}
+                              {item.message || '-'}
                             </td>
                             <td className="px-4 py-3">
                               <span
@@ -2116,7 +2116,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => {
             setIsCreatePlanOpen(false);
             setEditingPlan(null);
@@ -2218,7 +2218,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setDeletingPlan(null)}
         >
           <div
@@ -2259,7 +2259,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setSellingPlan(null)}
         >
           <div
@@ -2318,7 +2318,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setEditingOrder(null)}
         >
           <div
@@ -2374,7 +2374,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setViewingSupport(null)}
         >
           <div
@@ -2404,7 +2404,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Company</span>
-                  <span className="font-bold text-slate-900">{viewingSupport.companyName || '—'}</span>
+                  <span className="font-bold text-slate-900">{viewingSupport.companyName || '-'}</span>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Email</span>
@@ -2412,7 +2412,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Phone</span>
-                  <span className="font-bold text-slate-900">{viewingSupport.phone || '—'}</span>
+                  <span className="font-bold text-slate-900">{viewingSupport.phone || '-'}</span>
                 </div>
               </div>
               <div>

@@ -37,6 +37,8 @@ export interface StartMeetingDetail {
   groupId?: string;
   callId?: string;
   isCaller?: boolean;
+  sourceMessageId?: string;
+  messageCreatedAt?: string;
 }
 
 interface IncomingGroupCall {
@@ -59,6 +61,7 @@ interface PeerParticipant {
   handRaised?: boolean;
   muted?: boolean;
   camOff?: boolean;
+  screenSharing?: boolean;
   stream?: MediaStream;
 }
 
@@ -68,6 +71,17 @@ interface MeetingChatMessage {
   senderName: string;
   text: string;
   createdAt: string;
+}
+
+const leftCallKeysStore = new Set<string>();
+const leftGroupRoomsStore = new Map<string, number>();
+
+export function getLeftGroupCallAt(roomId: string): number {
+  return leftGroupRoomsStore.get(roomId) || 0;
+}
+
+export function hasLeftCallMessage(msgId: string): boolean {
+  return leftCallKeysStore.has(msgId);
 }
 
 const RTC_CONFIG: RTCConfiguration = {
@@ -156,17 +170,21 @@ const RemoteVideoTile: React.FC<{
       t.addEventListener('mute', bump);
       t.addEventListener('ended', bump);
     });
+    stream.addEventListener('addtrack', bump);
+    stream.addEventListener('removetrack', bump);
     return () => {
       tracks.forEach((t) => {
         t.removeEventListener('unmute', bump);
         t.removeEventListener('mute', bump);
         t.removeEventListener('ended', bump);
       });
+      stream.removeEventListener('addtrack', bump);
+      stream.removeEventListener('removetrack', bump);
     };
   }, [peer.stream]);
 
   const hasVideo =
-    !peer.camOff &&
+    (!peer.camOff || Boolean(peer.screenSharing)) &&
     Boolean(peer.stream?.getVideoTracks().some((t) => t.enabled && t.readyState === 'live'));
 
   useEffect(() => {
@@ -189,7 +207,10 @@ const RemoteVideoTile: React.FC<{
             autoPlay
             muted
             playsInline
-            className={`w-full h-full object-cover ${hasVideo ? '' : 'hidden'}`}
+            onLoadedMetadata={() => videoRef.current?.play().catch(() => {})}
+            className={`w-full h-full object-cover ${
+              hasVideo ? '' : 'opacity-0 absolute inset-0 pointer-events-none'
+            }`}
           />
         </>
       )}
@@ -276,10 +297,37 @@ export const MeetingOverlay: React.FC<{
   const sidePanelRef = useRef(sidePanel);
   sidePanelRef.current = sidePanel;
   const hadPeersRef = useRef(false);
+  const screenSharingRef = useRef(false);
+  screenSharingRef.current = screenSharing;
+  const wasCamOffBeforeShareRef = useRef(false);
+
+  const markCallLeft = useCallback(
+    (detail?: { roomId?: string; callId?: string; sourceMessageId?: string } | null) => {
+      if (!detail) return;
+      if (detail.callId) leftCallKeysStore.add(detail.callId);
+      if (detail.sourceMessageId) leftCallKeysStore.add(detail.sourceMessageId);
+      if (detail.roomId && detail.roomId.startsWith('group-')) {
+        const leftAt = Date.now();
+        leftGroupRoomsStore.set(detail.roomId, leftAt);
+        window.dispatchEvent(
+          new CustomEvent('hrms_meeting_left', {
+            detail: {
+              roomId: detail.roomId,
+              callId: detail.callId,
+              sourceMessageId: detail.sourceMessageId,
+              leftAt,
+            },
+          }),
+        );
+      }
+    },
+    [],
+  );
 
   const cleanupAll = useCallback(() => {
     for (const pc of pcsRef.current.values()) {
       pc.onicecandidate = null;
+      pc.oniceconnectionstatechange = null;
       pc.ontrack = null;
       pc.close();
     }
@@ -300,6 +348,8 @@ export const MeetingOverlay: React.FC<{
     setCamOff(false);
     setHandRaised(false);
     setScreenSharing(false);
+    screenSharingRef.current = false;
+    wasCamOffBeforeShareRef.current = false;
     setMinimized(false);
     setElapsedSec(0);
     setPinnedId(null);
@@ -351,17 +401,20 @@ export const MeetingOverlay: React.FC<{
 
   const leaveMeeting = useCallback(() => {
     const active = meetingRef.current;
-    if (active && socket) {
-      socket.emit('meeting_leave', { roomId: active.roomId });
-      if (active.roomId.startsWith('group-') && active.isCaller && active.groupId && !hadPeersRef.current) {
-        socket.emit('group_call_cancel', { callId: active.callId, groupId: active.groupId });
+    if (active) {
+      markCallLeft(active);
+      if (socket) {
+        socket.emit('meeting_leave', { roomId: active.roomId });
+        if (active.roomId.startsWith('group-') && active.isCaller && active.groupId && !hadPeersRef.current) {
+          socket.emit('group_call_cancel', { callId: active.callId, groupId: active.groupId });
+        }
       }
     }
     cleanupAll();
     setMeeting(null);
     setLobby(null);
     setIncomingGroupCall(null);
-  }, [socket, cleanupAll]);
+  }, [socket, cleanupAll, markCallLeft]);
 
   const cancelLobby = useCallback(() => {
     cleanupAll();
@@ -376,19 +429,36 @@ export const MeetingOverlay: React.FC<{
       isOfferer = false,
     ) => {
       const existing = pcsRef.current.get(targetSocketId);
-      if (existing) return existing;
+      if (existing && existing.signalingState !== 'closed' && existing.connectionState !== 'closed') {
+        return existing;
+      }
+      if (existing) {
+        pcsRef.current.delete(targetSocketId);
+      }
 
       const pc = new RTCPeerConnection(RTC_CONFIG);
-      if (localStreamRef.current) {
-        localStreamRef.current.getTracks().forEach((track) => {
+      const activeScreenTrack = screenSharingRef.current
+        ? screenStreamRef.current?.getVideoTracks().find((t) => t.readyState === 'live') || null
+        : null;
+      const localAudioTracks = localStreamRef.current?.getAudioTracks() || [];
+      const localVideoTracks = localStreamRef.current?.getVideoTracks() || [];
+
+      localAudioTracks.forEach((track) => {
+        if (localStreamRef.current) pc.addTrack(track, localStreamRef.current);
+      });
+
+      if (activeScreenTrack && screenStreamRef.current) {
+        pc.addTrack(activeScreenTrack, screenStreamRef.current);
+        void tuneVideoSender(pc);
+      } else if (localVideoTracks.length > 0 && localStreamRef.current) {
+        localVideoTracks.forEach((track) => {
           pc.addTrack(track, localStreamRef.current!);
         });
         void tuneVideoSender(pc);
-        if (isOfferer && localStreamRef.current.getVideoTracks().length === 0) {
-          pc.addTransceiver('video', { direction: 'recvonly' });
-        }
       } else if (isOfferer) {
-        pc.addTransceiver('audio', { direction: 'recvonly' });
+        if (localAudioTracks.length === 0) {
+          pc.addTransceiver('audio', { direction: 'recvonly' });
+        }
         pc.addTransceiver('video', { direction: 'recvonly' });
       }
 
@@ -402,11 +472,26 @@ export const MeetingOverlay: React.FC<{
         }
       };
 
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === 'failed') {
+          try {
+            pc.restartIce?.();
+          } catch {
+            // ignore
+          }
+        }
+      };
+
       const remoteStream = new MediaStream();
       pc.ontrack = (event) => {
-        const streams = event.streams && event.streams.length ? event.streams : [new MediaStream([event.track])];
-        streams[0].getTracks().forEach((t) => {
+        const incomingTracks =
+          event.streams && event.streams.length ? event.streams[0].getTracks() : [event.track];
+        incomingTracks.forEach((t) => {
           if (!remoteStream.getTracks().some((ex) => ex.id === t.id)) {
+            remoteStream
+              .getTracks()
+              .filter((ex) => ex.kind === t.kind && ex.id !== t.id)
+              .forEach((oldTrack) => remoteStream.removeTrack(oldTrack));
             remoteStream.addTrack(t);
           }
         });
@@ -582,6 +667,35 @@ export const MeetingOverlay: React.FC<{
         onToast({ title: 'Meeting', message: 'Invalid meeting room.', type: 'error' });
         return;
       }
+      if (detail.isCaller && detail.roomId.startsWith('group-')) {
+        leftGroupRoomsStore.delete(detail.roomId);
+      } else {
+        if (
+          (detail.sourceMessageId && leftCallKeysStore.has(detail.sourceMessageId)) ||
+          (detail.callId && leftCallKeysStore.has(detail.callId))
+        ) {
+          onToast({
+            title: 'Call Left',
+            message: 'You have already left this call and cannot rejoin.',
+            type: 'info',
+          });
+          return;
+        }
+        if (detail.roomId.startsWith('group-')) {
+          const leftAt = leftGroupRoomsStore.get(detail.roomId);
+          if (leftAt) {
+            const msgTime = detail.messageCreatedAt ? new Date(detail.messageCreatedAt).getTime() : 0;
+            if (!msgTime || msgTime <= leftAt) {
+              onToast({
+                title: 'Call Left',
+                message: 'You have already left this call and cannot rejoin.',
+                type: 'info',
+              });
+              return;
+            }
+          }
+        }
+      }
       if (socket && !socket.connected) {
         try {
           socket.connect();
@@ -648,10 +762,12 @@ export const MeetingOverlay: React.FC<{
       const type = String(data.type || '');
       if (type === 'group_call_ring') {
         if (meetingRef.current || lobby) return;
+        const ringRoomId = String(data.roomId || `group-${data.groupId || ''}`);
+        leftGroupRoomsStore.delete(ringRoomId);
         setIncomingGroupCall({
           callId: String(data.callId || ''),
           groupId: String(data.groupId || ''),
-          roomId: String(data.roomId || `group-${data.groupId || ''}`),
+          roomId: ringRoomId,
           groupName: String(data.groupName || 'Group Call'),
           groupAvatarUrl: data.groupAvatarUrl ? String(data.groupAvatarUrl) : undefined,
           callType: data.callType === 'audio' ? 'audio' : 'video',
@@ -660,6 +776,15 @@ export const MeetingOverlay: React.FC<{
           fromAvatarUrl: data.fromAvatarUrl ? String(data.fromAvatarUrl) : undefined,
         });
       } else if (type === 'group_call_cancel') {
+        const cancelRoomId = data.groupId
+          ? `group-${String(data.groupId)}`
+          : incomingGroupCall?.roomId;
+        if (cancelRoomId || data.callId) {
+          markCallLeft({
+            roomId: cancelRoomId,
+            callId: data.callId ? String(data.callId) : undefined,
+          });
+        }
         setIncomingGroupCall((prev) => (prev && prev.callId === String(data.callId || '') ? null : prev));
       } else if (type === 'group_call_decline') {
         const active = meetingRef.current;
@@ -720,6 +845,7 @@ export const MeetingOverlay: React.FC<{
           if (active.roomId.startsWith('group-') && hadPeersRef.current && next.length === 0) {
             setTimeout(() => {
               if (meetingRef.current?.roomId === active.roomId) {
+                markCallLeft(active);
                 socket?.emit('meeting_leave', { roomId: active.roomId });
                 cleanupAll();
                 setMeeting(null);
@@ -751,6 +877,7 @@ export const MeetingOverlay: React.FC<{
                   ...p,
                   ...(data.muted !== undefined ? { muted: Boolean(data.muted) } : {}),
                   ...(data.camOff !== undefined ? { camOff: Boolean(data.camOff) } : {}),
+                  ...(data.screenSharing !== undefined ? { screenSharing: Boolean(data.screenSharing) } : {}),
                 }
               : p,
           ),
@@ -759,6 +886,7 @@ export const MeetingOverlay: React.FC<{
       }
 
       if (type === 'meeting_ended' || type === 'meeting_expired' || type === 'meeting_kicked') {
+        markCallLeft(active);
         onToast({
           title: type === 'meeting_expired' ? 'Meeting Expired' : type === 'meeting_kicked' ? 'Removed' : 'Meeting Ended',
           message: String(data.reason || 'This meeting session has ended.'),
@@ -831,7 +959,11 @@ export const MeetingOverlay: React.FC<{
           if (sig.type === 'offer' && sig.sdp) {
             const desc: RTCSessionDescriptionInit =
               typeof sig.sdp === 'string' ? { type: 'offer', sdp: sig.sdp } : sig.sdp;
+            const polite = (socket?.id || '') < fromSid;
             if (pc.signalingState !== 'stable') {
+              if (!polite) {
+                return;
+              }
               await pc.setLocalDescription({ type: 'rollback' }).catch(() => {});
             }
             await pc.setRemoteDescription(new RTCSessionDescription(desc));
@@ -844,10 +976,12 @@ export const MeetingOverlay: React.FC<{
               signal: { type: 'answer', sdp: { type: answer.type, sdp: answer.sdp } },
             });
           } else if (sig.type === 'answer' && sig.sdp) {
-            const desc: RTCSessionDescriptionInit =
-              typeof sig.sdp === 'string' ? { type: 'answer', sdp: sig.sdp } : sig.sdp;
-            await pc.setRemoteDescription(new RTCSessionDescription(desc));
-            await flushIce(fromSid, pc);
+            if (pc.signalingState === 'have-local-offer') {
+              const desc: RTCSessionDescriptionInit =
+                typeof sig.sdp === 'string' ? { type: 'answer', sdp: sig.sdp } : sig.sdp;
+              await pc.setRemoteDescription(new RTCSessionDescription(desc));
+              await flushIce(fromSid, pc);
+            }
           } else if ((sig.type === 'ice' || sig.type === 'candidate') && sig.candidate) {
             const rawCand = sig.candidate;
             const normalizedCand: RTCIceCandidateInit = {
@@ -885,6 +1019,60 @@ export const MeetingOverlay: React.FC<{
     }
   };
 
+  const publishVideoTrackToPeers = async (
+    newTrack: MediaStreamTrack | null,
+    streamForTrack: MediaStream | null,
+  ) => {
+    const activeRoomId = meetingRef.current?.roomId;
+    for (const [sid, pc] of pcsRef.current.entries()) {
+      if (pc.signalingState === 'closed' || pc.connectionState === 'closed') continue;
+      const videoTransceiver = pc
+        .getTransceivers()
+        .find((tr) => tr.sender.track?.kind === 'video' || tr.receiver.track?.kind === 'video');
+
+      if (videoTransceiver) {
+        await videoTransceiver.sender.replaceTrack(newTrack).catch(() => {});
+        const needsRenegotiation =
+          Boolean(newTrack) &&
+          (videoTransceiver.direction === 'recvonly' || videoTransceiver.direction === 'inactive');
+        if (needsRenegotiation) {
+          videoTransceiver.direction = 'sendrecv';
+          if (activeRoomId && socket) {
+            try {
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              socket.emit('meeting_signal', {
+                roomId: activeRoomId,
+                targetSocketId: sid,
+                signal: { type: 'offer', sdp: { type: offer.type, sdp: offer.sdp } },
+              });
+            } catch {
+              // ignore
+            }
+          }
+        }
+      } else if (newTrack && streamForTrack) {
+        pc.addTrack(newTrack, streamForTrack);
+        if (activeRoomId && socket) {
+          try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            socket.emit('meeting_signal', {
+              roomId: activeRoomId,
+              targetSocketId: sid,
+              signal: { type: 'offer', sdp: { type: offer.type, sdp: offer.sdp } },
+            });
+          } catch {
+            // ignore
+          }
+        }
+      }
+      if (newTrack) {
+        void tuneVideoSender(pc);
+      }
+    }
+  };
+
   const toggleCamera = async () => {
     const next = !camOff;
     if (!next) {
@@ -904,7 +1092,7 @@ export const MeetingOverlay: React.FC<{
               });
               localStreamRef.current.addTrack(newTrack);
             }
-            if (localVideoRef.current && localStreamRef.current) {
+            if (localVideoRef.current && localStreamRef.current && !screenSharingRef.current) {
               localVideoRef.current.srcObject = localStreamRef.current;
               localVideoRef.current.play().catch(() => {});
             }
@@ -912,22 +1100,8 @@ export const MeetingOverlay: React.FC<{
               lobbyVideoRef.current.srcObject = localStreamRef.current;
               lobbyVideoRef.current.play().catch(() => {});
             }
-            for (const [sid, pc] of pcsRef.current.entries()) {
-              const videoSender = pc.getSenders().find((s) => s.track?.kind === 'video');
-              if (videoSender) {
-                await videoSender.replaceTrack(newTrack);
-              } else if (localStreamRef.current) {
-                pc.addTrack(newTrack, localStreamRef.current);
-                if (meeting && socket) {
-                  const offer = await pc.createOffer();
-                  await pc.setLocalDescription(offer);
-                  socket.emit('meeting_signal', {
-                    roomId: meeting.roomId,
-                    targetSocketId: sid,
-                    signal: { type: 'offer', sdp: { type: offer.type, sdp: offer.sdp } },
-                  });
-                }
-              }
+            if (!screenSharingRef.current) {
+              await publishVideoTrackToPeers(newTrack, localStreamRef.current);
             }
           }
         } catch {
@@ -942,9 +1116,12 @@ export const MeetingOverlay: React.FC<{
         existingTracks.forEach((t) => {
           t.enabled = true;
         });
-        if (localVideoRef.current && localStreamRef.current) {
+        if (localVideoRef.current && localStreamRef.current && !screenSharingRef.current) {
           localVideoRef.current.srcObject = localStreamRef.current;
           localVideoRef.current.play().catch(() => {});
+        }
+        if (!screenSharingRef.current && existingTracks[0] && localStreamRef.current) {
+          await publishVideoTrackToPeers(existingTracks[0], localStreamRef.current);
         }
       }
     } else {
@@ -965,40 +1142,64 @@ export const MeetingOverlay: React.FC<{
     socket.emit('meeting_hand', { roomId: meeting.roomId, raised: next });
   };
 
+  const stopScreenShare = async () => {
+    screenStreamRef.current?.getTracks().forEach((t) => t.stop());
+    screenStreamRef.current = null;
+    const camTrack = !wasCamOffBeforeShareRef.current
+      ? localStreamRef.current?.getVideoTracks().find((t) => t.readyState === 'live') || null
+      : null;
+    await publishVideoTrackToPeers(camTrack, camTrack ? localStreamRef.current : null);
+    if (localVideoRef.current && localStreamRef.current) {
+      localVideoRef.current.srcObject = localStreamRef.current;
+    }
+    screenSharingRef.current = false;
+    setScreenSharing(false);
+    const activeRoomId = meetingRef.current?.roomId;
+    if (activeRoomId && socket) {
+      socket.emit('meeting_state', {
+        roomId: activeRoomId,
+        camOff: wasCamOffBeforeShareRef.current,
+        screenSharing: false,
+      });
+    }
+  };
+
   const toggleScreenShare = async () => {
-    if (screenSharing) {
-      screenStreamRef.current?.getTracks().forEach((t) => t.stop());
-      screenStreamRef.current = null;
-      const camTrack = localStreamRef.current?.getVideoTracks()[0];
-      if (camTrack) {
-        for (const pc of pcsRef.current.values()) {
-          const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
-          if (sender) await sender.replaceTrack(camTrack);
-        }
-        if (localVideoRef.current && localStreamRef.current) {
-          localVideoRef.current.srcObject = localStreamRef.current;
-        }
-      }
-      setScreenSharing(false);
+    if (screenSharingRef.current) {
+      await stopScreenShare();
       return;
     }
 
     try {
       const screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
-      screenStreamRef.current = screenStream;
       const screenTrack = screenStream.getVideoTracks()[0];
-      for (const pc of pcsRef.current.values()) {
-        const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
-        if (sender) {
-          await sender.replaceTrack(screenTrack);
-        }
+      if (!screenTrack) {
+        screenStream.getTracks().forEach((t) => t.stop());
+        return;
       }
-      if (localVideoRef.current) localVideoRef.current.srcObject = screenStream;
+      wasCamOffBeforeShareRef.current = camOff;
+      screenStreamRef.current = screenStream;
+      screenSharingRef.current = true;
+      await publishVideoTrackToPeers(screenTrack, screenStream);
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = screenStream;
+        localVideoRef.current.play().catch(() => {});
+      }
       screenTrack.onended = () => {
-        void toggleScreenShare();
+        if (screenSharingRef.current) {
+          void stopScreenShare();
+        }
       };
       setScreenSharing(true);
       setPinnedId('__local__');
+      const activeRoomId = meetingRef.current?.roomId;
+      if (activeRoomId && socket) {
+        socket.emit('meeting_state', {
+          roomId: activeRoomId,
+          camOff: false,
+          screenSharing: true,
+        });
+      }
     } catch {
       // user cancelled screen share
     }
@@ -1015,7 +1216,7 @@ export const MeetingOverlay: React.FC<{
   // 1. Pre-Join Lobby (Google Meet Green Room)
   if (lobby) {
     return (
-      <div className="fixed inset-0 z-[300] bg-[#202124]/95 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[300] bg-[#202124]/95 flex items-center justify-center p-4">
         <div className="w-full max-w-3xl rounded-3xl bg-[#292a2d] border border-white/10 shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-5">
           <div className="md:col-span-3 p-5 bg-[#202124] flex flex-col items-center justify-center relative min-h-[280px]">
             <video
@@ -1184,7 +1385,7 @@ export const MeetingOverlay: React.FC<{
         <div className="text-xs">
           <div className="font-bold truncate max-w-[140px]">{meeting.title}</div>
           <div className="text-slate-300 text-[11px]">
-            {peers.length + 1} in meet · {fmtDuration(elapsedSec)}
+            {peers.length + 1} in meet Â· {fmtDuration(elapsedSec)}
           </div>
         </div>
         <button
@@ -1289,7 +1490,7 @@ export const MeetingOverlay: React.FC<{
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold text-white truncate">{meeting.title}</h3>
               <p className="text-xs text-emerald-300/80 font-mono">
-                {peers.length === 0 ? 'Calling...' : `${peers.length + 1} in call · ${fmtDuration(elapsedSec)}`}
+                {peers.length === 0 ? 'Calling...' : `${peers.length + 1} in call Â· ${fmtDuration(elapsedSec)}`}
               </p>
             </div>
           </div>

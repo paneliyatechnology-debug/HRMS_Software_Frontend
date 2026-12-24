@@ -326,7 +326,7 @@ export const SupportModule: React.FC = () => {
       {selected && (
         <div
           onClick={() => setSelected(null)}
-          className="fixed inset-0 z-50 bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/15 flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -335,7 +335,7 @@ export const SupportModule: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  {selected.kind} Request · {selected.status}
+                  {selected.kind} Request Â· {selected.status}
                 </span>
                 <h3 className="text-lg font-bold text-slate-900 mt-1.5">{selected.name}</h3>
               </div>
@@ -355,16 +355,16 @@ export const SupportModule: React.FC = () => {
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">Phone</span>
-                <span className="font-semibold text-slate-800">{selected.phone || '—'}</span>
+                <span className="font-semibold text-slate-800">{selected.phone || '-'}</span>
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">Company</span>
-                <span className="font-semibold text-slate-800">{selected.companyName || '—'}</span>
+                <span className="font-semibold text-slate-800">{selected.companyName || '-'}</span>
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase text-slate-400 block">Submitted</span>
                 <span className="font-semibold text-slate-800">
-                  {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : '—'}
+                  {selected.createdAt ? new Date(selected.createdAt).toLocaleString() : '-'}
                 </span>
               </div>
             </div>

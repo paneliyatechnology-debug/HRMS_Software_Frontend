@@ -53,6 +53,7 @@ import {
 import { clearChatUnread, setChatUnreadCounts, subscribeChatUnread } from '../../lib/chatUnread';
 import { api } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
+import { getLeftGroupCallAt, hasLeftCallMessage } from '../chat/MeetingOverlay';
 import {
   prepareChatAttachmentFromFile,
   getAttachmentPreviewText,
@@ -176,6 +177,34 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileInputAccept, setFileInputAccept] = useState<string>('image/*');
+  const [leftGroupCalls, setLeftGroupCalls] = useState<Record<string, number>>({});
+  const [leftCallMsgIds, setLeftCallMsgIds] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    const onMeetingLeft = (event: Event) => {
+      const detail = (event as CustomEvent<{
+        roomId?: string;
+        sourceMessageId?: string;
+        leftAt?: number;
+      }>).detail;
+      if (!detail) return;
+      if (detail.sourceMessageId) {
+        setLeftCallMsgIds((prev) => {
+          const next = new Set(prev);
+          next.add(detail.sourceMessageId!);
+          return next;
+        });
+      }
+      if (detail.roomId) {
+        setLeftGroupCalls((prev) => ({
+          ...prev,
+          [detail.roomId!]: detail.leftAt || Date.now(),
+        }));
+      }
+    };
+    window.addEventListener('hrms_meeting_left', onMeetingLeft);
+    return () => window.removeEventListener('hrms_meeting_left', onMeetingLeft);
+  }, []);
 
   const sortConversationsList = (list: ChatConversation[]): ChatConversation[] => (
     [...list].sort((a, b) => {
@@ -271,7 +300,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       participantIds: [`group-${group.id}`],
       participantNames: { [`group-${group.id}`]: group.name },
       participantAvatars: rawAvatar ? { [`group-${group.id}`]: rawAvatar } : undefined,
-      participantDesignations: { [`group-${group.id}`]: `Group · ${group.memberCount || 0} members` },
+      participantDesignations: { [`group-${group.id}`]: `Group Â· ${group.memberCount || 0} members` },
       lastMessage: group.lastMessage?.startsWith('system:') ? group.lastMessage.slice(7) : (group.lastMessage || ''),
       lastMessageTimestamp: group.lastMessageAt || undefined,
       unreadCount: {},
@@ -1203,7 +1232,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 : c,
             ),
           );
-          if (!teamMode) loadConversations();
           showToast({ title: 'Chat', message: 'Chat cleared.', type: 'success', module: 'chat' });
         } catch (err: any) {
           showToast({ title: 'Chat', message: err?.message || 'Could not clear chat.', type: 'error', module: 'chat' });
@@ -1232,7 +1260,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               lastSenderId: undefined,
             })),
           );
-          if (!teamMode) loadConversations();
           showToast({ title: 'Chat', message: 'All chats cleared.', type: 'success', module: 'chat' });
         } catch (err: any) {
           showToast({ title: 'Chat', message: err?.message || 'Could not clear all chats.', type: 'error', module: 'chat' });
@@ -1892,7 +1919,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                             {member.name}
                             <span className="ml-2 text-[11px] text-slate-400">
                               {roleLabel(member.role)}
-                              {member.userId === activeConversation.createdBy ? ' · Creator' : ''}
+                              {member.userId === activeConversation.createdBy ? ' Â· Creator' : ''}
                             </span>
                           </span>
                           {groupBoss && member.userId !== user?.id && (
@@ -2169,38 +2196,55 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                   activeConversation.id.startsWith('group-') &&
                                   Boolean(groupIdOf(activeConversation.id)) &&
                                   (msg.content.includes('started a Group Video Call') ||
-                                    msg.content.includes('started a Group Voice Call')) && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const gid = groupIdOf(activeConversation.id);
-                                        if (!gid) return;
-                                        const isAudio = msg.content.includes('Group Voice Call');
-                                        window.dispatchEvent(
-                                          new CustomEvent('hrms_start_meeting', {
-                                            detail: {
-                                              roomId: `group-${gid}`,
-                                              title: activeOtherInfo.name,
-                                              skipLobby: true,
-                                              callType: isAudio ? 'audio' : 'video',
-                                              groupId: gid,
-                                              isCaller: false,
-                                            },
-                                          }),
-                                        );
-                                      }}
-                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer transition shadow-2xs"
-                                    >
-                                      {msg.content.includes('Group Voice Call') ? (
-                                        <Phone className="w-3.5 h-3.5" />
-                                      ) : (
-                                        <Video className="w-3.5 h-3.5" />
-                                      )}
-                                      <span>
-                                        {msg.content.includes('Group Voice Call') ? 'Join Voice Call' : 'Join Video Call'}
-                                      </span>
-                                    </button>
-                                  )}
+                                    msg.content.includes('started a Group Voice Call')) && (() => {
+                                    const gid = groupIdOf(activeConversation.id);
+                                    if (!gid) return null;
+                                    const roomId = `group-${gid}`;
+                                    const leftAt = leftGroupCalls[roomId] || getLeftGroupCallAt(roomId) || 0;
+                                    const msgTs = msg.timestamp ? new Date(msg.timestamp).getTime() : 0;
+                                    const alreadyLeft =
+                                      leftCallMsgIds.has(msg.id) ||
+                                      hasLeftCallMessage(msg.id) ||
+                                      (leftAt > 0 && msgTs > 0 && msgTs <= leftAt + 5000);
+                                    const isAudio = msg.content.includes('Group Voice Call');
+                                    if (alreadyLeft) {
+                                      return (
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">
+                                          {isAudio ? <Phone className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+                                          <span>Call left</span>
+                                        </span>
+                                      );
+                                    }
+                                    return (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          window.dispatchEvent(
+                                            new CustomEvent('hrms_start_meeting', {
+                                              detail: {
+                                                roomId,
+                                                title: activeOtherInfo.name,
+                                                skipLobby: true,
+                                                callType: isAudio ? 'audio' : 'video',
+                                                groupId: gid,
+                                                isCaller: false,
+                                                sourceMessageId: msg.id,
+                                                messageCreatedAt: msg.timestamp,
+                                              },
+                                            }),
+                                          );
+                                        }}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer transition shadow-2xs"
+                                      >
+                                        {isAudio ? (
+                                          <Phone className="w-3.5 h-3.5" />
+                                        ) : (
+                                          <Video className="w-3.5 h-3.5" />
+                                        )}
+                                        <span>{isAudio ? 'Join Voice Call' : 'Join Video Call'}</span>
+                                      </button>
+                                    );
+                                  })()}
                               </div>
                             ) : null}
 
@@ -2508,7 +2552,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
             onClick={(e) => {
               if (e.target === e.currentTarget) setDeletingMessageId(null);
             }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -2565,7 +2609,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
             onClick={(e) => {
               if (e.target === e.currentTarget) setCustomConfirmAction(null);
             }}
-            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -2614,7 +2658,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
         )}
         {/* Attachment Lightbox / Document & PDF Preview Modal */}
         {groupOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/15 backdrop-blur-xs" onClick={() => setGroupOpen(false)}>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/15" onClick={() => setGroupOpen(false)}>
             <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200" onClick={(event) => event.stopPropagation()}>
               <div className="p-4 border-b border-slate-100 flex items-center justify-between">
                 <h3 className="text-base font-bold text-slate-900">{groupAdding ? 'Add member' : 'New group'}</h3>
@@ -2657,7 +2701,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       onChange={() => setGroupMemberIds((prev) => prev.includes(person.userId) ? prev.filter((id) => id !== person.userId) : [...prev, person.userId])}
                     />
                     <span>{person.name}</span>
-                    <span className="text-[11px] text-slate-400">{person.role === 'ADMIN' ? 'Admin · always added' : roleLabel(person.role)}</span>
+                    <span className="text-[11px] text-slate-400">{person.role === 'ADMIN' ? 'Admin Â· always added' : roleLabel(person.role)}</span>
                   </label>
                 ))}
               </div>

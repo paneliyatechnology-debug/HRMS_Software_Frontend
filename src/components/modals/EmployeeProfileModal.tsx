@@ -198,7 +198,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       return rec.activeSeconds;
     }
 
-    if (rec.checkIn && rec.checkOut && rec.checkIn !== '—' && rec.checkOut !== '—') {
+    if (rec.checkIn && rec.checkOut && rec.checkIn !== '-' && rec.checkOut !== '-') {
       const inTs = parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt);
       const outTs = parseTimeStringToTimestamp(rec.checkOut, rec.date);
       if (inTs > 0 && outTs > inTs) {
@@ -215,7 +215,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       }
     }
 
-    if (!rec.isCompleted && !rec.checkOut && rec.checkIn && rec.checkIn !== '—' && !rec.isOnBreak) {
+    if (!rec.isCompleted && !rec.checkOut && rec.checkIn && rec.checkIn !== '-' && !rec.isOnBreak) {
       const inTs = parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt);
       if (inTs > 0 && Date.now() > inTs) {
         const gross = Math.floor((Date.now() - inTs) / 1000);
@@ -562,7 +562,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           : 'bg-white rounded-2xl sm:rounded-3xl w-full max-w-[min(960px,calc(100vw-24px))] sm:max-w-[min(960px,calc(100vw-48px))] max-h-[calc(100dvh-24px)] sm:max-h-[calc(100dvh-48px)] shadow-2xl flex flex-col border border-slate-200/80 overflow-hidden cursor-default my-auto animate-modal-zoom'
       }
     >
-      {/* â•â•â• CLEAN HEADER: AVATAR, IDENTITY & CONTACT ROW â•â•â• */}
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•Â CLEAN HEADER: AVATAR, IDENTITY & CONTACT ROW Ã¢•ÂÃ¢•ÂÃ¢•Â */}
       <AvatarCropModal
         file={pendingCropFile}
         busy={uploadingPhoto}
@@ -856,7 +856,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
         )}
       </div>
 
-      {/* â•â•â• CLEAN HORIZONTAL NAVIGATION TABS â•â•â• */}
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•Â CLEAN HORIZONTAL NAVIGATION TABS Ã¢•ÂÃ¢•ÂÃ¢•Â */}
       {isPageMode ? (
         <div className="p-4 sm:p-6 bg-[#f8fafc]/60 space-y-5 text-xs text-slate-700">
           {isOwnProfile && ['EMPLOYEE', 'HR', 'MANAGER'].includes(String(user?.role || '').toUpperCase()) && (
@@ -880,7 +880,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   {
                     label: 'Emergency Contact',
                     value: currentEmp?.emergencyContact?.name
-                      ? `${currentEmp.emergencyContact.name}${currentEmp.emergencyContact.relationship ? ` (${currentEmp.emergencyContact.relationship})` : ''}${currentEmp.emergencyContact.phone ? ` — ${currentEmp.emergencyContact.phone}` : ''}`
+                      ? `${currentEmp.emergencyContact.name}${currentEmp.emergencyContact.relationship ? ` (${currentEmp.emergencyContact.relationship})` : ''}${currentEmp.emergencyContact.phone ? ` - ${currentEmp.emergencyContact.phone}` : ''}`
                       : currentEmp?.emergencyContact?.phone || '',
                   },
                   { label: 'Residential Address', value: currentEmp.address, fullSpan: true },
@@ -891,7 +891,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   >
                     <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">{field.label}</span>
                     <span className="font-semibold text-slate-800 text-xs sm:text-sm break-words block">
-                      {field.value && String(field.value).trim() ? field.value : '—'}
+                      {field.value && String(field.value).trim() ? field.value : '-'}
                     </span>
                   </div>
                 ))}
@@ -928,7 +928,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   >
                     <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">{field.label}</span>
                     <span className="font-semibold text-slate-800 text-xs sm:text-sm break-words block">
-                      {field.value && String(field.value).trim() ? field.value : '—'}
+                      {field.value && String(field.value).trim() ? field.value : '-'}
                     </span>
                   </div>
                 ))}
@@ -976,19 +976,19 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                           <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Bank Name</span>
-                          <span className="font-semibold text-slate-800 text-sm">{bankDetails.bankName || '—'}</span>
+                          <span className="font-semibold text-slate-800 text-sm">{bankDetails.bankName || '-'}</span>
                         </div>
                         <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                           <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Account Holder</span>
-                          <span className="font-semibold text-slate-800 text-sm">{bankDetails.accountHolderName || '—'}</span>
+                          <span className="font-semibold text-slate-800 text-sm">{bankDetails.accountHolderName || '-'}</span>
                         </div>
                         <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                           <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Account Number</span>
-                          <span className="font-mono font-semibold text-slate-800 text-sm">{bankDetails.accountNumber || '—'}</span>
+                          <span className="font-mono font-semibold text-slate-800 text-sm">{bankDetails.accountNumber || '-'}</span>
                         </div>
                         <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                           <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">IFSC Code</span>
-                          <span className="font-mono font-semibold text-slate-800 text-sm">{bankDetails.ifsc || '—'}</span>
+                          <span className="font-mono font-semibold text-slate-800 text-sm">{bankDetails.ifsc || '-'}</span>
                         </div>
                       </div>
                     ) : (
@@ -1090,19 +1090,19 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                       <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Bank Name</span>
-                      <span className="font-semibold text-slate-800 text-sm">{currentEmp.bankDetails?.bankName || '—'}</span>
+                      <span className="font-semibold text-slate-800 text-sm">{currentEmp.bankDetails?.bankName || '-'}</span>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                       <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">Account Number</span>
-                      <span className="font-mono font-semibold text-slate-800 text-sm">{currentEmp.bankDetails?.accountNumber || '—'}</span>
+                      <span className="font-mono font-semibold text-slate-800 text-sm">{currentEmp.bankDetails?.accountNumber || '-'}</span>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                       <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">IFSC / Routing</span>
-                      <span className="font-mono font-semibold text-slate-800 text-sm">{currentEmp.bankDetails?.ifscOrRouting || '—'}</span>
+                      <span className="font-mono font-semibold text-slate-800 text-sm">{currentEmp.bankDetails?.ifscOrRouting || '-'}</span>
                     </div>
                     <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                       <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">PAN / Tax ID</span>
-                      <span className="font-mono font-semibold text-slate-800 text-sm">{currentEmp.taxInformation?.panOrSsn || currentEmp.taxInformation?.taxId || '—'}</span>
+                      <span className="font-mono font-semibold text-slate-800 text-sm">{currentEmp.taxInformation?.panOrSsn || currentEmp.taxInformation?.taxId || '-'}</span>
                     </div>
                   </div>
                 )}
@@ -1209,7 +1209,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     <div className="grid grid-cols-3 gap-2.5">
                       <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                         <span className="text-[10px] font-bold uppercase text-slate-400 block">Clock In</span>
-                        <span className="font-mono font-bold text-slate-900 text-sm">{todayRec.checkIn || '—'}</span>
+                        <span className="font-mono font-bold text-slate-900 text-sm">{todayRec.checkIn || '-'}</span>
                       </div>
                       <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                         <span className="text-[10px] font-bold uppercase text-slate-400 block">Clock Out</span>
@@ -1225,7 +1225,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                         {empAttendanceRecords.slice(0, 4).map((rec) => (
                           <div key={rec.id || rec.date} className="px-3 py-2 flex items-center justify-between text-xs">
                             <span className="font-semibold text-slate-700">{formatDisplayDate(rec.date)}</span>
-                            <span className="text-slate-500">{rec.checkIn || '—'} – {rec.checkOut || (rec.isCompleted ? '—' : 'Working')}</span>
+                            <span className="text-slate-500">{rec.checkIn || '-'} - {rec.checkOut || (rec.isCompleted ? '-' : 'Working')}</span>
                             <span className="font-mono font-semibold text-slate-800">{formatWorkedDuration(rec)}</span>
                           </div>
                         ))}
@@ -1308,7 +1308,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           </nav>
         )}
 
-      {/* â•â•â• TAB CONTENT BODY â•â•â• */}
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•Â TAB CONTENT BODY Ã¢•ÂÃ¢•ÂÃ¢•Â */}
       <div className={`${isPageMode ? 'p-4 sm:p-6' : 'flex-1 overflow-y-auto p-5 sm:p-6'} flex-1 min-w-0 text-xs text-slate-700 space-y-5 bg-white [scrollbar-width:thin]`}>
         {isEditingEmp && portalMode === 'admin' ? (
           <form onSubmit={handleSaveEmployeeEdit} className="space-y-5">
@@ -1491,7 +1491,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           </form>
         ) : (
         <>
-        {/* ── 1. Overview (Only real, non-empty employee data) ── */}
+        {/* â”€â”€ 1. Overview (Only real, non-empty employee data) â”€â”€ */}
         {effectiveTab === 'overview' && (() => {
           const overviewFields = [
             { label: 'Company', value: currentEmp.companyName },
@@ -1505,7 +1505,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             { label: 'Gender', value: currentEmp.gender },
             { label: 'Date of Birth', value: formatDisplayDate(currentEmp.dateOfBirth, '') },
             { label: 'Address', value: currentEmp.address },
-          ].filter((item) => item.value && String(item.value).trim() !== '' && item.value !== '—');
+          ].filter((item) => item.value && String(item.value).trim() !== '' && item.value !== '-');
 
           return (
             <div className="space-y-4">
@@ -1559,7 +1559,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           );
         })()}
 
-        {/* ── 2. Personal Information & Photo ── */}
+        {/* â”€â”€ 2. Personal Information & Photo â”€â”€ */}
         {effectiveTab === 'personal' && (() => {
           const personalFields = [
             { label: 'Full Name', value: `${currentEmp.firstName || ''} ${currentEmp.lastName || ''}`.trim() },
@@ -1571,7 +1571,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
             {
               label: 'Emergency Contact',
               value: currentEmp?.emergencyContact?.name
-                ? `${currentEmp.emergencyContact.name}${currentEmp.emergencyContact.relationship ? ` (${currentEmp.emergencyContact.relationship})` : ''}${currentEmp.emergencyContact.phone ? ` — ${currentEmp.emergencyContact.phone}` : ''}`
+                ? `${currentEmp.emergencyContact.name}${currentEmp.emergencyContact.relationship ? ` (${currentEmp.emergencyContact.relationship})` : ''}${currentEmp.emergencyContact.phone ? ` - ${currentEmp.emergencyContact.phone}` : ''}`
                 : '',
               fullSpan: true,
             },
@@ -1700,7 +1700,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           );
         })()}
 
-        {/* ── 3. Employment ── */}
+        {/* â”€â”€ 3. Employment â”€â”€ */}
         {effectiveTab === 'employment' && (() => {
           const employmentFields = [
             { label: 'Employee ID', value: currentEmp.employeeCode },
@@ -1741,7 +1741,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           );
         })()}
 
-        {/* ── 4. Attendance ── */}
+        {/* â”€â”€ 4. Attendance â”€â”€ */}
         {effectiveTab === 'attendance' && (() => {
           const todayRec = liveTodayRec || getTodayRecordForEmployee(currentEmp.id);
           return (
@@ -1760,7 +1760,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
                     <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                       <span className="font-bold text-slate-900 text-xs">
-                        {formatDisplayDate(todayRec.date)} • {(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '—')) ? 'Shift Completed' : todayRec.isOnBreak ? 'On Break' : 'Active Working'}
+                        {formatDisplayDate(todayRec.date)} • {(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '-')) ? 'Shift Completed' : todayRec.isOnBreak ? 'On Break' : 'Active Working'}
                       </span>
                       <span className="font-mono font-bold text-emerald-700 text-xs bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                         {formatWorkedDuration(todayRec)} Worked
@@ -1770,7 +1770,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
                         <span className="text-[10px] font-bold uppercase text-slate-400 block">Clock In Time</span>
-                        <p className="font-mono font-bold text-slate-900 text-sm mt-0.5">{todayRec.checkIn || '—'}</p>
+                        <p className="font-mono font-bold text-slate-900 text-sm mt-0.5">{todayRec.checkIn || '-'}</p>
                         {todayRec.checkInPhoto && (
                           <div className="mt-2 flex items-center gap-2">
                             <img
@@ -1841,7 +1841,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                         <div>
                           <p className="font-semibold text-slate-800">{formatDisplayDate(rec.date)}</p>
                           <p className="text-[11px] text-slate-500">
-                            {rec.checkIn || '—'} – {rec.checkOut || (rec.isCompleted ? '—' : 'Working')}
+                            {rec.checkIn || '-'} - {rec.checkOut || (rec.isCompleted ? '-' : 'Working')}
                           </p>
                         </div>
                         <div className="text-right">
@@ -1849,7 +1849,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                             {formatWorkedDuration(rec)}
                           </span>
                           <span className="text-[10px] font-semibold text-emerald-700">
-                            {rec.status || ((rec.isCompleted || (rec.checkOut && rec.checkOut !== '—')) ? 'Completed' : rec.isOnBreak ? 'On Break' : 'Working')}
+                            {rec.status || ((rec.isCompleted || (rec.checkOut && rec.checkOut !== '-')) ? 'Completed' : rec.isOnBreak ? 'On Break' : 'Working')}
                           </span>
                         </div>
                       </div>
@@ -1861,7 +1861,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           );
         })()}
 
-        {/* ── 5. Leave ── */}
+        {/* â”€â”€ 5. Leave â”€â”€ */}
         {effectiveTab === 'leave' && (
           <div className="space-y-4">
             {empLeaveLoading ? (
@@ -1935,7 +1935,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       <div className="min-w-0">
                         <p className="font-semibold text-slate-800 truncate">{lv.leaveType}</p>
                         <p className="text-[11px] text-slate-500">
-                          {formatDisplayDate(lv.startDate)}{lv.endDate && lv.endDate !== lv.startDate ? ` – ${formatDisplayDate(lv.endDate)}` : ''} ({lv.daysCount || 1}d)
+                          {formatDisplayDate(lv.startDate)}{lv.endDate && lv.endDate !== lv.startDate ? ` - ${formatDisplayDate(lv.endDate)}` : ''} ({lv.daysCount || 1}d)
                         </p>
                       </div>
                       <span
@@ -1957,7 +1957,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           </div>
         )}
 
-        {/* ── 6. Salary ── */}
+        {/* â”€â”€ 6. Salary â”€â”€ */}
         {effectiveTab === 'payroll' && hasSalaryData && (
           <div className="space-y-3">
             <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-xs">
@@ -1978,7 +1978,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           </div>
         )}
 
-        {/* ── 6. Bank Details (One-time add, then read-only) ── */}
+        {/* â”€â”€ 6. Bank Details (One-time add, then read-only) â”€â”€ */}
         {effectiveTab === 'bank' && canManageOwnBank && (
           <div className="space-y-4">
             {bankSuccess && (
@@ -2013,19 +2013,19 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                     <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Bank Name</span>
-                    <span className="font-bold text-slate-800 text-sm">{bankDetails.bankName || '—'}</span>
+                    <span className="font-bold text-slate-800 text-sm">{bankDetails.bankName || '-'}</span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                     <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Account Holder</span>
-                    <span className="font-bold text-slate-800 text-sm">{bankDetails.accountHolderName || '—'}</span>
+                    <span className="font-bold text-slate-800 text-sm">{bankDetails.accountHolderName || '-'}</span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                     <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Account Number</span>
-                    <span className="font-mono font-bold text-slate-800 text-sm">{bankDetails.accountNumber || '—'}</span>
+                    <span className="font-mono font-bold text-slate-800 text-sm">{bankDetails.accountNumber || '-'}</span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
                     <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">IFSC Code</span>
-                    <span className="font-mono font-bold text-slate-800 text-sm">{bankDetails.ifsc || '—'}</span>
+                    <span className="font-mono font-bold text-slate-800 text-sm">{bankDetails.ifsc || '-'}</span>
                   </div>
                 </div>
               </div>
@@ -2165,7 +2165,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose?.();
       }}
-      className="fixed inset-0 z-[200] overflow-y-auto bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 cursor-pointer animate-in fade-in"
+      className="fixed inset-0 z-[200] overflow-y-auto bg-slate-900/15 flex items-center justify-center p-3 sm:p-6 cursor-pointer animate-in fade-in"
     >
       {profileCardContent}
     </div>

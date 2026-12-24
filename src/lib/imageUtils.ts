@@ -3,11 +3,20 @@
  */
 
 export function validateImageFile(file: File): { valid: boolean; error?: string } {
-  const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml'];
-  if (!validTypes.includes(file.type)) {
+  const validTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'image/svg+xml',
+    'image/heic',
+    'image/heif',
+  ];
+  const isHeifByName = /\.(heic|heif)$/i.test(file.name || '');
+  if (!validTypes.includes(file.type) && !isHeifByName) {
     return {
       valid: false,
-      error: 'Please select a valid image file (PNG, JPG, JPEG, WEBP, or GIF).',
+      error: 'Please select a valid image file (PNG, JPG, JPEG, WEBP, HEIC/HEIF, or GIF).',
     };
   }
 
@@ -30,12 +39,18 @@ export function getSharpAvatarUrl(url?: string, size = 160): string {
   const clean = (url || '').trim();
   if (!clean) return '';
   const uploadMarker = '/image/upload/';
+  const isHeif = /\.hei[cf](?:[?#]|$)/i.test(clean);
   if (clean.includes('res.cloudinary.com') && clean.includes(uploadMarker)) {
     const idx = clean.indexOf(uploadMarker) + uploadMarker.length;
     const afterUpload = clean.slice(idx);
+    const formatFlag = isHeif ? 'f_jpg' : 'f_auto';
+    const normalizedAfter = isHeif ? afterUpload.replace(/\.hei[cf](?=[?#]|$)/i, '.jpg') : afterUpload;
     // Only inject transform if not already transformed (next segment is version v123... or public_id)
     if (/^v\d+\//.test(afterUpload) || !afterUpload.includes(',')) {
-      return `${clean.slice(0, idx)}c_fill,g_auto:face,w_${size},h_${size},dpr_2.0,q_auto:best,f_auto/${afterUpload}`;
+      return `${clean.slice(0, idx)}c_fill,g_auto:face,w_${size},h_${size},dpr_2.0,q_auto:best,${formatFlag}/${normalizedAfter}`;
+    }
+    if (isHeif) {
+      return `${clean.slice(0, idx)}f_jpg/${normalizedAfter}`;
     }
   }
   return clean;

@@ -356,7 +356,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
   };
 
   function formatShortMonth(monthStr?: string) {
-    if (!monthStr || !monthStr.includes('-')) return monthStr || '—';
+    if (!monthStr || !monthStr.includes('-')) return monthStr || '-';
     const [year, month] = monthStr.split('-');
     const date = new Date(parseInt(year), parseInt(month) - 1, 1);
     return date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
@@ -443,7 +443,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
             </span>
           </div>
           <p className="text-lg sm:text-xl font-bold tracking-tight text-[#111827] mt-1">
-            {latestPayslip ? `₹${amount(latestPayslip.netSalary).toLocaleString('en-IN')}` : '—'}
+            {latestPayslip ? `₹${amount(latestPayslip.netSalary).toLocaleString('en-IN')}` : '-'}
           </p>
         </div>
 
@@ -792,7 +792,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedPayslip(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer overflow-y-auto"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer overflow-y-auto"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -892,7 +892,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
       {mounted && isBankModalOpen && createPortal(
         <div
           onClick={() => setIsBankModalOpen(false)}
-          className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}

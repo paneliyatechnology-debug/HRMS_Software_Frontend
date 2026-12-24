@@ -946,7 +946,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       const isOwn = isOwnLeave(lv);
       const s = normalizeDate(lv.startDate);
       const e = normalizeDate(lv.endDate) || s;
-      const dateRange = s === e ? formatDisplayDate(s) : `${formatDisplayDate(s)} – ${formatDisplayDate(e)}`;
+      const dateRange = s === e ? formatDisplayDate(s) : `${formatDisplayDate(s)} - ${formatDisplayDate(e)}`;
       const isApproved = lv.status === 'Approved';
 
       items.push({
@@ -977,7 +977,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           id: `att-${att.id || att.date || idx}`,
           kind: 'attendance',
           title: `Attendance · ${att.status}`,
-          subtitle: `${formatDisplayDate(att.date)} · ${att.checkIn || '--'} – ${att.checkOut || 'Active'}`,
+          subtitle: `${formatDisplayDate(att.date)} · ${att.checkIn || '--'} - ${att.checkOut || 'Active'}`,
           meta: att.workingHours ? `${att.workingHours} hrs logged` : undefined,
           badge: att.status,
           badgeTone: isAbsent
@@ -1027,7 +1027,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
         id: `event-${ev.id || idx}`,
         kind: isBirthday ? 'birthday' : 'event',
         title: ev.title || (isBirthday ? 'Employee Birthday' : 'Company Event'),
-        subtitle: `${formatDisplayDate(evDate)} · ${isBirthday ? 'Birthday' : ev.category || 'Event'}`,
+        subtitle: `${formatDisplayDate(evDate)} · ${isBirthday ? '🎂 Birthday' : ev.category || 'Event'}`,
         meta: ev.description
           ? String(ev.description).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3-$2-$1')
           : undefined,
@@ -1458,7 +1458,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     onClick={(e) => {
                       if (e.target === e.currentTarget) setIsAddEventOpen(false);
                     }}
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
                   >
                     <div
                       onClick={(e) => e.stopPropagation()}
@@ -1560,7 +1560,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     onClick={(e) => {
                       if (e.target === e.currentTarget) setIsAddHolidayOpen(false);
                     }}
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
                   >
                     <div
                       onClick={(e) => e.stopPropagation()}
@@ -1718,7 +1718,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     onClick={(e) => {
                       if (e.target === e.currentTarget && !isDeletingHoliday) setDeletingHoliday(null);
                     }}
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200"
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 animate-in fade-in duration-200"
                   >
                     <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl sm:rounded-3xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200/80 space-y-4 my-auto animate-in zoom-in-95 duration-200">
                       <div className="flex items-center gap-3">
@@ -1766,7 +1766,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     onClick={(e) => {
                       if (e.target === e.currentTarget && !isSavingWeekend) setIsWeekendModalOpen(false);
                     }}
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
                   >
                     <div
                       onClick={(e) => e.stopPropagation()}
@@ -2030,7 +2030,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                             <div className="flex items-center justify-between text-[#495057]">
                               <span className="text-[10px] text-[#6c757d]">Shift:</span>
                               <span className="font-semibold text-[#212529]">
-                                {scheduleConfig.shiftStartTime || '09:00 AM'} – {scheduleConfig.shiftEndTime || '06:00 PM'}
+                                {scheduleConfig.shiftStartTime || '09:00 AM'} - {scheduleConfig.shiftEndTime || '06:00 PM'}
                               </span>
                             </div>
 
@@ -2205,7 +2205,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                             <div className="flex items-center justify-between text-[#495057]">
                               <span className="text-[10px] text-[#6c757d]">Shift:</span>
                               <span className="font-semibold text-[#212529]">
-                                {scheduleConfig.shiftStartTime || '09:00 AM'} – {scheduleConfig.shiftEndTime || '06:00 PM'}
+                                {scheduleConfig.shiftStartTime || '09:00 AM'} - {scheduleConfig.shiftEndTime || '06:00 PM'}
                               </span>
                             </div>
 

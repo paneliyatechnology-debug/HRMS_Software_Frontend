@@ -346,7 +346,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         type,
         time: parsed && !Number.isNaN(parsed.getTime())
           ? parsed.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
-          : String(punch?.time || '—'),
+          : String(punch?.time || '-'),
         remarks: punch?.note || punch?.remarks || '',
       };
     });
@@ -1009,7 +1009,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       onClick={(e) => {
         if (e.target === e.currentTarget) handleModalClose();
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -1334,7 +1334,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                 <span className="text-slate-400 block text-[10px] uppercase font-bold tracking-wider">Latest Out</span>
                 <span className="font-semibold text-slate-800 text-xs">
-                  {punchState.record?.checkOut || (punchState.status === 'working' ? 'In Progress' : '—')}
+                  {punchState.record?.checkOut || (punchState.status === 'working' ? 'In Progress' : '-')}
                 </span>
                 {punchState.record?.checkOutPhoto && (
                   <span className="inline-flex items-center gap-1 mt-0.5 text-[9px] font-bold text-rose-600 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200">

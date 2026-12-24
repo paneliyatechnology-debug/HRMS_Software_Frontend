@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, LogOut } from 'lucide-react';
 import { Sidebar } from '../../components/Sidebar';
 import { Header } from '../../components/Header';
@@ -53,6 +53,7 @@ const EmployeeDrawer = dynamic(() => import('../../components/modals/EmployeeDra
 const EmployeeProfileModal = dynamic(() => import('../../components/modals/EmployeeProfileModal').then((m) => m.EmployeeProfileModal), { ssr: false });
 const GlobalSearchModal = dynamic(() => import('../../components/modals/GlobalSearchModal').then((m) => m.GlobalSearchModal), { ssr: false });
 const UpgradePlanModal = dynamic(() => import('../../components/modals/UpgradePlanModal').then((m) => m.UpgradePlanModal), { ssr: false });
+const MandatoryProfilePhotoModal = dynamic(() => import('../../components/modals/MandatoryProfilePhotoModal').then((m) => m.MandatoryProfilePhotoModal), { ssr: false });
 import { WavyBackground } from '../../components/common/WavyBackground';
 import { BouncingDotsLoader } from '../../components/common/BouncingDotsLoader';
 import { checkEmployeePunchEligibility } from '../../lib/attendanceService';
@@ -77,10 +78,20 @@ import {
 export function WorkspaceApp() {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlTab = searchParams?.get('tab') || '';
   const { user, isAuthenticated, isLoading, portalMode, setPortalMode, logout, planStatus: planGate, refreshPlanStatus: refreshPlanGate } = useAuth();
   const activeModule = moduleFromPath(pathname);
-  const [subTab, setSubTab] = useState<string>('');
+  const [subTab, setSubTab] = useState<string>(() => urlTab || '');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    if (activeModule === 'organization') {
+      setSubTab(urlTab || 'about');
+    } else {
+      setSubTab(urlTab || '');
+    }
+  }, [activeModule, urlTab]);
 
   // Backward compatibility: If an old URL such as /?module=attendance is accessed, redirect to clean path /attendance
   useEffect(() => {
@@ -211,7 +222,7 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
       canReadCompanyLists &&
       (targetModule === 'team' ||
         targetModule === 'assets' ||
-        (targetModule === 'organization' && employeesRef.current.length === 0));
+        ((targetModule === 'attendance' || targetModule === 'organization') && employeesRef.current.length === 0));
     const needDepartments =
       canReadCompanyLists &&
       ['team', 'recruitment', 'organization', 'tasks'].includes(targetModule) &&
@@ -221,7 +232,7 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
       ['team', 'organization'].includes(targetModule) &&
       designations.length === 0;
     const needLeaves = false;
-    const needAttendance = false;
+    const needAttendance = !isSuperAdmin && targetModule === 'attendance';
     const needPayroll = false;
     const needJobsAndCandidates =
       canReadCompanyLists && hasRecruitment && targetModule === 'recruitment';
@@ -514,10 +525,24 @@ if (user && currentRole !== 'SUPER_ADMIN') {
   }
 }
 
-const navigateToModule = (mod: string) => {
-  const nextPath = pathForModule(mod);
-  if (pathname !== nextPath) router.push(nextPath);
-};
+  const navigateToModule = (mod: string, targetSubTab?: string) => {
+    const basePath = pathForModule(mod);
+    const nextUrl =
+      mod === 'organization' && targetSubTab && targetSubTab !== 'about'
+        ? `${basePath}?tab=${encodeURIComponent(targetSubTab)}`
+        : basePath;
+    const currentUrl = urlTab ? `${pathname}?tab=${encodeURIComponent(urlTab)}` : pathname;
+    if (currentUrl !== nextUrl) router.push(nextUrl);
+  };
+
+  const handleSelectSubTab = (tab: string) => {
+    setSubTab(tab);
+    if (activeModule === 'organization') {
+      const nextUrl = tab && tab !== 'about' ? `/organization?tab=${encodeURIComponent(tab)}` : '/organization';
+      const currentUrl = urlTab ? `${pathname}?tab=${encodeURIComponent(urlTab)}` : pathname;
+      if (currentUrl !== nextUrl) router.replace(nextUrl);
+    }
+  };
 
 return (
   <div className="h-screen w-full bg-[#f2f9f5] text-[#0d271d] flex font-sans antialiased overflow-hidden relative">
@@ -531,7 +556,7 @@ return (
       setActiveModule={navigateToModule}
       isOpen={sidebarOpen}
       setIsOpen={setSidebarOpen}
-      onSelectSubTab={setSubTab}
+      onSelectSubTab={handleSelectSubTab}
       portalMode={portalMode}
       pendingLeavesCount={pendingLeavesCount}
       unreadChatCount={unreadChatCount}
@@ -813,6 +838,17 @@ return (
     </div>
 
     {/* Global Modals & Drawers */}
+    <MandatoryProfilePhotoModal
+      isOpen={
+        isAuthenticated &&
+        !isLoading &&
+        Boolean(user?.id) &&
+        !['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(String(user?.role || '').toUpperCase()) &&
+        planGate.checked &&
+        planGate.premium &&
+        (!user?.avatarUrl || String(user.avatarUrl).trim() === '')
+      }
+    />
     <AttendanceModal
       isOpen={clockModalOpen}
       onClose={() => setClockModalOpen(false)}

@@ -40,7 +40,7 @@ interface EmployeesModuleProps {
   onSelectEmployee: (emp: Employee) => void;
   onOpenAddModal: () => void;
   onRefresh?: () => void;
-  onOpenChatWithEmployee?: (empId: string) => void;
+  onOpenChatWithEmployee?: (empId: string, meta?: { name?: string; email?: string }) => void;
   portalMode?: 'employee' | 'admin';
   loading?: boolean;
 }
@@ -903,7 +903,12 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       {onOpenChatWithEmployee && (
                         <button
                           type="button"
-                          onClick={() => onOpenChatWithEmployee(emp.id)}
+                          onClick={() =>
+                            onOpenChatWithEmployee(emp.userId || emp.id, {
+                              name: `${emp.firstName || ''} ${emp.lastName || ''}`.trim(),
+                              email: emp.email,
+                            })
+                          }
                           aria-label="Chat"
                           className="group relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                         >
@@ -1183,7 +1188,12 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                             <button
                               type="button"
                               id={`btn-chat-${emp.id}`}
-                              onClick={() => onOpenChatWithEmployee?.(emp.id)}
+                              onClick={() =>
+                                onOpenChatWithEmployee?.(emp.userId || emp.id, {
+                                  name: `${emp.firstName || ''} ${emp.lastName || ''}`.trim(),
+                                  email: emp.email,
+                                })
+                              }
                               aria-label="Chat"
                               className="group relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                             >

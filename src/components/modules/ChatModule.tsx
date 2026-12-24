@@ -363,72 +363,134 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   useEffect(() => {
     if (!initialEmployeeId) return;
     const meta = initialEmployeeMetaRef.current;
+    const targetEmp = employees.find(
+      (e) =>
+        e.id === initialEmployeeId ||
+        (e as { userId?: string }).userId === initialEmployeeId ||
+        (meta?.email &&
+          String(e.email || '').trim().toLowerCase() === meta.email.trim().toLowerCase()),
+    );
+    const idCandidates = [
+      initialEmployeeId,
+      targetEmp?.id,
+      (targetEmp as { userId?: string } | undefined)?.userId,
+    ]
+      .filter((id): id is string => Boolean(id));
+    const convIdCandidates = new Set(
+      idCandidates.flatMap((id) => [`direct-${id}`, `staff-${id}`, id]),
+    );
+    const targetName = (
+      meta?.name ||
+      (targetEmp ? `${targetEmp.firstName || ''} ${targetEmp.lastName || ''}`.trim() : '')
+    )
+      .trim()
+      .toLowerCase();
+    const targetEmail = (meta?.email || targetEmp?.email || '').trim().toLowerCase();
+
+    const findMatchingConv = (list: ChatConversation[]) =>
+      list.find((c) => convIdCandidates.has(c.id)) ||
+      list.find(
+        (c) =>
+          c.type === 'direct' &&
+          !c.id.startsWith('group-') &&
+          Array.isArray(c.participantIds) &&
+          idCandidates.some((id) => c.participantIds.includes(id)),
+      ) ||
+      (targetEmail
+        ? list.find(
+            (c) =>
+              c.type === 'direct' &&
+              !c.id.startsWith('group-') &&
+              Object.values(c.participantEmails || {}).some(
+                (em) => String(em || '').trim().toLowerCase() === targetEmail,
+              ),
+          )
+        : undefined) ||
+      (targetName
+        ? list.find(
+            (c) =>
+              c.type === 'direct' &&
+              !c.id.startsWith('group-') &&
+              (c.title || '').trim().toLowerCase() === targetName,
+          )
+        : undefined);
+
+    const found = findMatchingConv(conversations);
+    if (found) {
+      setFilterTab('all');
+      setActiveConversationId(found.id);
+      setMobileShowThread(true);
+      onClearInitialEmployeeRef.current?.();
+      return;
+    }
+
     if (teamMode) {
+      // Wait for employee/direct conversations list to finish loading before clearing target
       if (conversations.length === 0) return;
-      const targetEmp = employees.find(
-        (e) =>
-          e.id === initialEmployeeId ||
-          (e as any).userId === initialEmployeeId ||
-          (meta?.email &&
-            String(e.email || '').trim().toLowerCase() === meta.email.trim().toLowerCase())
+      const person = chatPeople.find(
+        (p) =>
+          idCandidates.includes(p.userId) ||
+          (targetName && (p.name || '').trim().toLowerCase() === targetName),
       );
-      const candidateIds = new Set(
-        [
-          initialEmployeeId,
-          targetEmp?.id,
-          (targetEmp as any)?.userId,
-        ]
-          .filter(Boolean)
-          .map((id) => `direct-${id}`)
-      );
-      const targetName = (
-        meta?.name ||
-        (targetEmp ? `${targetEmp.firstName || ''} ${targetEmp.lastName || ''}`.trim() : '')
-      )
-        .trim()
-        .toLowerCase();
-      const targetEmail = (meta?.email || targetEmp?.email || '').trim().toLowerCase();
-
-      const found =
-        conversations.find((c) => candidateIds.has(c.id)) ||
-        (targetEmail
-          ? conversations.find(
-              (c) =>
-                c.type === 'direct' &&
-                !c.id.startsWith('group-') &&
-                Object.values(c.participantEmails || {}).some((em) => String(em || '').trim().toLowerCase() === targetEmail)
-            )
-          : undefined) ||
-        (targetName
-          ? conversations.find(
-              (c) => c.type === 'direct' && !c.id.startsWith('group-') && (c.title || '').trim().toLowerCase() === targetName
-            )
-          : undefined);
-
-      if (found) {
+      if (person) {
+        const directConvId = `direct-${person.userId}`;
+        setConversations((prev) =>
+          prev.some((c) => c.id === directConvId)
+            ? prev
+            : [
+                {
+                  id: directConvId,
+                  type: 'direct',
+                  title: person.name || meta?.name || 'Employee',
+                  subtitle: person.role || 'EMPLOYEE',
+                  participantIds: [currentUserId, person.userId],
+                  participantNames: {
+                    [currentUserId]: currentUserName,
+                    [person.userId]: person.name || meta?.name || 'Employee',
+                  },
+                  participantRoles: {
+                    [currentUserId]: currentUserRole,
+                    [person.userId]: 'employee',
+                  },
+                  participantAvatars: person.avatarUrl ? { [person.userId]: person.avatarUrl } : undefined,
+                  unreadCount: {},
+                  updatedAt: new Date().toISOString(),
+                },
+                ...prev,
+              ],
+        );
         setFilterTab('all');
-        setActiveConversationId(found.id);
+        setActiveConversationId(directConvId);
         setMobileShowThread(true);
         onClearInitialEmployeeRef.current?.();
       }
       return;
     }
 
-    const targetConvId = `direct-${initialEmployeeId}`;
-    const found = conversations.find((c) => c.id === targetConvId);
-    if (found) {
-      setActiveConversationId(targetConvId);
+    if (targetEmp) {
+      syncConversationsWithEmployees(employees);
+      const synced = getAllConversations();
+      const syncedMatch = findMatchingConv(synced);
+      const nextConvId = syncedMatch?.id || `direct-${targetEmp.userId || targetEmp.id}`;
+      setConversations(synced);
+      setFilterTab('all');
+      setActiveConversationId(nextConvId);
       setMobileShowThread(true);
-    } else {
-      const targetEmp = employees.find((e) => e.id === initialEmployeeId);
-      if (targetEmp) {
-        syncConversationsWithEmployees(employees);
-        setActiveConversationId(targetConvId);
+      onClearInitialEmployeeRef.current?.();
+    } else if (conversations.length > 0 && chatPeople.length > 0) {
+      const person = chatPeople.find(
+        (p) =>
+          idCandidates.includes(p.userId) ||
+          (targetName && (p.name || '').trim().toLowerCase() === targetName),
+      );
+      if (person) {
+        setFilterTab('all');
+        setActiveConversationId(`direct-${person.userId}`);
         setMobileShowThread(true);
+        onClearInitialEmployeeRef.current?.();
       }
     }
-    onClearInitialEmployeeRef.current?.();
-  }, [initialEmployeeId, teamMode, conversations, employees]);
+  }, [initialEmployeeId, teamMode, conversations, employees, chatPeople, currentUserId, currentUserName, currentUserRole]);
 
   // Open the direct HR/staff thread first. General broadcast stays available, but it is not the default inbox.
   useEffect(() => {
@@ -437,7 +499,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     if (activeConversationId && conversations.some((c) => c.id === activeConversationId)) return;
     const preferred = conversations.find((c) => c.type === 'direct') || conversations[0];
     setActiveConversationId(preferred.id);
-  }, [conversations, activeConversationId, portalMode, currentUserId]);
+  }, [initialEmployeeId, conversations, activeConversationId, portalMode, currentUserId]);
 
   const notifyMessagesRead = (conversationId: string) => {
     if (teamMode) return;

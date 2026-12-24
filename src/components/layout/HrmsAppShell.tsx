@@ -421,6 +421,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
   // Chat integration state
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
   const [targetChatEmployeeId, setTargetChatEmployeeId] = useState<string | null>(null);
+  const [targetChatPersonMeta, setTargetChatPersonMeta] = useState<{ name?: string; email?: string } | null>(null);
 
   const pendingLeavesCount = leaves.filter((l) => l.status === 'Pending').length;
 
@@ -1005,6 +1006,12 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     navigateToModule('profile');
   };
 
+  const openChatWithEmployee = (empId: string, meta?: { name?: string; email?: string }) => {
+    setTargetChatEmployeeId(empId);
+    setTargetChatPersonMeta(meta || null);
+    navigateToModule('chat');
+  };
+
   // Redirect to login if user is not authenticated (performed inside useEffect to avoid updating Router during render)
   useEffect(() => {
     if (mounted && !isLoading && !isAuthenticated) {
@@ -1111,10 +1118,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
                 onOpenAddEmployeeModal={() => setAddEmployeeModalOpen(true)}
                 onSelectEmployee={setSelectedEmployee}
                 onRefreshData={loadData}
-                onOpenChatWithEmployee={(empId) => {
-                  setTargetChatEmployeeId(empId);
-                  navigateToModule('chat');
-                }}
+                onOpenChatWithEmployee={openChatWithEmployee}
                 portalMode={portalMode}
               />
             )}
@@ -1152,10 +1156,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
                 onSelectEmployee={setSelectedEmployee}
                 onOpenAddModal={() => setAddEmployeeModalOpen(true)}
                 onRefresh={loadData}
-                onOpenChatWithEmployee={(empId) => {
-                  setTargetChatEmployeeId(empId);
-                  navigateToModule('chat');
-                }}
+                onOpenChatWithEmployee={openChatWithEmployee}
                 portalMode={portalMode}
                 loading={Boolean(moduleLoading['employees'] && employees.length === 0)}
               />
@@ -1238,10 +1239,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
               ['TEAM_LEADER', 'SUPERVISOR', 'MANAGER', 'HR', 'ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
                 <TeamDirectoryModule
                   employees={employees}
-                  onOpenChatWithEmployee={(empId) => {
-                    setTargetChatEmployeeId(empId);
-                    navigateToModule('chat');
-                  }}
+                  onOpenChatWithEmployee={openChatWithEmployee}
                 />
               )}
 
@@ -1277,7 +1275,11 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
               <ChatModule
                 employees={employees}
                 initialEmployeeId={targetChatEmployeeId}
-                onClearInitialEmployee={() => setTargetChatEmployeeId(null)}
+                initialEmployeeMeta={targetChatPersonMeta}
+                onClearInitialEmployee={() => {
+                  setTargetChatEmployeeId(null);
+                  setTargetChatPersonMeta(null);
+                }}
                 portalMode={portalMode}
               />
             )}

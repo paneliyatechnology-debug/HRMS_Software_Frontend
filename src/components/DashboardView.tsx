@@ -151,6 +151,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     leaves: LeaveRequest[];
     attendance: AttendanceRecord[];
     notices: any[];
+    celebrations: any[];
+    events: any[];
   } | null>(null);
   const [dashLoading, setDashLoading] = useState<boolean>(true);
 
@@ -196,6 +198,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           leaves: Array.isArray(res?.leaves) ? res.leaves : [],
           attendance: Array.isArray(res?.attendance) ? res.attendance : [],
           notices: Array.isArray(res?.notices) ? res.notices : [],
+          celebrations: Array.isArray(res?.celebrations)
+            ? res.celebrations
+            : Array.isArray(res?.celebration)
+              ? res.celebration
+              : [],
+          events: Array.isArray(res?.events)
+            ? res.events
+            : Array.isArray(res?.calendarEvents)
+              ? res.calendarEvents
+              : [],
         });
         setAnnouncements(Array.isArray(res?.notices) ? res.notices : []);
         if (isSuperAdmin) {
@@ -243,6 +255,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     try {
       await api.sendDirectChat(item.userId, { text });
       setCelebrations((prev) => prev.filter((c) => c.id !== item.id));
+      setDashPayload((prev) =>
+        prev
+          ? {
+              ...prev,
+              celebrations: prev.celebrations.map((c: any) =>
+                c.id === item.id ? { ...c, wishedToday: true } : c
+              ),
+            }
+          : prev
+      );
       showToast?.({
         type: 'success',
         title: 'Wish Sent!',
@@ -526,7 +548,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const key = `${empId.trim().toLowerCase()}__${rec.date}`;
       const existing = map.get(key);
       if (existing) {
-        const localIn = Boolean(rec.checkIn && rec.checkIn !== '—' && rec.checkIn !== '--:--');
+        const localIn = Boolean(rec.checkIn && rec.checkIn !== '-' && rec.checkIn !== '--:--');
         map.set(key, {
           ...existing,
           ...rec,
@@ -603,7 +625,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         employeeId: user?.id || currentEmp?.id || 'emp-self',
         employeeName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Me',
         date: todayStr,
-        checkIn: checkInTime || '—',
+        checkIn: checkInTime || '-',
         checkOut: checkOutTime,
         status: 'Present',
         totalHours: todayTotalHours,
@@ -632,6 +654,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
       .slice(0, 3);
   }, [holidays]);
+
+  // Today's celebrations from dashboard API
+  const todayCelebrations = useMemo(() => {
+    const todayStr = getTodayDateString();
+    const list = Array.isArray(dashPayload?.celebrations) ? dashPayload.celebrations : [];
+    return list.filter((item: any) => {
+      const rawDate = item?.date || item?.startDate || item?.eventDate;
+      if (!rawDate) return true;
+      return String(rawDate).slice(0, 10) === todayStr;
+    });
+  }, [dashPayload?.celebrations]);
 
   // Leave processing state for admin
   const pendingLeaves = leaves.filter((l) => (l.status || '').toLowerCase() === 'pending');
@@ -1061,7 +1094,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div>
                   <small>All Companies</small>
                   <strong>{saStats.stats.totalCompanies ?? saStats.companies.length}</strong>
-                  <small>{saStats.stats.activeCompanies ?? 0} active · {saStats.stats.pendingCompanies ?? 0} pending</small>
+                  <small>{saStats.stats.activeCompanies ?? 0} active Â· {saStats.stats.pendingCompanies ?? 0} pending</small>
                 </div>
               </div>
 
@@ -1089,7 +1122,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div>
                   <small>Revenue &amp; Orders</small>
                   <strong>₹{Number(saStats.stats.totalRevenue || 0).toLocaleString('en-IN')}</strong>
-                  <small>{saStats.stats.activeOrders ?? 0} active · {saStats.stats.pendingOrders ?? 0} pending</small>
+                  <small>{saStats.stats.activeOrders ?? 0} active Â· {saStats.stats.pendingOrders ?? 0} pending</small>
                 </div>
               </div>
 
@@ -1320,7 +1353,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-[#6c757d] mt-1 truncate">
-                        {comp.email} {comp.industrySector ? `· ${comp.industrySector}` : ''}
+                        {comp.email} {comp.industrySector ? `Â· ${comp.industrySector}` : ''}
                       </p>
                     </div>
                   ))}
@@ -1350,14 +1383,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div key={ord.id} className="item">
                       <div className="flex items-center justify-between gap-2">
                         <strong className="text-xs text-[#343a40] truncate">
-                          {ord.companyName || ord.companyId} — {ord.planName}
+                          {ord.companyName || ord.companyId} - {ord.planName}
                         </strong>
                         <span className={`tag ${ord.status === 'Active' ? 'green' : ord.status === 'Pending' ? 'orange' : ''}`}>
                           {ord.status}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#6c757d] mt-1">
-                        ₹{Number(ord.price || 0).toLocaleString('en-IN')} · {ord.durationMonths} month(s)
+                        ₹{Number(ord.price || 0).toLocaleString('en-IN')} Â· {ord.durationMonths} month(s)
                       </p>
                     </div>
                   ))}
@@ -1392,7 +1425,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <span className="tag green">{req.kind || 'Inquiry'}</span>
                       </div>
                       <p className="text-[11px] text-[#6c757d] mt-1 line-clamp-1">
-                        {req.email} · {req.message}
+                        {req.email} Â· {req.message}
                       </p>
                     </div>
                   ))}
@@ -1414,7 +1447,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-amber-100 px-3 py-2">
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-slate-900 truncate">{item.userName || item.email}</p>
-                    <p className="text-[11px] text-slate-500">{item.role} · {item.email}</p>
+                    <p className="text-[11px] text-slate-500">{item.role} Â· {item.email}</p>
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -1482,7 +1515,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
               {isModuleAllowedForUser('employees', user) && (
                 <div
                   onClick={() => onNavigateModule('employees')}
@@ -1535,24 +1568,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       {pendingLeaves.length}
                     </strong>
                     <span className="text-xs text-[#64748B] block">Need review</span>
-                  </div>
-                </div>
-              )}
-
-              {isModuleAllowedForUser('chat', user) && (
-                <div
-                  onClick={() => onNavigateModule('chat')}
-                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
-                >
-                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <MessageSquare className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-medium text-[#64748B] block">Team Hub</span>
-                    <strong className="text-[24px] font-extrabold text-[#111827] leading-tight block">
-                      {employees.length > 0 ? 'Active' : '—'}
-                    </strong>
-                    <span className="text-xs text-[#64748B] block">Real-time collaboration</span>
                   </div>
                 </div>
               )}
@@ -1703,6 +1718,98 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               )}
             </div>
 
+            {/* Celebration Card */}
+            <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                    <Cake className="w-4 h-4" />
+                  </div>
+                  <h3 className="text-sm font-bold text-[#111827] m-0">Celebration ({todayCelebrations.length})</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigateModule('calendar')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
+                >
+                  <span>View more</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              {todayCelebrations.length === 0 ? (
+                <p className="text-xs font-medium text-[#64748B] py-4 text-center">
+                  No celebrations today.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {todayCelebrations.slice(0, 6).map((item: any, idx: number) => {
+                    const displayName = item.name || item.employeeName || item.title || 'Celebration';
+                    const isBirthday = item.type === 'birthday';
+                    const isAnniversary = item.type === 'anniversary';
+                    const badgeLabel = isBirthday
+                      ? 'Birthday'
+                      : isAnniversary
+                        ? 'Anniversary'
+                        : item.type || 'Celebration';
+                    const subtitle = isBirthday
+                      ? item.label || '🎂 Happy Birthday'
+                      : isAnniversary
+                        ? item.label || (item.years ? `🎉 ${item.years}-Year Work Anniversary` : '🎉 Work Anniversary')
+                        : item.label || item.description || item.time || '';
+                    const busy = wishingId === item.id;
+                    return (
+                      <div key={item.id || idx} className="rounded-[14px] border border-[#E2EAE5] bg-[#F8FAF9] p-3.5 flex items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {item.avatarUrl && (
+                            <img
+                              src={getSharpAvatarUrl(item.avatarUrl)}
+                              alt={displayName}
+                              className="w-9 h-9 rounded-full object-cover object-top border border-[#E2EAE5] shrink-0"
+                            />
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <strong className="text-xs font-semibold text-[#111827] truncate">{displayName}</strong>
+                              <span className="px-2 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0">
+                                {badgeLabel}
+                              </span>
+                            </div>
+                            {subtitle && (
+                              <p className="text-[11px] text-[#64748B] mt-0.5 truncate">{subtitle}</p>
+                            )}
+                          </div>
+                        </div>
+                        {item.userId && !item.isSelf && (
+                          <button
+                            type="button"
+                            disabled={busy || item.wishedToday}
+                            onClick={() => handleSendCelebrationWish(item)}
+                            className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition cursor-pointer ${
+                              item.wishedToday
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                                : 'bg-[#086B43] hover:bg-[#065736] text-white disabled:opacity-60'
+                            }`}
+                          >
+                            {item.wishedToday ? (
+                              <>
+                                <Check className="w-3 h-3" />
+                                <span>Wished</span>
+                              </>
+                            ) : (
+                              <>
+                                <Send className="w-3 h-3" />
+                                <span>{busy ? '...' : 'Wish'}</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
             {isModuleAllowedForUser('employees', user) && (
               <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1785,9 +1892,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             mergedAttendance.find((r) => r && r.date === todayDate && isMatchEmployee(r, emp.id)) ||
                             (attendance || []).find((r) => r && r.date === todayDate && isMatchEmployee(r, emp.id)) ||
                             getTodayRecordForEmployee(emp.id, mergedAttendance);
-                          const isDone = todayRec && Boolean(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '—') || (todayRec as any).status === 'Completed');
+                          const isDone = todayRec && Boolean(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '-') || (todayRec as any).status === 'Completed');
                           const isOnBreak = todayRec && !isDone && Boolean(todayRec.isOnBreak);
-                          const isWorking = todayRec && !isDone && !isOnBreak && Boolean(todayRec.checkIn && todayRec.checkIn !== '—');
+                          const isWorking = todayRec && !isDone && !isOnBreak && Boolean(todayRec.checkIn && todayRec.checkIn !== '-');
 
                           const liveWorkSecs = todayRec ? getLiveActiveSeconds(todayRec) : 0;
                           const liveBreakSecs = todayRec ? getLiveBreakSeconds(todayRec) : 0;
@@ -1801,8 +1908,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             ? liveWorkSecs > 0
                               ? formatCompactHm(liveWorkSecs)
                               : (todayRec as any)?.durationFormatted ||
-                                (todayRec?.workingHours ? formatCompactHm(Math.round(Number(todayRec.workingHours) * 3600)) : '—')
-                            : '—';
+                                (todayRec?.workingHours ? formatCompactHm(Math.round(Number(todayRec.workingHours) * 3600)) : '-')
+                            : '-';
                           const backendBreakTime = todayRec
                             ? liveBreakSecs > 0
                               ? formatSecondsToWords(liveBreakSecs)
@@ -1833,13 +1940,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 </div>
                               </td>
                               <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
-                                {todayRec?.checkIn && todayRec.checkIn !== '—' ? todayRec.checkIn : <span className="text-slate-300">—</span>}
+                                {todayRec?.checkIn && todayRec.checkIn !== '-' ? todayRec.checkIn : <span className="text-slate-300">-</span>}
                               </td>
                               <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
-                                {todayRec?.checkOut && todayRec.checkOut !== '—' ? todayRec.checkOut : <span className="text-slate-300">—</span>}
+                                {todayRec?.checkOut && todayRec.checkOut !== '-' ? todayRec.checkOut : <span className="text-slate-300">-</span>}
                               </td>
                               <td className="py-3 px-4 font-mono font-bold text-[#111827] text-xs tabular-nums whitespace-nowrap">
-                                {todayRec ? backendWorkTime : '—'}
+                                {todayRec ? backendWorkTime : '-'}
                               </td>
                               <td className="py-3 px-4 text-[#64748B] font-mono text-xs tabular-nums whitespace-nowrap">
                                 {todayRec ? backendBreakTime : '0s'}
@@ -2027,7 +2134,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         /* EMPLOYEE SELF-SERVICE VIEW (HIGH-CLARITY & SIMPLE)             */
         /* ============================================================== */
         <div className="space-y-4">
-          {/* â•â•â• EMPLOYEE STAT CARDS â•â•â• */}
+          {/* Ã¢•ÂÃ¢•ÂÃ¢•Â EMPLOYEE STAT CARDS Ã¢•ÂÃ¢•ÂÃ¢•Â */}
           {(() => {
             const myLeaves = leaves.filter((l) => {
               const eId = currentEmp?.id || user?.employeeId || user?.id || '';
@@ -2064,7 +2171,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             const todayStr = getTodayDateString();
             const myTodayRec = myAllAttendance.find((r) => String(r.date || '').slice(0, 10) === todayStr) || null;
             const formatClockTime = (raw?: string) => {
-              if (!raw || raw === '—' || raw === '--:--') return '';
+              if (!raw || raw === '-' || raw === '--:--') return '';
               const dt = new Date(raw);
               if (!Number.isNaN(dt.getTime()) && raw.includes('T')) {
                 return dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -2094,7 +2201,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               effectiveWorkedSecs > 0
             );
             const workHoursText = !hasAttendanceToday
-              ? '—'
+              ? '-'
               : wHrs > 0
                 ? `${wHrs}h ${wMins}m`
                 : `${wMins}m`;
@@ -2345,7 +2452,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {renderCelebrationsBanner()}
 
-          {/* â•â•â• EMPLOYEE PANELS GRID â•â•â• */}
+          {/* Ã¢•ÂÃ¢•ÂÃ¢•Â EMPLOYEE PANELS GRID Ã¢•ÂÃ¢•ÂÃ¢•Â */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             {/* Row 1 Left: Attendance Today */}
             {isModuleAllowedForUser('attendance', user) && (() => {
@@ -2394,8 +2501,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 const endStr = lastEnd
                   ? formatTimeVal(lastEnd?.punchedAt || lastEnd?.punchTime || lastEnd?.time || lastEnd?.timestamp || lastEnd?.createdAt)
                   : '';
-                if (startStr && endStr) return `${startStr} – ${endStr}`;
-                if (startStr && currentStatus === 'on_break') return `${startStr} – Active`;
+                if (startStr && endStr) return `${startStr} - ${endStr}`;
+                if (startStr && currentStatus === 'on_break') return `${startStr} - Active`;
                 return '';
               })();
 
@@ -2411,7 +2518,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     ? formatTimeVal(todayRec.checkOut)
                     : checkInStr
                       ? 'Pending'
-                      : '—';
+                      : '-';
 
               const rawBreakSecs = totalBreakSeconds || breakSeconds || 0;
               const breakDurationStr =
@@ -2422,7 +2529,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               const breakDisplay =
                 currentStatus === 'on_break'
                   ? breakWindow || `On Break (${liveBreakHMS})`
-                  : breakWindow || breakDurationStr || (checkInStr ? 'No break logged' : '—');
+                  : breakWindow || breakDurationStr || (checkInStr ? 'No break logged' : '-');
 
               const workedSecs = Math.max(
                 0,
@@ -2453,7 +2560,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 currentStatus === 'on_break'
                   ? `Break timer: ${liveBreakHMS}`
                   : checkInStr
-                    ? currentStatus === 'completed' && checkOutStr !== 'Pending' && checkOutStr !== '—'
+                    ? currentStatus === 'completed' && checkOutStr !== 'Pending' && checkOutStr !== '-'
                       ? `Out at ${checkOutStr}`
                       : `Since ${checkInStr}`
                     : 'Ready to start shift';
@@ -3147,6 +3254,105 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Row 3: Celebration Card */}
+          <div className="w-full flex flex-col min-w-0">
+              <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_3px_12px_rgba(20,60,40,0.06)] p-4 sm:p-5 flex flex-col justify-between">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#eef3ef]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-[#DDF3E5] text-[#087A4B] flex items-center justify-center shrink-0">
+                      <Cake className="w-4 h-4" />
+                    </span>
+                    <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug truncate">
+                      Celebration ({todayCelebrations.length})
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateModule('calendar')}
+                    className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#dce8e0] bg-[#f5faf7] hover:bg-[#e5f4eb] hover:border-[#b7dec7] hover:text-[#075B3D] text-[11px] font-semibold text-[#2d3b34] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <span>View more</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+
+                <div className="mt-3">
+                  {todayCelebrations.length === 0 ? (
+                    <div className="py-5 px-4 rounded-xl bg-[#f7faf8] border border-[#e6efe9] text-center text-xs text-[#64736B]">
+                      No celebrations today.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {todayCelebrations.slice(0, 6).map((item: any, idx: number) => {
+                        const displayName = item.name || item.employeeName || item.title || 'Celebration';
+                        const isBirthday = item.type === 'birthday';
+                        const isAnniversary = item.type === 'anniversary';
+                        const badgeLabel = isBirthday
+                          ? 'Birthday'
+                          : isAnniversary
+                            ? 'Anniversary'
+                            : item.type || 'Celebration';
+                        const subtitle = isBirthday
+                          ? item.label || '🎂 Happy Birthday'
+                          : isAnniversary
+                            ? item.label || (item.years ? `🎉 ${item.years}-Year Work Anniversary` : '🎉 Work Anniversary')
+                            : item.label || item.description || item.time || '';
+                        const busy = wishingId === item.id;
+                        return (
+                          <div key={item.id || idx} className="p-3 rounded-xl bg-[#f8fbf9] border border-[#e7efe9] flex items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {item.avatarUrl && (
+                                <img
+                                  src={getSharpAvatarUrl(item.avatarUrl)}
+                                  alt={displayName}
+                                  className="w-9 h-9 rounded-full object-cover object-top border border-[#e7efe9] shrink-0"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <p className="text-[12.5px] font-bold text-[#17221D] truncate">{displayName}</p>
+                                  <span className="px-2 py-0.5 rounded-full bg-[#DDF3E5] text-[#087A4B] text-[10px] font-semibold shrink-0">
+                                    {badgeLabel}
+                                  </span>
+                                </div>
+                                {subtitle && (
+                                  <p className="text-[11px] text-[#5c6b63] mt-0.5 truncate">{subtitle}</p>
+                                )}
+                              </div>
+                            </div>
+                            {item.userId && !item.isSelf && (
+                              <button
+                                type="button"
+                                disabled={busy || item.wishedToday}
+                                onClick={() => handleSendCelebrationWish(item)}
+                                className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition cursor-pointer ${
+                                  item.wishedToday
+                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                                    : 'bg-[#086B43] hover:bg-[#065736] text-white disabled:opacity-60'
+                                }`}
+                              >
+                                {item.wishedToday ? (
+                                  <>
+                                    <Check className="w-3 h-3" />
+                                    <span>Wished</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Send className="w-3 h-3" />
+                                    <span>{busy ? '...' : 'Wish'}</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+          </div>
         </div>
       )}
 
@@ -3157,7 +3363,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setCheckOutModalOpen(false);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3182,7 +3388,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <div className="p-4 sm:p-6 overflow-y-auto text-xs sm:text-sm text-slate-600 leading-relaxed flex-1">
-              Once clocked out, today’s work shift is locked and finalized. You will not be able to punch in again until tomorrow.
+              Once clocked out, today's work shift is locked and finalized. You will not be able to punch in again until tomorrow.
             </div>
 
             <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
@@ -3216,7 +3422,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setApproveModalData(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3315,7 +3521,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRejectModalData(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3386,7 +3592,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRemovingEmpDashboard(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3445,7 +3651,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setNoticeTargetEmpDashboard(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}

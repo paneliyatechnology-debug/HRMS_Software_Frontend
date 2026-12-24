@@ -1042,7 +1042,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                           : 'bg-gradient-to-br from-[#1b4332] to-[#2d6a4f] text-white shadow-xs'
                       }`}
                     >
-                      {signupStep === 2 ? '✓' : '01'}
+                      {signupStep === 2 ? 'âœ“' : '01'}
                     </span>
                     <div className="min-w-0">
                       <p className="text-[11px] font-extrabold text-slate-900 truncate">Company Info</p>
@@ -1494,7 +1494,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
       {forgotModalOpen && (
         <div
           id="modal-forgot-password-backdrop"
-          className="fixed inset-0 z-[100] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] bg-slate-900/15 flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-200"
           onClick={(e) => {
             if (e.target === e.currentTarget && !forgotLoading) {
               setForgotModalOpen(false);

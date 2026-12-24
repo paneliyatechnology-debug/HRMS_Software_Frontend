@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -624,7 +624,7 @@ export const ChatCallOverlay: React.FC<{
 
   // Full Active / Outgoing Call Modal
   return (
-    <div className="fixed inset-0 z-[300] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[300] bg-slate-950/80 flex items-center justify-center p-4">
       <audio ref={remoteAudioRef} autoPlay playsInline />
       <div className="relative w-full max-w-2xl rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl overflow-hidden flex flex-col">
         {/* Top bar */}
@@ -691,7 +691,7 @@ export const ChatCallOverlay: React.FC<{
               )}
               <h3 className="text-lg font-bold">{call.peerName}</h3>
               <p className="text-xs text-emerald-300 mt-1">
-                {call.status === 'connected' ? `Voice Call · ${fmtDuration(elapsedSec)}` : 'Ringing...'}
+                {call.status === 'connected' ? `Voice Call Â· ${fmtDuration(elapsedSec)}` : 'Ringing...'}
               </p>
             </div>
           )}

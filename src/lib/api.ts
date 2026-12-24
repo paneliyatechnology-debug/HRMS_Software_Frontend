@@ -2226,12 +2226,12 @@ async function listDepartments() {
     return raw.map((d: any) => ({
       ...d,
       id: d.id || d._id,
-      name: d.name || 'Unnamed Department',
-      code: d.code || (d.name ? d.name.slice(0, 3).toUpperCase() : 'DEP'),
+      name: d.name || '',
+      code: d.code || '',
       employeeCount: typeof d.employeeCount === 'number' ? d.employeeCount : (d._count?.employees || d.employees?.length || 0),
       headName: d.headName || d.head?.name || '',
       description: d.description || '',
-      createdAt: d.createdAt || new Date().toISOString(),
+      createdAt: d.createdAt || '',
     }));
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -4182,6 +4182,16 @@ async function getDashboard() {
       leaves,
       attendance,
       notices: Array.isArray(data?.notices) ? data.notices : [],
+      celebrations: Array.isArray(data?.celebrations)
+        ? data.celebrations
+        : Array.isArray(data?.celebration)
+          ? data.celebration
+          : [],
+      events: Array.isArray(data?.events)
+        ? data.events
+        : Array.isArray(data?.calendarEvents)
+          ? data.calendarEvents
+          : [],
       companies: Array.isArray(data?.companies) ? data.companies : [],
       plans: Array.isArray(data?.plans) ? data.plans : [],
       orders: Array.isArray(data?.orders) ? data.orders : [],

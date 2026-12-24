@@ -353,7 +353,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/15 backdrop-blur-xs z-40 lg:hidden"
+          className="fixed inset-0 bg-slate-900/15 z-40 lg:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}
@@ -377,7 +377,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 id="btn-sidebar-logo-expand"
                 onClick={toggleCollapse}
                 className="w-[38px] h-[38px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs hover:scale-105 active:scale-95 transition-transform cursor-pointer overflow-hidden p-1"
-                title="Expand sidebar — MyOwn HRMS"
+                title="Expand sidebar - MyOwn HRMS"
               >
                 <img
                   src="/logo.png"

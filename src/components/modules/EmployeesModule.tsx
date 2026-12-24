@@ -595,7 +595,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-amber-100 px-3 py-2">
               <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900 truncate">{item.userName || item.email}</p>
-                <p className="text-[11px] text-slate-500">{item.role} · {item.email}</p>
+                <p className="text-[11px] text-slate-500">{item.role} Â· {item.email}</p>
               </div>
               <div className="flex gap-2">
                 <button
@@ -720,7 +720,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
         {/* Table info header */}
         <div className="px-4 py-2 border-b border-slate-100 text-xs text-slate-500 font-medium flex items-center justify-between">
-          <span>1–{filtered.length} of {filtered.length}</span>
+          <span>1-{filtered.length} of {filtered.length}</span>
           <span className="text-[11px] text-slate-400 md:hidden">Tap card to view full profile</span>
         </div>
 
@@ -827,8 +827,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                             }`}
                           title={
                             (emp.status || '').toLowerCase() === 'active' || (emp.status || '').toLowerCase() === 'probation'
-                              ? 'Active — Click to deactivate'
-                              : 'Inactive — Click to activate'
+                              ? 'Active - Click to deactivate'
+                              : 'Inactive - Click to activate'
                           }
                         >
                           <span
@@ -1106,7 +1106,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                         })()}
                       </td>
                       <td className="py-3 px-4 text-slate-400">
-                        {emp.reportingManagerName || '—'}
+                        {emp.reportingManagerName || '-'}
                       </td>
                       <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
                         {portalMode === 'admin' ? (
@@ -1126,8 +1126,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                                 }`}
                               title={
                                 (emp.status || '').toLowerCase() === 'active' || (emp.status || '').toLowerCase() === 'probation'
-                                  ? 'Active — Click to deactivate'
-                                  : 'Inactive — Click to activate'
+                                  ? 'Active - Click to deactivate'
+                                  : 'Inactive - Click to activate'
                               }
                             >
                               <span
@@ -1267,7 +1267,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
 
           <div className="flex items-center gap-3">
             <span>
-              {startItem}–{endItem} of {totalItems}
+              {startItem}-{endItem} of {totalItems}
             </span>
             <div className="flex items-center gap-1">
               <button
@@ -1277,7 +1277,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 className="w-7 h-7 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"
                 aria-label="Previous page"
               >
-                ‹
+                â€¹
               </button>
               {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
                 if (
@@ -1319,7 +1319,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 className="w-7 h-7 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"
                 aria-label="Next page"
               >
-                ›
+                â€º
               </button>
             </div>
           </div>
@@ -1333,7 +1333,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRemovingEmp(null);
           }}
-          className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1395,7 +1395,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setNoticeTargetEmp(null);
           }}
-          className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[200] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1506,7 +1506,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setEditingEmp(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 overflow-y-auto"
         >
           <div
             onClick={(e) => e.stopPropagation()}

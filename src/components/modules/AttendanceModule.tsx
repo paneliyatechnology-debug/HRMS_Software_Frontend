@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { useCompanyLive } from '../../lib/useCompanyLive';
+import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import {
   Calendar as CalendarIcon,
   CalendarCheck,
@@ -198,7 +199,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     designationId: (user as any)?.designationId || '',
     designationTitle: (user as any)?.designationTitle || '',
     reportingManagerId: '',
-    reportingManagerName: '—',
+    reportingManagerName: '-',
     workLocationId: '',
     workLocationName: '',
     shift: 'General Shift',
@@ -424,7 +425,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     let displayList = rawPunches;
     if (displayList.length === 0 && rec) {
       const syn: any[] = [];
-      if (rec.checkIn && rec.checkIn !== '—') {
+      if (rec.checkIn && rec.checkIn !== '-') {
         syn.push({
           id: 'syn-in',
           type: 'IN',
@@ -439,7 +440,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           time: 'Active Break',
         });
       }
-      if (rec.checkOut && rec.checkOut !== '—') {
+      if (rec.checkOut && rec.checkOut !== '-') {
         syn.push({
           id: 'syn-out',
           type: 'OUT',
@@ -488,7 +489,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 <tbody className="divide-y divide-slate-100 font-normal">
                   {displayList.map((p: any, idx: number) => {
                     const badge = getPunchTypeBadge(p.type);
-                    const timeStr = formatIsoTo12HourTime(p.punchedAt || p.time || p.timestamp) || p.time || '—';
+                    const timeStr = formatIsoTo12HourTime(p.punchedAt || p.time || p.timestamp) || p.time || '-';
                     const iso = p.punchedAt || p.time;
                     const fullDateStr = iso && typeof iso === 'string' && iso.includes('T')
                       ? new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -513,7 +514,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               <img src={faceUrl} alt={p.type === 'IN' ? 'Clock in face' : 'Clock out face'} className="w-10 h-10 rounded-lg object-cover border border-slate-200" />
                             </a>
                           ) : (
-                            <span className="text-[10px] text-slate-400">—</span>
+                            <span className="text-[10px] text-slate-400">-</span>
                           )}
                         </td>
                         <td className="py-2.5 px-3.5 font-mono font-normal text-slate-700 text-xs">
@@ -542,7 +543,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             <div className="sm:hidden divide-y divide-slate-100">
               {displayList.map((p: any, idx: number) => {
                 const badge = getPunchTypeBadge(p.type);
-                const timeStr = formatIsoTo12HourTime(p.punchedAt || p.time || p.timestamp) || p.time || '—';
+                const timeStr = formatIsoTo12HourTime(p.punchedAt || p.time || p.timestamp) || p.time || '-';
                 const desc = badge.title || (p.type === 'IN' ? 'Clock In' : p.type === 'OUT' ? 'Clock Out' : p.type === 'BREAK' ? 'Break' : 'Resumed');
                 const faceUrl = (p.type === 'IN' || p.type === 'OUT') ? (p.photoUrl || p.photo || '') : '';
 
@@ -962,7 +963,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
   // Format daily record date string into display-ready object
   const formatDailyDate = (dateStr?: string) => {
-    if (!dateStr) return { formatted: '—', dayName: '', isToday: false };
+    if (!dateStr) return { formatted: '-', dayName: '', isToday: false };
     const todayStr = getTodayDateString();
     const isToday = dateStr === todayStr;
     try {
@@ -1047,7 +1048,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         employeeName: session.employeeName || (selfEmployee ? `${selfEmployee.firstName} ${selfEmployee.lastName}`.trim() : ''),
         employeeCode: selfEmployee?.employeeCode,
         date: cleanDate,
-        checkIn: formatIsoTo12HourTime(session.startTime) || '—',
+        checkIn: formatIsoTo12HourTime(session.startTime) || '-',
         checkOut: active ? undefined : formatIsoTo12HourTime(session.endTime),
         status: session.status === 'ON_BREAK' ? 'On Break' : active ? 'Working' : 'Completed',
         isCompleted: !active,
@@ -1216,8 +1217,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         employeeName: `${selfEmployee.firstName} ${selfEmployee.lastName}`.trim(),
         employeeCode: selfEmployee.employeeCode,
         date: todayKey,
-        checkIn: checkInTime && checkInTime !== '—' ? checkInTime : (existingToday?.checkIn || '—'),
-        checkOut: checkOutTime && checkOutTime !== '—' ? checkOutTime : existingToday?.checkOut,
+        checkIn: checkInTime && checkInTime !== '-' ? checkInTime : (existingToday?.checkIn || '-'),
+        checkOut: checkOutTime && checkOutTime !== '-' ? checkOutTime : existingToday?.checkOut,
         status: statusStr,
         isCompleted,
         isOnBreak,
@@ -1310,7 +1311,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         }
       }
     }
-    const isCompleted = Boolean(rec.isCompleted || (rec.checkOut && rec.checkOut !== '—'));
+    const isCompleted = Boolean(rec.isCompleted || (rec.checkOut && rec.checkOut !== '-'));
     if (!isCompleted) {
       if (open) work += Math.max(0, now - open);
       if (breakOpen) brk += Math.max(0, now - breakOpen);
@@ -1351,7 +1352,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     const breakSecs = getLiveBreakSeconds(rec) || secondsFromPunches(rec).breakSeconds;
 
     // When clocked out, compute net duration strictly as (checkOut - checkIn - breakSecs)
-    if (rec.checkIn && rec.checkOut && rec.checkIn !== '—' && rec.checkOut !== '—') {
+    if (rec.checkIn && rec.checkOut && rec.checkIn !== '-' && rec.checkOut !== '-') {
       const inTs = parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt);
       const outTs = parseTimeStringToTimestamp(rec.checkOut, rec.date);
       if (inTs > 0 && outTs > inTs) {
@@ -1475,7 +1476,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     if (rec.workingHours && rec.workingHours > 0) {
       return Math.round(rec.workingHours * 3600);
     }
-    if (rec.checkIn && rec.checkOut && rec.checkIn !== '—' && rec.checkOut !== '—') {
+    if (rec.checkIn && rec.checkOut && rec.checkIn !== '-' && rec.checkOut !== '-') {
       const inTs = parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt);
       const outTs = parseTimeStringToTimestamp(rec.checkOut, rec.date);
       const breakSecs = getRecordBreakSeconds(rec);
@@ -1779,7 +1780,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
       const myRec = getEmpTodayRecord(selfEmployee);
       if (myRec) {
-        const isDone = Boolean(myRec.isCompleted || (myRec.checkOut && myRec.checkOut !== '—') || (myRec as any).status === 'Completed');
+        const isDone = Boolean(myRec.isCompleted || (myRec.checkOut && myRec.checkOut !== '-') || (myRec as any).status === 'Completed');
         if (isDone) {
           setLiveWorkedHMS('00:00:00');
           setLiveBreakWords('0s');
@@ -1918,8 +1919,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             employeeName: `${selfEmployee.firstName} ${selfEmployee.lastName}`.trim(),
             employeeCode: selfEmployee.employeeCode,
             date: todaySummary?.todayDate || todayDateStr,
-            checkIn: formatIsoTo12HourTime(activeSession?.startTime || lastCompletedSession?.startTime) || '—',
-            checkOut: formatIsoTo12HourTime(lastCompletedSession?.endTime) || (activeSession ? 'Working...' : '—'),
+            checkIn: formatIsoTo12HourTime(activeSession?.startTime || lastCompletedSession?.startTime) || '-',
+            checkOut: formatIsoTo12HourTime(lastCompletedSession?.endTime) || (activeSession ? 'Working...' : '-'),
             status: activeSession ? (activeSession.status === 'ON_BREAK' ? 'On Break' : 'Working') : (lastCompletedSession ? 'Completed' : 'Present'),
             isCompleted: Boolean(!activeSession && lastCompletedSession),
             formattedTotalBreak: todaySummary?.totalBreakFormatted || '00h 00m 00s',
@@ -1948,12 +1949,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
         const dateIso = String(rawDate || todayDateStr);
         const dateFormatted = formatDailyDate(dateIso).formatted;
-        const dateStr = dateFormatted && dateFormatted !== '—' ? dateFormatted : dateIso;
+        const dateStr = dateFormatted && dateFormatted !== '-' ? dateFormatted : dateIso;
 
         const empCode = (selfEmployee?.employeeCode || rec.employeeCode || selfEmployee?.id || '').replace(/"/g, '""');
         const empName = `${selfEmployee?.firstName || ''} ${selfEmployee?.lastName || ''}`.trim().replace(/"/g, '""');
-        const checkIn = (rec.checkIn || '—').replace(/"/g, '""');
-        const checkOut = (rec.checkOut || (rec.isCompleted ? 'Completed' : ((rec.status as string) === 'Working' ? 'Working...' : '—'))).replace(/"/g, '""');
+        const checkIn = (rec.checkIn || '-').replace(/"/g, '""');
+        const checkOut = (rec.checkOut || (rec.isCompleted ? 'Completed' : ((rec.status as string) === 'Working' ? 'Working...' : '-'))).replace(/"/g, '""');
         const breakStr = getRecordBreakDisplay(rec);
         const workHours = getRecordActiveWorkedDisplay(rec);
         const status = rec.status || 'Present';
@@ -1966,9 +1967,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
       visibleEmployees.forEach((emp) => {
         const rec = getEmpTodayRecord(emp);
-        const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '—') || (rec as any).status === 'Completed');
+        const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '-') || (rec as any).status === 'Completed');
         const isOnBreak = rec && !isDone && Boolean(rec.isOnBreak);
-        const isWorking = rec && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '—');
+        const isWorking = rec && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '-');
 
         const liveSecs = rec ? getLiveActiveSeconds(rec) : 0;
         const breakSecs = rec ? getLiveBreakSeconds(rec) : 0;
@@ -1985,13 +1986,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         }
         const empDateIso = String(rawEmpDate || todayDateStr);
         const empDateFormatted = formatDailyDate(empDateIso).formatted;
-        const dateStr = empDateFormatted && empDateFormatted !== '—' ? empDateFormatted : empDateIso;
+        const dateStr = empDateFormatted && empDateFormatted !== '-' ? empDateFormatted : empDateIso;
 
         const empCode = (emp.employeeCode || emp.id || '').replace(/"/g, '""');
         const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim().replace(/"/g, '""');
         const dept = (emp.departmentName || 'General').replace(/"/g, '""');
-        const checkIn = (rec?.checkIn || '—').replace(/"/g, '""');
-        const checkOut = (rec?.checkOut || (isWorking ? 'In Progress' : '—')).replace(/"/g, '""');
+        const checkIn = (rec?.checkIn || '-').replace(/"/g, '""');
+        const checkOut = (rec?.checkOut || (isWorking ? 'In Progress' : '-')).replace(/"/g, '""');
 
         const breakTimeStr = (rec as any)?.formattedTotalBreak || (breakSecs > 0 ? formatSecondsToWords(breakSecs) : rec?.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0m');
         const activeWorkedStr = rec ? getRecordActiveWorkedDisplay(rec) : '00:00:00';
@@ -2042,10 +2043,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         }
         const dateIso = String(rawDate || todayDateStr);
         const dateFormatted = formatDailyDate(dateIso).formatted;
-        const dateStr = dateFormatted && dateFormatted !== '—' ? dateFormatted : dateIso;
+        const dateStr = dateFormatted && dateFormatted !== '-' ? dateFormatted : dateIso;
 
-        const checkIn = (rec.checkIn || '—').replace(/"/g, '""');
-        const checkOut = (rec.checkOut || '—').replace(/"/g, '""');
+        const checkIn = (rec.checkIn || '-').replace(/"/g, '""');
+        const checkOut = (rec.checkOut || '-').replace(/"/g, '""');
         const breakStr = getRecordBreakDisplay(rec);
         const workHours = getRecordActiveWorkedDisplay(rec);
         const status = rec.status || 'Present';
@@ -2332,11 +2333,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           : (employeeTodayRecords.length > 0 ? employeeTodayRecords : mergedRecords.filter((r) => r.date === todayDate));
         const isTodayViewing = todayDate === getTodayDateString();
         const isRecDone = (r: AttendanceRecord) =>
-          Boolean(r.isCompleted || (r.checkOut && r.checkOut.trim() !== '' && r.checkOut !== '—') || (r as any).status === 'Completed');
+          Boolean(r.isCompleted || (r.checkOut && r.checkOut.trim() !== '' && r.checkOut !== '-') || (r as any).status === 'Completed');
         const isRecBreak = (r: AttendanceRecord) =>
           Boolean(isTodayViewing && !isRecDone(r) && r.isOnBreak);
         const isRecWorking = (r: AttendanceRecord) =>
-          Boolean(isTodayViewing && !isRecDone(r) && !r.isOnBreak && ((r.checkIn && r.checkIn !== '—') || (r as any).clock?.isLive));
+          Boolean(isTodayViewing && !isRecDone(r) && !r.isOnBreak && ((r.checkIn && r.checkIn !== '-') || (r as any).clock?.isLive));
 
         const workingCount = todayRecords.filter(isRecWorking).length;
         const onBreakCount = todayRecords.filter(isRecBreak).length;
@@ -2502,7 +2503,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           .map((rec, recIdx) => {
                             const dateInfo = formatDailyDate(rec.date);
                             const isToday = dateInfo.isToday;
-                            const isWorking = isToday && !rec.isCompleted && !rec.isOnBreak && !rec.checkOut && Boolean(rec.checkIn && rec.checkIn !== '—');
+                            const isWorking = isToday && !rec.isCompleted && !rec.isOnBreak && !rec.checkOut && Boolean(rec.checkIn && rec.checkIn !== '-');
                             const isOnBreak = isToday && !rec.isCompleted && Boolean(rec.isOnBreak);
                             const isDone = isToday ? Boolean(rec.isCompleted || rec.checkOut) : Boolean(rec.checkOut);
                             const liveSecs = getLiveActiveSeconds(rec);
@@ -2553,7 +2554,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   <div>
                                     <span className="text-[10px] text-slate-400 font-medium block">Punches (In → Out)</span>
                                     <span className="font-semibold text-slate-800 text-[11px]">
-                                      {rec.checkIn || '—'} → {rec.checkOut || (isWorking ? 'Active' : '—')}
+                                      {rec.checkIn || '-'} → {rec.checkOut || (isWorking ? 'Active' : '-')}
                                     </span>
                                   </div>
                                   <div>
@@ -2587,7 +2588,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     <span className="text-xs font-semibold text-slate-700 group-hover:text-emerald-700 transition">
                                       {punchesList.length > 0
                                         ? `${punchesList.length} Punch Logs Recorded`
-                                        : rec.checkIn && rec.checkIn !== '—'
+                                        : rec.checkIn && rec.checkIn !== '-'
                                           ? 'View Activity Logs'
                                           : 'View Record Details'}
                                     </span>
@@ -2625,7 +2626,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               .map((rec, recIdx) => {
                               const dateInfo = formatDailyDate(rec.date);
                               const isToday = dateInfo.isToday;
-                              const isWorking = isToday && !rec.isCompleted && !rec.isOnBreak && !rec.checkOut && Boolean(rec.checkIn && rec.checkIn !== '—');
+                              const isWorking = isToday && !rec.isCompleted && !rec.isOnBreak && !rec.checkOut && Boolean(rec.checkIn && rec.checkIn !== '-');
                               const isOnBreak = isToday && !rec.isCompleted && Boolean(rec.isOnBreak);
                               const rowKey = `${rec.id || rec.date}-d-${recIdx}`;
                               const isSelected = (selectedRecordKey && selectedRecordKey === rowKey) || (!selectedRecordKey && recIdx === 0);
@@ -2654,11 +2655,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   </td>
 
                                   <td className="py-3.5 px-4 font-mono font-normal text-xs text-[#17251F]">
-                                    {rec.checkIn && rec.checkIn !== '—' ? rec.checkIn : '—'}
+                                    {rec.checkIn && rec.checkIn !== '-' ? rec.checkIn : '-'}
                                   </td>
 
                                   <td className="py-3.5 px-4 font-mono font-normal text-xs text-slate-700">
-                                    {rec.checkOut && rec.checkOut !== '—' ? rec.checkOut : '-'}
+                                    {rec.checkOut && rec.checkOut !== '-' ? rec.checkOut : '-'}
                                   </td>
 
                                   <td className="py-3.5 px-4 font-mono font-normal text-xs text-slate-700">
@@ -2788,9 +2789,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       adminRows
                         .map(({ emp, rec, rowKey }) => {
                           const isRecToday = !rec?.date || rec.date === getTodayDateString();
-                          const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '—') || (rec as any).status === 'Completed');
+                          const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '-') || (rec as any).status === 'Completed');
                           const isOnBreak = rec && isRecToday && !isDone && Boolean(rec.isOnBreak);
-                          const isWorking = rec && isRecToday && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '—');
+                          const isWorking = rec && isRecToday && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '-');
 
                           const liveSecs = rec ? getLiveActiveSeconds(rec) : 0;
                           const breakSecs = rec ? getLiveBreakSeconds(rec) : 0;
@@ -2849,13 +2850,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 <div>
                                   <span className="text-[10px] text-slate-400 font-medium block">Punches</span>
                                   <span className="font-semibold text-slate-800 text-[11px]">
-                                    {rec?.checkIn || '—'} → {rec?.checkOut || (isWorking ? 'Active' : '—')}
+                                    {rec?.checkIn || '-'} → {rec?.checkOut || (isWorking ? 'Active' : '-')}
                                   </span>
                                 </div>
                                 <div>
                                   <span className="text-[10px] text-slate-400 font-medium block">Active Worked</span>
                                   <span className="font-mono font-bold text-emerald-700 text-[11px]">
-                                    {rec ? getRecordActiveWorkedDisplay(rec) : '—'}
+                                    {rec ? getRecordActiveWorkedDisplay(rec) : '-'}
                                   </span>
                                 </div>
                               </div>
@@ -2946,7 +2947,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           adminRows
                             .map(({ emp, rec, rowKey }) => {
                               const isRecToday = !rec?.date || rec.date === getTodayDateString();
-                              const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '—') || (rec as any).status === 'Completed');
+                              const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '-') || (rec as any).status === 'Completed');
                               const rawPunches: Array<{ type?: string; punchedAt?: string; time?: string }> = Array.isArray((rec as any)?.punches) ? (rec as any).punches : [];
                               const sortedPunches = [...rawPunches]
                                 .map((p) => ({
@@ -2957,8 +2958,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 .sort((a, b) => a.ms - b.ms);
                               const lastPunchType = sortedPunches.length > 0 ? sortedPunches[sortedPunches.length - 1].type : '';
                               const isOnBreak = Boolean(rec && isRecToday && !isDone && (rec.isOnBreak || lastPunchType === 'BREAK' || lastPunchType === 'BREAK_START'));
-                              const isWorking = Boolean(rec && isRecToday && !isDone && !isOnBreak && (lastPunchType === 'IN' || lastPunchType === 'CLOCK_IN' || lastPunchType === 'RESUME' || lastPunchType === 'BREAK_END' || (rec.checkIn && rec.checkIn !== '—')));
-                              const isMissingOut = Boolean(rec && !isRecToday && !isDone && rec.checkIn && rec.checkIn !== '—');
+                              const isWorking = Boolean(rec && isRecToday && !isDone && !isOnBreak && (lastPunchType === 'IN' || lastPunchType === 'CLOCK_IN' || lastPunchType === 'RESUME' || lastPunchType === 'BREAK_END' || (rec.checkIn && rec.checkIn !== '-')));
+                              const isMissingOut = Boolean(rec && !isRecToday && !isDone && rec.checkIn && rec.checkIn !== '-');
 
                               let computedWorkMs = 0;
                               let computedBreakMs = 0;
@@ -3011,8 +3012,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 ? (sortedPunches.length > 0 || (isRecToday && !isDone && (rec as any).checkInAt)) && computedWorkMs >= 0
                                   ? formatCompactHm(computedWorkMs)
                                   : (rec as any).durationFormatted ||
-                                    (rec.workingHours ? `${rec.workingHours} hrs` : '—')
-                                : '—';
+                                    (rec.workingHours ? `${rec.workingHours} hrs` : '-')
+                                : '-';
                               const backendBreakTime = rec
                                 ? sortedPunches.length > 0
                                   ? (computedBreakMs > 0 ? formatSecondsToWords(Math.floor(computedBreakMs / 1000)) : '0s')
@@ -3062,10 +3063,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       </td>
                                     )}
                                     <td className="py-4 px-4 text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
-                                      {rec?.checkIn && rec.checkIn !== '—' ? rec.checkIn : <span className="text-slate-400">—</span>}
+                                      {rec?.checkIn && rec.checkIn !== '-' ? rec.checkIn : <span className="text-slate-400">-</span>}
                                     </td>
                                     <td className="py-4 px-4 text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
-                                      {rec?.checkOut && rec.checkOut !== '—' ? rec.checkOut : <span className="text-slate-400">—</span>}
+                                      {rec?.checkOut && rec.checkOut !== '-' ? rec.checkOut : <span className="text-slate-400">-</span>}
                                     </td>
                                     <td className="py-4 px-4 text-[13px] font-normal text-slate-800 tabular-nums whitespace-nowrap">
                                       <span className={isWorking ? 'text-emerald-700' : 'text-slate-800'}>
@@ -3325,7 +3326,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             <div className="flex items-center gap-2.5 min-w-0">
                               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
                                 {emp.avatarUrl ? (
-                                  <img src={emp.avatarUrl} alt={emp.firstName} className="w-full h-full object-cover" />
+                                  <img
+                                    src={getSharpAvatarUrl(emp.avatarUrl, 96)}
+                                    alt={emp.firstName}
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = 'none';
+                                    }}
+                                    className="w-full h-full object-cover object-top"
+                                  />
                                 ) : (
                                   <span>
                                     {emp.firstName?.[0] || 'E'}
@@ -3515,7 +3523,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     <div className="flex items-center gap-3">
                                       <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
                                         {emp.avatarUrl ? (
-                                          <img src={emp.avatarUrl} alt={emp.firstName} className="w-full h-full object-cover" />
+                                          <img
+                                            src={getSharpAvatarUrl(emp.avatarUrl, 96)}
+                                            alt={emp.firstName}
+                                            onError={(e) => {
+                                              e.currentTarget.style.display = 'none';
+                                            }}
+                                            className="w-full h-full object-cover object-top"
+                                          />
                                         ) : (
                                           <span>
                                             {emp.firstName?.[0] || 'E'}
@@ -3846,7 +3861,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     <div className="flex items-center gap-3">
                       <div className="relative w-12 h-12 rounded-2xl text-emerald-700 font-bold text-sm flex items-center justify-center border border-emerald-200 shrink-0">
                         {detailEmp.avatarUrl ? (
-                          <img src={detailEmp.avatarUrl} alt={detailEmp.firstName} className="w-full h-full object-cover rounded-2xl" />
+                          <img
+                            src={getSharpAvatarUrl(detailEmp.avatarUrl, 128)}
+                            alt={detailEmp.firstName}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
+                            className="w-full h-full object-cover object-top rounded-2xl"
+                          />
                         ) : (
                           <span>{detailEmp.firstName?.[0]}{detailEmp.lastName?.[0]}</span>
                         )}
@@ -4013,7 +4035,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                         {detailEmpStatusData.activeSession && (
                           <span className="text-slate-600 text-[11px]">
-                            Total Session Time: <strong className="text-slate-900">{detailEmpStatusData.activeSession.formattedTotalAttendance || detailEmpStatusData.activeSession.formattedElapsed || '—'}</strong>
+                            Total Session Time: <strong className="text-slate-900">{detailEmpStatusData.activeSession.formattedTotalAttendance || detailEmpStatusData.activeSession.formattedElapsed || '-'}</strong>
                           </span>
                         )}
                       </div>
@@ -4125,7 +4147,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     </span>
                                   </td>
                                   <td className="py-2.5 px-3 font-mono font-normal text-slate-800">
-                                    {rec.checkIn || (rec.checkInAt ? new Date(rec.checkInAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '—')}
+                                    {rec.checkIn || (rec.checkInAt ? new Date(rec.checkInAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '-')}
                                   </td>
                                   <td className="py-2.5 px-3 font-mono font-normal text-slate-800">
                                     {rec.isOnBreak ? (
@@ -4139,7 +4161,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         In Progress
                                       </span>
                                     ) : (
-                                      rec.checkOut || '—'
+                                      rec.checkOut || '-'
                                     )}
                                   </td>
                                   <td className="py-2.5 px-3 text-slate-700 font-mono align-top">
@@ -4196,7 +4218,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                                 {s.active ? (
                                                   <span className="text-amber-700 font-semibold">Active ({s.minutes}m)</span>
                                                 ) : (
-                                                  <span>{s.end || '—'} ({s.minutes}m)</span>
+                                                  <span>{s.end || '-'} ({s.minutes}m)</span>
                                                 )}
                                               </div>
                                             ))}
@@ -4211,7 +4233,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       if (liveSecs > 0) return formatSecondsToHMS(liveSecs);
                                       const df = String((rec as any).durationFormatted || '');
                                       if (df && df !== '00:00:00') return df;
-                                      return rec.workingHours ? `${rec.workingHours} hrs` : (isWorkingNow ? 'Active' : '—');
+                                      return rec.workingHours ? `${rec.workingHours} hrs` : (isWorkingNow ? 'Active' : '-');
                                     })()}
                                   </td>
                                   <td className="py-2.5 px-3 text-right">
@@ -4292,8 +4314,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               rec?.checkIn ||
                               (rec?.checkInAt
                                 ? new Date(rec.checkInAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
-                                : '—');
-                            const outTime = rec?.checkOut || ((inTime !== '—') && isToday ? 'Working' : '—');
+                                : '-');
+                            const outTime = rec?.checkOut || ((inTime !== '-') && isToday ? 'Working' : '-');
                             const calLiveSecs = rec ? getLiveActiveSeconds(rec) : 0;
                             const calMins = Math.floor(calLiveSecs / 60);
                             const duration =
@@ -4301,7 +4323,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 ? `${String(Math.floor(calMins / 60)).padStart(2, '0')}h ${String(calMins % 60).padStart(2, '0')}m`
                                 : rec?.workingHours
                                   ? `${String(Math.floor(Number(rec.workingHours))).padStart(2, '0')}h ${String(Math.round((Number(rec.workingHours) % 1) * 60)).padStart(2, '0')}m`
-                                  : '—';
+                                  : '-';
 
                             return (
                               <tr key={day} className={`hover:bg-slate-50/70 ${isToday ? 'bg-blue-50/30' : ''}`}>
@@ -4342,7 +4364,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsRegModalOpen(false);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -4481,7 +4503,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-150"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 animate-in fade-in duration-150"
           onClick={() => setIsWfhModalOpen(false)}
         >
           <div
@@ -4654,7 +4676,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/30 backdrop-blur-xs animate-in fade-in duration-150"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/30 animate-in fade-in duration-150"
           onClick={() => setIsKioskUsersOpen(false)}
         >
           <div

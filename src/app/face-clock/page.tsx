@@ -194,7 +194,7 @@ export default function FaceClockPage() {
   const checkingRef = useRef(false);
   const scanToneRef = useRef<'ok' | 'warn'>('ok');
 
-  const [status, setStatus] = useState('Starting camera…');
+  const [status, setStatus] = useState('Starting cameraâ€¦');
   const [result, setResult] = useState<Result | null>(null);
   const [pendingChoice, setPendingChoice] = useState<PendingChoice | null>(null);
   const pendingChoiceRef = useRef<PendingChoice | null>(null);
@@ -774,7 +774,7 @@ export default function FaceClockPage() {
               setResult({
                 tone: 'warn',
                 title: 'Clocked In (Late)',
-                detail: `Late by ${lateText}${saved.logic?.shiftStart ? ` · Shift ${saved.logic.shiftStart}` : ''}`,
+                detail: `Late by ${lateText}${saved.logic?.shiftStart ? ` Â· Shift ${saved.logic.shiftStart}` : ''}`,
                 photo: avatar,
                 speech: { kind: 'clock-in', name, lateText },
                 employee: { ...empMeta, statusLabel: 'Clocked In' },
@@ -784,7 +784,7 @@ export default function FaceClockPage() {
               setResult({
                 tone: 'ok',
                 title: 'You are Clocked In Successfully!',
-                detail: saved.logic?.shiftStart ? `On time · Shift ${saved.logic.shiftStart}` : (saved.message || 'Clock in saved.'),
+                detail: saved.logic?.shiftStart ? `On time Â· Shift ${saved.logic.shiftStart}` : (saved.message || 'Clock in saved.'),
                 photo: avatar,
                 speech: { kind: 'clock-in', name },
                 employee: { ...empMeta, statusLabel: 'Clocked In' },
@@ -881,7 +881,7 @@ export default function FaceClockPage() {
   const handleChoiceAction = async (action: 'break-in' | 'break-out' | 'clock-out') => {
     if (!pendingChoice || actionBusy) return;
     setActionBusy(true);
-    setStatus('Saving…');
+    setStatus('Savingâ€¦');
     try {
       const saved = await runFaceKiosk({
         photoBlob: pendingChoice.photoBlob,
@@ -1041,7 +1041,7 @@ export default function FaceClockPage() {
 
           <div className="flex items-center justify-center gap-2 text-[11px] text-slate-500 pt-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Screen stays awake 24×7 · Works on Mobile &amp; Tablet</span>
+            <span>Screen stays awake 24×7 Â· Works on Mobile &amp; Tablet</span>
           </div>
         </div>
       </div>
@@ -1077,7 +1077,7 @@ export default function FaceClockPage() {
     return (
       <div className="h-[100dvh] w-full bg-slate-950 text-white flex flex-col items-center justify-center gap-3 px-6 text-center">
         <Crown className="w-10 h-10 text-amber-400 animate-pulse" />
-        <p className="text-sm font-semibold text-slate-300">Checking company plan…</p>
+        <p className="text-sm font-semibold text-slate-300">Checking company planâ€¦</p>
       </div>
     );
   }
@@ -1532,7 +1532,7 @@ export default function FaceClockPage() {
                   }}
                   className="w-full py-2.5 rounded-xl border border-[#E2EAE5] dark:border-slate-700 hover:bg-[#F0F9F4] dark:hover:bg-slate-800 text-xs font-semibold text-[#64748B] dark:text-slate-300 transition cursor-pointer"
                 >
-                  {pendingChoice ? 'Cancel' : 'Done · Scan Next'}
+                  {pendingChoice ? 'Cancel' : 'Done Â· Scan Next'}
                 </button>
               </div>
             </div>
@@ -1624,7 +1624,7 @@ export default function FaceClockPage() {
 
       {/* Voice Language & Gender Customization Modal */}
       {showVoiceModal && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-xs px-4">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 px-4">
           <div className="w-full max-w-sm rounded-2xl border border-[#E2EAE5] dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-[#111827] dark:text-white">Voice Settings</h2>

@@ -104,7 +104,7 @@ function formatTimeRange(startIso: string, endIso: string, tz: string): string {
       minute: '2-digit',
       hour12: true,
     });
-    return `${fmt.format(new Date(startIso))} – ${fmt.format(new Date(endIso))}`;
+    return `${fmt.format(new Date(startIso))} - ${fmt.format(new Date(endIso))}`;
   } catch {
     return '';
   }
@@ -565,7 +565,7 @@ export const MeetingsModule: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Section (70%) — 5. Meetings Dashboard */}
+        {/* Right Section (70%) - 5. Meetings Dashboard */}
         <div className="lg:col-span-7 p-4 sm:p-6 bg-white space-y-4 border-t lg:border-t-0 border-[#E2EAE5]">
           {/* Status Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EEF2F0]">
@@ -852,7 +852,7 @@ export const MeetingsModule: React.FC = () => {
 
       {/* Create / Reschedule Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[200] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[200] bg-slate-900/40 flex items-center justify-center p-4">
           <form
             onSubmit={handleSubmitForm}
             className="bg-white rounded-[20px] border border-[#E2E8E5] shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4"
@@ -1095,7 +1095,7 @@ export const MeetingsModule: React.FC = () => {
 
       {/* Details, Attendance & Host Approval Modal */}
       {detailData && (
-        <div className="fixed inset-0 z-[200] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[200] bg-slate-900/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-[20px] border border-[#E2E8E5] shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#EEF2F0]">
               <div>
@@ -1126,8 +1126,8 @@ export const MeetingsModule: React.FC = () => {
                       <div className="min-w-0">
                         <p className="font-bold text-[#111827] truncate">{p.userName}</p>
                         <p className="text-[11px] text-[#64748B]">
-                          {p.role} · {p.approvalStatus}
-                          {p.durationSec > 0 ? ` · ${Math.round(p.durationSec / 60)}m` : ''}
+                          {p.role} Â· {p.approvalStatus}
+                          {p.durationSec > 0 ? ` Â· ${Math.round(p.durationSec / 60)}m` : ''}
                         </p>
                       </div>
                       {detailData.access?.isHost && p.role !== 'HOST' && (
@@ -1171,7 +1171,7 @@ export const MeetingsModule: React.FC = () => {
                   {detailData.occurrences.map((o: any) => (
                     <div key={o.id} className="p-3 flex items-center justify-between text-xs">
                       <span className="font-semibold text-[#111827]">
-                        #{o.occurrenceIndex + 1} · {o.occurrenceDate}
+                        #{o.occurrenceIndex + 1} Â· {o.occurrenceDate}
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F6F8F7] text-[#64748B]">
                         {o.status}

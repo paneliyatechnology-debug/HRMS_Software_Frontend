@@ -140,7 +140,7 @@ export const UpgradePlanModal: React.FC<UpgradePlanModalProps> = ({
         amount: amountPaise,
         currency: 'INR',
         name: user?.companyName || 'HRMS',
-        description: `${plan.name} · ${plan.durationMonths} month${plan.durationMonths === 1 ? '' : 's'}`,
+        description: `${plan.name} Â· ${plan.durationMonths} month${plan.durationMonths === 1 ? '' : 's'}`,
         image: 'https://cdn-icons-png.flaticon.com/512/9442/9442657.png',
         order_id: orderId,
         handler: async function (response: {
@@ -223,7 +223,7 @@ export const UpgradePlanModal: React.FC<UpgradePlanModalProps> = ({
       onClick={(e) => {
         if (!mandatory && e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-5"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-3 sm:p-5"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -346,7 +346,7 @@ export const UpgradePlanModal: React.FC<UpgradePlanModalProps> = ({
 
         <div className="flex items-center gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-500">
           <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <span>Secure Razorpay checkout · UPI, cards, and net banking</span>
+          <span>Secure Razorpay checkout Â· UPI, cards, and net banking</span>
         </div>
       </div>
     </div>

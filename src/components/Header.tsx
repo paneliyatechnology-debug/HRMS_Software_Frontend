@@ -423,8 +423,8 @@ export const Header: React.FC<HeaderProps> = ({
       case 'organization':
         return {
           title:
-            activeSubTab === 'departments'
-              ? 'Departments & Roles'
+            activeSubTab === 'departments' || activeSubTab === 'teams'
+              ? 'Employees'
               : activeSubTab === 'designations'
                 ? 'Designations'
                 : 'About Organisation',
@@ -1047,7 +1047,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => {
               if (!punchActionLoading) setBreakConfirmAction(null);
             }}
-            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/25 backdrop-blur-sm animate-in fade-in duration-150"
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/25 animate-in fade-in duration-150"
           >
             <div
               onClick={(e) => e.stopPropagation()}

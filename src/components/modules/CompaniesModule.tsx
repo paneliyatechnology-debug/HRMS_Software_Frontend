@@ -563,7 +563,7 @@ export const CompaniesModule: React.FC = () => {
       {viewingCompany &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[100] bg-slate-900/20 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[100] bg-slate-900/20 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-slate-200">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -634,7 +634,7 @@ export const CompaniesModule: React.FC = () => {
       {deletingCompany &&
         typeof document !== 'undefined' &&
         createPortal(
-          <div className="fixed inset-0 z-[100] bg-slate-900/20 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[100] bg-slate-900/20 flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -678,7 +678,7 @@ export const CompaniesModule: React.FC = () => {
         createPortal(
           <div
             onClick={() => !creating && setCreateOpen(false)}
-            className="fixed inset-0 z-[100] bg-slate-900/30 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[100] bg-slate-900/30 flex items-center justify-center p-4"
           >
             <form
               noValidate
@@ -737,7 +737,7 @@ export const CompaniesModule: React.FC = () => {
               {/* Scrollable Form Body */}
               <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Company Name — full width */}
+                  {/* Company Name - full width */}
                   <div className="sm:col-span-2">
                     <label className="block text-[13px] font-semibold text-[#111827] mb-1.5">
                       Company Name <span className="text-rose-500">*</span>
@@ -933,7 +933,7 @@ export const CompaniesModule: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Address — full width */}
+                  {/* Address - full width */}
                   <div className="sm:col-span-2">
                     <label className="block text-[13px] font-semibold text-[#111827] mb-1.5">Address</label>
                     <div className="relative">
@@ -951,7 +951,7 @@ export const CompaniesModule: React.FC = () => {
                   {/* Preserved Optional Admin Password */}
                   <div className="sm:col-span-2">
                     <label className="block text-[13px] font-semibold text-[#111827] mb-1.5">
-                      Admin Password <span className="text-[#64748B] font-normal text-xs">(optional — auto-generated &amp; emailed if blank)</span>
+                      Admin Password <span className="text-[#64748B] font-normal text-xs">(optional - auto-generated &amp; emailed if blank)</span>
                     </label>
                     <div className="relative">
                       <Lock className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />

@@ -151,7 +151,7 @@ export const PerformanceModule: React.FC<PerformanceModuleProps> = ({
                     <h3 className="font-extrabold text-base text-slate-900">
                       {rev.employeeName}
                     </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">Manager: {rev.managerName || '—'}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Manager: {rev.managerName || '-'}</p>
                   </div>
                   <div className="flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold text-xs border border-amber-200">
                     <Star className="w-3.5 h-3.5 fill-current" />
@@ -238,7 +238,7 @@ export const PerformanceModule: React.FC<PerformanceModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRatingModalReview(null);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}

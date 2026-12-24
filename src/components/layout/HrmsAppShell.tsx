@@ -813,11 +813,6 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           );
           return updated;
         });
-        return;
-      }
-      // Ignore empty initial attendance_live socket payload on connect (no punch yet)
-      if (detail?.logic && !detail?.attendance) {
-        return;
       }
       const moduleName = activeModuleRef.current;
       if (moduleName === 'dashboard' || moduleName === 'attendance') {
@@ -869,9 +864,11 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     if (!isAuthenticated) return;
     loadDataForModuleRef.current(activeModule);
 
-    // Lightweight 60s background refresh ONLY for the currently active module
+    // Lightweight 60s background refresh ONLY for the currently active module while tab is visible
     const pollTimer = setInterval(() => {
-      loadDataForModuleRef.current(activeModule);
+      if (document.visibilityState === 'visible') {
+        loadDataForModuleRef.current(activeModule);
+      }
     }, 60000);
 
     return () => clearInterval(pollTimer);

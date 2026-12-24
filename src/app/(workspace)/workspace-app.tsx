@@ -386,6 +386,7 @@ useEffect(() => {
     document.addEventListener('visibilitychange', handleResumeSync);
     window.addEventListener('focus', handleResumeSync);
     return () => {
+      clearInterval(pollInterval);
       window.removeEventListener('hrms_employees_updated', handleUpdate);
       window.removeEventListener('hrms_announcements_updated', handleUpdate);
       window.removeEventListener('hrms_leaves_updated', handleUpdate);
@@ -605,19 +606,19 @@ return (
 
       <main
         className={`flex-1 overflow-x-hidden w-full min-w-0 [scrollbar-width:thin] bg-transparent relative ${activeModule === 'chat'
-            ? 'overflow-hidden p-0 pb-[64px] sm:pb-0'
-            : activeModule === 'dashboard'
-              ? 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 sm:pb-6'
-              : 'overflow-y-auto p-0 pb-[68px] sm:pb-0'
+          ? 'overflow-hidden p-0 pb-[64px] sm:pb-0'
+          : activeModule === 'dashboard'
+            ? 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 sm:pb-6'
+            : 'overflow-y-auto p-0 pb-[68px] sm:pb-0'
           }`}
       >
         <div
           key={activeModule}
           className={`${activeModule === 'dashboard'
-              ? 'max-w-[1700px] mx-auto'
-              : activeModule === 'chat'
-                ? 'w-full min-h-full h-full'
-                : 'w-full min-h-full'
+            ? 'max-w-[1700px] mx-auto'
+            : activeModule === 'chat'
+              ? 'w-full min-h-full h-full'
+              : 'w-full min-h-full'
             } animate-module-fade-in`}
         >
           {activeModule === 'dashboard' && (

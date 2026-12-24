@@ -164,12 +164,16 @@ function liveAttendanceRow(detail: any): AttendanceRecord | null {
   const employeeId = String(detail?.employeeId || attendance.userId || '');
   if (!employeeId) return null;
   const punches = Array.isArray(detail?.punches) ? detail.punches : [];
+  if (!attendance?.id && !attendance?.checkInAt && punches.length === 0) {
+    return null;
+  }
   const firstIn = punches.find((punch: any) => String(punch?.type || '').toUpperCase() === 'IN');
   const lastOut = [...punches].reverse().find((punch: any) => String(punch?.type || '').toUpperCase() === 'OUT');
   const lastType = String(punches.at(-1)?.type || '').toUpperCase();
   const onBreak = lastType === 'BREAK_START' || Boolean(detail?.logic?.onBreak);
   const completed = lastType === 'OUT';
   const date = String(detail?.date || attendance.workDate || '').slice(0, 10);
+  if (!date) return null;
   return {
     id: String(attendance.id || `live-${employeeId}-${date}`),
     companyId: String(detail?.companyId || attendance.companyId || ''),
@@ -184,7 +188,7 @@ function liveAttendanceRow(detail: any): AttendanceRecord | null {
     breakDurationMinutes: Number(detail?.logic?.breakMinutes || 0),
     workingHours: Number(detail?.logic?.totalMinutes || attendance.totalMinutes || 0) / 60,
     overtimeHours: Number(detail?.logic?.overtimeMinutes || 0) / 60,
-    status: 'Present',
+    status: String(attendance.status || 'Present') as AttendanceRecord['status'],
     remarks: '',
     createdAt: new Date().toISOString(),
     punches,
@@ -779,12 +783,40 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       const detail = (event as CustomEvent).detail;
       const row = liveAttendanceRow(detail);
       if (row?.employeeId && row.date) {
+        const matchedEmp = employeesRef.current.find(
+          (emp) => emp.id === row.employeeId || (emp as { userId?: string }).userId === row.employeeId,
+        );
+        const enrichedRow: AttendanceRecord = matchedEmp
+          ? {
+              ...row,
+              employeeName:
+                row.employeeName && row.employeeName !== 'Employee'
+                  ? row.employeeName
+                  : `${matchedEmp.firstName || ''} ${matchedEmp.lastName || ''}`.trim() || 'Employee',
+              employeeCode: matchedEmp.employeeCode || row.employeeCode,
+              departmentName: matchedEmp.departmentName || row.departmentName,
+            }
+          : row;
         setAttendance((current) => {
-          const updated = mergeLiveAttendance(current, row);
+          const updated = mergeLiveAttendance(current, enrichedRow);
           setLiveAttendanceRecords(updated);
+          const todayRows = updated.filter((r) => String(r.date || '').slice(0, 10) === enrichedRow.date);
+          setStats((prev: Record<string, unknown> | null) =>
+            prev
+              ? {
+                  ...prev,
+                  presentToday: todayRows.filter((r) => Boolean(r.checkIn || (r as { checkInAt?: unknown }).checkInAt)).length,
+                  workingNow: todayRows.filter((r) => Boolean(r.checkIn || (r as { checkInAt?: unknown }).checkInAt) && !r.checkOut && !(r as { isOnBreak?: boolean }).isOnBreak && !(r as { isCompleted?: boolean }).isCompleted).length,
+                  onBreak: todayRows.filter((r) => Boolean((r as { isOnBreak?: boolean }).isOnBreak)).length,
+                }
+              : prev,
+          );
           return updated;
         });
-        // Live socket payload already updated attendance state — skip redundant API refetch
+        return;
+      }
+      // Ignore empty initial attendance_live socket payload on connect (no punch yet)
+      if (detail?.logic && !detail?.attendance) {
         return;
       }
       const moduleName = activeModuleRef.current;

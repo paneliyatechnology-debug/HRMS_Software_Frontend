@@ -184,7 +184,6 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
           lastName: updatedUser.lastName,
           phone: updatedUser.phone || undefined,
           gender: updatedUser.gender || undefined,
-          dateOfBirth: updatedUser.dateOfBirth || undefined,
           address: updatedUser.address || undefined,
         });
       }

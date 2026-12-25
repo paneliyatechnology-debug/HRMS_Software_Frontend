@@ -12,6 +12,7 @@ import {
   ROLE_PERMISSION_DEFAULTS,
 } from '../../lib/rolePermissions';
 import { api } from '../../lib/api';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 interface CustomAccessModalProps {
   employee: Employee | null;
@@ -35,6 +36,7 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
   const [activeTab, setActiveTab] = useState<'quick' | 'modules' | 'permissions'>('quick');
   const [searchQuery, setSearchQuery] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmMode, setConfirmMode] = useState<'save' | 'reset' | null>(null);
 
   useEffect(() => {
     if (!employee || !isOpen) return;
@@ -538,7 +540,7 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
           <button
             type="button"
             disabled={saving}
-            onClick={handleResetToDefaults}
+            onClick={() => setConfirmMode('reset')}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#dce6e0] bg-white text-xs font-semibold text-[#334155] hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
           >
             <RotateCcw className="w-3.5 h-3.5" />
@@ -557,7 +559,7 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
             <button
               type="button"
               disabled={saving}
-              onClick={handleSave}
+              onClick={() => setConfirmMode('save')}
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold transition cursor-pointer disabled:opacity-50"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
@@ -566,6 +568,29 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
           </div>
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmMode)}
+        title={confirmMode === 'reset' ? 'Reset Access Permissions' : 'Confirm Access Permissions'}
+        message={
+          confirmMode === 'reset'
+            ? `Reset ${employee.firstName} ${employee.lastName}'s access back to ${employee.role || 'EMPLOYEE'} role defaults?`
+            : `Save updated module and permission access for ${employee.firstName} ${employee.lastName}?`
+        }
+        confirmLabel={confirmMode === 'reset' ? 'Reset Defaults' : 'Save Permissions'}
+        variant={confirmMode === 'reset' ? 'danger' : 'primary'}
+        busy={saving}
+        onCancel={() => setConfirmMode(null)}
+        onConfirm={async () => {
+          const mode = confirmMode;
+          setConfirmMode(null);
+          if (mode === 'reset') {
+            await handleResetToDefaults();
+          } else if (mode === 'save') {
+            await handleSave();
+          }
+        }}
+      />
     </div>
   );
 

@@ -52,6 +52,7 @@ import {
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 import { formatDisplayDate } from '../../lib/dateUtils';
 import { AvatarCropModal } from '../common/AvatarCropModal';
+import { PhotoPreviewModal } from '../common/PhotoPreviewModal';
 
 interface EmployeeProfileModalProps {
   employee: Employee | null;
@@ -423,6 +424,8 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
   }, [isOpen, isPageMode, currentEmp, user]);
 
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
+  const [pendingAdminCropTarget, setPendingAdminCropTarget] = useState<{ employeeId: string; file: File } | null>(null);
+  const [previewPhotoUrl, setPreviewPhotoUrl] = useState<string | null>(null);
 
   const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -468,6 +471,27 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
       setTimeout(() => setPhotoSuccess(null), 3500);
     } catch (err: any) {
       setPhotoError(err.message || 'Failed to update profile picture.');
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const performAdminCroppedUpload = async (croppedFile: File) => {
+    if (!pendingAdminCropTarget) return;
+    const { employeeId } = pendingAdminCropTarget;
+    setUploadingPhoto(true);
+    setPhotoError(null);
+    setPhotoSuccess(null);
+    try {
+      const saved = await api.uploadEmployeePhoto(employeeId, croppedFile);
+      if (!saved.avatarUrl) throw new Error('Profile photo was not saved.');
+      setCurrentEmp((prev) => (prev ? { ...prev, avatarUrl: saved.avatarUrl } : null));
+      setPendingAdminCropTarget(null);
+      window.dispatchEvent(new Event('hrms_employees_updated'));
+      onRefresh?.();
+      setPhotoSuccess('Employee profile photo updated.');
+    } catch (err: unknown) {
+      setPhotoError(err instanceof Error ? err.message : 'Could not change the employee photo.');
     } finally {
       setUploadingPhoto(false);
     }
@@ -564,10 +588,19 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     >
       {/* Ã¢•ÂÃ¢•ÂÃ¢•Â CLEAN HEADER: AVATAR, IDENTITY & CONTACT ROW Ã¢•ÂÃ¢•ÂÃ¢•Â */}
       <AvatarCropModal
-        file={pendingCropFile}
+        file={pendingAdminCropTarget ? pendingAdminCropTarget.file : pendingCropFile}
         busy={uploadingPhoto}
-        onCancel={() => setPendingCropFile(null)}
-        onConfirm={performCroppedAvatarUpload}
+        onCancel={() => {
+          setPendingAdminCropTarget(null);
+          setPendingCropFile(null);
+        }}
+        onConfirm={pendingAdminCropTarget ? performAdminCroppedUpload : performCroppedAvatarUpload}
+      />
+
+      <PhotoPreviewModal
+        imageUrl={previewPhotoUrl}
+        title={`${currentEmp.firstName || ''} ${currentEmp.lastName || ''}`.trim() || 'Employee Photo'}
+        onClose={() => setPreviewPhotoUrl(null)}
       />
 
       <div className="p-4 sm:p-6 bg-white border-b border-slate-100 shrink-0">
@@ -607,7 +640,15 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           <div className="flex items-center gap-4 min-w-0">
             {/* Avatar with Camera Overlay */}
             <div className="relative group/avatar shrink-0">
-              <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#1b4332] text-white font-bold text-2xl sm:text-3xl flex items-center justify-center shadow-md overflow-hidden tracking-wider select-none">
+              <div
+                onClick={() => {
+                  if (currentEmp.avatarUrl) setPreviewPhotoUrl(currentEmp.avatarUrl);
+                }}
+                title={currentEmp.avatarUrl ? 'Click to preview photo' : undefined}
+                className={`w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#1b4332] text-white font-bold text-2xl sm:text-3xl flex items-center justify-center shadow-md overflow-hidden tracking-wider select-none ${
+                  currentEmp.avatarUrl ? 'cursor-pointer hover:ring-4 hover:ring-emerald-200 transition' : ''
+                }`}
+              >
                 {currentEmp.avatarUrl ? (
                   <img
                     src={currentEmp.avatarUrl}
@@ -1349,27 +1390,20 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     accept="image/*"
                     disabled={uploadingPhoto}
                     className="hidden"
-                    onChange={async (event) => {
+                    onChange={(event) => {
                       const file = event.target.files?.[0];
                       event.target.value = '';
                       if (!file || !currentEmp) return;
                       const employeeId = currentEmp.id || currentEmp.userId;
                       if (!employeeId) return;
-                      setUploadingPhoto(true);
+                      const validation = validateImageFile(file);
+                      if (!validation.valid) {
+                        setPhotoError(validation.error || 'Invalid image file.');
+                        return;
+                      }
                       setPhotoError(null);
                       setPhotoSuccess(null);
-                      try {
-                        const saved = await api.uploadEmployeePhoto(employeeId, file);
-                        if (!saved.avatarUrl) throw new Error('Profile photo was not saved.');
-                        setCurrentEmp((prev) => (prev ? { ...prev, avatarUrl: saved.avatarUrl } : null));
-                        window.dispatchEvent(new Event('hrms_employees_updated'));
-                        onRefresh?.();
-                        setPhotoSuccess('Employee profile photo updated.');
-                      } catch (err: unknown) {
-                        setPhotoError(err instanceof Error ? err.message : 'Could not change the employee photo.');
-                      } finally {
-                        setUploadingPhoto(false);
-                      }
+                      setPendingAdminCropTarget({ employeeId, file });
                     }}
                   />
                 </label>
@@ -1611,27 +1645,20 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                         accept="image/*"
                         disabled={uploadingPhoto}
                         className="hidden"
-                        onChange={async (event) => {
+                        onChange={(event) => {
                           const file = event.target.files?.[0];
                           event.target.value = '';
                           if (!file || !currentEmp) return;
                           const employeeId = currentEmp.id || currentEmp.userId;
                           if (!employeeId) return;
-                          setUploadingPhoto(true);
+                          const validation = validateImageFile(file);
+                          if (!validation.valid) {
+                            setPhotoError(validation.error || 'Invalid image file.');
+                            return;
+                          }
                           setPhotoError(null);
                           setPhotoSuccess(null);
-                          try {
-                            const saved = await api.uploadEmployeePhoto(employeeId, file);
-                            if (!saved.avatarUrl) throw new Error('Profile photo was not saved.');
-                            setCurrentEmp((prev) => (prev ? { ...prev, avatarUrl: saved.avatarUrl } : null));
-                            window.dispatchEvent(new Event('hrms_employees_updated'));
-                            onRefresh?.();
-                            setPhotoSuccess('Employee profile photo updated.');
-                          } catch (err: unknown) {
-                            setPhotoError(err instanceof Error ? err.message : 'Could not change the employee photo.');
-                          } finally {
-                            setUploadingPhoto(false);
-                          }
+                          setPendingAdminCropTarget({ employeeId, file });
                         }}
                       />
                     </label>

@@ -27,6 +27,7 @@ import { useCompanyLive } from '../../lib/useCompanyLive';
 import { api } from '../../lib/api';
 import { getSharpAvatarUrl, validateImageFile } from '../../lib/imageUtils';
 import { AvatarCropModal } from '../common/AvatarCropModal';
+import { PhotoPreviewModal } from '../common/PhotoPreviewModal';
 
 /* ==========================================================================
    TYPE DEFINITIONS (Matching /api/users/profile response)
@@ -91,6 +92,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [previewPhotoUrl, setPreviewPhotoUrl] = useState<string | null>(null);
 
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -379,9 +381,18 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs relative overflow-hidden">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 relative z-10">
           <div className="flex items-center gap-4 sm:gap-5 min-w-0">
-            {/* Avatar with direct change button (no approval required) */}
+            {/* Avatar with preview on click + direct change button */}
             <div className="relative shrink-0">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-md tracking-wider overflow-hidden">
+              <button
+                type="button"
+                onClick={() => {
+                  if (user?.avatarUrl) setPreviewPhotoUrl(user.avatarUrl);
+                }}
+                title={user?.avatarUrl ? 'Click to preview photo' : undefined}
+                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-md tracking-wider overflow-hidden ${
+                  user?.avatarUrl ? 'cursor-pointer hover:ring-4 hover:ring-emerald-200 transition' : 'cursor-default'
+                }`}
+              >
                 {user?.avatarUrl ? (
                   <img
                     src={getSharpAvatarUrl(user.avatarUrl, 160)}
@@ -391,7 +402,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 ) : (
                   <span>{initials}</span>
                 )}
-              </div>
+              </button>
               <label
                 title="Change profile photo"
                 className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-[#166534] hover:bg-[#0A4D33] text-white border-2 border-white shadow-sm flex items-center justify-center cursor-pointer transition"
@@ -785,6 +796,12 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
           </div>
         )}
       </div>
+
+      <PhotoPreviewModal
+        imageUrl={previewPhotoUrl}
+        title={fullName}
+        onClose={() => setPreviewPhotoUrl(null)}
+      />
     </div>
   );
 };

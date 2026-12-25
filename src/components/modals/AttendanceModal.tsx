@@ -33,6 +33,8 @@ import {
 import { getCurrentGPSLocation, isEmployeeWFHEnabled, saveOfficeGeofenceConfig, verifyCurrentGeofence } from '../../lib/geoService';
 import { detectUserDevice, formatDeviceSummary } from '../../lib/deviceDetector';
 import { ModernDigitClock } from '../common/ModernDigitClock';
+import { AvatarCropModal } from '../common/AvatarCropModal';
+import { validateImageFile } from '../../lib/imageUtils';
 import { useModalOverlay } from '../../lib/useModalOverlay';
 import {
   verifyShiftTimeWindow,
@@ -99,6 +101,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     portalMode === 'admin';
 
   const [time, setTime] = useState<Date | null>(null);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [punchState, setPunchState] = useState<{
     canCheckIn: boolean;
     status: 'not_started' | 'working' | 'on_break' | 'completed';
@@ -1395,22 +1398,16 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
                     accept="image/*"
                     className="hidden"
                     disabled={loading}
-                    onChange={async (event) => {
+                    onChange={(event) => {
                       const file = event.target.files?.[0];
                       event.target.value = '';
                       if (!file) return;
-                      setLoading(true);
-                      try {
-                        const { assertFaceInPhoto } = await import('../../lib/faceMatch');
-                        const faceDescriptor = await assertFaceInPhoto(file);
-                        const saved = await api.uploadProfilePhoto(file, faceDescriptor);
-                        if (!saved.avatarUrl) throw new Error('Profile photo was not saved.');
-                        updateUserProfile({ avatarUrl: saved.avatarUrl, photoChangeAllowed: false });
-                      } catch (err: any) {
-                        alert(err.message || 'Profile photo could not be saved.');
-                      } finally {
-                        setLoading(false);
+                      const validation = validateImageFile(file);
+                      if (!validation.valid) {
+                        alert(validation.error || 'Invalid image file.');
+                        return;
                       }
+                      setPendingCropFile(file);
                     }}
                   />
                 </label>
@@ -1523,6 +1520,27 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
           </>
         )}
       </div>
+
+      <AvatarCropModal
+        file={pendingCropFile}
+        busy={loading}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={async (croppedFile) => {
+          setLoading(true);
+          try {
+            const { assertFaceInPhoto } = await import('../../lib/faceMatch');
+            const faceDescriptor = await assertFaceInPhoto(croppedFile);
+            const saved = await api.uploadProfilePhoto(croppedFile, faceDescriptor);
+            if (!saved.avatarUrl) throw new Error('Profile photo was not saved.');
+            updateUserProfile({ avatarUrl: saved.avatarUrl, photoChangeAllowed: false });
+            setPendingCropFile(null);
+          } catch (err: any) {
+            alert(err.message || 'Profile photo could not be saved.');
+          } finally {
+            setLoading(false);
+          }
+        }}
+      />
     </div>
   );
 };

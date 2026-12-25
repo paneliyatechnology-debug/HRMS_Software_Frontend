@@ -27,8 +27,7 @@ import {
   Layers,
   FileText,
   User,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronsLeft,
   Receipt,
   CheckSquare,
   Bell,
@@ -406,10 +405,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   id="btn-sidebar-toggle-collapse"
                   onClick={toggleCollapse}
-                  className="hidden lg:flex p-1.5 rounded-lg text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] transition-colors cursor-pointer"
+                  className="hidden lg:flex p-1.5 rounded-lg text-[#166534] hover:text-[#14532D] hover:bg-[#E5F5EB] transition-colors cursor-pointer"
                   title="Collapse sidebar (icons only)"
                 >
-                  <PanelLeftClose className="w-4 h-4" />
+                  <ChevronsLeft className="w-4 h-4" />
                 </button>
                 {/* Close button for mobile */}
                 <button

@@ -1379,7 +1379,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-900">Profile Picture</p>
-                    <p className="text-[11px] text-slate-500">PNG, JPG, JPEG, WEBP supported.</p>
+                    <p className="text-[11px] text-slate-500">PNG, JPG, JPEG supported.</p>
                   </div>
                 </div>
                 <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs cursor-pointer shrink-0">

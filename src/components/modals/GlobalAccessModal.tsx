@@ -117,17 +117,17 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/25 backdrop-blur-xs p-3 sm:p-4"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[88dvh] flex flex-col rounded-2xl bg-white border border-[#DCEAE1] shadow-2xl overflow-hidden"
+        className="w-full max-w-3xl max-h-[88dvh] flex flex-col rounded-2xl bg-white border border-slate-200/80 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#E2EAE5] flex items-center justify-between gap-3 bg-white shrink-0">
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 bg-white shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#eef8f1] text-[#0A4D33] border border-[#cdebd9] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#166534] border border-emerald-200 flex items-center justify-center shrink-0">
               <Globe2 className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -150,8 +150,8 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
         </div>
 
         {/* Scope Selector Bar */}
-        <div className="px-5 py-3 border-b border-[#E2EAE5] bg-[#F5FAF7] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-          <div className="inline-flex rounded-xl border border-[#CBE4D3] bg-white p-1 gap-1">
+        <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 gap-1">
             {[
               { id: 'ALL_NON_ADMIN' as const, label: 'All Staff (HR, Manager, Employee)' },
               { id: 'EMPLOYEE' as const, label: 'Employees Only' },
@@ -163,9 +163,10 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
                   type="button"
                   disabled={Boolean(busyKey)}
                   onClick={() => handleScopeChange(opt.id)}
+                  style={active ? { backgroundColor: '#166534', color: '#ffffff' } : undefined}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
                     active
-                      ? 'bg-[#0A4D33] text-white shadow-xs'
+                      ? 'bg-[#166534] text-white shadow-xs'
                       : 'text-[#4C655A] hover:bg-[#E8F5EC]'
                   }`}
                 >
@@ -174,7 +175,7 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
               );
             })}
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0A4D33] bg-white border border-[#CBE4D3] rounded-full px-3 py-1">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#166534] bg-white border border-slate-200 rounded-full px-3 py-1">
             <Users className="w-3.5 h-3.5" />
             <span>
               {totalEmployees} active {roleScope === 'EMPLOYEE' ? 'employee' : 'staff member'}
@@ -185,7 +186,7 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-3 [scrollbar-width:thin]">
-          <div className="rounded-xl border border-[#CBE8D4] bg-[#EEF8F1] px-3.5 py-2.5 text-xs text-[#284C3B]">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-950">
             <strong>How it works:</strong> Toggle any switch below to apply immediately to everyone in{' '}
             <strong>{roleScope === 'EMPLOYEE' ? 'Employees Only' : 'All Staff'}</strong>. If a card shows{' '}
             <span className="font-semibold text-amber-800">MIXED</span>, some users currently have it ON and
@@ -237,10 +238,10 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
                     key={feat.key}
                     className={`flex items-center justify-between gap-4 rounded-xl border p-4 transition ${
                       isAllOn
-                        ? 'border-[#9ADDB1] bg-[#F4FBF6]'
+                        ? 'border-emerald-200 bg-emerald-50/50'
                         : isMixed
                           ? 'border-amber-200 bg-amber-50/40'
-                          : 'border-[#E2EAE5] bg-white'
+                          : 'border-slate-200 bg-white'
                     }`}
                   >
                     <div className="min-w-0 flex-1 space-y-1">
@@ -264,21 +265,26 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
                       aria-label={`Toggle ${feat.label} globally`}
                       disabled={Boolean(busyKey) || totalEmployees === 0}
                       onClick={() => void handleToggle(feat)}
-                      className={`relative inline-flex h-7 w-13 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-                        isAllOn
-                          ? 'bg-[#0A4D33] border-[#0A4D33]'
-                          : isMixed
-                            ? 'bg-amber-400 border-amber-500'
-                            : 'bg-slate-200 border-slate-300'
-                      }`}
+                      style={{
+                        width: 48,
+                        height: 26,
+                        backgroundColor: isAllOn ? '#166534' : isMixed ? '#f59e0b' : '#e2e8f0',
+                        borderColor: isAllOn ? '#166534' : isMixed ? '#d97706' : '#cbd5e1',
+                      }}
+                      className="relative inline-flex shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isBusy ? (
                         <Loader2 className="w-4 h-4 animate-spin text-white mx-auto" />
                       ) : (
                         <span
-                          className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-                            isAllOn ? 'translate-x-6.5' : isMixed ? 'translate-x-3.5' : 'translate-x-1'
-                          }`}
+                          style={{
+                            transform: isAllOn
+                              ? 'translateX(23px)'
+                              : isMixed
+                                ? 'translateX(13px)'
+                                : 'translateX(3px)',
+                          }}
+                          className="inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform"
                         />
                       )}
                     </button>
@@ -290,14 +296,15 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 border-t border-[#E2EAE5] bg-[#F8FBF9] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2 shrink-0">
           <span className="text-[11px] text-[#52606D]">
             Changes apply immediately via API + real-time sync (no Save button needed).
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-lg bg-[#0A4D33] hover:bg-[#065C32] text-white text-xs font-semibold transition cursor-pointer"
+            style={{ backgroundColor: '#166534', color: '#ffffff' }}
+            className="px-4 py-1.5 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold transition cursor-pointer"
           >
             Done
           </button>

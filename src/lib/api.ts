@@ -2620,10 +2620,8 @@ async function updateResignationClearance(id: string, payload: { clearance: Reco
 async function createAnnouncement(payload: {
   title: string;
   content: string;
-  priority?: string;
-  targetAudience?: string;
-  targetEmployeeId?: string;
-  departmentName?: string;
+  priority: string;
+  targetAudience: string;
 }) {
   try {
     const res = await http.post('/notices', {
@@ -2631,8 +2629,6 @@ async function createAnnouncement(payload: {
       content: payload.content,
       priority: payload.priority,
       targetAudience: payload.targetAudience,
-      targetEmployeeId: payload.targetEmployeeId,
-      departmentName: payload.departmentName,
     }, { headers: { 'Content-Type': 'application/json' } });
     clearApiCache('/notices');
     return res.data?.notice || res.data;

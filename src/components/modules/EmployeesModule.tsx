@@ -592,7 +592,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <button
               type="button"
               onClick={() => setGlobalAccessOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CBE4D3] bg-[#EEF8F1] hover:bg-[#DFF2E5] text-[#0A4D33] font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
+              style={{ backgroundColor: '#E5F5EB', borderColor: '#95D5B2', color: '#14532D' }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[#14532D] font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 cursor-pointer"
             >
               <Globe2 className="w-4 h-4 shrink-0" />
               <span>Global Access</span>
@@ -607,64 +608,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           </button>
         </div>
       </div>
-
-      {canReviewPhotos && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2">
-          <p className="text-xs font-black text-amber-950">Profile photo change requests</p>
-          <p className="text-[11px] text-amber-900">Employee, HR, and Manager can upload a photo once. Admin or HR can approve one new upload.</p>
-          {photoRequests.length === 0 && (
-            <p className="text-xs font-semibold text-slate-500">No pending requests.</p>
-          )}
-          {photoRequests.map((item) => (
-            <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-amber-100 px-3 py-2">
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-slate-900 truncate">{item.userName || item.email}</p>
-                <p className="text-[11px] text-slate-500">{item.role} Â· {item.email}</p>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={photoRequestBusy === item.id}
-                  onClick={async () => {
-                    setPhotoRequestBusy(item.id);
-                    try {
-                      const result = await api.reviewPhotoRequest(item.id, true);
-                      showToast({ type: 'success', title: 'Approved', message: result.message });
-                      await loadPhotoRequests();
-                    } catch (err: any) {
-                      showToast({ type: 'error', title: 'Could not approve', message: err.message || 'Try again.' });
-                    } finally {
-                      setPhotoRequestBusy(null);
-                    }
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-60"
-                >
-                  Approve
-                </button>
-                <button
-                  type="button"
-                  disabled={photoRequestBusy === item.id}
-                  onClick={async () => {
-                    setPhotoRequestBusy(item.id);
-                    try {
-                      const result = await api.reviewPhotoRequest(item.id, false);
-                      showToast({ type: 'success', title: 'Rejected', message: result.message });
-                      await loadPhotoRequests();
-                    } catch (err: any) {
-                      showToast({ type: 'error', title: 'Could not reject', message: err.message || 'Try again.' });
-                    } finally {
-                      setPhotoRequestBusy(null);
-                    }
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 text-xs font-bold disabled:opacity-60"
-                >
-                  Reject
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">

@@ -675,16 +675,6 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 </p>
               </div>
             </div>
-            {!isEditing && (
-              <button
-                type="button"
-                onClick={openEdit}
-                className="text-[11px] font-bold text-[#166534] hover:text-[#0A4D33] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8F5ED] border border-[#CBE7D5] cursor-pointer transition"
-              >
-                <Pencil className="w-3 h-3" />
-                <span>Edit</span>
-              </button>
-            )}
           </div>
 
           {isEditing ? (

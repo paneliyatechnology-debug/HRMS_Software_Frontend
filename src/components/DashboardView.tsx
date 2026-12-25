@@ -3012,262 +3012,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               })()}
             </div>
 
-            {/* Row 2 Left: Meetings */}
-            {isModuleAllowedForUser('meetings', user) && (() => {
-              const liveMeetings = empMeetings.filter(
-                (m: any) => String(m?.effectiveStatus || m?.status || '').toUpperCase() === 'LIVE'
-              );
-              const upcomingMeetings = empMeetings.filter((m: any) => {
-                const st = String(m?.effectiveStatus || m?.status || '').toUpperCase();
-                return st === 'SCHEDULED' || st === 'WAITING';
-              });
-              const completedMeetings = empMeetings.filter((m: any) => {
-                const st = String(m?.effectiveStatus || m?.status || '').toUpperCase();
-                return st === 'COMPLETED' || st === 'EXPIRED';
-              });
-              const previewMeetings = [...liveMeetings, ...upcomingMeetings].slice(0, 3);
-
-              return (
-                <div className="lg:col-span-6 flex flex-col min-w-0">
-                  <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
-                          <Video className="w-4 h-4" />
-                        </span>
-                        <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug">
-                          Meetings
-                        </h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigateModule('meetings')}
-                        className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#dce8e0] bg-[#f5faf7] hover:bg-[#e5f4eb] hover:border-[#b7dec7] hover:text-[#075B3D] text-[11px] font-semibold text-[#2d3b34] transition-colors cursor-pointer shrink-0"
-                      >
-                        <span>View All Meetings</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    <div className="mt-3 flex-1 flex flex-col justify-center space-y-3">
-                      {empMeetingsLoading ? (
-                        <div className="grid grid-cols-3 gap-2.5 animate-pulse">
-                          {[0, 1, 2].map((idx) => (
-                            <div key={idx} className="h-16 rounded-xl bg-slate-100" />
-                          ))}
-                        </div>
-                      ) : empMeetingsError ? (
-                        <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
-                          <span>{empMeetingsError}</span>
-                          <button
-                            type="button"
-                            onClick={() => setLiveTick((t) => t + 1)}
-                            className="px-2.5 py-1 rounded-full bg-white border border-rose-200 text-rose-700 font-semibold hover:bg-rose-50 cursor-pointer shrink-0"
-                          >
-                            Retry
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="grid grid-cols-3 gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() => onNavigateModule('meetings')}
-                              className="p-2.5 rounded-xl bg-[#fef6f6] border border-[#f9e4e4] hover:border-[#f3c6c6] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                            >
-                              <span className="text-[11px] font-medium text-[#5c6b63]">Live Now</span>
-                              <span className="text-[20px] font-extrabold text-[#e11d48] mt-0.5 tabular-nums leading-tight">
-                                {liveMeetings.length}
-                              </span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onNavigateModule('meetings')}
-                              className="p-2.5 rounded-xl bg-[#f4fbf6] border border-[#d9f0e1] hover:border-[#b7e2c7] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                            >
-                              <span className="text-[11px] font-medium text-[#5c6b63]">Upcoming</span>
-                              <span className="text-[20px] font-extrabold text-[#15803d] mt-0.5 tabular-nums leading-tight">
-                                {upcomingMeetings.length}
-                              </span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onNavigateModule('meetings')}
-                              className="p-2.5 rounded-xl bg-[#f4f8fe] border border-[#dfebfb] hover:border-[#bfd6f7] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                            >
-                              <span className="text-[11px] font-medium text-[#5c6b63]">Completed</span>
-                              <span className="text-[20px] font-extrabold text-[#2563eb] mt-0.5 tabular-nums leading-tight">
-                                {completedMeetings.length}
-                              </span>
-                            </button>
-                          </div>
-
-                          {previewMeetings.length > 0 ? (
-                            <div className="divide-y divide-[#eef3ef] border-t border-[#eef3ef]">
-                              {previewMeetings.map((m: any) => {
-                                const st = String(m?.effectiveStatus || m?.status || '').toUpperCase();
-                                const isLive = st === 'LIVE';
-                                const timeLabel = m?.scheduledStart
-                                  ? new Date(m.scheduledStart).toLocaleString('en-GB', {
-                                    day: '2-digit',
-                                    month: 'short',
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })
-                                  : 'Instant';
-                                return (
-                                  <button
-                                    key={m.id || m.meetingCode}
-                                    type="button"
-                                    onClick={() => onNavigateModule('meetings')}
-                                    className="w-full py-2 flex items-center justify-between gap-2 text-left hover:bg-[#f8fbf9] transition-colors cursor-pointer"
-                                  >
-                                    <div className="min-w-0 flex items-center gap-2">
-                                      <span className={`w-2 h-2 rounded-full shrink-0 ${isLive ? 'bg-rose-500 animate-pulse' : 'bg-[#087A4B]'}`} />
-                                      <span className="text-xs font-semibold text-[#17221D] truncate">
-                                        {m.title || 'Untitled Meeting'}
-                                      </span>
-                                    </div>
-                                    <span className="text-[11px] font-medium text-[#5c6b63] shrink-0">
-                                      {isLive ? 'Live' : timeLabel}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <p className="text-xs text-[#64748B] text-center py-1">
-                              No upcoming meetings scheduled.
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Row 2 Right: Announcements */}
+            {/* Row 2 Left: Celebration */}
             <div className="lg:col-span-6 flex flex-col min-w-0">
-              <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_3px_12px_rgba(20,60,40,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#eef3ef]">
+              <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-7 h-7 rounded-lg bg-[#DDF3E5] text-[#087A4B] flex items-center justify-center shrink-0">
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
-                      </svg>
-                    </span>
-                    <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug">
-                      Announcements
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onNavigateModule('announcements')}
-                    className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#dce8e0] bg-[#f5faf7] hover:bg-[#e5f4eb] hover:border-[#b7dec7] hover:text-[#075B3D] text-[11px] font-semibold text-[#2d3b34] transition-colors cursor-pointer shrink-0"
-                  >
-                    <span>View All</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </button>
-                </div>
-
-                <div className="mt-3 flex-1 flex flex-col justify-center">
-                  {announcementsLoading ? (
-                    <div className="space-y-2.5 animate-pulse">
-                      {[0, 1].map((idx) => (
-                        <div key={idx} className="h-14 rounded-xl bg-slate-100" />
-                      ))}
-                    </div>
-                  ) : announcementsError ? (
-                    <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
-                      <span>{announcementsError}</span>
-                      <button
-                        type="button"
-                        onClick={() => setLiveTick((t) => t + 1)}
-                        className="px-2.5 py-1 rounded-full bg-white border border-rose-200 text-rose-700 font-semibold hover:bg-rose-50 cursor-pointer shrink-0"
-                      >
-                        Retry
-                      </button>
-                    </div>
-                  ) : announcements.length === 0 ? (
-                    <div className="py-6 px-4 rounded-xl bg-[#f7faf8] border border-[#e6efe9] text-center text-xs text-[#64736B]">
-                      No announcements posted yet.
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {announcements.slice(0, 3).map((item: any, idx: number) => {
-                        const rawDate = item.createdAt || item.date || item.publishedAt || '';
-                        const dObj = rawDate ? new Date(rawDate) : null;
-                        const dateStr =
-                          dObj && !isNaN(dObj.getTime())
-                            ? dObj.toLocaleDateString('en-US', {
-                              month: 'short',
-                              day: '2-digit',
-                              year: 'numeric',
-                            })
-                            : '';
-                        const messageText = item.content || item.message || item.description || '';
-
-                        return (
-                          <button
-                            key={item.id || `${item.title}-${idx}`}
-                            type="button"
-                            onClick={() => onNavigateModule('announcements')}
-                            className={`w-full text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 p-3 rounded-xl border transition-all cursor-pointer ${idx === 0
-                              ? 'bg-[#ebf7ef] border-[#cfead8] hover:border-[#9fd5b4]'
-                              : 'bg-[#f8fbf9] border-[#e7efe9] hover:border-[#cddfd3]'
-                              }`}
-                          >
-                            <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                              <span
-                                className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${idx === 0
-                                  ? 'bg-[#c7e9d3] text-[#087A4B]'
-                                  : 'bg-white border border-[#dce6df] text-[#1f2937]'
-                                  }`}
-                              >
-                                {idx === 0 ? (
-                                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M18.5 8.5v7a3.5 3.5 0 000-7zM4 10a2 2 0 012-2h3.6l5.9-3.6A1 1 0 0117 5.25v13.5a1 1 0 01-1.5.85L9.6 16H9v3a1 1 0 11-2 0v-3H6a2 2 0 01-2-2v-4z" />
-                                  </svg>
-                                ) : (
-                                  <FileText className="w-4 h-4" />
-                                )}
-                              </span>
-                              <div className="min-w-0 flex-1">
-                                <p className="text-[12.5px] font-bold text-[#17221D] leading-snug break-words">
-                                  {item.title || 'Company Announcement'}
-                                </p>
-                                {messageText && (
-                                  <p className="text-[11px] text-[#5c6b63] mt-0.5 leading-snug line-clamp-2 break-words">
-                                    {messageText}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            {dateStr && (
-                              <span className="px-2.5 py-1 rounded-full bg-white border border-[#dce6df] text-[10.5px] font-semibold text-[#334139] shrink-0 whitespace-nowrap">
-                                {dateStr}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Row 3: Celebration Card */}
-          <div className="w-full flex flex-col min-w-0">
-              <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_3px_12px_rgba(20,60,40,0.06)] p-4 sm:p-5 flex flex-col justify-between">
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#eef3ef]">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-7 h-7 rounded-lg bg-[#DDF3E5] text-[#087A4B] flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
                       <Cake className="w-4 h-4" />
                     </span>
                     <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug truncate">
@@ -3284,14 +3034,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </button>
                 </div>
 
-                <div className="mt-3">
+                <div className="mt-3 flex-1 flex flex-col justify-center">
                   {todayCelebrations.length === 0 ? (
-                    <div className="py-5 px-4 rounded-xl bg-[#f7faf8] border border-[#e6efe9] text-center text-xs text-[#64736B]">
+                    <p className="text-xs font-medium text-[#64748B] py-4 text-center">
                       No celebrations today.
-                    </div>
+                    </p>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      {todayCelebrations.slice(0, 6).map((item: any, idx: number) => {
+                    <div className="space-y-2.5">
+                      {todayCelebrations.slice(0, 4).map((item: any, idx: number) => {
                         const displayName = item.name || item.employeeName || item.title || 'Celebration';
                         const isBirthday = item.type === 'birthday';
                         const isAnniversary = item.type === 'anniversary';
@@ -3359,6 +3109,104 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   )}
                 </div>
               </div>
+            </div>
+
+            {/* Row 2 Right: Announcements */}
+            <div className="lg:col-span-6 flex flex-col min-w-0">
+              <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_3px_12px_rgba(20,60,40,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#eef3ef]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+                      </svg>
+                    </span>
+                    <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug">
+                      Announcements
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateModule('announcements')}
+                    className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#dce8e0] bg-[#f5faf7] hover:bg-[#e5f4eb] hover:border-[#b7dec7] hover:text-[#075B3D] text-[11px] font-semibold text-[#2d3b34] transition-colors cursor-pointer shrink-0"
+                  >
+                    <span>View All</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+
+                <div className="mt-3 flex-1 flex flex-col justify-center">
+                  {announcementsLoading ? (
+                    <div className="space-y-2.5 animate-pulse">
+                      {[0, 1].map((idx) => (
+                        <div key={idx} className="h-14 rounded-xl bg-slate-100" />
+                      ))}
+                    </div>
+                  ) : announcementsError ? (
+                    <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
+                      <span>{announcementsError}</span>
+                      <button
+                        type="button"
+                        onClick={() => setLiveTick((t) => t + 1)}
+                        className="px-2.5 py-1 rounded-full bg-white border border-rose-200 text-rose-700 font-semibold hover:bg-rose-50 cursor-pointer shrink-0"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : announcements.length === 0 ? (
+                    <div className="py-6 px-4 rounded-xl bg-[#f7faf8] border border-[#e6efe9] text-center text-xs text-[#64736B]">
+                      No announcements posted yet.
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {announcements.slice(0, 3).map((item: any, idx: number) => {
+                        const rawDate = item.createdAt || item.date || item.publishedAt || '';
+                        const dObj = rawDate ? new Date(rawDate) : null;
+                        const dateStr =
+                          dObj && !isNaN(dObj.getTime())
+                            ? dObj.toLocaleDateString('en-US', {
+                              month: 'short',
+                              day: '2-digit',
+                              year: 'numeric',
+                            })
+                            : '';
+                        const messageText = item.content || item.message || item.description || '';
+
+                        return (
+                          <button
+                            key={item.id || `${item.title}-${idx}`}
+                            type="button"
+                            onClick={() => onNavigateModule('announcements')}
+                            className="w-full text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 p-3 rounded-xl border transition-all cursor-pointer bg-[#f8fbf9] border-[#e7efe9] hover:border-[#cddfd3]"
+                          >
+                            <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                              <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-white border border-[#dce6df] text-[#1f2937]">
+                                <FileText className="w-4 h-4" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <p className="text-[12.5px] font-bold text-[#17221D] leading-snug break-words">
+                                  {item.title || 'Company Announcement'}
+                                </p>
+                                {messageText && (
+                                  <p className="text-[11px] text-[#5c6b63] mt-0.5 leading-snug line-clamp-2 break-words">
+                                    {messageText}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            {dateStr && (
+                              <span className="px-2.5 py-1 rounded-full bg-white border border-[#dce6df] text-[10.5px] font-semibold text-[#334139] shrink-0 whitespace-nowrap">
+                                {dateStr}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

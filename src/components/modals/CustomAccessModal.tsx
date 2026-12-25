@@ -378,16 +378,17 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
                             );
                           }
                         }}
-                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#0A4D33] border-[#0A4D33]'
-                            : 'bg-slate-200 border-slate-300'
-                        }`}
+                        style={{
+                          backgroundColor: active ? '#166534' : '#e2e8f0',
+                          borderColor: active ? '#166534' : '#cbd5e1',
+                        }}
+                        className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer"
                       >
                         <span
-                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
-                            active ? 'translate-x-5.5' : 'translate-x-1'
-                          }`}
+                          style={{
+                            transform: active ? 'translateX(22px)' : 'translateX(3px)',
+                          }}
+                          className="inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform"
                         />
                       </button>
                     </div>

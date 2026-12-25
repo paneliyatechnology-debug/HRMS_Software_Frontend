@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
@@ -86,10 +86,8 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
   // Notice form
   const [noticeTitle, setNoticeTitle] = useState('');
   const [noticeContent, setNoticeContent] = useState('');
-  const [noticePriority, setNoticePriority] = useState<'NORMAL' | 'HIGH' | 'URGENT' | 'LOW'>('NORMAL');
-  const [targetAudience, setTargetAudience] = useState<'ALL' | 'DEPARTMENT' | 'SPECIFIC'>('ALL');
-  const [targetDepartment, setTargetDepartment] = useState('');
-  const [targetEmployeeId, setTargetEmployeeId] = useState('');
+  const [noticePriority, setNoticePriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium');
+  const [targetAudience, setTargetAudience] = useState<'All' | 'Employees' | 'Managers' | 'HR'>('All');
 
   // Fetch real notices from backend
   const loadNotices = useCallback(async () => {
@@ -158,8 +156,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         content: noticeContent.trim(),
         priority: noticePriority,
         targetAudience,
-        departmentName: targetAudience === 'DEPARTMENT' ? targetDepartment : undefined,
-        targetEmployeeId: targetAudience === 'SPECIFIC' ? targetEmployeeId : undefined,
       });
 
       setSuccessToast('Notice published successfully to the company board!');
@@ -167,10 +163,8 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
       setIsCreateModalOpen(false);
       setNoticeTitle('');
       setNoticeContent('');
-      setNoticePriority('NORMAL');
-      setTargetAudience('ALL');
-      setTargetDepartment('');
-      setTargetEmployeeId('');
+      setNoticePriority('Medium');
+      setTargetAudience('All');
       await loadNotices();
     } catch (err: any) {
       setSubmitError(err?.message || 'Failed to publish notice. Please check your inputs.');
@@ -237,38 +231,25 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
   const filteredBoardNotices = boardNotices.filter((notice) => {
     const q = searchQuery.toLowerCase().trim();
     const matchesSearch = !q || notice.title.toLowerCase().includes(q) || notice.content.toLowerCase().includes(q);
-    const matchesPriority = selectedPriority === 'ALL' || notice.priority === selectedPriority;
+    const matchesPriority =
+      selectedPriority === 'ALL' ||
+      notice.priority === selectedPriority ||
+      (selectedPriority === 'MEDIUM' && notice.priority === 'NORMAL');
     return matchesSearch && matchesPriority;
   });
 
   const getPriorityBadge = (priority?: string) => {
     const p = (priority || 'NORMAL').toUpperCase();
     if (p === 'URGENT') {
-      return (
-        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 inline-flex items-center gap-1">
-          Urgent
-        </span>
-      );
+      return <span className="text-[11px] font-bold text-rose-600">Urgent</span>;
     }
     if (p === 'HIGH') {
-      return (
-        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">
-          High Priority
-        </span>
-      );
+      return <span className="text-[11px] font-bold text-[#166534]">High Priority</span>;
     }
     if (p === 'LOW') {
-      return (
-        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-[#64748B]">
-          Low Priority
-        </span>
-      );
+      return <span className="text-[11px] font-semibold text-slate-500">Low Priority</span>;
     }
-    return (
-      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700">
-        Medium Priority
-      </span>
-    );
+    return <span className="text-[11px] font-bold text-amber-600">Medium Priority</span>;
   };
 
   const formatDate = (isoStr?: string) => {
@@ -350,10 +331,10 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                   className="h-[42px] w-[128px] sm:w-[150px] pl-3 sm:pl-3.5 pr-7 sm:pr-8 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] font-medium text-[#111827] cursor-pointer"
                 >
                   <option value="ALL">All Priorities</option>
-                  <option value="URGENT">Urgent Only</option>
+                  <option value="MEDIUM">Standard Bulletin</option>
                   <option value="HIGH">High Priority</option>
-                  <option value="NORMAL">Medium Priority</option>
-                  <option value="LOW">Low Priority</option>
+                  <option value="URGENT">Urgent Action Required</option>
+                  <option value="LOW">Low / Information</option>
                 </ThemedSelect>
               </div>
 
@@ -445,10 +426,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         ) : (
           <div className="divide-y divide-[#EEF2F0] bg-white">
             {filteredBoardNotices.map((notice) => {
-              const categoryLabel =
-                notice.departmentName ||
-                (notice.targetAudience && notice.targetAudience !== 'ALL' ? notice.targetAudience : 'Management');
-
               return (
                 <div
                   key={notice.id}
@@ -460,9 +437,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                         {notice.title}
                       </h3>
                       {getPriorityBadge(notice.priority)}
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">
-                        {categoryLabel}
-                      </span>
                     </div>
                     {notice.content && (
                       <p className="text-xs text-[#64748B] whitespace-pre-wrap break-words leading-relaxed">
@@ -525,11 +499,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <h4 className="text-xs font-bold text-slate-900 truncate">{alert.title}</h4>
-                      {alert.module && (
-                        <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 text-slate-600 uppercase">
-                          {alert.module}
-                        </span>
-                      )}
                     </div>
                     <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap">
                       {alert.message}
@@ -617,63 +586,33 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Priority Level</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Priority</label>
                   <ThemedSelect
                     value={noticePriority}
-                    onChange={(e) => setNoticePriority(e.target.value as any)}
+                    onChange={(e) => setNoticePriority(e.target.value as 'Low' | 'Medium' | 'High' | 'Urgent')}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
                   >
-                    <option value="NORMAL">Standard Bulletin</option>
-                    <option value="HIGH">High Priority</option>
-                    <option value="URGENT">Urgent Action Required</option>
-                    <option value="LOW">Low / Information</option>
+                    <option value="Medium">Standard Bulletin</option>
+                    <option value="High">High Priority</option>
+                    <option value="Urgent">Urgent Action Required</option>
+                    <option value="Low">Low / Information</option>
                   </ThemedSelect>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Audience</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Target Audience</label>
                   <ThemedSelect
                     value={targetAudience}
-                    onChange={(e) => setTargetAudience(e.target.value as any)}
+                    onChange={(e) => setTargetAudience(e.target.value as 'All' | 'Employees' | 'Managers' | 'HR')}
                     className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
                   >
-                    <option value="ALL">All Company Staff</option>
-                    <option value="DEPARTMENT">Specific Department</option>
-                    <option value="SPECIFIC">Single Employee</option>
+                    <option value="All">All</option>
+                    <option value="Employees">Employees</option>
+                    <option value="Managers">Managers</option>
+                    <option value="HR">HR</option>
                   </ThemedSelect>
                 </div>
               </div>
-
-              {targetAudience === 'DEPARTMENT' && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Target Department</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Engineering, Sales, Human Resources"
-                    value={targetDepartment}
-                    onChange={(e) => setTargetDepartment(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-emerald-600"
-                  />
-                </div>
-              )}
-
-              {targetAudience === 'SPECIFIC' && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Target Employee</label>
-                  <ThemedSelect
-                    value={targetEmployeeId}
-                    onChange={(e) => setTargetEmployeeId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
-                  >
-                    <option value="">Select Employee...</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.firstName} {emp.lastName} ({emp.employeeCode || emp.id})
-                      </option>
-                    ))}
-                  </ThemedSelect>
-                </div>
-              )}
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
                 <button

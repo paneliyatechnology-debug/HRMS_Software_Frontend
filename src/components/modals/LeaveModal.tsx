@@ -6,6 +6,7 @@ import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { LeaveType, LeaveRequest, LeaveDaySession, LeaveDayBreakdown } from '../../types/hrms';
+import { calculateEmployeeLeaveBalances, fetchLeaveQuotaData } from '../../lib/leaveQuotaUtils';
 import { useModalOverlay } from '../../lib/useModalOverlay';
 import { ThemedSelect } from '../common/ThemedControls';
 
@@ -283,6 +284,11 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     isMyTeamLeader: boolean;
   }>>([]);
   const [assignedToIds, setAssignedToIds] = useState<string[]>([]);
+  const [selectedApprovers, setSelectedApprovers] = useState<Array<{
+    id: string;
+    fullName: string;
+    role: string;
+  }>>([]);
   const [approverSearch, setApproverSearch] = useState('');
   const [approverPage, setApproverPage] = useState(1);
   const [approverTotal, setApproverTotal] = useState(0);
@@ -353,6 +359,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     setDaySessions({});
     setReason('');
     setAssignedToIds([]);
+    setSelectedApprovers([]);
     setApproverSearch('');
     setApproverPage(1);
     setAutoSelectedLeader(false);
@@ -368,7 +375,16 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       setLeaveTypesLoading(true);
       try {
         const userCompId = user?.companyId;
-        const liveLeaveTypes = await api.listLeaveTypes(userCompId ? { companyId: userCompId } : undefined).catch(() => []);
+        const myId = user?.employeeId || user?.id || '';
+        const myEmail = user?.email?.toLowerCase() || '';
+        const myCode = ((user as any)?.employeeCode || '').toLowerCase();
+        const myName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim().toLowerCase();
+
+        const [liveLeaveTypes, allLeaves, quotaPayload] = await Promise.all([
+          api.listLeaveTypes(userCompId ? { companyId: userCompId } : undefined).catch(() => []),
+          api.listLeaves({}).catch(() => []),
+          myId ? fetchLeaveQuotaData(myId).catch(() => null) : Promise.resolve(null),
+        ]);
         if (!active) return;
 
         const candidates =
@@ -386,19 +402,44 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             seen.add(key);
             return true;
           });
-          setBackendLeaveTypes(uniqueList);
+
+          const myOwnLeaves = (Array.isArray(allLeaves) ? allLeaves : []).filter((l: any) => {
+            if (myId && l.employeeId === myId) return true;
+            if (myEmail && l.employeeEmail?.toLowerCase() === myEmail) return true;
+            if (myCode && l.employeeCode?.toLowerCase() === myCode) return true;
+            if (myName && l.employeeName?.toLowerCase() === myName) return true;
+            return false;
+          });
+
+          const balanceResult = calculateEmployeeLeaveBalances(
+            uniqueList,
+            myOwnLeaves,
+            quotaPayload?.settings ?? null,
+            quotaPayload?.balances ?? null
+          );
+          const availableByName = new Map<string, number>();
+          balanceResult.cards.forEach((card) => {
+            availableByName.set(card.name.trim().toLowerCase(), card.available);
+          });
+
+          const eligibleList = uniqueList.filter((lt: any) => {
+            const key = (lt.name || '').trim().toLowerCase();
+            return (availableByName.get(key) ?? 0) > 0;
+          });
+
+          setBackendLeaveTypes(eligibleList);
           const matchedInitial = initialLeaveType
-            ? uniqueList.find(
+            ? eligibleList.find(
                 (lt: any) =>
                   String(lt.name || '').trim().toLowerCase() === initialLeaveType.trim().toLowerCase()
               )
             : null;
           if (matchedInitial?.name) {
             setLeaveType(matchedInitial.name as LeaveType);
-          } else if (initialLeaveType) {
-            setLeaveType(initialLeaveType as LeaveType);
-          } else if (uniqueList[0]?.name) {
-            setLeaveType(uniqueList[0].name as LeaveType);
+          } else if (eligibleList[0]?.name) {
+            setLeaveType(eligibleList[0].name as LeaveType);
+          } else {
+            setLeaveType('' as LeaveType);
           }
         } else {
           setBackendLeaveTypes([]);
@@ -441,6 +482,11 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
               res.approvers.find((item: { id: string; role: string; isMyTeamLeader: boolean }) => item.role === 'TEAM_LEADER');
             if (myLeader) {
               setAssignedToIds((prev) => (prev.length === 0 ? [myLeader.id] : prev));
+              setSelectedApprovers((prev) =>
+                prev.length === 0
+                  ? [{ id: myLeader.id, fullName: myLeader.fullName, role: myLeader.role }]
+                  : prev,
+              );
             }
             setAutoSelectedLeader(true);
           }
@@ -712,7 +758,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                     </div>
                   ) : backendLeaveTypes.length === 0 ? (
                     <div className="px-3 py-2.5 text-xs text-slate-400 text-center">
-                      No leave types configured by company
+                      No leave types with available balance
                     </div>
                   ) : (
                     backendLeaveTypes.map((lt) => {
@@ -770,100 +816,144 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-slate-800">
-                  Assign Approvers (Employee / Staff)
+                  Approvers
                 </label>
-                <span className="text-[11px] font-semibold text-slate-500">
-                  {assignedToIds.length > 0 ? `${assignedToIds.length} selected` : 'Auto / HR & Admin'}
+                <span className="text-[11px] text-slate-400">
+                  {assignedToIds.length > 0 ? `${assignedToIds.length} selected` : 'Auto (HR / Admin)'}
                 </span>
               </div>
-              <input
-                type="text"
-                value={approverSearch}
-                onChange={(e) => {
-                  setApproverSearch(e.target.value);
-                  setApproverPage(1);
-                }}
-                placeholder="Search employee or role..."
-                className="mb-1.5 w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2d6a4f]"
-              />
-              <div className="max-h-40 overflow-y-auto rounded-xl border border-[#dee2e6] bg-[#f8f9fa] p-1.5 space-y-1">
-                {approversLoading ? (
-                  <div className="py-4 text-center text-[11px] text-slate-500">Loading employees...</div>
-                ) : approvers.length === 0 ? (
-                  <div className="py-4 text-center text-[11px] text-slate-500">No employees found.</div>
-                ) : (
-                  approvers.map((ap) => {
-                    const checked = assignedToIds.includes(ap.id);
-                    const roleLabel =
-                      ap.role === 'TEAM_LEADER'
-                        ? 'Team Leader'
-                        : ap.role === 'EMPLOYEE'
-                          ? 'Employee'
-                          : ap.role;
-                    return (
+
+              {selectedApprovers.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {selectedApprovers.map((sp) => (
+                    <span
+                      key={sp.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e8f5ed] text-[#166534] text-[11px] font-medium border border-[#b7e4c7]"
+                    >
+                      <span>{sp.fullName}</span>
                       <button
-                        key={ap.id}
                         type="button"
-                        onClick={() =>
-                          setAssignedToIds((prev) =>
-                            prev.includes(ap.id) ? prev.filter((id) => id !== ap.id) : [...prev, ap.id],
-                          )
-                        }
-                        className={`w-full px-2.5 py-2 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
-                          checked
-                            ? 'bg-[#e8f5ed] text-[#166534] border border-[#b7e4c7] font-semibold'
-                            : 'bg-white text-slate-700 border border-transparent hover:border-slate-200'
-                        }`}
+                        onClick={() => {
+                          setAssignedToIds((prev) => prev.filter((id) => id !== sp.id));
+                          setSelectedApprovers((prev) => prev.filter((item) => item.id !== sp.id));
+                        }}
+                        className="text-[#166534]/70 hover:text-[#166534] cursor-pointer"
+                        aria-label={`Remove ${sp.fullName}`}
                       >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
-                              checked ? 'bg-[#2d6a4f] border-[#2d6a4f] text-white' : 'border-slate-300 bg-white'
-                            }`}
-                          >
-                            {checked && <Check className="w-3 h-3 stroke-[3]" />}
-                          </span>
-                          <span className="truncate">
-                            {ap.fullName} ({roleLabel})
-                            {ap.isMyTeamLeader ? ' — Your Team Leader' : ''}
-                          </span>
-                        </span>
+                        <X className="w-3 h-3" />
                       </button>
-                    );
-                  })
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="relative">
+                <input
+                  type="text"
+                  value={approverSearch}
+                  onChange={(e) => {
+                    setApproverSearch(e.target.value);
+                    setApproverPage(1);
+                  }}
+                  placeholder="Search employee or role..."
+                  className="w-full h-9 px-3 pr-8 rounded-xl border border-[#dee2e6] bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2d6a4f]"
+                />
+                {approverSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setApproverSearch('');
+                      setApproverPage(1);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 )}
               </div>
-              {approverTotal > 0 && (
-                <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
-                  <span>
-                    Page {approverPage} of {approverTotalPages} ({approverTotal} total)
-                  </span>
+
+              {approverSearch.trim() !== '' && (
+                <div className="mt-1.5 rounded-xl border border-[#dee2e6] bg-white overflow-hidden">
+                  <div className="max-h-36 overflow-y-auto divide-y divide-slate-100">
+                    {approversLoading ? (
+                      <div className="py-3 text-center text-[11px] text-slate-400">Searching...</div>
+                    ) : approvers.length === 0 ? (
+                      <div className="py-3 text-center text-[11px] text-slate-400">No employees found</div>
+                    ) : (
+                      approvers.map((ap) => {
+                        const checked = assignedToIds.includes(ap.id);
+                        const roleLabel =
+                          ap.role === 'TEAM_LEADER'
+                            ? 'Team Leader'
+                            : ap.role === 'EMPLOYEE'
+                              ? 'Employee'
+                              : ap.role;
+                        return (
+                          <button
+                            key={ap.id}
+                            type="button"
+                            onClick={() => {
+                              if (checked) {
+                                setAssignedToIds((prev) => prev.filter((id) => id !== ap.id));
+                                setSelectedApprovers((prev) => prev.filter((item) => item.id !== ap.id));
+                              } else {
+                                setAssignedToIds((prev) => [...prev, ap.id]);
+                                setSelectedApprovers((prev) =>
+                                  prev.some((item) => item.id === ap.id)
+                                    ? prev
+                                    : [...prev, { id: ap.id, fullName: ap.fullName, role: ap.role }],
+                                );
+                              }
+                            }}
+                            className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
+                              checked
+                                ? 'bg-[#f0fdf4] text-[#166534] font-medium'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {ap.fullName}{' '}
+                              <span className="text-[11px] text-slate-400 font-normal">({roleLabel})</span>
+                            </span>
+                            <span
+                              className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
+                                checked ? 'bg-[#2d6a4f] border-[#2d6a4f] text-white' : 'border-slate-300 bg-white'
+                              }`}
+                            >
+                              {checked && <Check className="w-3 h-3 stroke-[3]" />}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
                   {approverTotalPages > 1 && (
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={approverPage <= 1 || approversLoading}
-                        onClick={() => setApproverPage((p) => Math.max(1, p - 1))}
-                        className="px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-                      >
-                        Prev
-                      </button>
-                      <button
-                        type="button"
-                        disabled={approverPage >= approverTotalPages || approversLoading}
-                        onClick={() => setApproverPage((p) => Math.min(approverTotalPages, p + 1))}
-                        className="px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
-                      >
-                        Next
-                      </button>
+                    <div className="px-3 py-1.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-500">
+                      <span>
+                        {approverPage} / {approverTotalPages}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={approverPage <= 1 || approversLoading}
+                          onClick={() => setApproverPage((p) => Math.max(1, p - 1))}
+                          className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          Prev
+                        </button>
+                        <button
+                          type="button"
+                          disabled={approverPage >= approverTotalPages || approversLoading}
+                          onClick={() => setApproverPage((p) => Math.min(approverTotalPages, p + 1))}
+                          className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          Next
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
-              )}
-              {assignedToIds.length > 1 && (
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Final decision runs after all {assignedToIds.length} assigned people vote (majority wins: {Math.floor(assignedToIds.length / 2) + 1}/{assignedToIds.length} Approve required).
-                </p>
               )}
             </div>
           )}

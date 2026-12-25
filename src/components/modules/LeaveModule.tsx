@@ -1218,29 +1218,29 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
               {/* Dynamic Leave Balance & Consumption Cards */}
               {quotaLoading ? (
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
-                  {[0, 1, 2].map((idx) => (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
+                  {[0, 1, 2, 3].map((idx) => (
                     <div
                       key={idx}
-                      className="min-h-[110px] sm:min-h-[132px] h-full p-3 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2.5 sm:gap-3.5 animate-pulse"
+                      className="min-h-[82px] sm:min-h-[90px] h-full p-2.5 sm:p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2 animate-pulse"
                     >
-                      <div className="flex items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="h-9 w-9 bg-slate-200 rounded-xl" />
-                          <div className="h-4 w-24 bg-slate-200 rounded" />
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="h-7 w-7 bg-slate-200 rounded-lg" />
+                          <div className="h-3.5 w-16 bg-slate-200 rounded" />
                         </div>
-                        <div className="h-5 w-16 bg-slate-200 rounded-full" />
+                        <div className="h-4 w-12 bg-slate-200 rounded-full" />
                       </div>
                       <div className="flex items-center justify-between">
-                        <div className="h-6 w-20 bg-slate-200 rounded" />
-                        <div className="h-4 w-20 bg-slate-200 rounded" />
+                        <div className="h-4 w-16 bg-slate-200 rounded" />
+                        <div className="h-3.5 w-14 bg-slate-200 rounded" />
                       </div>
-                      <div className="h-1.5 w-full bg-slate-200/70 rounded-full" />
+                      <div className="h-1 w-full bg-slate-200/70 rounded-full" />
                     </div>
                   ))}
                 </div>
               ) : dynamicLeaveCards.length > 0 ? (
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
                   {dynamicLeaveCards.map((card: any) => {
                     const visual = getLeaveCardStyle(card.name);
                     const CardIcon = visual.Icon;
@@ -1274,51 +1274,51 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           }
                         }}
                         title={`Apply for ${card.name} leave`}
-                        className="p-3 sm:p-3.5 rounded-xl bg-white border border-[#E2EAE5] hover:border-[#166534]/50 transition-colors cursor-pointer flex flex-col justify-between gap-2 min-w-0"
+                        className="p-2.5 sm:p-3 rounded-xl bg-white border border-[#E2EAE5] hover:border-[#166534]/50 transition-colors cursor-pointer flex flex-col justify-between gap-1.5 min-w-0"
                       >
-                        <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
-                          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-                            <span className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl ${visual.iconBox} flex items-center justify-center shrink-0`}>
-                              <CardIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        <div className="flex items-center justify-between gap-1.5 min-w-0">
+                          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                            <span className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg ${visual.iconBox} flex items-center justify-center shrink-0`}>
+                              <CardIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                             </span>
-                            <span className="text-xs sm:text-[14px] font-bold text-slate-900 truncate">
+                            <span className="text-[11px] sm:text-[13px] font-bold text-slate-900 truncate">
                               {card.name}
                             </span>
                           </div>
-                          <span className={`px-1.5 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wider uppercase shrink-0 ${visual.badge}`}>
+                          <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[8px] sm:text-[9px] font-bold tracking-wider uppercase shrink-0 ${visual.badge}`}>
                             {visual.badgeLabel}
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-baseline justify-between gap-1 sm:gap-2">
+                        <div className="flex flex-wrap items-baseline justify-between gap-1">
                           <div className="flex items-baseline gap-0.5 sm:gap-1">
-                            <span className="text-base sm:text-xl font-extrabold tracking-tight text-slate-900">{card.taken}</span>
-                            <span className="text-[11px] sm:text-xs font-semibold text-slate-500">/ {card.quota}</span>
-                            <span className="text-[10px] sm:text-xs font-medium text-slate-500 ml-0.5">Used</span>
+                            <span className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">{card.taken}</span>
+                            <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500">/ {card.quota}</span>
+                            <span className="text-[9px] sm:text-[10px] font-medium text-slate-500 ml-0.5">Used</span>
                           </div>
-                          <div className="flex items-center gap-1.5 sm:gap-2">
+                          <div className="flex items-center gap-1 sm:gap-1.5">
                             {card.pending > 0 && (
-                              <span className="text-[9px] sm:text-[10px] font-semibold text-amber-600 flex items-center gap-0.5 sm:gap-1 whitespace-nowrap">
-                                <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
+                              <span className="text-[9px] font-semibold text-amber-600 flex items-center gap-0.5 whitespace-nowrap">
+                                <Clock className="w-2.5 h-2.5 shrink-0" />
                                 <span>{card.pending} pending</span>
                               </span>
                             )}
-                            <span className="text-[10px] sm:text-xs font-bold text-[#086B43] whitespace-nowrap">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-[#086B43] whitespace-nowrap">
                               {card.available} Available
                             </span>
                           </div>
                         </div>
 
-                        <div className={`w-full ${visual.track} rounded-full h-1.5 overflow-hidden flex`}>
+                        <div className={`w-full ${visual.track} rounded-full h-1 overflow-hidden flex`}>
                           {approvedPct > 0 && (
                             <div
-                              className={`${visual.bar} h-1.5 transition-all duration-500`}
+                              className={`${visual.bar} h-1 transition-all duration-500`}
                               style={{ width: `${approvedPct}%` }}
                             />
                           )}
                           {pendingPct > 0 && (
                             <div
-                              className="bg-[#eab308] h-1.5 transition-all duration-500"
+                              className="bg-[#eab308] h-1 transition-all duration-500"
                               style={{ width: `${pendingPct}%` }}
                             />
                           )}
@@ -1396,29 +1396,29 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   </button>
                 )}
 
-                <select
+                <ThemedSelect
                   aria-label="Filter by year"
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(e.target.value)}
-                  className="h-[42px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
+                  className="w-auto min-w-[110px] h-[42px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
                 >
                   <option value="">All Years</option>
                   {yearOptions.map((y) => (
                     <option key={y} value={String(y)}>{y}</option>
                   ))}
-                </select>
+                </ThemedSelect>
 
-                <select
+                <ThemedSelect
                   aria-label="Filter by month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="h-[42px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
+                  className="w-auto min-w-[125px] h-[42px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
                 >
                   <option value="">All Months</option>
                   {monthOptions.map((m) => (
                     <option key={m.value} value={m.value}>{m.label}</option>
                   ))}
-                </select>
+                </ThemedSelect>
 
                 <div className="relative flex-1 sm:w-[190px] xl:w-[220px] min-w-[140px]">
                   <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1519,28 +1519,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     <span>Add Leave Type</span>
                   </button>
                 )}
-                <select
-                  aria-label="Filter by year"
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
-                  className="h-[42px] px-2.5 rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-[#086B43]/50 cursor-pointer shrink-0"
-                >
-                  <option value="">All Years</option>
-                  {yearOptions.map((y) => (
-                    <option key={y} value={String(y)}>{y}</option>
-                  ))}
-                </select>
-                <select
+                <ThemedSelect
                   aria-label="Filter by month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="h-[42px] px-2.5 rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-[#086B43]/50 cursor-pointer shrink-0"
+                  className="w-auto min-w-[125px] h-[42px] px-2.5 rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-[#086B43]/50 cursor-pointer shrink-0"
                 >
                   <option value="">All Months</option>
                   {monthOptions.map((m) => (
                     <option key={m.value} value={m.value}>{m.label}</option>
                   ))}
-                </select>
+                </ThemedSelect>
                 <div className="relative w-full sm:w-[220px] lg:w-[250px]">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
@@ -1820,7 +1809,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <tr
                     className={
                       !isEmployeePortalView
-                        ? 'border-b border-[#E2EAE5] bg-[#E8F5ED] text-[13px] font-semibold uppercase tracking-wide text-[#166534]'
+                        ? 'border-b border-[#E2EAE5] bg-[#E8F5ED] text-[13px] font-bold uppercase tracking-wide text-[#166534]'
                         : 'border-b border-[#D7EDE1] bg-[#EAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-800'
                     }
                   >
@@ -1963,7 +1952,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   leave.employeeName?.[0] || 'E'
                                 )}
                               </div>
-                              <span className={!isEmployeePortalView ? 'font-semibold text-[#111827]' : ''}>
+                              <span className={!isEmployeePortalView ? 'font-normal text-[#111827]' : 'font-normal'}>
                                 {leave.employeeName}
                               </span>
                             </div>
@@ -1982,7 +1971,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           </td>
                           <td className="py-3 px-4 font-normal">
                             <span
-                              className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${leave.status === 'Approved'
+                              className={`inline-flex items-center gap-1.5 text-xs font-normal whitespace-nowrap ${leave.status === 'Approved'
                                 ? 'text-emerald-700'
                                 : leave.status === 'Pending'
                                   ? 'text-amber-700'

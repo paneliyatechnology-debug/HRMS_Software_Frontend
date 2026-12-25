@@ -1714,6 +1714,35 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     });
   };
 
+  const isDeletableAttendanceId = (id?: string | null) => {
+    const val = String(id || '').trim();
+    return Boolean(val && !val.startsWith('att-') && !val.startsWith('ws-'));
+  };
+
+  const requestDeleteAttendanceLog = (rec: AttendanceRecord | null | undefined, label?: string) => {
+    const targetId = rec?.id;
+    if (!targetId || !isDeletableAttendanceId(targetId)) return;
+    const desc = label ? ` for ${label}` : rec?.date ? ` (${rec.date})` : '';
+    setConfirmAction({
+      title: 'Delete Attendance Log',
+      message: `Delete this clock-in attendance log${desc}? This action cannot be undone.`,
+      confirmLabel: 'Delete Log',
+      onConfirm: async () => {
+        try {
+          await api.deleteAttendance(targetId);
+          setDateRecords((prev) => prev.filter((item) => item.id !== targetId));
+          setDetailEmpRecords((prev) => prev.filter((item) => item.id !== targetId));
+          setViewingLogDetail((prev) => (prev && prev.rec?.id === targetId ? null : prev));
+          showToast({ type: 'success', title: 'Log Deleted', message: 'Clock-in attendance log removed.' });
+          onRefresh();
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : 'Could not delete attendance log.';
+          showToast({ type: 'error', title: 'Delete Failed', message: msg });
+        }
+      },
+    });
+  };
+
   useEffect(() => {
     const handleWFHUpdate = () => {
       setWfhMap(getEmployeeWFHMap());
@@ -2858,6 +2887,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       Not Punched
                                     </span>
                                   )}
+                                  {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (
+                                    <button
+                                      type="button"
+                                      title="Delete clock-in log"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                      }}
+                                      className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
                                   <ArrowRight className="w-4 h-4 text-slate-400" />
                                 </div>
                               </div>
@@ -3125,18 +3167,34 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       )}
                                     </td>
                                     <td className="py-4 px-5 text-right whitespace-nowrap">
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setDetailModalTab('logs');
-                                          setDetailEmp(emp);
-                                        }}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]"
-                                      >
-                                        <span>Logs</span>
-                                        <ArrowRight className="w-3.5 h-3.5" />
-                                      </button>
+                                      <div className="inline-flex items-center justify-end gap-2">
+                                        {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (
+                                          <button
+                                            type="button"
+                                            title="Delete clock-in log"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                            }}
+                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                            <span>Delete</span>
+                                          </button>
+                                        )}
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setDetailModalTab('logs');
+                                            setDetailEmp(emp);
+                                          }}
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]"
+                                        >
+                                          <span>Logs</span>
+                                          <ArrowRight className="w-3.5 h-3.5" />
+                                        </button>
+                                      </div>
                                     </td>
                                   </tr>
                                 </React.Fragment>
@@ -3839,23 +3897,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               <ChevronLeft className="w-4 h-4" />
               <span>Back to Attendance</span>
             </button>
-            {!isEmployeeView && viewingLogDetail.rec?.id && (
+            {!isEmployeeView && isDeletableAttendanceId(viewingLogDetail.rec?.id) && (
               <button
                 type="button"
-                onClick={async () => {
-                  const targetId = viewingLogDetail.rec.id;
-                  if (!targetId) return;
-                  if (!window.confirm('Delete this clock-in attendance log? This action cannot be undone.')) return;
-                  try {
-                    await api.deleteAttendance(targetId);
-                    showToast({ type: 'success', title: 'Log Deleted', message: 'Clock-in attendance log removed.' });
-                    setViewingLogDetail(null);
-                    onRefresh();
-                  } catch (err: unknown) {
-                    const msg = err instanceof Error ? err.message : 'Could not delete attendance log.';
-                    showToast({ type: 'error', title: 'Delete Failed', message: msg });
-                  }
-                }}
+                onClick={() => requestDeleteAttendanceLog(viewingLogDetail.rec, viewingLogDetail.dateFormatted)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -4153,6 +4198,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               <th className="py-2.5 px-3">Break</th>
                               <th className="py-2.5 px-3">Work Hours</th>
                               <th className="py-2.5 px-3 text-right">Device / Source</th>
+                              {!isEmployeeView && <th className="py-2.5 px-3 text-right">Action</th>}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -4285,6 +4331,28 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       )}
                                     </div>
                                   </td>
+                                  {!isEmployeeView && (
+                                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                      {isDeletableAttendanceId(rec.id) ? (
+                                        <button
+                                          type="button"
+                                          title="Delete clock-in log"
+                                          onClick={() =>
+                                            requestDeleteAttendanceLog(
+                                              rec,
+                                              `${detailEmp.firstName} ${detailEmp.lastName} (${formattedDate})`.trim()
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition cursor-pointer"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                          <span>Delete</span>
+                                        </button>
+                                      ) : (
+                                        <span className="text-[10px] text-slate-300">-</span>
+                                      )}
+                                    </td>
+                                  )}
                                 </tr>
                               );
                             })}

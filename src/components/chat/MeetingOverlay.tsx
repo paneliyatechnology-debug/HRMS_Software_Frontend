@@ -405,8 +405,14 @@ export const MeetingOverlay: React.FC<{
       markCallLeft(active);
       if (socket) {
         socket.emit('meeting_leave', { roomId: active.roomId });
-        if (active.roomId.startsWith('group-') && active.isCaller && active.groupId && !hadPeersRef.current) {
+        if (active.roomId.startsWith('group-') && active.isCaller && active.groupId) {
           socket.emit('group_call_cancel', { callId: active.callId, groupId: active.groupId });
+          socket.emit('meeting_end', { roomId: active.roomId });
+          void api
+            .sendGroupChat(active.groupId, {
+              text: `📴 ${currentUserName} ended the Group ${active.callType === 'audio' ? 'Voice' : 'Video'} Call.`,
+            })
+            .catch(() => undefined);
         }
       }
     }
@@ -414,7 +420,7 @@ export const MeetingOverlay: React.FC<{
     setMeeting(null);
     setLobby(null);
     setIncomingGroupCall(null);
-  }, [socket, cleanupAll, markCallLeft]);
+  }, [socket, cleanupAll, markCallLeft, currentUserName]);
 
   const cancelLobby = useCallback(() => {
     cleanupAll();
@@ -778,14 +784,35 @@ export const MeetingOverlay: React.FC<{
       } else if (type === 'group_call_cancel') {
         const cancelRoomId = data.groupId
           ? `group-${String(data.groupId)}`
-          : incomingGroupCall?.roomId;
+          : incomingGroupCall?.roomId || meetingRef.current?.roomId;
         if (cancelRoomId || data.callId) {
           markCallLeft({
             roomId: cancelRoomId,
             callId: data.callId ? String(data.callId) : undefined,
           });
         }
-        setIncomingGroupCall((prev) => (prev && prev.callId === String(data.callId || '') ? null : prev));
+        setIncomingGroupCall((prev) =>
+          prev && (prev.callId === String(data.callId || '') || (cancelRoomId && prev.roomId === cancelRoomId))
+            ? null
+            : prev,
+        );
+        const activeCall = meetingRef.current;
+        if (
+          activeCall &&
+          !activeCall.isCaller &&
+          ((cancelRoomId && activeCall.roomId === cancelRoomId) ||
+            (data.callId && activeCall.callId === String(data.callId)))
+        ) {
+          markCallLeft(activeCall);
+          socket?.emit('meeting_leave', { roomId: activeCall.roomId });
+          cleanupAll();
+          setMeeting(null);
+          onToast({
+            title: 'Call Ended',
+            message: 'The host ended the group call.',
+            type: 'info',
+          });
+        }
       } else if (type === 'group_call_decline') {
         const active = meetingRef.current;
         if (active && active.isCaller && active.groupId === String(data.groupId || '')) {

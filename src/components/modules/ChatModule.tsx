@@ -1965,7 +1965,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                     </div>
                   </div>
                 ) : (
-                  messages.map((msg) => {
+                  messages.map((msg, msgIdx) => {
                     const systemText = msg.content.startsWith('system:') ? msg.content.slice(7) : '';
                     if (systemText) {
                       return (
@@ -2140,11 +2140,28 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                     const roomId = `group-${gid}`;
                                     const leftAt = leftGroupCalls[roomId] || getLeftGroupCallAt(roomId) || 0;
                                     const msgTs = msg.timestamp ? new Date(msg.timestamp).getTime() : 0;
+                                    const hasLaterCallOrEnd = messages.slice(msgIdx + 1).some((later) => {
+                                      const c = String(later?.content || '');
+                                      return (
+                                        c.includes('ended the Group') ||
+                                        c.includes('started a Group Video Call') ||
+                                        c.includes('started a Group Voice Call')
+                                      );
+                                    });
+                                    const isStaleCall = msgTs > 0 && Date.now() - msgTs > 8 * 60 * 60 * 1000;
                                     const alreadyLeft =
                                       leftCallMsgIds.has(msg.id) ||
                                       hasLeftCallMessage(msg.id) ||
                                       (leftAt > 0 && msgTs > 0 && msgTs <= leftAt + 5000);
                                     const isAudio = msg.content.includes('Group Voice Call');
+                                    if (hasLaterCallOrEnd || isStaleCall) {
+                                      return (
+                                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">
+                                          {isAudio ? <Phone className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+                                          <span>Call ended</span>
+                                        </span>
+                                      );
+                                    }
                                     if (alreadyLeft) {
                                       return (
                                         <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">

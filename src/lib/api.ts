@@ -2078,8 +2078,8 @@ async function applyLeave(data: ApplyLeaveInput) {
   }
 }
 
-// 36b. GET /leaves/approvers (List Team Leaders / Approvers)
-async function listLeaveApprovers(): Promise<Array<{
+// 36b. GET /leaves/approvers (List Team Leaders / Approvers / Employees)
+type LeaveApproverOption = {
   id: string;
   firstName: string;
   lastName: string;
@@ -2087,12 +2087,48 @@ async function listLeaveApprovers(): Promise<Array<{
   role: string;
   avatarUrl: string | null;
   isMyTeamLeader: boolean;
-}>> {
+};
+
+async function listLeaveApprovers(): Promise<LeaveApproverOption[]> {
   try {
     const data = await deduplicatedGet('/leaves/approvers');
-    return Array.isArray(data) ? data : [];
+    if (Array.isArray(data)) return data;
+    return Array.isArray(data?.data) ? data.data : [];
   } catch {
     return [];
+  }
+}
+
+async function listLeaveApproversPaginated(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+}): Promise<{
+  approvers: LeaveApproverOption[];
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}> {
+  const page = Math.max(1, params?.page || 1);
+  const limit = Math.max(1, params?.limit || 10);
+  try {
+    const res = await deduplicatedGet('/leaves/approvers', {
+      params: {
+        page,
+        limit,
+        ...(params?.search?.trim() ? { search: params.search.trim() } : {}),
+      },
+    });
+    if (Array.isArray(res)) {
+      return { approvers: res, page: 1, limit: res.length || limit, total: res.length, totalPages: 1 };
+    }
+    const list = Array.isArray(res?.data) ? res.data : [];
+    const total = Number(res?.total ?? list.length);
+    const totalPages = Math.max(1, Number(res?.totalPages ?? Math.ceil(total / limit)));
+    return { approvers: list, page: Number(res?.page ?? page), limit: Number(res?.limit ?? limit), total, totalPages };
+  } catch {
+    return { approvers: [], page, limit, total: 0, totalPages: 1 };
   }
 }
 
@@ -5191,6 +5227,7 @@ export const api = new Proxy({
   // Leaves (5)
   applyLeave,
   listLeaveApprovers,
+  listLeaveApproversPaginated,
   listLeaves,
   listLeavesPaginated,
   getLeaves,

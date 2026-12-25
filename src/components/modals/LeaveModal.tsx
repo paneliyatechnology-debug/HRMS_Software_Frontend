@@ -284,6 +284,11 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
   }>>([]);
   const [assignedToIds, setAssignedToIds] = useState<string[]>([]);
   const [approverSearch, setApproverSearch] = useState('');
+  const [approverPage, setApproverPage] = useState(1);
+  const [approverTotal, setApproverTotal] = useState(0);
+  const [approverTotalPages, setApproverTotalPages] = useState(1);
+  const [approversLoading, setApproversLoading] = useState(false);
+  const [autoSelectedLeader, setAutoSelectedLeader] = useState(false);
   const [typeDropdownOpen, setTypeDropdownOpen] = useState(false);
   const typeDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -349,6 +354,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     setReason('');
     setAssignedToIds([]);
     setApproverSearch('');
+    setApproverPage(1);
+    setAutoSelectedLeader(false);
     setFieldErrors({});
     setError('');
     setTypeDropdownOpen(false);
@@ -357,17 +364,6 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     }
 
     let active = true;
-    void api.listLeaveApprovers().then((list: Array<{
-      id: string;
-      fullName: string;
-      role: string;
-      isMyTeamLeader: boolean;
-    }>) => {
-      if (!active) return;
-      setApprovers(list);
-      const myLeader = list.find((item) => item.isMyTeamLeader) || list.find((item) => item.role === 'TEAM_LEADER');
-      if (myLeader) setAssignedToIds([myLeader.id]);
-    });
     const fetchLeaveTypesOnly = async () => {
       setLeaveTypesLoading(true);
       try {
@@ -422,6 +418,42 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       active = false;
     };
   }, [isOpen, availableLeaveTypes, user?.companyId, initialLeaveType]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      setApproversLoading(true);
+      void api
+        .listLeaveApproversPaginated({
+          page: approverPage,
+          limit: 10,
+          search: approverSearch.trim() || undefined,
+        })
+        .then((res) => {
+          if (!active) return;
+          setApprovers(res.approvers);
+          setApproverTotal(res.total);
+          setApproverTotalPages(res.totalPages);
+          if (!autoSelectedLeader && approverPage === 1 && !approverSearch.trim()) {
+            const myLeader =
+              res.approvers.find((item: { id: string; role: string; isMyTeamLeader: boolean }) => item.isMyTeamLeader) ||
+              res.approvers.find((item: { id: string; role: string; isMyTeamLeader: boolean }) => item.role === 'TEAM_LEADER');
+            if (myLeader) {
+              setAssignedToIds((prev) => (prev.length === 0 ? [myLeader.id] : prev));
+            }
+            setAutoSelectedLeader(true);
+          }
+        })
+        .finally(() => {
+          if (active) setApproversLoading(false);
+        });
+    }, approverSearch.trim() ? 250 : 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isOpen, approverPage, approverSearch, autoSelectedLeader]);
 
   const clearFieldError = (f: string) => {
     setFieldErrors((prev) => {
@@ -734,7 +766,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             )}
           </div>
 
-          {approvers.length > 0 && (
+          {(approverTotal > 0 || approverSearch.trim() !== '' || approversLoading) && (
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-slate-800">
@@ -744,23 +776,23 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                   {assignedToIds.length > 0 ? `${assignedToIds.length} selected` : 'Auto / HR & Admin'}
                 </span>
               </div>
-              {approvers.length > 5 && (
-                <input
-                  type="text"
-                  value={approverSearch}
-                  onChange={(e) => setApproverSearch(e.target.value)}
-                  placeholder="Search employee or role..."
-                  className="mb-1.5 w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2d6a4f]"
-                />
-              )}
+              <input
+                type="text"
+                value={approverSearch}
+                onChange={(e) => {
+                  setApproverSearch(e.target.value);
+                  setApproverPage(1);
+                }}
+                placeholder="Search employee or role..."
+                className="mb-1.5 w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2d6a4f]"
+              />
               <div className="max-h-40 overflow-y-auto rounded-xl border border-[#dee2e6] bg-[#f8f9fa] p-1.5 space-y-1">
-                {approvers
-                  .filter((ap) => {
-                    const q = approverSearch.trim().toLowerCase();
-                    if (!q) return true;
-                    return ap.fullName.toLowerCase().includes(q) || ap.role.toLowerCase().includes(q);
-                  })
-                  .map((ap) => {
+                {approversLoading ? (
+                  <div className="py-4 text-center text-[11px] text-slate-500">Loading employees...</div>
+                ) : approvers.length === 0 ? (
+                  <div className="py-4 text-center text-[11px] text-slate-500">No employees found.</div>
+                ) : (
+                  approvers.map((ap) => {
                     const checked = assignedToIds.includes(ap.id);
                     const roleLabel =
                       ap.role === 'TEAM_LEADER'
@@ -798,8 +830,36 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                         </span>
                       </button>
                     );
-                  })}
+                  })
+                )}
               </div>
+              {approverTotal > 0 && (
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>
+                    Page {approverPage} of {approverTotalPages} ({approverTotal} total)
+                  </span>
+                  {approverTotalPages > 1 && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={approverPage <= 1 || approversLoading}
+                        onClick={() => setApproverPage((p) => Math.max(1, p - 1))}
+                        className="px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                      >
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        disabled={approverPage >= approverTotalPages || approversLoading}
+                        onClick={() => setApproverPage((p) => Math.min(approverTotalPages, p + 1))}
+                        className="px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 disabled:opacity-40 cursor-pointer"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
               {assignedToIds.length > 1 && (
                 <p className="mt-1 text-[11px] text-slate-500">
                   Final decision runs after all {assignedToIds.length} assigned people vote (majority wins: {Math.floor(assignedToIds.length / 2) + 1}/{assignedToIds.length} Approve required).

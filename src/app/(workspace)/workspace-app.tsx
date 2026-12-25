@@ -141,6 +141,11 @@ export function WorkspaceApp() {
   // Modals state
   const [clockModalOpen, setClockModalOpen] = useState(false);
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
+  const [dismissedProfilePhotoModal, setDismissedProfilePhotoModal] = useState(false);
+
+  useEffect(() => {
+    setDismissedProfilePhotoModal(false);
+  }, [user?.id]);
   const [preselectedLeaveType, setPreselectedLeaveType] = useState<string>('');
   const [addEmployeeModalOpen, setAddEmployeeModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
@@ -840,6 +845,7 @@ return (
     {/* Global Modals & Drawers */}
     <MandatoryProfilePhotoModal
       isOpen={
+        !dismissedProfilePhotoModal &&
         isAuthenticated &&
         !isLoading &&
         Boolean(user?.id) &&
@@ -848,7 +854,10 @@ return (
         planGate.premium &&
         (!user?.avatarUrl || String(user.avatarUrl).trim() === '')
       }
+      onClose={() => setDismissedProfilePhotoModal(true)}
     />
+
+    {/* Global Modals & Drawers */}
     <AttendanceModal
       isOpen={clockModalOpen}
       onClose={() => setClockModalOpen(false)}

@@ -402,12 +402,16 @@ export const MeetingOverlay: React.FC<{
   const leaveMeeting = useCallback(() => {
     const active = meetingRef.current;
     if (active) {
-      markCallLeft(active);
       if (socket) {
         socket.emit('meeting_leave', { roomId: active.roomId });
-        if (active.roomId.startsWith('group-') && active.isCaller && active.groupId) {
+        if (active.roomId.startsWith('group-') && active.groupId && !hadPeersRef.current) {
           socket.emit('group_call_cancel', { callId: active.callId, groupId: active.groupId });
           socket.emit('meeting_end', { roomId: active.roomId });
+          window.dispatchEvent(
+            new CustomEvent('hrms_group_call_ended', {
+              detail: { roomId: active.roomId, endedAt: Date.now() },
+            }),
+          );
           void api
             .sendGroupChat(active.groupId, {
               text: `📴 ${currentUserName} ended the Group ${active.callType === 'audio' ? 'Voice' : 'Video'} Call.`,
@@ -420,7 +424,7 @@ export const MeetingOverlay: React.FC<{
     setMeeting(null);
     setLobby(null);
     setIncomingGroupCall(null);
-  }, [socket, cleanupAll, markCallLeft, currentUserName]);
+  }, [socket, cleanupAll, currentUserName]);
 
   const cancelLobby = useCallback(() => {
     cleanupAll();
@@ -673,35 +677,6 @@ export const MeetingOverlay: React.FC<{
         onToast({ title: 'Meeting', message: 'Invalid meeting room.', type: 'error' });
         return;
       }
-      if (detail.isCaller && detail.roomId.startsWith('group-')) {
-        leftGroupRoomsStore.delete(detail.roomId);
-      } else {
-        if (
-          (detail.sourceMessageId && leftCallKeysStore.has(detail.sourceMessageId)) ||
-          (detail.callId && leftCallKeysStore.has(detail.callId))
-        ) {
-          onToast({
-            title: 'Call Left',
-            message: 'You have already left this call and cannot rejoin.',
-            type: 'info',
-          });
-          return;
-        }
-        if (detail.roomId.startsWith('group-')) {
-          const leftAt = leftGroupRoomsStore.get(detail.roomId);
-          if (leftAt) {
-            const msgTime = detail.messageCreatedAt ? new Date(detail.messageCreatedAt).getTime() : 0;
-            if (!msgTime || msgTime <= leftAt) {
-              onToast({
-                title: 'Call Left',
-                message: 'You have already left this call and cannot rejoin.',
-                type: 'info',
-              });
-              return;
-            }
-          }
-        }
-      }
       if (socket && !socket.connected) {
         try {
           socket.connect();
@@ -785,11 +760,12 @@ export const MeetingOverlay: React.FC<{
         const cancelRoomId = data.groupId
           ? `group-${String(data.groupId)}`
           : incomingGroupCall?.roomId || meetingRef.current?.roomId;
-        if (cancelRoomId || data.callId) {
-          markCallLeft({
-            roomId: cancelRoomId,
-            callId: data.callId ? String(data.callId) : undefined,
-          });
+        if (cancelRoomId) {
+          window.dispatchEvent(
+            new CustomEvent('hrms_group_call_ended', {
+              detail: { roomId: cancelRoomId, endedAt: Date.now() },
+            }),
+          );
         }
         setIncomingGroupCall((prev) =>
           prev && (prev.callId === String(data.callId || '') || (cancelRoomId && prev.roomId === cancelRoomId))
@@ -803,13 +779,12 @@ export const MeetingOverlay: React.FC<{
           ((cancelRoomId && activeCall.roomId === cancelRoomId) ||
             (data.callId && activeCall.callId === String(data.callId)))
         ) {
-          markCallLeft(activeCall);
           socket?.emit('meeting_leave', { roomId: activeCall.roomId });
           cleanupAll();
           setMeeting(null);
           onToast({
             title: 'Call Ended',
-            message: 'The host ended the group call.',
+            message: 'The group call has ended.',
             type: 'info',
           });
         }
@@ -872,8 +847,22 @@ export const MeetingOverlay: React.FC<{
           if (active.roomId.startsWith('group-') && hadPeersRef.current && next.length === 0) {
             setTimeout(() => {
               if (meetingRef.current?.roomId === active.roomId) {
-                markCallLeft(active);
+                const gid = active.groupId || active.roomId.replace(/^group-/, '');
                 socket?.emit('meeting_leave', { roomId: active.roomId });
+                socket?.emit('meeting_end', { roomId: active.roomId });
+                if (gid) {
+                  socket?.emit('group_call_cancel', { callId: active.callId, groupId: gid });
+                  window.dispatchEvent(
+                    new CustomEvent('hrms_group_call_ended', {
+                      detail: { roomId: active.roomId, endedAt: Date.now() },
+                    }),
+                  );
+                  void api
+                    .sendGroupChat(gid, {
+                      text: `📴 Group ${active.callType === 'audio' ? 'Voice' : 'Video'} Call ended.`,
+                    })
+                    .catch(() => undefined);
+                }
                 cleanupAll();
                 setMeeting(null);
                 onToast({ title: 'Call Ended', message: 'Everyone left the group call.', type: 'info' });

@@ -1304,7 +1304,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                   <span>{uploadingAdminPhoto ? 'Uploading...' : user?.avatarUrl ? 'Change Photo' : 'Upload Photo'}</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                     disabled={uploadingAdminPhoto}
                     onChange={handleAdminPhotoSelect}
                     className="hidden"

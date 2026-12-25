@@ -28,6 +28,7 @@ import { useModalOverlay } from '../../lib/useModalOverlay';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { getAllCompanies } from '../../lib/companyService';
+import { AvatarCropModal } from '../common/AvatarCropModal';
 import { compressImage, validateImageFile } from '../../lib/imageUtils';
 import {
   validateEmail,
@@ -72,6 +73,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoFace, setPhotoFace] = useState<number[] | null>(null);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [nextEmployeeCode, setNextEmployeeCode] = useState<string>('');
@@ -109,6 +111,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
     setStep(1);
     setLoading(false);
     setPhotoUploading(false);
+    setPendingCropFile(null);
     setFormError(null);
     setFieldErrors({});
   };
@@ -493,37 +496,19 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                     )}
                     <input
                       type="file"
-                      accept="image/*"
+                      accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                       disabled={photoUploading}
-                      onChange={async (e) => {
+                      onChange={(e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = '';
                         if (!file) return;
                         const val = validateImageFile(file);
                         if (!val.valid) {
                           setFormError(val.error || 'Invalid file');
-                          e.target.value = '';
                           return;
                         }
-                        setPhotoUploading(true);
                         setFormError(null);
-                        const preview = URL.createObjectURL(file);
-                        setFormData((prev) => ({ ...prev, avatarUrl: preview }));
-                        try {
-                          const { assertFaceInPhoto } = await import('../../lib/faceMatch');
-                          const face = await assertFaceInPhoto(file);
-                          setPhotoFile(file);
-                          setPhotoFace(face);
-                          setFormError(null);
-                        } catch (err: any) {
-                          URL.revokeObjectURL(preview);
-                          setPhotoFile(null);
-                          setPhotoFace(null);
-                          setFormData((prev) => ({ ...prev, avatarUrl: '' }));
-                          setFormError(err.message || 'Could not process photo');
-                        } finally {
-                          setPhotoUploading(false);
-                          e.target.value = '';
-                        }
+                        setPendingCropFile(file);
                       }}
                       className="hidden"
                     />
@@ -1094,6 +1079,34 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
           )}
         </div>
       </div>
+
+      <AvatarCropModal
+        file={pendingCropFile}
+        busy={photoUploading}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={async (croppedFile) => {
+          setPhotoUploading(true);
+          setFormError(null);
+          const preview = URL.createObjectURL(croppedFile);
+          setFormData((prev) => ({ ...prev, avatarUrl: preview }));
+          try {
+            const { assertFaceInPhoto } = await import('../../lib/faceMatch');
+            const face = await assertFaceInPhoto(croppedFile);
+            setPhotoFile(croppedFile);
+            setPhotoFace(face);
+            setPendingCropFile(null);
+            setFormError(null);
+          } catch (err: any) {
+            URL.revokeObjectURL(preview);
+            setPhotoFile(null);
+            setPhotoFace(null);
+            setFormData((prev) => ({ ...prev, avatarUrl: '' }));
+            setFormError(err?.message || 'Could not process photo');
+          } finally {
+            setPhotoUploading(false);
+          }
+        }}
+      />
     </div>
   );
 

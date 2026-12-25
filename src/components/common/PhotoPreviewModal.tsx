@@ -40,7 +40,7 @@ export const PhotoPreviewModal: React.FC<PhotoPreviewModalProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[320] bg-slate-900/75 flex items-center justify-center p-4 animate-in fade-in"
+      className="fixed inset-0 z-[10050] bg-slate-900/75 flex items-center justify-center p-4 animate-in fade-in"
     >
       <div className="relative bg-white rounded-2xl max-w-lg w-full p-3 shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between px-2 pb-2.5">

@@ -1387,7 +1387,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   <span>Change employee photo</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                     disabled={uploadingPhoto}
                     className="hidden"
                     onChange={(event) => {
@@ -1629,7 +1629,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                   <div className="min-w-0">
                     <h4 className="text-sm font-bold text-slate-900">Profile Picture</h4>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      PNG, JPG, JPEG, WEBP supported.
+                      PNG, JPG, JPEG supported.
                     </p>
                   </div>
                 </div>
@@ -1642,7 +1642,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       <span>Change employee photo</span>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                         disabled={uploadingPhoto}
                         className="hidden"
                         onChange={(event) => {
@@ -1669,7 +1669,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       <span>{currentEmp.avatarUrl ? 'Upload approved photo' : 'Upload Photo'}</span>
                       <input
                         type="file"
-                        accept="image/*"
+                        accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                         disabled={uploadingPhoto}
                         onChange={handleAvatarUpload}
                         className="hidden"

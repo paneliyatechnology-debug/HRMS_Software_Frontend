@@ -52,7 +52,8 @@ import {
 } from '../../lib/chatService';
 import { clearChatUnread, setChatUnreadCounts, subscribeChatUnread } from '../../lib/chatUnread';
 import { api } from '../../lib/api';
-import { getSharpAvatarUrl } from '../../lib/imageUtils';
+import { getSharpAvatarUrl, validateImageFile } from '../../lib/imageUtils';
+import { AvatarCropModal } from '../common/AvatarCropModal';
 import { getLeftGroupCallAt, hasLeftCallMessage } from '../chat/MeetingOverlay';
 import {
   prepareChatAttachmentFromFile,
@@ -177,6 +178,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileInputAccept, setFileInputAccept] = useState<string>('image/*');
+  const [pendingGroupCropFile, setPendingGroupCropFile] = useState<File | null>(null);
   const [leftGroupCalls, setLeftGroupCalls] = useState<Record<string, number>>({});
   const [leftCallMsgIds, setLeftCallMsgIds] = useState<Set<string>>(() => new Set());
 
@@ -1878,28 +1880,19 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                           {groupPhotoUpdating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Camera className="w-3 h-3" />}
                           <input
                             type="file"
-                            accept="image/*"
+                            accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                             className="hidden"
                             disabled={groupPhotoUpdating}
-                            onChange={async (event) => {
+                            onChange={(event) => {
                               const file = event.target.files?.[0];
                               event.target.value = '';
                               if (!file || !activeConversation) return;
-                              setGroupPhotoUpdating(true);
-                              try {
-                                await api.updateChatGroup(groupIdOf(activeConversation.id), { photo: file });
-                                const groupRes = await api.listChatGroups();
-                                const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
-                                setConversations((prev) => [
-                                  ...groups.map(toGroupConversation),
-                                  ...prev.filter((conv) => !conv.id.startsWith('group-')),
-                                ]);
-                                showToast({ title: 'Group', message: 'Group photo updated.', type: 'success', module: 'chat' });
-                              } catch (err: any) {
-                                showToast({ title: 'Group', message: err?.message || 'Could not update group photo.', type: 'error', module: 'chat' });
-                              } finally {
-                                setGroupPhotoUpdating(false);
+                              const val = validateImageFile(file);
+                              if (!val.valid) {
+                                showToast({ title: 'Group', message: val.error || 'Choose a valid image.', type: 'error', module: 'chat' });
+                                return;
                               }
+                              setPendingGroupCropFile(file);
                             }}
                           />
                         </label>
@@ -2809,6 +2802,30 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
             </div>
           </div>
         )}
+        <AvatarCropModal
+          file={pendingGroupCropFile}
+          busy={groupPhotoUpdating}
+          onCancel={() => setPendingGroupCropFile(null)}
+          onConfirm={async (croppedFile) => {
+            if (!activeConversation) return;
+            setGroupPhotoUpdating(true);
+            try {
+              await api.updateChatGroup(groupIdOf(activeConversation.id), { photo: croppedFile });
+              const groupRes = await api.listChatGroups();
+              const groups = Array.isArray(groupRes?.data) ? groupRes.data : [];
+              setConversations((prev) => [
+                ...groups.map(toGroupConversation),
+                ...prev.filter((conv) => !conv.id.startsWith('group-')),
+              ]);
+              setPendingGroupCropFile(null);
+              showToast({ title: 'Group', message: 'Group photo updated.', type: 'success', module: 'chat' });
+            } catch (err: any) {
+              showToast({ title: 'Group', message: err?.message || 'Could not update group photo.', type: 'error', module: 'chat' });
+            } finally {
+              setGroupPhotoUpdating(false);
+            }
+          }}
+        />
         <ChatAttachmentPreviewModal
           attachment={previewAttachment}
           onClose={() => setPreviewAttachment(null)}

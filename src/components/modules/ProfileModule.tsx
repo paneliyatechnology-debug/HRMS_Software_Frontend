@@ -24,6 +24,7 @@ import {
   Camera,
   X,
   Loader2,
+  ArrowLeft,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { getSharpAvatarUrl, validateImageFile } from '../../lib/imageUtils';
@@ -296,7 +297,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
      LOADING STATE
      ========================================================================== */
   if (loading) {
-    return (
+  return (
       <div className="space-y-6 w-full animate-in fade-in duration-200">
         {/* Skeleton Header */}
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
@@ -343,7 +344,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
      ERROR STATE
      ========================================================================== */
   if (error || !profileData) {
-    return (
+  return (
       <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200/90 shadow-xs text-center max-w-xl mx-auto my-12 space-y-4">
         <div className="w-14 h-14 rounded-2xl text-rose-600 border border-rose-200 flex items-center justify-center mx-auto">
           <AlertCircle className="w-7 h-7" />
@@ -371,6 +372,181 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
   const company = profileData?.company || null;
   const fullName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'User Profile';
   const initials = `${user?.firstName?.[0] || 'U'}${user?.lastName?.[0] || ''}`.toUpperCase();
+
+  if (editOpen) {
+    return (
+      <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 animate-in fade-in duration-200">
+        <div className="w-full space-y-5">
+          <div className="flex items-center justify-between gap-4 pb-4 border-b border-slate-100">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                disabled={savingProfile || uploadingPhoto}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer transition disabled:opacity-50"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Edit Profile</h2>
+                <p className="text-xs text-slate-500">Update your personal details and profile photo</p>
+              </div>
+            </div>
+          </div>
+
+          <form onSubmit={handleSaveProfile} className="w-full space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (user?.avatarUrl) setPreviewPhotoUrl(user.avatarUrl);
+                  }}
+                  className={`w-16 h-16 rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center overflow-hidden shrink-0 ${
+                    user?.avatarUrl ? 'cursor-pointer hover:ring-4 hover:ring-emerald-200 transition' : 'cursor-default'
+                  }`}
+                >
+                  {user?.avatarUrl ? (
+                    <img
+                      src={getSharpAvatarUrl(user.avatarUrl, 160)}
+                      alt={fullName}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  ) : (
+                    <span className="text-lg font-bold text-[#166534]">{initials}</span>
+                  )}
+                </button>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900">Profile Photo</p>
+                  <p className="text-xs text-slate-500">Only .jpg, .jpeg, .png supported &bull; Adjust in square box</p>
+                </div>
+              </div>
+              <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer shrink-0">
+                {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                <span>{uploadingPhoto ? 'Uploading...' : 'Change Photo'}</span>
+                <input
+                  type="file"
+                  accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                  disabled={uploadingPhoto}
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    const val = validateImageFile(file);
+                    if (!val.valid) {
+                      showToast({
+                        type: 'error',
+                        title: 'Invalid Image',
+                        message: val.error || 'Choose a valid image file.',
+                      });
+                      return;
+                    }
+                    setPendingCropFile(file);
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">First Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.firstName}
+                  onChange={(e) => setEditForm((f) => ({ ...f, firstName: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#166534]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Last Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.lastName}
+                  onChange={(e) => setEditForm((f) => ({ ...f, lastName: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#166534]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Phone</label>
+                <input
+                  type="tel"
+                  value={editForm.phone}
+                  onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#166534]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Gender</label>
+                <select
+                  value={editForm.gender}
+                  onChange={(e) => setEditForm((f) => ({ ...f, gender: e.target.value }))}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#166534]"
+                >
+                  <option value="">Select</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="text-xs">
+              <label className="block font-bold text-slate-700 mb-1.5">Address</label>
+              <textarea
+                rows={3}
+                value={editForm.address}
+                onChange={(e) => setEditForm((f) => ({ ...f, address: e.target.value }))}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:border-[#166534]"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setEditOpen(false)}
+                disabled={savingProfile}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+              >
+                {savingProfile && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{savingProfile ? 'Saving...' : 'Save Changes'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+
+        {pendingCropFile && (
+          <AvatarCropModal
+            file={pendingCropFile}
+            onCancel={() => setPendingCropFile(null)}
+            onConfirm={(croppedFile) => {
+              setPendingCropFile(null);
+              void handlePhotoUpload(croppedFile);
+            }}
+          />
+        )}
+
+        <PhotoPreviewModal
+          imageUrl={previewPhotoUrl}
+          title={fullName}
+          onClose={() => setPreviewPhotoUrl(null)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-6 animate-in fade-in duration-200 select-none">
@@ -686,177 +862,6 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
           </div>
         )}
       </div>
-
-      {/* Edit Profile Modal */}
-      {editOpen && (
-        <div
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !savingProfile && !uploadingPhoto) setEditOpen(false);
-          }}
-          className="fixed inset-0 z-[260] bg-slate-900/45 flex items-center justify-center p-4 animate-in fade-in"
-        >
-          <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Edit Profile</h3>
-                <p className="text-xs text-slate-500">Update your personal details and profile photo</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditOpen(false)}
-                disabled={savingProfile || uploadingPhoto}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-                aria-label="Close"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProfile} className="p-6 space-y-4">
-              <div className="flex items-center justify-between gap-4 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="flex items-center gap-3 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (user?.avatarUrl) setPreviewPhotoUrl(user.avatarUrl);
-                    }}
-                    className={`w-12 h-12 rounded-full bg-emerald-100 border border-emerald-200 flex items-center justify-center overflow-hidden shrink-0 ${
-                      user?.avatarUrl ? 'cursor-pointer' : 'cursor-default'
-                    }`}
-                  >
-                    {user?.avatarUrl ? (
-                      <img
-                        src={getSharpAvatarUrl(user.avatarUrl, 120)}
-                        alt={fullName}
-                        className="w-full h-full object-cover object-top"
-                      />
-                    ) : (
-                      <span className="text-sm font-bold text-[#166534]">{initials}</span>
-                    )}
-                  </button>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900">Profile Photo</p>
-                    <p className="text-[11px] text-slate-500">Adjust &amp; crop before uploading</p>
-                  </div>
-                </div>
-                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer shrink-0">
-                  {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
-                  <span>{uploadingPhoto ? 'Uploading...' : 'Change Photo'}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingPhoto}
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!file) return;
-                      const val = validateImageFile(file);
-                      if (!val.valid) {
-                        showToast({
-                          type: 'error',
-                          title: 'Invalid Image',
-                          message: val.error || 'Choose a valid image file.',
-                        });
-                        return;
-                      }
-                      setPendingCropFile(file);
-                    }}
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">First Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={editForm.firstName}
-                    onChange={(e) => setEditForm((f) => ({ ...f, firstName: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#166534]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Last Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={editForm.lastName}
-                    onChange={(e) => setEditForm((f) => ({ ...f, lastName: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#166534]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Phone</label>
-                  <input
-                    type="tel"
-                    value={editForm.phone}
-                    onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#166534]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Gender</label>
-                  <select
-                    value={editForm.gender}
-                    onChange={(e) => setEditForm((f) => ({ ...f, gender: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-[#166534]"
-                  >
-                    <option value="">Select</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="text-xs">
-                <label className="block font-bold text-slate-700 mb-1">Address</label>
-                <textarea
-                  rows={2}
-                  value={editForm.address}
-                  onChange={(e) => setEditForm((f) => ({ ...f, address: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-[#166534]"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setEditOpen(false)}
-                  disabled={savingProfile}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingProfile}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
-                >
-                  {savingProfile && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>{savingProfile ? 'Saving...' : 'Save Changes'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {pendingCropFile && (
-        <AvatarCropModal
-          file={pendingCropFile}
-          onCancel={() => setPendingCropFile(null)}
-          onConfirm={(croppedFile) => {
-            setPendingCropFile(null);
-            void handlePhotoUpload(croppedFile);
-          }}
-        />
-      )}
 
       <PhotoPreviewModal
         imageUrl={previewPhotoUrl}

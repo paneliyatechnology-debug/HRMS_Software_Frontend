@@ -540,8 +540,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     const nameStr = name ? ` "${name}"` : '';
     setDeletingLeaveTypeId(id);
     try {
-      const deleteIdentifier = rawLt?.slug || rawLt?._id || rawLt?.id || id;
-      await api.deleteLeaveType(deleteIdentifier);
+      await api.deleteLeaveType(rawLt || id);
       showToast({ type: 'success', title: 'Leave Type Deleted', message: `Leave type${nameStr} removed successfully.` });
       setDeletingLeaveTypeTarget(null);
       await loadLeaveTypes();
@@ -2565,7 +2564,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               setDeletingLeaveTypeTarget(null);
             }
           }}
-          className="fixed inset-0 z-[250] bg-slate-900/25 flex items-center justify-center p-4 animate-in fade-in"
+          className="fixed inset-0 z-[400] bg-slate-900/25 flex items-center justify-center p-4 animate-in fade-in"
         >
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
             <div className="p-5 space-y-3">

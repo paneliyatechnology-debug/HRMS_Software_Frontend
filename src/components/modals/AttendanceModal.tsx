@@ -1395,7 +1395,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
                   <span>{loading ? 'Checking photo...' : 'Upload profile photo'}</span>
                   <input
                     type="file"
-                    accept="image/*"
+                    accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                     className="hidden"
                     disabled={loading}
                     onChange={(event) => {

@@ -23,6 +23,7 @@ import {
 } from '../lib/chatService';
 import { ChatCallOverlay } from '../components/chat/ChatCallOverlay';
 import { MeetingOverlay } from '../components/chat/MeetingOverlay';
+import { ModalStackManager } from '../components/common/ModalStackManager';
 
 export interface AppNotice {
   id: string;
@@ -1077,6 +1078,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         currentUserAvatar={user?.avatarUrl || undefined}
         onToast={(t) => showToast({ ...t, module: 'chat' })}
       />
+      <ModalStackManager />
     </SocketContext.Provider>
   );
 };

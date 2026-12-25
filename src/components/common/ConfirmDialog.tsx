@@ -51,7 +51,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget && !busy) onCancel();
       }}
-      className="fixed inset-0 z-[330] bg-slate-900/45 flex items-center justify-center p-4 animate-in fade-in"
+      className="fixed inset-0 z-[10070] bg-slate-900/45 flex items-center justify-center p-4 animate-in fade-in"
     >
       <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
         <div className="p-5 flex items-start gap-3.5">

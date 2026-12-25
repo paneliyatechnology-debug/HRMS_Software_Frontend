@@ -87,7 +87,7 @@ export function ProfilePhotoCard() {
                 <span>{uploading ? 'Uploading...' : user.avatarUrl ? 'Upload approved photo' : 'Upload photo'}</span>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                   className="hidden"
                   disabled={uploading}
                   onChange={(event) => {

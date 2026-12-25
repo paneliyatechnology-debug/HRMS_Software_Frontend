@@ -172,7 +172,7 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
 
   const modalContent = (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-900/20 p-3 sm:p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[350] flex items-center justify-center bg-slate-900/20 p-3 sm:p-4 animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div

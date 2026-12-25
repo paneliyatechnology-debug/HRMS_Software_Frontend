@@ -140,7 +140,7 @@ export const MandatoryProfilePhotoModal: React.FC<MandatoryProfilePhotoModalProp
               )}
               <input
                 type="file"
-                accept="image/*"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                 disabled={uploading}
                 className="hidden"
                 onChange={(e) => {
@@ -158,7 +158,7 @@ export const MandatoryProfilePhotoModal: React.FC<MandatoryProfilePhotoModalProp
               />
             </label>
             <p className="text-[11px] text-slate-400 mt-2">
-              PNG, JPG, JPEG or WEBP supported. Clear face required.
+              Only .jpg, .jpeg, or .png supported. Clear face required.
             </p>
           </div>
         </div>

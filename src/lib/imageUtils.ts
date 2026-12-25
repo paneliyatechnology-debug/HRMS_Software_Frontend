@@ -3,20 +3,13 @@
  */
 
 export function validateImageFile(file: File): { valid: boolean; error?: string } {
-  const validTypes = [
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'image/gif',
-    'image/svg+xml',
-    'image/heic',
-    'image/heif',
-  ];
-  const isHeifByName = /\.(heic|heif)$/i.test(file.name || '');
-  if (!validTypes.includes(file.type) && !isHeifByName) {
+  const validTypes = ['image/jpeg', 'image/png'];
+  const fileType = (file.type || '').toLowerCase();
+  const hasValidExt = /\.(jpe?g|png)$/i.test(file.name || '');
+  if (!validTypes.includes(fileType) || (file.name && !hasValidExt)) {
     return {
       valid: false,
-      error: 'Please select a valid image file (PNG, JPG, JPEG, WEBP, HEIC/HEIF, or GIF).',
+      error: 'Only .jpg, .jpeg, and .png image formats are allowed.',
     };
   }
 

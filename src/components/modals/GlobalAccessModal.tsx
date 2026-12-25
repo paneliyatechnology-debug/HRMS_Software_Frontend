@@ -47,7 +47,10 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
       .getGlobalEmployeeAccess(roleScope)
       .then((res) => {
         if (!active) return;
-        setFeatures(Array.isArray(res?.features) ? res.features : []);
+        const list = Array.isArray(res?.features)
+          ? res.features.filter((f: GlobalFeatureStatus) => f.key === 'selfie_face_punch')
+          : [];
+        setFeatures(list);
         setTotalEmployees(Number(res?.totalEmployees || 0));
         setError('');
       })
@@ -89,7 +92,9 @@ export const GlobalAccessModal: React.FC<GlobalAccessModalProps> = ({
         enabled: nextEnabled,
         roleScope,
       });
-      if (Array.isArray(res?.features)) setFeatures(res.features);
+      if (Array.isArray(res?.features)) {
+        setFeatures(res.features.filter((f: GlobalFeatureStatus) => f.key === 'selfie_face_punch'));
+      }
       if (typeof res?.totalEmployees === 'number') setTotalEmployees(res.totalEmployees);
       onToast({
         title: nextEnabled ? 'Enabled for Everyone' : 'Disabled for Everyone',

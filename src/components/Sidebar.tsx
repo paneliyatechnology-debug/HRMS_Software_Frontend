@@ -28,6 +28,7 @@ import {
   FileText,
   User,
   ChevronsLeft,
+  ChevronsRight,
   Receipt,
   CheckSquare,
   Bell,
@@ -375,20 +376,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 id="btn-sidebar-logo-expand"
                 onClick={toggleCollapse}
-                className="w-[38px] h-[38px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs hover:scale-105 active:scale-95 transition-transform cursor-pointer overflow-hidden p-1"
+                className="relative w-[42px] h-[42px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs hover:scale-105 active:scale-95 transition-transform cursor-pointer p-0.5"
                 title="Expand sidebar - MyOwn HRMS"
               >
                 <img
                   src="/logo.png"
                   alt="MyOwn HRMS"
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-contain rounded-[8px]"
                 />
+                <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#E5F5EB] border border-[#95D5B2] text-[#166534] flex items-center justify-center shadow-2xs">
+                  <ChevronsRight className="w-2.5 h-2.5" />
+                </span>
               </button>
             </div>
           ) : (
             <>
               <div className="flex items-center gap-2.5 min-w-0 pr-1">
-                <div className="w-[38px] h-[38px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs shrink-0 overflow-hidden p-1">
+                <div className="w-[42px] h-[42px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs shrink-0 overflow-hidden p-0.5">
                   <img
                     src="/logo.png"
                     alt="MyOwn HRMS"

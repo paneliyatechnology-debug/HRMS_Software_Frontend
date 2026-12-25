@@ -1059,7 +1059,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
   })();
 
   return (
-    <div className="min-h-full w-full bg-white flex flex-col select-none">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none">
       {/* Top Action Bar */}
       <div className="px-4 sm:px-6 py-2.5 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -1230,9 +1230,9 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       ) : (
       /* Main 2-Column Flat Layout: Big Interactive Calendar (Left) + Schedule List (Right) */
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 bg-white">
-    {/* LEFT COLUMN: Full Big Month Calendar */}
-    <div className="lg:col-span-8 w-full p-4 sm:p-6 lg:border-r border-[#E2EAE5]">
-      <div className="flex items-center justify-between mb-4">
+    {/* LEFT COLUMN: Month Calendar */}
+    <div className="lg:col-span-9 w-full p-3 sm:p-4 lg:border-r border-[#E2EAE5] flex flex-col">
+      <div className="flex items-center justify-between mb-3">
         <button
           type="button"
           onClick={handlePrevMonth}
@@ -1254,11 +1254,11 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-1.5">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((wd) => (
           <div
             key={wd}
-            className="text-center text-[11px] sm:text-xs font-semibold text-[#6c757d] py-1.5"
+            className="text-center text-[11px] font-semibold text-[#6c757d] py-1"
           >
             {wd}
           </div>
@@ -1266,7 +1266,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       </div>
 
       <div
-        className="grid grid-cols-7 gap-1.5 sm:gap-2"
+        className="flex-1 grid grid-cols-7 auto-rows-fr gap-1 sm:gap-1.5"
         onMouseLeave={() => {
           setHoveredDay(null);
           handleCellMouseLeave();
@@ -1315,7 +1315,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                 handleCellMouseEnter(e as any, item);
               }}
               onMouseLeave={handleCellMouseLeave}
-              className={`min-h-[60px] sm:min-h-[80px] lg:min-h-[90px] w-full p-1.5 sm:p-2 rounded-xl border transition-all duration-150 flex flex-col items-start justify-between text-left group ${isBlocked ? 'cursor-not-allowed' : 'cursor-pointer'} ${cellStyle}`}
+              className={`min-h-[56px] sm:min-h-[68px] h-full w-full p-1.5 rounded-xl border transition-all duration-150 flex flex-col items-start justify-between text-left group ${isBlocked ? 'cursor-not-allowed' : 'cursor-pointer'} ${cellStyle}`}
             >
               <div className="w-full flex items-center justify-between gap-1">
                 <span
@@ -1359,11 +1359,11 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       </div>
     </div>
 
-    {/* RIGHT COLUMN: Upcoming Events & Holidays (Flat List) */}
-    <div className="lg:col-span-4 min-w-0 w-full flex flex-col border-t lg:border-t-0 border-[#E2EAE5] bg-[#FCFEFD]">
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-2 bg-white">
+    {/* RIGHT COLUMN: Upcoming Events & Holidays (Compact List) */}
+    <div className="lg:col-span-3 min-w-0 w-full flex flex-col border-t lg:border-t-0 border-[#E2EAE5] bg-[#FCFEFD]">
+      <div className="px-3 sm:px-4 py-2.5 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-2 bg-white">
         <div className="min-w-0">
-          <h3 className="text-sm sm:text-base font-bold text-[#212529] tracking-tight truncate">
+          <h3 className="text-xs sm:text-sm font-bold text-[#212529] tracking-tight truncate">
             {effectiveListScope === 'day' && activeDay
               ? `${activeDay} ${monthNames[month]} ${year}`
               : 'events & holidays'}
@@ -1400,22 +1400,22 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       </div>
 
       {feedItems.length > 0 ? (
-        <div className="divide-y divide-[#EEF2F0] lg:max-h-[calc(100dvh-210px)] lg:overflow-y-auto [scrollbar-width:thin]">
+        <div className="divide-y divide-[#EEF2F0] lg:max-h-[calc(100dvh-230px)] lg:overflow-y-auto [scrollbar-width:thin]">
           {feedItems.map((ev) => (
             <div
               key={ev.id}
-              className="px-4 sm:px-5 py-3.5 hover:bg-[#F8FBF9] transition-colors"
+              className="px-3 sm:px-4 py-2.5 hover:bg-[#F8FBF9] transition-colors"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${ev.dotColor}`} />
-                  <h4 className="text-sm font-semibold text-[#212529] truncate">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${ev.dotColor}`} />
+                  <h4 className="text-xs font-semibold text-[#212529] truncate">
                     {ev.title}
                   </h4>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-medium text-[#6c757d]">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[10px] font-medium text-[#6c757d]">
                     {ev.badge}
                   </span>
                   {isAdminCalendar && ev.kind === 'holiday' && ev.holidayId && (
@@ -1446,10 +1446,10 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                 </div>
               </div>
               {ev.subtitle && (
-                <p className="text-xs text-[#6c757d] mt-1 pl-4.5">{ev.subtitle}</p>
+                <p className="text-[11px] text-[#6c757d] mt-0.5 pl-3.5 truncate">{ev.subtitle}</p>
               )}
               {ev.meta && (
-                <p className="text-xs text-[#495057] mt-0.5 pl-4.5">{ev.meta}</p>
+                <p className="text-[11px] text-[#495057] mt-0.5 pl-3.5 truncate">{ev.meta}</p>
               )}
             </div>
           ))}

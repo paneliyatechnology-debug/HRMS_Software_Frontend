@@ -1011,8 +1011,8 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       className="transition-colors cursor-pointer hover:bg-slate-50/70"
                       onClick={() => onSelectEmployee(emp)}
                     >
-                      <td className="py-3 px-4">
-                        <span className="font-bold text-slate-900">{emp.employeeCode || 'EMP-1'}</span>
+                      <td className="py-3 px-4 font-normal">
+                        <span className="font-normal text-slate-900">{emp.employeeCode || 'EMP-1'}</span>
                       </td>
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2.5">
@@ -1027,18 +1027,18 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                             )}
                           </div>
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="font-bold text-slate-900">
+                            <span className="font-normal text-slate-900">
                               {emp.firstName} {emp.lastName}
                             </span>
                             {isCurrentUser && (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <span className="text-[10px] font-normal px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
                                 You
                               </span>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-slate-600 font-medium">
+                      <td className="py-3 px-4 text-slate-600 font-normal">
                         <button
                           type="button"
                           onClick={(e) => copyEmail(emp.email, e)}
@@ -1065,7 +1065,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                                 return (
                                   <span
                                     key={r}
-                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap ${roleDef.badgeClass}`}
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-normal border whitespace-nowrap ${roleDef.badgeClass}`}
                                     title={roleDef.description}
                                   >
                                     <Shield className="w-3 h-3 shrink-0" />

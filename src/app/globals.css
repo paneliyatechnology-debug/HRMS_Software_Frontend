@@ -2121,3 +2121,14 @@ select option:checked {
     padding-bottom: env(safe-area-inset-bottom) !important;
   }
 }
+
+/* Global list/table headers: always black and bold; body rows: normal font */
+table thead th {
+  color: #111827 !important;
+  font-weight: 700 !important;
+}
+
+table tbody td,
+table tbody td * {
+  font-weight: 400 !important;
+}

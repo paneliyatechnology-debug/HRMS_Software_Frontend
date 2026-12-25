@@ -2097,7 +2097,7 @@ async function listLeaveApprovers(): Promise<Array<{
 }
 
 // 36. GET /leaves (List leave)
-async function listLeaves(params?: { page?: number; limit?: number; userId?: string; status?: string }) {
+async function listLeaves(params?: { page?: number; limit?: number; userId?: string; status?: string; year?: number | string; month?: number | string }) {
   try {
     const data = await deduplicatedGet('/leaves', { params });
     const rawList = Array.isArray(data)
@@ -4311,6 +4311,8 @@ async function listLeavesPaginated(params?: {
   limit?: number;
   userId?: string;
   status?: string;
+  year?: number | string;
+  month?: number | string;
 }) {
   const page = params?.page || 1;
   const limit = params?.limit || 10;

@@ -1389,9 +1389,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       setIsLeaveTypesModalOpen(true);
                       loadLeaveTypes();
                     }}
-                    className="h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <Plus className="w-4 h-4 text-[#166534]" />
+                    <Plus className="w-4 h-4 text-[#14532D]" />
                     <span>Add Leave Type</span>
                   </button>
                 )}
@@ -1513,9 +1513,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       setIsLeaveTypesModalOpen(true);
                       loadLeaveTypes();
                     }}
-                    className="h-[42px] flex items-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-[42px] flex items-center gap-1.5 px-3.5 rounded-xl border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <Plus className="w-3.5 h-3.5 text-[#086B43]" />
+                    <Plus className="w-3.5 h-3.5 text-[#14532D]" />
                     <span>Add Leave Type</span>
                   </button>
                 )}

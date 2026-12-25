@@ -479,9 +479,9 @@ export const MeetingsModule: React.FC = () => {
           {/* 3. Meeting Actions */}
           <div className="space-y-4">
             <img
-              src="/images/meetings/video-meeting-illustration.png"
+              src="/images/meetings/team-meeting-illustration.jpg"
               alt="Video Meeting"
-              className="w-full max-w-[340px] h-auto object-contain mx-auto select-none pointer-events-none"
+              className="w-full max-w-[340px] h-auto object-contain mx-auto rounded-2xl select-none pointer-events-none"
             />
 
             <div className="space-y-2.5">

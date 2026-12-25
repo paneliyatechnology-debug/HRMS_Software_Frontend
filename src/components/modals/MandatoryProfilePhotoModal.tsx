@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, Loader2, AlertCircle } from 'lucide-react';
+import { Camera, Loader2, AlertCircle, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { api } from '../../lib/api';
@@ -11,9 +11,10 @@ import { AvatarCropModal } from '../common/AvatarCropModal';
 
 interface MandatoryProfilePhotoModalProps {
   isOpen: boolean;
+  onClose?: () => void;
 }
 
-export const MandatoryProfilePhotoModal: React.FC<MandatoryProfilePhotoModalProps> = ({ isOpen }) => {
+export const MandatoryProfilePhotoModal: React.FC<MandatoryProfilePhotoModalProps> = ({ isOpen, onClose }) => {
   const { user, updateUserProfile } = useAuth();
   const { showToast } = useSocket();
   const [mounted, setMounted] = useState(false);
@@ -79,7 +80,19 @@ export const MandatoryProfilePhotoModal: React.FC<MandatoryProfilePhotoModalProp
 
   const modalContent = (
     <div className="fixed inset-0 z-[260] bg-slate-900/35 flex items-center justify-center p-4 animate-in fade-in">
-      <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
+      <div className="relative bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={uploading}
+            aria-label="Close"
+            title="Close"
+            className="absolute top-3.5 right-3.5 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
         <div className="p-6 text-center space-y-4">
           <div className="w-20 h-20 rounded-full mx-auto bg-emerald-50 border-2 border-emerald-200 flex items-center justify-center overflow-hidden relative">
             {previewUrl ? (

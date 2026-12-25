@@ -48,7 +48,19 @@ export function ProfilePhotoCard() {
   };
 
   useEffect(() => {
-    if (user?.id && limited) void load();
+    if (!user?.id || !limited) return;
+    let active = true;
+    api
+      .getFaceBiometricStatus()
+      .then((fst) => {
+        if (active) setFaceStatus(fst);
+      })
+      .catch(() => {
+        if (active) setFaceStatus(null);
+      });
+    return () => {
+      active = false;
+    };
   }, [user?.id, user?.avatarUrl, limited]);
   useCompanyLive(['employees'], () => {
     if (limited) void load();

@@ -127,8 +127,30 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
   }, []);
 
   useEffect(() => {
-    void fetchProfile();
-  }, [fetchProfile]);
+    let active = true;
+    api
+      .getProfile()
+      .then((apiRes) => {
+        if (!active) return;
+        const data = apiRes && (apiRes as ProfileResponseData).user ? (apiRes as ProfileResponseData) : null;
+        if (data && data.user) {
+          setProfileData(data);
+        } else {
+          setError('Invalid profile response received from server.');
+        }
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        const msg = err instanceof Error ? err.message : 'Unable to load your profile details.';
+        setError(msg);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useCompanyLive(['employees', 'settings'], () => {
     if (!isEditing) void fetchProfile();

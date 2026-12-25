@@ -181,29 +181,19 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const [leftCallMsgIds, setLeftCallMsgIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    const onMeetingLeft = (event: Event) => {
+    const onCallEnded = (event: Event) => {
       const detail = (event as CustomEvent<{
         roomId?: string;
-        sourceMessageId?: string;
-        leftAt?: number;
+        endedAt?: number;
       }>).detail;
-      if (!detail) return;
-      if (detail.sourceMessageId) {
-        setLeftCallMsgIds((prev) => {
-          const next = new Set(prev);
-          next.add(detail.sourceMessageId!);
-          return next;
-        });
-      }
-      if (detail.roomId) {
-        setLeftGroupCalls((prev) => ({
-          ...prev,
-          [detail.roomId!]: detail.leftAt || Date.now(),
-        }));
-      }
+      if (!detail?.roomId) return;
+      setLeftGroupCalls((prev) => ({
+        ...prev,
+        [detail.roomId!]: detail.endedAt || Date.now(),
+      }));
     };
-    window.addEventListener('hrms_meeting_left', onMeetingLeft);
-    return () => window.removeEventListener('hrms_meeting_left', onMeetingLeft);
+    window.addEventListener('hrms_group_call_ended', onCallEnded);
+    return () => window.removeEventListener('hrms_group_call_ended', onCallEnded);
   }, []);
 
   const sortConversationsList = (list: ChatConversation[]): ChatConversation[] => (
@@ -1527,12 +1517,48 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                         onClick={() => {
                           const gid = groupIdOf(activeConversation.id);
                           if (!gid) return;
+                          const roomId = `group-${gid}`;
+                          const endedAt = leftGroupCalls[roomId] || 0;
+                          const lastStartIdx = [...messages].reverse().findIndex((m) => {
+                            const c = String(m?.content || '');
+                            return c.includes('started a Group Video Call') || c.includes('started a Group Voice Call');
+                          });
+                          const actualIdx = lastStartIdx >= 0 ? messages.length - 1 - lastStartIdx : -1;
+                          const latestCallMsg = actualIdx >= 0 ? messages[actualIdx] : null;
+                          const latestTs = latestCallMsg?.timestamp ? new Date(latestCallMsg.timestamp).getTime() : 0;
+                          const hasEndedLater = actualIdx >= 0 && messages.slice(actualIdx + 1).some((later) => {
+                            const c = String(later?.content || '');
+                            return c.includes('ended the Group') || c.includes('Call ended.');
+                          });
+                          const isCallActiveNow =
+                            Boolean(latestCallMsg) &&
+                            !hasEndedLater &&
+                            !(latestTs > 0 && Date.now() - latestTs > 8 * 60 * 60 * 1000) &&
+                            !(endedAt > 0 && latestTs > 0 && latestTs <= endedAt + 5000);
+                          if (isCallActiveNow && latestCallMsg) {
+                            const activeIsAudio = latestCallMsg.content.includes('Group Voice Call');
+                            window.dispatchEvent(
+                              new CustomEvent('hrms_start_meeting', {
+                                detail: {
+                                  roomId,
+                                  title: activeOtherInfo.name,
+                                  skipLobby: true,
+                                  callType: activeIsAudio ? 'audio' : 'video',
+                                  groupId: gid,
+                                  isCaller: false,
+                                  sourceMessageId: latestCallMsg.id,
+                                  messageCreatedAt: latestCallMsg.timestamp,
+                                },
+                              }),
+                            );
+                            return;
+                          }
                           const callId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
                           socket?.emit('group_call_start', { callId, groupId: gid, callType: 'audio' });
                           window.dispatchEvent(
                             new CustomEvent('hrms_start_meeting', {
                               detail: {
-                                roomId: `group-${gid}`,
+                                roomId,
                                 title: activeOtherInfo.name,
                                 skipLobby: true,
                                 callType: 'audio',
@@ -1560,12 +1586,48 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                         onClick={() => {
                           const gid = groupIdOf(activeConversation.id);
                           if (!gid) return;
+                          const roomId = `group-${gid}`;
+                          const endedAt = leftGroupCalls[roomId] || 0;
+                          const lastStartIdx = [...messages].reverse().findIndex((m) => {
+                            const c = String(m?.content || '');
+                            return c.includes('started a Group Video Call') || c.includes('started a Group Voice Call');
+                          });
+                          const actualIdx = lastStartIdx >= 0 ? messages.length - 1 - lastStartIdx : -1;
+                          const latestCallMsg = actualIdx >= 0 ? messages[actualIdx] : null;
+                          const latestTs = latestCallMsg?.timestamp ? new Date(latestCallMsg.timestamp).getTime() : 0;
+                          const hasEndedLater = actualIdx >= 0 && messages.slice(actualIdx + 1).some((later) => {
+                            const c = String(later?.content || '');
+                            return c.includes('ended the Group') || c.includes('Call ended.');
+                          });
+                          const isCallActiveNow =
+                            Boolean(latestCallMsg) &&
+                            !hasEndedLater &&
+                            !(latestTs > 0 && Date.now() - latestTs > 8 * 60 * 60 * 1000) &&
+                            !(endedAt > 0 && latestTs > 0 && latestTs <= endedAt + 5000);
+                          if (isCallActiveNow && latestCallMsg) {
+                            const activeIsAudio = latestCallMsg.content.includes('Group Voice Call');
+                            window.dispatchEvent(
+                              new CustomEvent('hrms_start_meeting', {
+                                detail: {
+                                  roomId,
+                                  title: activeOtherInfo.name,
+                                  skipLobby: true,
+                                  callType: activeIsAudio ? 'audio' : 'video',
+                                  groupId: gid,
+                                  isCaller: false,
+                                  sourceMessageId: latestCallMsg.id,
+                                  messageCreatedAt: latestCallMsg.timestamp,
+                                },
+                              }),
+                            );
+                            return;
+                          }
                           const callId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
                           socket?.emit('group_call_start', { callId, groupId: gid, callType: 'video' });
                           window.dispatchEvent(
                             new CustomEvent('hrms_start_meeting', {
                               detail: {
-                                roomId: `group-${gid}`,
+                                roomId,
                                 title: activeOtherInfo.name,
                                 skipLobby: true,
                                 callType: 'video',
@@ -1940,6 +2002,68 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 </div>
               )}
 
+              {/* Ongoing Group Call Banner (WhatsApp-style) */}
+              {activeConversation.id.startsWith('group-') && Boolean(groupIdOf(activeConversation.id)) && (() => {
+                const gid = groupIdOf(activeConversation.id);
+                if (!gid) return null;
+                const roomId = `group-${gid}`;
+                const endedAt = leftGroupCalls[roomId] || 0;
+                const lastStartIdx = [...messages].reverse().findIndex((m) => {
+                  const c = String(m?.content || '');
+                  return c.includes('started a Group Video Call') || c.includes('started a Group Voice Call');
+                });
+                const actualIdx = lastStartIdx >= 0 ? messages.length - 1 - lastStartIdx : -1;
+                const latestCallMsg = actualIdx >= 0 ? messages[actualIdx] : null;
+                if (!latestCallMsg) return null;
+                const latestTs = latestCallMsg.timestamp ? new Date(latestCallMsg.timestamp).getTime() : 0;
+                const hasEndedLater = messages.slice(actualIdx + 1).some((later) => {
+                  const c = String(later?.content || '');
+                  return c.includes('ended the Group') || c.includes('Call ended.');
+                });
+                const isStaleCall = latestTs > 0 && Date.now() - latestTs > 8 * 60 * 60 * 1000;
+                const isEndedByEvent = endedAt > 0 && latestTs > 0 && latestTs <= endedAt + 5000;
+                if (hasEndedLater || isStaleCall || isEndedByEvent) return null;
+                const isAudio = latestCallMsg.content.includes('Group Voice Call');
+                return (
+                  <div className="px-4 sm:px-6 py-2.5 bg-[#E8F5ED] border-b border-[#CBEAD8] flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#166534] animate-pulse shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#14532D] truncate">
+                          {isAudio ? 'Ongoing Group Voice Call' : 'Ongoing Group Video Call'}
+                        </p>
+                        <p className="text-[11px] text-[#166534]/80 truncate">
+                          Tap Join to enter the active call
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.dispatchEvent(
+                          new CustomEvent('hrms_start_meeting', {
+                            detail: {
+                              roomId,
+                              title: activeOtherInfo.name,
+                              skipLobby: true,
+                              callType: isAudio ? 'audio' : 'video',
+                              groupId: gid,
+                              isCaller: false,
+                              sourceMessageId: latestCallMsg.id,
+                              messageCreatedAt: latestCallMsg.timestamp,
+                            },
+                          }),
+                        );
+                      }}
+                      className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold shadow-2xs cursor-pointer transition shrink-0"
+                    >
+                      {isAudio ? <Phone className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+                      <span>Join</span>
+                    </button>
+                  </div>
+                );
+              })()}
+
               {/* Messages Scroll Area */}
               <div
                 ref={messagesContainerRef}
@@ -2130,43 +2254,32 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                 >
                                   {msg.content}
                                 </p>
-                                {!isMe &&
-                                  activeConversation.id.startsWith('group-') &&
+                                {activeConversation.id.startsWith('group-') &&
                                   Boolean(groupIdOf(activeConversation.id)) &&
                                   (msg.content.includes('started a Group Video Call') ||
                                     msg.content.includes('started a Group Voice Call')) && (() => {
                                     const gid = groupIdOf(activeConversation.id);
                                     if (!gid) return null;
                                     const roomId = `group-${gid}`;
-                                    const leftAt = leftGroupCalls[roomId] || getLeftGroupCallAt(roomId) || 0;
+                                    const endedAt = leftGroupCalls[roomId] || 0;
                                     const msgTs = msg.timestamp ? new Date(msg.timestamp).getTime() : 0;
                                     const hasLaterCallOrEnd = messages.slice(msgIdx + 1).some((later) => {
                                       const c = String(later?.content || '');
                                       return (
                                         c.includes('ended the Group') ||
+                                        c.includes('Call ended.') ||
                                         c.includes('started a Group Video Call') ||
                                         c.includes('started a Group Voice Call')
                                       );
                                     });
                                     const isStaleCall = msgTs > 0 && Date.now() - msgTs > 8 * 60 * 60 * 1000;
-                                    const alreadyLeft =
-                                      leftCallMsgIds.has(msg.id) ||
-                                      hasLeftCallMessage(msg.id) ||
-                                      (leftAt > 0 && msgTs > 0 && msgTs <= leftAt + 5000);
+                                    const isEndedByEvent = endedAt > 0 && msgTs > 0 && msgTs <= endedAt + 5000;
                                     const isAudio = msg.content.includes('Group Voice Call');
-                                    if (hasLaterCallOrEnd || isStaleCall) {
+                                    if (hasLaterCallOrEnd || isStaleCall || isEndedByEvent) {
                                       return (
                                         <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">
                                           {isAudio ? <Phone className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
                                           <span>Call ended</span>
-                                        </span>
-                                      );
-                                    }
-                                    if (alreadyLeft) {
-                                      return (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">
-                                          {isAudio ? <Phone className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
-                                          <span>Call left</span>
                                         </span>
                                       );
                                     }

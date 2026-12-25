@@ -1545,6 +1545,7 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
     workingHours: a.workingHours || a.workHours || (a.totalMinutes ? Math.round((Number(a.totalMinutes) / 60) * 100) / 100 : 0),
     overtimeHours: a.overtimeHours || 0,
     status: status,
+    isWFH: Boolean(a.isWFH) || String(a.workMode || '').toLowerCase().includes('home'),
     remarks: a.note || a.remarks || '',
     createdAt: a.createdAt || new Date().toISOString(),
     punches,
@@ -1616,6 +1617,7 @@ async function correctAttendance(attendanceId: string, data: {
   reason: string;
   status?: string;
   workMode?: string;
+  note?: string;
   punches?: Array<{ type: string; punchedAt: string }>;
 }) {
   try {
@@ -1623,6 +1625,7 @@ async function correctAttendance(attendanceId: string, data: {
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/attendance');
+    clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
     const message = axios.isAxiosError(error)

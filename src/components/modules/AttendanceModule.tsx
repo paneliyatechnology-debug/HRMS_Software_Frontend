@@ -41,6 +41,7 @@ import {
   Lock,
   Store,
   UserPlus,
+  Pencil,
   Trash2,
   Users,
   TrendingUp,
@@ -1719,6 +1720,214 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     return Boolean(val && !val.startsWith('att-') && !val.startsWith('ws-'));
   };
 
+  const [editingAttendance, setEditingAttendance] = useState<{
+    rec: AttendanceRecord;
+    employeeName: string;
+  } | null>(null);
+  const [editCheckInTime, setEditCheckInTime] = useState('');
+  const [editCheckOutTime, setEditCheckOutTime] = useState('');
+  const [editStatus, setEditStatus] = useState('');
+  const [editWorkMode, setEditWorkMode] = useState<'Office' | 'Work From Home'>('Office');
+  const [editNote, setEditNote] = useState('');
+  const [editReason, setEditReason] = useState('');
+  const [editExistingPunches, setEditExistingPunches] = useState<Array<{ type: string; punchedAt: string }>>([]);
+  const [editLoadingDetail, setEditLoadingDetail] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState('');
+
+  const toIstTimeInput = (rawIso?: string | null, fallback12h?: string): string => {
+    if (rawIso) {
+      const dt = new Date(rawIso);
+      if (!Number.isNaN(dt.getTime())) {
+        const parts = new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Kolkata',
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).formatToParts(dt);
+        const hh = parts.find((p) => p.type === 'hour')?.value || '';
+        const mm = parts.find((p) => p.type === 'minute')?.value || '';
+        const normHh = hh === '24' ? '00' : hh;
+        if (/^\d{2}$/.test(normHh) && /^\d{2}$/.test(mm)) return `${normHh}:${mm}`;
+      }
+    }
+    if (fallback12h && fallback12h !== '-') {
+      const match = String(fallback12h).trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+      if (match) {
+        let hh = Number(match[1]);
+        const mm = Number(match[2]);
+        const meridiem = (match[3] || '').toUpperCase();
+        if (meridiem === 'PM' && hh < 12) hh += 12;
+        if (meridiem === 'AM' && hh === 12) hh = 0;
+        if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+          return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        }
+      }
+    }
+    return '';
+  };
+
+  const openEditAttendanceModal = (rec: AttendanceRecord, employeeName: string) => {
+    if (!rec?.id || !isDeletableAttendanceId(rec.id)) return;
+    const rawPunches = Array.isArray(rec.punches)
+      ? rec.punches
+          .filter((p) => p?.type && p?.punchedAt)
+          .map((p) => ({ type: String(p.type).toUpperCase(), punchedAt: String(p.punchedAt) }))
+      : [];
+    const inPunch = rawPunches.find((p) => p.type === 'IN' || p.type === 'CLOCK_IN');
+    const outPunch = [...rawPunches].reverse().find((p) => p.type === 'OUT' || p.type === 'CLOCK_OUT');
+
+    setEditingAttendance({ rec, employeeName });
+    setEditCheckInTime(toIstTimeInput(inPunch?.punchedAt || rec.checkInAt, rec.checkIn));
+    setEditCheckOutTime(toIstTimeInput(outPunch?.punchedAt || rec.checkOutAt, rec.checkOut));
+    setEditStatus('');
+    setEditWorkMode(rec.isWFH ? 'Work From Home' : 'Office');
+    setEditNote(rec.remarks || '');
+    setEditReason('');
+    setEditExistingPunches(rawPunches);
+    setEditError('');
+    setEditLoadingDetail(true);
+
+    void api
+      .getAttendanceRecord(rec.id)
+      .then((detail: any) => {
+        const att = detail?.attendance || detail;
+        const freshPunches: Array<{ type: string; punchedAt: string }> = Array.isArray(detail?.punches)
+          ? detail.punches
+              .filter((p: any) => p?.type && p?.punchedAt)
+              .map((p: any) => ({ type: String(p.type).toUpperCase(), punchedAt: String(p.punchedAt) }))
+          : [];
+        if (freshPunches.length > 0) {
+          setEditExistingPunches(freshPunches);
+          const fIn = freshPunches.find((p) => p.type === 'IN' || p.type === 'CLOCK_IN');
+          const fOut = [...freshPunches].reverse().find((p) => p.type === 'OUT' || p.type === 'CLOCK_OUT');
+          if (fIn?.punchedAt) setEditCheckInTime(toIstTimeInput(fIn.punchedAt));
+          if (fOut?.punchedAt) setEditCheckOutTime(toIstTimeInput(fOut.punchedAt));
+        }
+        if (att?.workMode === 'Work From Home' || att?.workMode === 'Office') {
+          setEditWorkMode(att.workMode);
+        }
+        if (att?.note !== undefined && att?.note !== null) {
+          setEditNote(String(att.note));
+        }
+      })
+      .catch(() => {
+        // Keep values from the table row if detail fetch fails
+      })
+      .finally(() => {
+        setEditLoadingDetail(false);
+      });
+  };
+
+  const handleSaveAttendanceEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingAttendance?.rec?.id) return;
+    const reason = editReason.trim();
+    if (reason.length < 3) {
+      setEditError('Please enter a reason (at least 3 characters).');
+      return;
+    }
+
+    const workDate = String(editingAttendance.rec.date || '').slice(0, 10);
+    const isLockedStatus = ['Leave', 'Holiday', 'Weekly Off'].includes(editStatus);
+    const payload: {
+      reason: string;
+      status?: string;
+      workMode?: string;
+      note?: string;
+      punches?: Array<{ type: string; punchedAt: string }>;
+    } = {
+      reason,
+      workMode: editWorkMode,
+      note: editNote.trim(),
+    };
+    if (editStatus) payload.status = editStatus;
+
+    if (!isLockedStatus) {
+      if (!/^\d{2}:\d{2}$/.test(editCheckInTime)) {
+        setEditError('Please enter a valid Clock In time.');
+        return;
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) {
+        setEditError('Attendance date is invalid.');
+        return;
+      }
+      const inIso = `${workDate}T${editCheckInTime}:00+05:30`;
+      const inMs = new Date(inIso).getTime();
+      if (Number.isNaN(inMs)) {
+        setEditError('Clock In time is invalid.');
+        return;
+      }
+      let outIso: string | null = null;
+      let outMs: number | null = null;
+      if (editCheckOutTime) {
+        if (!/^\d{2}:\d{2}$/.test(editCheckOutTime)) {
+          setEditError('Clock Out time is invalid.');
+          return;
+        }
+        outIso = `${workDate}T${editCheckOutTime}:00+05:30`;
+        outMs = new Date(outIso).getTime();
+        if (Number.isNaN(outMs) || outMs <= inMs) {
+          setEditError('Clock Out time must be after Clock In time.');
+          return;
+        }
+      }
+
+      const punchesPayload: Array<{ type: string; punchedAt: string }> = [
+        { type: 'IN', punchedAt: inIso },
+      ];
+      const sortedBreaks = [...editExistingPunches]
+        .map((p) => ({
+          type: String(p.type || '').toUpperCase(),
+          ms: p.punchedAt ? new Date(p.punchedAt).getTime() : NaN,
+        }))
+        .filter((p) => (p.type === 'BREAK_START' || p.type === 'BREAK_END') && Number.isFinite(p.ms))
+        .sort((a, b) => a.ms - b.ms);
+      let openBreak: { type: string; punchedAt: string } | null = null;
+      for (const b of sortedBreaks) {
+        const within = b.ms > inMs && (outMs === null || b.ms < outMs);
+        if (!within) continue;
+        if (b.type === 'BREAK_START' && !openBreak) {
+          openBreak = { type: 'BREAK_START', punchedAt: new Date(b.ms).toISOString() };
+        } else if (b.type === 'BREAK_END' && openBreak) {
+          punchesPayload.push(openBreak, { type: 'BREAK_END', punchedAt: new Date(b.ms).toISOString() });
+          openBreak = null;
+        }
+      }
+      if (openBreak && outMs === null) {
+        punchesPayload.push(openBreak);
+      }
+      if (outIso) {
+        punchesPayload.push({ type: 'OUT', punchedAt: outIso });
+      }
+      payload.punches = punchesPayload;
+    }
+
+    setEditSaving(true);
+    setEditError('');
+    try {
+      await api.correctAttendance(editingAttendance.rec.id, payload);
+      showToast({
+        type: 'success',
+        title: 'Attendance Updated',
+        message: `Updated attendance log for ${editingAttendance.employeeName}.`,
+      });
+      setEditingAttendance(null);
+      setViewingLogDetail((prev) => (prev && prev.rec?.id === editingAttendance.rec.id ? null : prev));
+      if (detailEmp) {
+        void fetchEmpWorkStatus(detailEmp);
+      }
+      if (isDateRangeMode) {
+        void fetchDateRangeRecords(startDate, endDate);
+      }
+      onRefresh();
+    } catch (err: unknown) {
+      setEditError(err instanceof Error ? err.message : 'Could not update attendance log.');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
   const requestDeleteAttendanceLog = (rec: AttendanceRecord | null | undefined, label?: string) => {
     const targetId = rec?.id;
     if (!targetId || !isDeletableAttendanceId(targetId)) return;
@@ -2888,17 +3097,30 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     </span>
                                   )}
                                   {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (
-                                    <button
-                                      type="button"
-                                      title="Delete clock-in log"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                      }}
-                                      className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors cursor-pointer"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
+                                    <>
+                                      <button
+                                        type="button"
+                                        title="Edit clock-in/out time"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                        }}
+                                        className="p-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors cursor-pointer"
+                                      >
+                                        <Pencil className="w-3.5 h-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        title="Delete clock-in log"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                        }}
+                                        className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    </>
                                   )}
                                   <ArrowRight className="w-4 h-4 text-slate-400" />
                                 </div>
@@ -3169,18 +3391,32 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     <td className="py-4 px-5 text-right whitespace-nowrap">
                                       <div className="inline-flex items-center justify-end gap-2">
                                         {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (
-                                          <button
-                                            type="button"
-                                            title="Delete clock-in log"
-                                            onClick={(e) => {
-                                              e.stopPropagation();
-                                              requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                            }}
-                                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                          >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                            <span>Delete</span>
-                                          </button>
+                                          <>
+                                            <button
+                                              type="button"
+                                              title="Edit clock-in/out time"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                              }}
+                                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                            >
+                                              <Pencil className="w-3.5 h-3.5" />
+                                              <span>Edit</span>
+                                            </button>
+                                            <button
+                                              type="button"
+                                              title="Delete clock-in log"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                              }}
+                                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                              <span>Delete</span>
+                                            </button>
+                                          </>
                                         )}
                                         <button
                                           type="button"
@@ -3898,14 +4134,29 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               <span>Back to Attendance</span>
             </button>
             {!isEmployeeView && isDeletableAttendanceId(viewingLogDetail.rec?.id) && (
-              <button
-                type="button"
-                onClick={() => requestDeleteAttendanceLog(viewingLogDetail.rec, viewingLogDetail.dateFormatted)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete Log</span>
-              </button>
+              <div className="inline-flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    openEditAttendanceModal(
+                      viewingLogDetail.rec,
+                      viewingLogDetail.rec.employeeName || viewingLogDetail.dateFormatted
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-700 transition cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit Time</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => requestDeleteAttendanceLog(viewingLogDetail.rec, viewingLogDetail.dateFormatted)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Log</span>
+                </button>
+              </div>
             )}
           </div>
           <div className="p-4 sm:p-6">
@@ -4334,20 +4585,36 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   {!isEmployeeView && (
                                     <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                       {isDeletableAttendanceId(rec.id) ? (
-                                        <button
-                                          type="button"
-                                          title="Delete clock-in log"
-                                          onClick={() =>
-                                            requestDeleteAttendanceLog(
-                                              rec,
-                                              `${detailEmp.firstName} ${detailEmp.lastName} (${formattedDate})`.trim()
-                                            )
-                                          }
-                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition cursor-pointer"
-                                        >
-                                          <Trash2 className="w-3 h-3" />
-                                          <span>Delete</span>
-                                        </button>
+                                        <div className="inline-flex items-center justify-end gap-1.5">
+                                          <button
+                                            type="button"
+                                            title="Edit clock-in/out time"
+                                            onClick={() =>
+                                              openEditAttendanceModal(
+                                                rec,
+                                                `${detailEmp.firstName} ${detailEmp.lastName}`.trim()
+                                              )
+                                            }
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 transition cursor-pointer"
+                                          >
+                                            <Pencil className="w-3 h-3" />
+                                            <span>Edit</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            title="Delete clock-in log"
+                                            onClick={() =>
+                                              requestDeleteAttendanceLog(
+                                                rec,
+                                                `${detailEmp.firstName} ${detailEmp.lastName} (${formattedDate})`.trim()
+                                              )
+                                            }
+                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition cursor-pointer"
+                                          >
+                                            <Trash2 className="w-3 h-3" />
+                                            <span>Delete</span>
+                                          </button>
+                                        </div>
                                       ) : (
                                         <span className="text-[10px] text-slate-300">-</span>
                                       )}
@@ -5012,6 +5279,177 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 )}
               </div>
             </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {editingAttendance && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/30 animate-in fade-in duration-150"
+          onClick={() => {
+            if (!editSaving) setEditingAttendance(null);
+          }}
+        >
+          <div
+            className="w-full max-w-lg bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-[#DCE5E1] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 bg-[#F4FBF7] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-[#D8F3DC] text-[#086B43] flex items-center justify-center shrink-0">
+                  <Pencil className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#0F2A1D] truncate">Edit Attendance Time</h3>
+                  <p className="text-[11px] text-[#526D5F] truncate">
+                    {editingAttendance.employeeName} · {formatDisplayDate(editingAttendance.rec.date)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={editSaving}
+                onClick={() => setEditingAttendance(null)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-white transition cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveAttendanceEdit} className="p-5 space-y-4">
+              {editLoadingDetail && (
+                <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#086B43]" />
+                  <span>Loading latest punches...</span>
+                </div>
+              )}
+
+              {editError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-700">
+                  {editError}
+                </div>
+              )}
+
+              {!['Leave', 'Holiday', 'Weekly Off'].includes(editStatus) ? (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Clock In Time (IST) <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="time"
+                        required
+                        value={editCheckInTime}
+                        onChange={(e) => setEditCheckInTime(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 focus:outline-none focus:border-[#086B43]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 mb-1">
+                        Clock Out Time (IST)
+                      </label>
+                      <input
+                        type="time"
+                        value={editCheckOutTime}
+                        onChange={(e) => setEditCheckOutTime(e.target.value)}
+                        className="w-full h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 focus:outline-none focus:border-[#086B43]"
+                      />
+                    </div>
+                  </div>
+                  {editExistingPunches.some((p) => p.type === 'BREAK_START' || p.type === 'BREAK_END') && (
+                    <p className="text-[11px] text-slate-500">
+                      Existing break punches within the updated Clock In / Clock Out range will be kept automatically.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                  Selecting <strong>{editStatus}</strong> will clear punch times for this date and lock the status.
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+                  <ThemedSelect
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs font-medium text-slate-800"
+                  >
+                    <option value="">Auto (Recalculate from time)</option>
+                    <option value="Present">Present</option>
+                    <option value="Late">Late</option>
+                    <option value="Early Leave">Early Leave</option>
+                    <option value="Half Day">Half Day</option>
+                    <option value="Work From Home">Work From Home</option>
+                    <option value="Absent">Absent</option>
+                    <option value="Leave">Leave</option>
+                    <option value="Holiday">Holiday</option>
+                    <option value="Weekly Off">Weekly Off</option>
+                  </ThemedSelect>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Work Mode</label>
+                  <ThemedSelect
+                    value={editWorkMode}
+                    onChange={(e) => setEditWorkMode(e.target.value as 'Office' | 'Work From Home')}
+                    className="w-full h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs font-medium text-slate-800"
+                  >
+                    <option value="Office">Office</option>
+                    <option value="Work From Home">Work From Home</option>
+                  </ThemedSelect>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Reason for Edit <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  value={editReason}
+                  onChange={(e) => setEditReason(e.target.value)}
+                  placeholder="e.g., Forgot to clock out / Biometric delay"
+                  className="w-full h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Note (optional)</label>
+                <input
+                  type="text"
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="Optional remark saved on attendance record"
+                  className="w-full h-10 px-3 rounded-xl border border-[#DCE5E1] bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                />
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={editSaving}
+                  onClick={() => setEditingAttendance(null)}
+                  className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSaving || editReason.trim().length < 3}
+                  className="h-9 px-5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                >
+                  {editSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Save Time</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>,
         document.body

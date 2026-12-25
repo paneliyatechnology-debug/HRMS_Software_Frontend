@@ -30,6 +30,7 @@ import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { EmployeeDocument, Employee } from '../../types/hrms';
 import { ThemedSelect } from '../common/ThemedControls';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 interface DocumentsModuleProps {
   portalMode?: 'employee' | 'admin';
@@ -185,19 +186,35 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
     }
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!window.confirm(`Are you sure you want to delete "${title}"?`)) return;
+  const [deletingDoc, setDeletingDoc] = useState<{ id: string; title: string } | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+
+  const handleDelete = (id: string, title: string) => {
+    setDeletingDoc({ id, title });
+  };
+
+  const confirmDeleteDocument = async () => {
+    if (!deletingDoc) return;
+    setDeletingBusy(true);
     try {
-      await api.deleteDocument(id);
-      setDocuments((prev) => prev.filter((d) => d.id !== id));
+      await api.deleteDocument(deletingDoc.id);
+      setDocuments((prev) => prev.filter((d) => d.id !== deletingDoc.id));
       showToast({
         title: 'Document Deleted',
-        message: `"${title}" has been deleted.`,
+        message: `"${deletingDoc.title}" has been deleted.`,
         type: 'success',
         module: 'documents',
       });
+      setDeletingDoc(null);
     } catch (err: any) {
-      alert(err.message || 'Failed to delete document');
+      showToast({
+        title: 'Delete Failed',
+        message: err?.message || 'Failed to delete document',
+        type: 'error',
+        module: 'documents',
+      });
+    } finally {
+      setDeletingBusy(false);
     }
   };
 
@@ -792,6 +809,17 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
         </div>,
           document.body
         )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingDoc)}
+        title="Delete Document"
+        message={`Are you sure you want to delete "${deletingDoc?.title || 'this document'}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+        busy={deletingBusy}
+        onCancel={() => setDeletingDoc(null)}
+        onConfirm={confirmDeleteDocument}
+      />
     </div>
   );
 };

@@ -210,6 +210,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               : [],
         });
         setAnnouncements(Array.isArray(res?.notices) ? res.notices : []);
+        const rawTargetHrs = Number(
+          res?.stats?.shiftHours ??
+            res?.stats?.targetHours ??
+            res?.shiftHours ??
+            res?.targetHours ??
+            0,
+        );
+        if (Number.isFinite(rawTargetHrs) && rawTargetHrs > 0) {
+          setShiftTargetHours(rawTargetHrs);
+        }
         if (isSuperAdmin) {
           setSaStats({
             stats: res?.stats || {},
@@ -2537,12 +2547,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 elapsedSeconds ||
                 (todayRec?.workingHours ? Math.round(todayRec.workingHours * 3600) : 0)
               );
-              const targetSecs = shiftTargetHours !== null && shiftTargetHours > 0 ? shiftTargetHours * 3600 : 0;
+              const effectiveTargetHours =
+                shiftTargetHours !== null && shiftTargetHours > 0 ? shiftTargetHours : 8;
+              const targetSecs = effectiveTargetHours * 3600;
               const progressPct = targetSecs > 0
-                ? Math.min(100, Math.round((workedSecs / targetSecs) * 100))
-                : checkInStr
-                  ? 100
-                  : 0;
+                ? Math.min(100, Math.max(0, (workedSecs / targetSecs) * 100))
+                : 0;
               const ringRadius = 42;
               const ringCirc = 2 * Math.PI * ringRadius;
               const ringOffset = ringCirc - (ringCirc * progressPct) / 100;
@@ -2637,7 +2647,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 strokeWidth="7.5"
                                 strokeLinecap="round"
                                 strokeDasharray={ringCirc}
-                                strokeDashoffset={isCheckedIn && progressPct === 0 ? ringCirc * 0.85 : ringOffset}
+                                strokeDashoffset={isCheckedIn && progressPct === 0 ? ringCirc * 0.96 : ringOffset}
                                 className="transition-all duration-500"
                               />
                             </svg>

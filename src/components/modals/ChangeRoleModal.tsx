@@ -19,6 +19,7 @@ import { ASSIGNABLE_ROLE_DEFINITIONS, getRoleDefinition, RoleDefinition } from '
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 interface ChangeRoleModalProps {
   isOpen: boolean;
@@ -123,6 +124,8 @@ export const ChangeRoleModal: React.FC<ChangeRoleModalProps> = ({
     }
   };
 
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   return (
     <div
       onClick={(e) => {
@@ -205,7 +208,9 @@ export const ChangeRoleModal: React.FC<ChangeRoleModalProps> = ({
                 const isSelected = selectedRole === def.role;
                 const isCurrent = (employee.role || 'EMPLOYEE') === def.role;
 
-                return (
+                const [confirmOpen, setConfirmOpen] = useState(false);
+
+  return (
                   <button
                     type="button"
                     key={def.role}
@@ -281,7 +286,7 @@ export const ChangeRoleModal: React.FC<ChangeRoleModalProps> = ({
           </button>
           <button
             type="button"
-            onClick={handleSubmit}
+            onClick={() => setConfirmOpen(true)}
             disabled={isLoading || isSelf || selectedRole === (employee.role || 'EMPLOYEE')}
             className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 cursor-pointer"
           >
@@ -299,6 +304,20 @@ export const ChangeRoleModal: React.FC<ChangeRoleModalProps> = ({
           </button>
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmOpen}
+        title="Confirm Role & Permission Change"
+        message={`Change ${employee.firstName} ${employee.lastName}'s role from ${employee.role || 'EMPLOYEE'} to ${selectedRole}?`}
+        confirmLabel="Update Role"
+        variant="primary"
+        busy={isLoading}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={async () => {
+          setConfirmOpen(false);
+          await handleSubmit();
+        }}
+      />
     </div>
   );
 };

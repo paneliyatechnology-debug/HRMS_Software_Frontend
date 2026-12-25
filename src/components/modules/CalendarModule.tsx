@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { AttendanceRecord, LeaveRequest } from '../../types/hrms';
 import { ThemedDatePicker } from '../modals/LeaveModal';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
@@ -509,13 +510,25 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
     }
   };
 
-  const handleDeleteEvent = async (eventId: string) => {
+  const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
+  const [deletingEventBusy, setDeletingEventBusy] = useState(false);
+
+  const handleDeleteEvent = (eventId: string) => {
+    setDeletingEventId(eventId);
+  };
+
+  const confirmDeleteEvent = async () => {
+    if (!deletingEventId) return;
+    setDeletingEventBusy(true);
     try {
-      await api.deleteCalendarEvent(eventId);
-      setEventsList((prev) => prev.filter((ev) => ev.id !== eventId));
+      await api.deleteCalendarEvent(deletingEventId);
+      setEventsList((prev) => prev.filter((ev) => ev.id !== deletingEventId));
       showToast({ type: 'success', title: 'Event Deleted', message: 'Event removed from calendar.' });
+      setDeletingEventId(null);
     } catch (err: any) {
       showToast({ type: 'error', title: 'Delete failed', message: err.message || 'Could not delete event.' });
+    } finally {
+      setDeletingEventBusy(false);
     }
   };
 
@@ -2295,6 +2308,17 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     </div>,
                     document.body
                   )}
+
+                <ConfirmDialog
+                  isOpen={Boolean(deletingEventId)}
+                  title="Delete Calendar Event"
+                  message="Are you sure you want to delete this event from the calendar?"
+                  confirmLabel="Delete Event"
+                  variant="danger"
+                  busy={deletingEventBusy}
+                  onCancel={() => setDeletingEventId(null)}
+                  onConfirm={confirmDeleteEvent}
+                />
               </div>
             );
 };

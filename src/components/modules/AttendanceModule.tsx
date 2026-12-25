@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import {
@@ -1676,26 +1677,41 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   };
 
-  const handleCancelWfh = async (id: string) => {
-    setWfhProcessingId(id);
-    try {
-      await api.cancelWfhRequest(id);
-      showToast({
-        type: 'info',
-        title: 'WFH Request Cancelled',
-        message: 'Your WFH request has been cancelled.',
-      });
-      await loadWfhRequests();
-      await refreshWorkSession();
-    } catch (err: any) {
-      showToast({
-        type: 'error',
-        title: 'Cancel Failed',
-        message: err?.message || 'Could not cancel WFH request.',
-      });
-    } finally {
-      setWfhProcessingId(null);
-    }
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const handleCancelWfh = (id: string) => {
+    setConfirmAction({
+      title: 'Cancel WFH Request',
+      message: 'Are you sure you want to cancel this Work From Home request?',
+      confirmLabel: 'Cancel Request',
+      onConfirm: async () => {
+        setWfhProcessingId(id);
+        try {
+          await api.cancelWfhRequest(id);
+          showToast({
+            type: 'info',
+            title: 'WFH Request Cancelled',
+            message: 'Your WFH request has been cancelled.',
+          });
+          await loadWfhRequests();
+          await refreshWorkSession();
+        } catch (err: any) {
+          showToast({
+            type: 'error',
+            title: 'Cancel Failed',
+            message: err?.message || 'Could not cancel WFH request.',
+          });
+        } finally {
+          setWfhProcessingId(null);
+        }
+      },
+    });
   };
 
   useEffect(() => {
@@ -4879,13 +4895,20 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         </div>
                         <button
                           type="button"
-                          onClick={async () => {
-                            try {
-                              await api.deleteUser(ku.id);
-                              await loadKioskUsers();
-                            } catch (err: any) {
-                              showToast({ type: 'error', title: 'Delete Failed', message: err?.message || 'Could not remove user.' });
-                            }
+                          onClick={() => {
+                            setConfirmAction({
+                              title: 'Remove Kiosk User',
+                              message: `Are you sure you want to remove "${ku.name || ku.email || 'this user'}"?`,
+                              confirmLabel: 'Remove',
+                              onConfirm: async () => {
+                                try {
+                                  await api.deleteUser(ku.id);
+                                  await loadKioskUsers();
+                                } catch (err: any) {
+                                  showToast({ type: 'error', title: 'Delete Failed', message: err?.message || 'Could not remove user.' });
+                                }
+                              },
+                            });
                           }}
                           className="h-9 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition"
                         >
@@ -4902,6 +4925,26 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         </div>,
         document.body
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmAction)}
+        title={confirmAction?.title || 'Confirm Action'}
+        message={confirmAction?.message || 'Are you sure you want to continue?'}
+        confirmLabel={confirmAction?.confirmLabel || 'Confirm'}
+        variant="danger"
+        busy={confirmBusy}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={async () => {
+          if (!confirmAction) return;
+          setConfirmBusy(true);
+          try {
+            await confirmAction.onConfirm();
+          } finally {
+            setConfirmBusy(false);
+            setConfirmAction(null);
+          }
+        }}
+      />
     </div>
   );
 };

@@ -28,6 +28,7 @@ import { useSocket } from '../../context/SocketContext';
 import { Employee } from '../../types/hrms';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { ThemedDateInput, ThemedSelect } from '../common/ThemedControls';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 const MEETING_TIME_SLOTS = Array.from({ length: 24 * 4 }, (_, idx) => {
   const totalMins = idx * 15;
@@ -131,6 +132,13 @@ export const MeetingsModule: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'INSTANT' | 'SCHEDULED' | 'RECURRING'>('ALL');
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const newMenuRef = useRef<HTMLDivElement | null>(null);
+  const [meetingConfirm, setMeetingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [meetingConfirmBusy, setMeetingConfirmBusy] = useState(false);
 
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -785,9 +793,16 @@ export const MeetingsModule: React.FC = () => {
                           {m.effectiveStatus === 'LIVE' && (
                             <button
                               type="button"
-                              onClick={async () => {
-                                await api.endMeeting(m.id);
-                                await loadMeetings();
+                              onClick={() => {
+                                setMeetingConfirm({
+                                  title: 'End Meeting',
+                                  message: `Are you sure you want to end "${m.title}" for everyone?`,
+                                  confirmLabel: 'End Meeting',
+                                  onConfirm: async () => {
+                                    await api.endMeeting(m.id);
+                                    await loadMeetings();
+                                  },
+                                });
                               }}
                               className="h-[38px] px-3 rounded-[12px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 inline-flex items-center gap-1 cursor-pointer"
                               title="End meeting for everyone"
@@ -799,9 +814,16 @@ export const MeetingsModule: React.FC = () => {
 
                           <button
                             type="button"
-                            onClick={async () => {
-                              await api.cancelMeeting(m.id);
-                              await loadMeetings();
+                            onClick={() => {
+                              setMeetingConfirm({
+                                title: 'Cancel Meeting',
+                                message: `Are you sure you want to cancel "${m.title}"?`,
+                                confirmLabel: 'Cancel Meeting',
+                                onConfirm: async () => {
+                                  await api.cancelMeeting(m.id);
+                                  await loadMeetings();
+                                },
+                              });
                             }}
                             className="h-[38px] w-[38px] rounded-[12px] border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"
                             title="Cancel Meeting"
@@ -1190,6 +1212,26 @@ export const MeetingsModule: React.FC = () => {
           Loading meeting details...
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(meetingConfirm)}
+        title={meetingConfirm?.title || 'Confirm Action'}
+        message={meetingConfirm?.message || 'Are you sure?'}
+        confirmLabel={meetingConfirm?.confirmLabel || 'Confirm'}
+        variant="danger"
+        busy={meetingConfirmBusy}
+        onCancel={() => setMeetingConfirm(null)}
+        onConfirm={async () => {
+          if (!meetingConfirm) return;
+          setMeetingConfirmBusy(true);
+          try {
+            await meetingConfirm.onConfirm();
+          } finally {
+            setMeetingConfirmBusy(false);
+            setMeetingConfirm(null);
+          }
+        }}
+      />
     </div>
   );
 };

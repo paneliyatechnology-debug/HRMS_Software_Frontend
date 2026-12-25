@@ -1634,6 +1634,23 @@ async function correctAttendance(attendanceId: string, data: {
   }
 }
 
+// 30b. DELETE /attendance/:attendanceId (Temporary delete clock-in log)
+async function deleteAttendance(attendanceId: string) {
+  try {
+    const response = await http.delete(`/attendance/${attendanceId}`);
+    clearApiCache('/attendance');
+    clearApiCache('/dashboard');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance log could not be deleted.');
+  }
+}
+
 /* ==========================================================================
    MODULE 5: LEAVE TYPES (4 ENDPOINTS)
    ========================================================================== */
@@ -5200,6 +5217,7 @@ export const api = new Proxy({
   getAttendance,
   getAttendanceRecord,
   updateAttendance,
+  deleteAttendance,
   correctAttendance,
   regularizeAttendance,
   getWorkHistory,

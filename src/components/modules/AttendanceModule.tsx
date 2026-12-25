@@ -3839,6 +3839,29 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               <ChevronLeft className="w-4 h-4" />
               <span>Back to Attendance</span>
             </button>
+            {!isEmployeeView && viewingLogDetail.rec?.id && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetId = viewingLogDetail.rec.id;
+                  if (!targetId) return;
+                  if (!window.confirm('Delete this clock-in attendance log? This action cannot be undone.')) return;
+                  try {
+                    await api.deleteAttendance(targetId);
+                    showToast({ type: 'success', title: 'Log Deleted', message: 'Clock-in attendance log removed.' });
+                    setViewingLogDetail(null);
+                    onRefresh();
+                  } catch (err: unknown) {
+                    const msg = err instanceof Error ? err.message : 'Could not delete attendance log.';
+                    showToast({ type: 'error', title: 'Delete Failed', message: msg });
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete Log</span>
+              </button>
+            )}
           </div>
           <div className="p-4 sm:p-6">
             {renderPunchTimeline(

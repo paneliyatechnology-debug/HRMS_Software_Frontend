@@ -20,6 +20,7 @@ import {
   KeyRound,
   Smartphone,
   Copy,
+  Globe2,
 } from 'lucide-react';
 import { Employee, Department } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
@@ -31,6 +32,7 @@ import { getRoleDefinition } from '../../lib/roleConfig';
 import { canDeleteUser, pickPrimaryRole } from '../../lib/rolePermissions';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 import { CustomAccessModal } from '../modals/CustomAccessModal';
+import { GlobalAccessModal } from '../modals/GlobalAccessModal';
 
 interface EmployeesModuleProps {
   employees: Employee[];
@@ -38,7 +40,7 @@ interface EmployeesModuleProps {
   onSelectEmployee: (emp: Employee) => void;
   onOpenAddModal: () => void;
   onRefresh?: () => void;
-  onOpenChatWithEmployee?: (empId: string) => void;
+  onOpenChatWithEmployee?: (empId: string, meta?: { name?: string; email?: string }) => void;
   portalMode?: 'employee' | 'admin';
   loading?: boolean;
 }
@@ -135,6 +137,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   const [photoRequestBusy, setPhotoRequestBusy] = useState<string | null>(null);
   const [editingEmp, setEditingEmp] = useState<Employee | null>(null);
   const [accessEmp, setAccessEmp] = useState<Employee | null>(null);
+  const [globalAccessOpen, setGlobalAccessOpen] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [editForm, setEditForm] = useState({
     firstName: '',
@@ -573,10 +576,20 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {(String(user?.role || '').toUpperCase() === 'ADMIN' || String(user?.role || '').toUpperCase() === 'SUPER_ADMIN') && (
+            <button
+              type="button"
+              onClick={() => setGlobalAccessOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#CBE4D3] bg-[#EEF8F1] hover:bg-[#DFF2E5] text-[#0A4D33] font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer"
+            >
+              <Globe2 className="w-4 h-4 shrink-0" />
+              <span>Global Access</span>
+            </button>
+          )}
           <button
             onClick={onOpenAddModal}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add Employee</span>
@@ -890,7 +903,12 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       {onOpenChatWithEmployee && (
                         <button
                           type="button"
-                          onClick={() => onOpenChatWithEmployee(emp.id)}
+                          onClick={() =>
+                            onOpenChatWithEmployee(emp.userId || emp.id, {
+                              name: `${emp.firstName || ''} ${emp.lastName || ''}`.trim(),
+                              email: emp.email,
+                            })
+                          }
                           aria-label="Chat"
                           className="group relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                         >
@@ -1170,7 +1188,12 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                             <button
                               type="button"
                               id={`btn-chat-${emp.id}`}
-                              onClick={() => onOpenChatWithEmployee?.(emp.id)}
+                              onClick={() =>
+                                onOpenChatWithEmployee?.(emp.userId || emp.id, {
+                                  name: `${emp.firstName || ''} ${emp.lastName || ''}`.trim(),
+                                  email: emp.email,
+                                })
+                              }
                               aria-label="Chat"
                               className="group relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                             >
@@ -1696,6 +1719,20 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   )
                 : prev,
             );
+            onRefresh?.();
+          }}
+          onToast={(toast) => showToast({ ...toast, module: 'employees' })}
+          onOpenGlobal={() => setGlobalAccessOpen(true)}
+        />,
+        document.body,
+      )}
+      {typeof document !== 'undefined' && globalAccessOpen && createPortal(
+        <GlobalAccessModal
+          isOpen={globalAccessOpen}
+          onClose={() => setGlobalAccessOpen(false)}
+          onUpdated={() => {
+            clearApiCache('/users');
+            void loadLiveEmployees();
             onRefresh?.();
           }}
           onToast={(toast) => showToast({ ...toast, module: 'employees' })}

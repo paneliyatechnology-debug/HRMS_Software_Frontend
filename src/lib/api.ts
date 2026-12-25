@@ -277,7 +277,19 @@ http.interceptors.response.use(
   (response) => {
     const method = String(response?.config?.method || 'get').toLowerCase();
     if (method === 'post' || method === 'put' || method === 'patch' || method === 'delete') {
-      clearApiCache();
+      const reqUrl = String(response?.config?.url || '');
+      if (
+        reqUrl.includes('/users/fcm-token') ||
+        reqUrl.includes('/attendance/sync-ip') ||
+        reqUrl.includes('/chat/typing') ||
+        reqUrl.startsWith('/ai/')
+      ) {
+        // Non-entity telemetry/ack mutations do not invalidate the whole GET cache
+      } else if (reqUrl.includes('/notices')) {
+        clearApiCache('/notices');
+      } else {
+        clearApiCache();
+      }
     }
     return response;
   },
@@ -631,6 +643,32 @@ async function getProfile() {
         ? error.message
         : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Profile could not be loaded.');
+  }
+}
+
+// 9b. PATCH /users/profile (Edit own profile - all roles)
+async function updateOwnProfile(data: {
+  firstName?: string;
+  lastName?: string;
+  phone?: string | null;
+  gender?: 'Male' | 'Female' | 'Other' | null;
+  dateOfBirth?: string | null;
+  address?: string | null;
+}) {
+  try {
+    const response = await http.patch('/users/profile', data, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/users/profile');
+    clearApiCache('/users');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Profile could not be updated.');
   }
 }
 
@@ -1936,6 +1974,16 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     assignedTo: l.assignedTo || null,
     assignedToName: l.assignedToName || null,
     assignedToRole: l.assignedToRole || null,
+    approvers: Array.isArray(l.approvers)
+      ? l.approvers.map((a: any) => ({
+          approverId: String(a.approverId || ''),
+          approverName: a.approverName || null,
+          approverRole: a.approverRole || null,
+          status: (a.status === 'Approved' || a.status === 'Rejected' ? a.status : 'Pending') as 'Pending' | 'Approved' | 'Rejected',
+          response: a.response || null,
+          reviewedAt: a.reviewedAt || null,
+        }))
+      : [],
     reviewedBy: l.reviewedBy || null,
     reviewedByName: l.reviewedByName || null,
     reviewedByRole: l.reviewedByRole || null,
@@ -1948,6 +1996,7 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
 export interface ApplyLeaveInput {
   userId?: string;
   assignedTo?: string;
+  assignedToIds?: string[];
   leaveType: string;
   reason: string;
   days?: Array<{ date: string; portion: string }>;
@@ -1999,9 +2048,15 @@ async function applyLeave(data: ApplyLeaveInput) {
       }
     }
 
+    const assignedToIds = Array.isArray(data.assignedToIds)
+      ? Array.from(new Set(data.assignedToIds.map((id) => String(id || '').trim()).filter(Boolean)))
+      : data.assignedTo
+        ? [data.assignedTo]
+        : [];
     const payload = {
       userId: data.userId || undefined,
-      assignedTo: data.assignedTo || undefined,
+      assignedTo: assignedToIds[0] || undefined,
+      assignedToIds: assignedToIds.length ? assignedToIds : undefined,
       leaveType: data.leaveType,
       reason: data.reason,
       days: daysArray,
@@ -2042,7 +2097,7 @@ async function listLeaveApprovers(): Promise<Array<{
 }
 
 // 36. GET /leaves (List leave)
-async function listLeaves(params?: { page?: number; limit?: number; userId?: string; status?: string }) {
+async function listLeaves(params?: { page?: number; limit?: number; userId?: string; status?: string; year?: number | string; month?: number | string }) {
   try {
     const data = await deduplicatedGet('/leaves', { params });
     const rawList = Array.isArray(data)
@@ -4256,6 +4311,8 @@ async function listLeavesPaginated(params?: {
   limit?: number;
   userId?: string;
   status?: string;
+  year?: number | string;
+  month?: number | string;
 }) {
   const page = params?.page || 1;
   const limit = params?.limit || 10;
@@ -4453,6 +4510,43 @@ async function updateEmployeeAccess(
         ? error.message
         : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Employee access could not be updated.');
+  }
+}
+
+async function getGlobalEmployeeAccess(roleScope: 'ALL_NON_ADMIN' | 'EMPLOYEE' = 'ALL_NON_ADMIN') {
+  try {
+    const response = await http.get('/users/access/global', {
+      params: { roleScope },
+    });
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Global access settings could not be loaded.');
+  }
+}
+
+async function updateGlobalEmployeeAccess(payload: {
+  featureKey: string;
+  enabled: boolean;
+  roleScope?: 'ALL_NON_ADMIN' | 'EMPLOYEE';
+}) {
+  try {
+    const response = await http.patch('/users/access/global', payload, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/users');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Global access could not be updated.');
   }
 }
 
@@ -4991,9 +5085,12 @@ export const api = new Proxy({
   getEmployees,
   listCompanyDirectory,
   getDashboard,
+  updateOwnProfile,
   createEmployee,
   updateEmployee,
   updateEmployeeAccess,
+  getGlobalEmployeeAccess,
+  updateGlobalEmployeeAccess,
   deleteEmployee,
   deleteUser,
   deactivateEmployee,

@@ -321,11 +321,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             return (
               <div
                 key={item.id}
-                className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
-                  isBirthday
-                    ? 'bg-pink-50/40 border-pink-200/80'
-                    : 'bg-amber-50/40 border-amber-200/80'
-                }`}
+                className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${isBirthday
+                  ? 'bg-pink-50/40 border-pink-200/80'
+                  : 'bg-amber-50/40 border-amber-200/80'
+                  }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-700 shrink-0 overflow-hidden">
@@ -347,11 +346,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     type="button"
                     disabled={busy || item.wishedToday}
                     onClick={() => handleSendCelebrationWish(item)}
-                    className={`h-8 px-3 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-                      item.wishedToday
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
-                        : 'bg-[#086B43] hover:bg-[#065736] text-white shadow-2xs disabled:opacity-60'
-                    }`}
+                    className={`h-8 px-3 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${item.wishedToday
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                      : 'bg-[#086B43] hover:bg-[#065736] text-white shadow-2xs disabled:opacity-60'
+                      }`}
                   >
                     {item.wishedToday ? (
                       <>
@@ -380,9 +378,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   useCompanyLive(['employees'], () => {
     void loadPhotoRequests();
   });
-  useCompanyLive(['all', 'employees', 'attendance', 'leaves', 'announcements', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
+  useCompanyLive(['leaves', 'announcements', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
     setLiveTick((t) => t + 1);
-    onRefreshData?.();
   });
 
   // Current system clock
@@ -1623,8 +1620,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <strong className="text-xs font-semibold text-[#111827] truncate">{item.title}</strong>
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${item.priority === 'High' || item.priority === 'Urgent'
-                                ? 'bg-amber-50 text-amber-700'
-                                : 'bg-[#E5F5EB] text-[#166534]'
+                              ? 'bg-amber-50 text-amber-700'
+                              : 'bg-[#E5F5EB] text-[#166534]'
                               }`}
                           >
                             {item.priority || 'Notice'}
@@ -1924,7 +1921,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             ? liveBreakSecs > 0
                               ? formatSecondsToWords(liveBreakSecs)
                               : (todayRec as any)?.formattedTotalBreak ||
-                                (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s')
+                              (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s')
                             : '0s';
 
                           return (
@@ -2113,8 +2110,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               onClick={() => setStaffPage(pageNum)}
                               disabled={staffPageLoading}
                               className={`w-8 h-8 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${isActive
-                                  ? 'bg-[#166534] text-white shadow-xs'
-                                  : 'bg-white border border-[#E2EAE5] text-[#64748B] hover:bg-[#E5F5EB]/60'
+                                ? 'bg-[#166534] text-white shadow-xs'
+                                : 'bg-white border border-[#E2EAE5] text-[#64748B] hover:bg-[#E5F5EB]/60'
                                 }`}
                             >
                               {pageNum}
@@ -3114,11 +3111,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 const isLive = st === 'LIVE';
                                 const timeLabel = m?.scheduledStart
                                   ? new Date(m.scheduledStart).toLocaleString('en-GB', {
-                                      day: '2-digit',
-                                      month: 'short',
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })
+                                    day: '2-digit',
+                                    month: 'short',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })
                                   : 'Instant';
                                 return (
                                   <button

@@ -136,7 +136,7 @@ function saveAuthUserCookie(u: any): void {
   if (!u || !u.id) return;
   try {
     sessionStorage.setItem('hrms_auth_user_full', JSON.stringify(u));
-  } catch {}
+  } catch { }
   const compact = {
     id: u.id,
     firstName: u.firstName || '',
@@ -164,13 +164,13 @@ function readCachedAuthUser(): User | null {
       const parsed = JSON.parse(full);
       if (parsed && parsed.id) return parsed;
     }
-  } catch {}
+  } catch { }
   const raw = getCookie('hrms_auth_user');
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
       if (parsed && parsed.id) return parsed;
-    } catch {}
+    } catch { }
   }
   return null;
 }
@@ -271,6 +271,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (isLoading || !isAuthenticated) return;
+    let lastCheckedAt = Date.now();
     void refreshPlanStatus();
   }, [isLoading, isAuthenticated, refreshPlanStatus]);
 
@@ -355,7 +356,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           removeCookie('hrms_current_role');
           removeCookie('hrms_portal_mode');
         }
-      } catch {}
+      } catch { }
     }
 
     const cachedUser = readCachedAuthUser();
@@ -394,10 +395,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const dynamicModules = Array.isArray(customMods)
             ? customMods
             : profile.allowedModules ||
-              profile.user?.allowedModules ||
-              profile.modules ||
-              profile.user?.modules ||
-              undefined;
+            profile.user?.allowedModules ||
+            profile.modules ||
+            profile.user?.modules ||
+            undefined;
           const next = {
             ...(cachedUser || {}),
             ...profile.user,
@@ -459,6 +460,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    let timer = 0;
     const onCompanyData = (event: Event) => {
       if (!isAuthenticated) return;
       const scope = String((event as CustomEvent).detail?.scope || '');
@@ -489,10 +491,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             return next;
           });
         })
-        .catch(() => {});
+        .catch(() => { });
     };
     window.addEventListener('hrms_company_data', onCompanyData);
-    return () => window.removeEventListener('hrms_company_data', onCompanyData);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('hrms_company_data', onCompanyData);
+    };
   }, [isAuthenticated]);
 
   const setPortalMode = (mode: PortalMode) => {
@@ -827,7 +832,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const logout = async () => {
     try {
       await api.logout();
-    } catch {}
+    } catch { }
     setIsAuthenticated(false);
     setUser(emptyUser);
     removeCookie('hrms_is_authenticated');
@@ -838,7 +843,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     removeCookie('bearerToken');
     try {
       sessionStorage.removeItem('hrms_auth_user_full');
-    } catch {}
+    } catch { }
     purgeAuthLocalStorage();
     window.dispatchEvent(new Event('hrms_auth_logout'));
   };

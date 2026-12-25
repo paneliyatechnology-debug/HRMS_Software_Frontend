@@ -202,6 +202,27 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [duration, setDuration] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'>('All');
+  const currentYearNum = new Date().getFullYear();
+  const [selectedYear, setSelectedYear] = useState<string>('');
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const yearOptions = useMemo(() => [currentYearNum + 1, currentYearNum, currentYearNum - 1, currentYearNum - 2, currentYearNum - 3], [currentYearNum]);
+  const monthOptions = useMemo(
+    () => [
+      { value: '1', label: 'January' },
+      { value: '2', label: 'February' },
+      { value: '3', label: 'March' },
+      { value: '4', label: 'April' },
+      { value: '5', label: 'May' },
+      { value: '6', label: 'June' },
+      { value: '7', label: 'July' },
+      { value: '8', label: 'August' },
+      { value: '9', label: 'September' },
+      { value: '10', label: 'October' },
+      { value: '11', label: 'November' },
+      { value: '12', label: 'December' },
+    ],
+    [],
+  );
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
@@ -224,7 +245,10 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     setLeavesListLoading(true);
     try {
       if (search.trim()) {
-        const list = await api.listLeaves();
+        const list = await api.listLeaves({
+          year: selectedYear || undefined,
+          month: selectedMonth || undefined,
+        });
         setFetchedLeaves(Array.isArray(list) ? list : []);
         setServerPageLeaves(null);
         setServerTotal(null);
@@ -234,6 +258,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           page: currentPage,
           limit: itemsPerPage,
           status: statusFilter !== 'All' ? statusFilter : undefined,
+          year: selectedYear || undefined,
+          month: selectedMonth || undefined,
         });
         const rows = Array.isArray(res.leaves) ? res.leaves : [];
         setServerPageLeaves(rows);
@@ -246,7 +272,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     } finally {
       setLeavesListLoading(false);
     }
-  }, [currentPage, statusFilter, search, canManageLeaves]);
+  }, [currentPage, statusFilter, search, selectedYear, selectedMonth]);
 
   useEffect(() => {
     void loadLeavesFromApi();
@@ -343,7 +369,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, statusFilter]);
+  }, [search, statusFilter, selectedYear, selectedMonth]);
 
   // Approval modal state
   const [approvingLeave, setApprovingLeave] = useState<LeaveRequest | null>(null);
@@ -670,7 +696,21 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     const matchesStatus =
       statusFilter === 'All' || (l.status || '').toLowerCase() === statusFilter.toLowerCase();
 
-    return matchesSearch && matchesStatus;
+    const matchesYearMonth = (() => {
+      if (!selectedYear && !selectedMonth) return true;
+      const dates = Array.isArray(l.days) && l.days.length > 0
+        ? l.days.map((d) => String(d.date || ''))
+        : [String(l.startDate || ''), String(l.endDate || '')].filter(Boolean);
+      return dates.some((ds) => {
+        const m = ds.match(/^(\d{4})-(\d{2})/);
+        if (!m) return false;
+        const yOk = !selectedYear || m[1] === selectedYear;
+        const moOk = !selectedMonth || Number(m[2]) === Number(selectedMonth);
+        return yOk && moOk;
+      });
+    })();
+
+    return matchesSearch && matchesStatus && matchesYearMonth;
   });
 
   const isBackendPaginated =
@@ -688,6 +728,16 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     ? Math.min(startIndex + paginatedLeaves.length, totalItemsCount)
     : Math.min(startIndex + itemsPerPage, displayedLeaves.length);
 
+  const canDecideLeave = (leave: LeaveRequest) => {
+    if (leave.status !== 'Pending') return false;
+    if (myId && leave.employeeId === myId) return false;
+    if (Array.isArray(leave.approvers) && leave.approvers.length > 0) {
+      const mine = myId ? leave.approvers.find((a) => a.approverId === myId) : undefined;
+      return Boolean(mine && mine.status === 'Pending');
+    }
+    return canApproveRejectLeave(user);
+  };
+
   const handleOpenApproveModal = (leave: LeaveRequest) => {
     setApprovingLeave(leave);
     setApprovalRemarks('');
@@ -703,18 +753,35 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
     setProcessingId(id);
     try {
-      await api.acceptLeave(id, note);
+      const res = await api.acceptLeave(id, note);
+      const finalStatus: 'Approved' | 'Rejected' | 'Pending' =
+        res?.finalStatus === 'Pending' || res?.leave?.status === 'Pending'
+          ? 'Pending'
+          : res?.finalStatus === 'Rejected' || res?.leave?.status === 'Rejected'
+            ? 'Rejected'
+            : 'Approved';
       showToast({
-        type: 'success',
-        title: 'Leave Approved Successfully',
-        message: `${empName}'s ${leaveType} has been approved and leave balance deducted.`,
+        type: finalStatus === 'Rejected' ? 'warning' : 'success',
+        title:
+          finalStatus === 'Pending'
+            ? 'Approval Recorded'
+            : finalStatus === 'Rejected'
+              ? 'Leave Rejected by Majority'
+              : 'Leave Approved Successfully',
+        message:
+          res?.message ||
+          (finalStatus === 'Pending'
+            ? 'Your approval is recorded. Waiting for remaining approver(s).'
+            : finalStatus === 'Rejected'
+              ? `${empName}'s ${leaveType} was rejected by majority vote.`
+              : `${empName}'s ${leaveType} has been approved and leave balance deducted.`),
       });
       emitLeaveStatusUpdated({
         id,
         employeeId: empId,
         employeeName: empName,
         leaveType,
-        status: 'Approved',
+        status: finalStatus,
         reason: note,
       });
       setApprovingLeave(null);
@@ -723,7 +790,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('hrms_leaves_updated', {
-            detail: { id, employeeId: empId, status: 'Approved', response: note, comments: note },
+            detail: { id, employeeId: empId, status: finalStatus, response: note, comments: note },
           })
         );
       }
@@ -783,17 +850,30 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
     setProcessingId(leaveId);
     try {
-      await api.rejectLeave(leaveId, note);
+      const res = await api.rejectLeave(leaveId, note);
+      const finalStatus: 'Rejected' | 'Approved' | 'Pending' =
+        res?.finalStatus === 'Pending' || res?.leave?.status === 'Pending'
+          ? 'Pending'
+          : res?.finalStatus === 'Approved' || res?.leave?.status === 'Approved'
+            ? 'Approved'
+            : 'Rejected';
       showToast({
-        type: 'warning',
-        title: 'Leave Request Rejected',
-        message: `${empName}'s leave application was rejected with note: "${note}"`,
+        type: finalStatus === 'Approved' ? 'success' : 'warning',
+        title:
+          finalStatus === 'Pending'
+            ? 'Rejection Vote Recorded'
+            : finalStatus === 'Approved'
+              ? 'Leave Approved by Majority'
+              : 'Leave Request Rejected',
+        message:
+          res?.message ||
+          `${empName}'s leave application was rejected with note: "${note}"`,
       });
       emitLeaveStatusUpdated({
         id: leaveId,
         employeeId: empId,
         employeeName: empName,
-        status: 'Rejected',
+        status: finalStatus,
         reason: note,
       });
       setRejectingLeave(null);
@@ -802,7 +882,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('hrms_leaves_updated', {
-            detail: { id: leaveId, employeeId: empId, status: 'Rejected', response: note, comments: note },
+            detail: { id: leaveId, employeeId: empId, status: finalStatus, response: note, comments: note },
           })
         );
       }
@@ -910,7 +990,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           {isProcessing ? 'Cancelling...' : 'Cancel Leave'}
                         </button>
                       )}
-                    {canApproveRejectLeave(user) && (!myId || viewingLeave.employeeId !== myId) && viewingLeave.status === 'Pending' && (
+                    {canDecideLeave(viewingLeave) && (
                       <>
                         <button
                           type="button"
@@ -996,7 +1076,49 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         </span>
                       )}
                     </div>
-                    {viewingLeave.assignedToName && (
+                    {Array.isArray(viewingLeave.approvers) && viewingLeave.approvers.length > 0 ? (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[11px] font-semibold text-slate-500 block">
+                          Assigned Approvers (
+                          {viewingLeave.approvers.filter((a) => a.status === 'Approved').length} Approved ·{' '}
+                          {viewingLeave.approvers.filter((a) => a.status === 'Rejected').length} Rejected ·{' '}
+                          {viewingLeave.approvers.filter((a) => a.status === 'Pending').length} Pending)
+                        </span>
+                        <div className="space-y-1">
+                          {viewingLeave.approvers.map((ap) => {
+                            const roleLabel =
+                              ap.approverRole === 'TEAM_LEADER' || ap.approverRole === 'SUPERVISOR'
+                                ? 'Team Leader'
+                                : ap.approverRole === 'ADMIN'
+                                  ? 'Admin'
+                                  : ap.approverRole || '';
+                            const pillClass =
+                              ap.status === 'Approved'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : ap.status === 'Rejected'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-amber-50 text-amber-700 border-amber-200';
+                            return (
+                              <div
+                                key={ap.approverId}
+                                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200/80 text-[11px]"
+                              >
+                                <span className="font-semibold text-slate-800">
+                                  {ap.approverName || 'Approver'}
+                                  {roleLabel ? <span className="text-slate-500 font-normal"> ({roleLabel})</span> : null}
+                                </span>
+                                <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${pillClass}`}>
+                                  {ap.status}
+                                </span>
+                                {ap.response && (
+                                  <span className="w-full text-[11px] text-slate-600">{ap.response}</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : viewingLeave.assignedToName ? (
                       <p className="text-[11px] text-slate-500">
                         Assigned to:{' '}
                         <span className="font-semibold text-slate-700">
@@ -1011,7 +1133,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             : ''}
                         </span>
                       </p>
-                    )}
+                    ) : null}
                     <p
                       className={`text-xs sm:text-sm leading-relaxed ${viewingLeave.response || viewingLeave.comments
                         ? viewingLeave.status === 'Rejected'
@@ -1274,6 +1396,30 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   </button>
                 )}
 
+                <select
+                  aria-label="Filter by year"
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  className="h-[42px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
+                >
+                  <option value="">All Years</option>
+                  {yearOptions.map((y) => (
+                    <option key={y} value={String(y)}>{y}</option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="h-[42px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
+                >
+                  <option value="">All Months</option>
+                  {monthOptions.map((m) => (
+                    <option key={m.value} value={m.value}>{m.label}</option>
+                  ))}
+                </select>
+
                 <div className="relative flex-1 sm:w-[190px] xl:w-[220px] min-w-[140px]">
                   <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -1373,6 +1519,28 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     <span>Add Leave Type</span>
                   </button>
                 )}
+                <select
+                  aria-label="Filter by year"
+                  value={selectedYear}
+                  onChange={(e) => setSelectedYear(e.target.value)}
+                  className="h-[42px] px-2.5 rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-[#086B43]/50 cursor-pointer shrink-0"
+                >
+                  <option value="">All Years</option>
+                  {yearOptions.map((y) => (
+                    <option key={y} value={String(y)}>{y}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by month"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="h-[42px] px-2.5 rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-[#086B43]/50 cursor-pointer shrink-0"
+                >
+                  <option value="">All Months</option>
+                  {monthOptions.map((m) => (
+                    <option key={m.value} value={m.value}>{m.label}</option>
+                  ))}
+                </select>
                 <div className="relative w-full sm:w-[220px] lg:w-[250px]">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
@@ -1612,7 +1780,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             {isProcessing ? 'Cancelling...' : 'Cancel'}
                           </button>
                         )}
-                        {canApproveRejectLeave(user) && leave.status === 'Pending' && (
+                        {canDecideLeave(leave) && (
                           <>
                             <button
                               onClick={() => handleOpenApproveModal(leave)}
@@ -1869,7 +2037,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   </span>
                                 </button>
                               )}
-                              {canApproveRejectLeave(user) && (!myId || leave.employeeId !== myId) && leave.status === 'Pending' && (
+                              {canDecideLeave(leave) && (
                                 <>
                                   <button
                                     type="button"

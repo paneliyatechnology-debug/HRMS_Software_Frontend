@@ -20,6 +20,7 @@ interface CustomAccessModalProps {
   onClose: () => void;
   onSaved: (updated: { id: string; customModules: string[] | null; customPermissions: string[] | null }) => void;
   onToast: (toast: { title: string; message: string; type: 'success' | 'error' }) => void;
+  onOpenGlobal?: () => void;
 }
 
 export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
@@ -28,6 +29,7 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
   onClose,
   onSaved,
   onToast,
+  onOpenGlobal,
 }) => {
   const [selectedModules, setSelectedModules] = useState<string[]>([]);
   const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
@@ -244,102 +246,151 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5 [scrollbar-width:thin]">
           {activeTab === 'quick' && (
             <div className="space-y-3">
-              <p className="text-xs text-[#64748B]">
-                Quickly grant or revoke key HR &amp; management capabilities for this user.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+                <span>
+                  Changes here apply <strong>only to {employee.firstName} {employee.lastName}</strong>.
+                </span>
+                {onOpenGlobal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenGlobal();
+                    }}
+                    className="font-bold text-[#0A4D33] underline underline-offset-2 hover:text-[#065C32] cursor-pointer shrink-0"
+                  >
+                    Change for All Employees →
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-2.5">
                 {[
                   {
-                    key: 'hr_attendance',
-                    label: 'All Employees Attendance',
-                    desc: 'View & manage attendance for all staff',
+                    key: 'custom_face_selfie',
+                    label: 'Selfie Face Punch',
+                    desc: 'Require live selfie camera verification when clocking in or out.',
+                    whereUsed: 'Clock-In / Punch Screen (Camera Selfie)',
                     moduleId: 'attendance',
-                    perms: ['attendance.manage'],
-                  },
-                  {
-                    key: 'hr_leave_approve',
-                    label: 'Leave Approve',
-                    desc: 'Approve or reject employee leave requests',
-                    moduleId: 'leaves',
-                    perms: ['leave.manage', 'leave.type.manage'],
-                  },
-                  {
-                    key: 'hr_payroll',
-                    label: 'Payroll Management',
-                    desc: 'Generate and manage employee payslips',
-                    moduleId: 'payroll',
-                    perms: ['payroll.manage'],
-                  },
-                  {
-                    key: 'hr_recruitment',
-                    label: 'Recruitment & Hiring',
-                    desc: 'Manage job openings and candidates',
-                    moduleId: 'recruitment',
-                    perms: ['recruitment.manage'],
-                  },
-                  {
-                    key: 'custom_employees',
-                    label: 'Employees Directory',
-                    desc: 'Add, edit, or manage employee records',
-                    moduleId: 'employees',
-                    perms: ['users.manage'],
+                    perms: ['face.recognition'],
+                    removeModuleOnDisable: false,
                   },
                   {
                     key: 'custom_face_clock',
                     label: 'Face Clock Kiosk',
-                    desc: 'Access biometric face clock terminal',
+                    desc: 'Allow access to the biometric Face Scan kiosk terminal.',
+                    whereUsed: 'Sidebar → Face Clock',
                     moduleId: 'face-clock',
                     perms: ['face.clock'],
+                    removeModuleOnDisable: true,
                   },
                   {
-                    key: 'custom_face_selfie',
-                    label: 'Selfie Face Punch',
-                    desc: 'Allow selfie verification on punch-in',
+                    key: 'hr_attendance',
+                    label: 'All Employees Attendance',
+                    desc: 'View and manage attendance records for all company staff.',
+                    whereUsed: 'Attendance → Team / All Staff Tab',
                     moduleId: 'attendance',
-                    perms: ['face.recognition'],
+                    perms: ['attendance.manage'],
+                    removeModuleOnDisable: false,
+                  },
+                  {
+                    key: 'hr_leave_approve',
+                    label: 'Leave Approve',
+                    desc: 'Approve or reject leave requests and manage leave types.',
+                    whereUsed: 'Leave Requests → Approvals & Leave Types',
+                    moduleId: 'leaves',
+                    perms: ['leave.manage', 'leave.type.manage'],
+                    removeModuleOnDisable: false,
+                  },
+                  {
+                    key: 'hr_payroll',
+                    label: 'Payroll Management',
+                    desc: 'Generate and manage employee salaries and payslips.',
+                    whereUsed: 'Sidebar → Payroll & Slips',
+                    moduleId: 'payroll',
+                    perms: ['payroll.manage'],
+                    removeModuleOnDisable: true,
+                  },
+                  {
+                    key: 'hr_recruitment',
+                    label: 'Recruitment & Hiring',
+                    desc: 'Manage job openings, candidates, and offer letters.',
+                    whereUsed: 'Sidebar → Recruitment',
+                    moduleId: 'recruitment',
+                    perms: ['recruitment.manage'],
+                    removeModuleOnDisable: true,
+                  },
+                  {
+                    key: 'custom_employees',
+                    label: 'Employees Directory',
+                    desc: 'Add, edit, or manage employee records.',
+                    whereUsed: 'Sidebar → Employees',
+                    moduleId: 'employees',
+                    perms: ['users.manage'],
+                    removeModuleOnDisable: true,
                   },
                 ].map((feat) => {
-                  const active =
-                    selectedModules.includes(feat.moduleId) &&
-                    feat.perms.every((p) => selectedPermissions.includes(p));
+                  const active = feat.perms.every((p) => selectedPermissions.includes(p));
                   return (
-                    <button
+                    <div
                       key={feat.key}
-                      type="button"
-                      onClick={() => {
-                        if (active) {
-                          const toRemove = new Set(feat.perms);
-                          setSelectedPermissions((prev) => prev.filter((p) => !toRemove.has(p)));
-                          if (feat.moduleId === 'payroll' || feat.moduleId === 'recruitment') {
-                            setSelectedModules((prev) => prev.filter((m) => m !== feat.moduleId));
-                          }
-                        } else {
-                          setSelectedModules((prev) =>
-                            prev.includes(feat.moduleId) ? prev : [...prev, feat.moduleId],
-                          );
-                          setSelectedPermissions((prev) =>
-                            Array.from(new Set([...prev, ...feat.perms])),
-                          );
-                        }
-                      }}
-                      className={`flex items-start gap-2.5 p-3 rounded-xl border text-left transition cursor-pointer ${
+                      className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border transition ${
                         active
                           ? 'bg-[#eef8f1] border-[#86efac] text-[#111827]'
-                          : 'bg-white border-[#E2EAE5] text-[#334155] hover:bg-[#F8FBF9]'
+                          : 'bg-white border-[#E2EAE5] text-[#334155]'
                       }`}
                     >
-                      <span
-                        className={`mt-0.5 w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
-                          active ? 'bg-[#166534] border-[#166534] text-white' : 'bg-white border-slate-300'
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-bold leading-tight text-[#0F172A]">{feat.label}</span>
+                          <span
+                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full border ${
+                              active
+                                ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {active ? 'ON' : 'OFF'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#52606D] mt-0.5 leading-snug">{feat.desc}</p>
+                        <p className="text-[10px] font-semibold text-[#0A4D33]/85 mt-1">
+                          Where used: {feat.whereUsed}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={active}
+                        aria-label={`Toggle ${feat.label}`}
+                        onClick={() => {
+                          if (active) {
+                            const toRemove = new Set(feat.perms);
+                            setSelectedPermissions((prev) => prev.filter((p) => !toRemove.has(p)));
+                            if (feat.removeModuleOnDisable) {
+                              setSelectedModules((prev) => prev.filter((m) => m !== feat.moduleId));
+                            }
+                          } else {
+                            setSelectedModules((prev) =>
+                              prev.includes(feat.moduleId) ? prev : [...prev, feat.moduleId],
+                            );
+                            setSelectedPermissions((prev) =>
+                              Array.from(new Set([...prev, ...feat.perms])),
+                            );
+                          }
+                        }}
+                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#0A4D33] border-[#0A4D33]'
+                            : 'bg-slate-200 border-slate-300'
                         }`}
                       >
-                        {active && <Check className="w-3 h-3" strokeWidth={3} />}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold leading-tight">{feat.label}</div>
-                        <div className="text-[11px] text-[#64748B] mt-0.5 leading-snug">{feat.desc}</div>
-                      </div>
-                    </button>
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                            active ? 'translate-x-5.5' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                    </div>
                   );
                 })}
               </div>

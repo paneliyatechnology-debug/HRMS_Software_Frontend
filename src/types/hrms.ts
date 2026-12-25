@@ -318,6 +318,15 @@ export interface LeaveDayBreakdown {
   duration: number;
 }
 
+export interface LeaveApprover {
+  approverId: string;
+  approverName?: string | null;
+  approverRole?: string | null;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  response?: string | null;
+  reviewedAt?: string | null;
+}
+
 export interface LeaveRequest {
   id: string;
   employeeId: string;
@@ -342,6 +351,7 @@ export interface LeaveRequest {
   assignedTo?: string | null;
   assignedToName?: string | null;
   assignedToRole?: string | null;
+  approvers?: LeaveApprover[];
   reviewedBy?: string | null;
   reviewedByName?: string | null;
   reviewedByRole?: string | null;

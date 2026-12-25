@@ -282,7 +282,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     role: string;
     isMyTeamLeader: boolean;
   }>>([]);
-  const [assignedTo, setAssignedTo] = useState('');
+  const [assignedToIds, setAssignedToIds] = useState<string[]>([]);
+  const [approverSearch, setApproverSearch] = useState('');
   const [typeDropdownOpen, setTypeDropdownOpen] = useState(false);
   const typeDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -346,7 +347,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     setIsHalfDay(false);
     setDaySessions({});
     setReason('');
-    setAssignedTo('');
+    setAssignedToIds([]);
+    setApproverSearch('');
     setFieldErrors({});
     setError('');
     setTypeDropdownOpen(false);
@@ -364,7 +366,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       if (!active) return;
       setApprovers(list);
       const myLeader = list.find((item) => item.isMyTeamLeader) || list.find((item) => item.role === 'TEAM_LEADER');
-      if (myLeader) setAssignedTo(myLeader.id);
+      if (myLeader) setAssignedToIds([myLeader.id]);
     });
     const fetchLeaveTypesOnly = async () => {
       setLeaveTypesLoading(true);
@@ -566,7 +568,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
           : {}),
         dayBreakdown,
         days: formattedDays,
-        assignedTo: assignedTo || undefined,
+        assignedTo: assignedToIds[0] || undefined,
+        assignedToIds: assignedToIds.length ? assignedToIds : undefined,
         reason: reason.trim(),
       };
 
@@ -733,23 +736,75 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
 
           {approvers.length > 0 && (
             <div>
-              <label htmlFor="leave-approver-select" className="block text-xs font-bold text-slate-800 mb-1.5">
-                Assign to Team Leader / Approver
-              </label>
-              <ThemedSelect
-                id="leave-approver-select"
-                value={assignedTo}
-                onChange={(e) => setAssignedTo(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] text-xs font-medium text-slate-800 hover:border-[#2d6a4f]/50 cursor-pointer"
-              >
-                <option value="">Auto / HR &amp; Admin</option>
-                {approvers.map((ap) => (
-                  <option key={ap.id} value={ap.id}>
-                    {ap.fullName} ({ap.role === 'TEAM_LEADER' ? 'Team Leader' : ap.role})
-                    {ap.isMyTeamLeader ? ' - Your Team Leader' : ''}
-                  </option>
-                ))}
-              </ThemedSelect>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-slate-800">
+                  Assign Approvers (Employee / Staff)
+                </label>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {assignedToIds.length > 0 ? `${assignedToIds.length} selected` : 'Auto / HR & Admin'}
+                </span>
+              </div>
+              {approvers.length > 5 && (
+                <input
+                  type="text"
+                  value={approverSearch}
+                  onChange={(e) => setApproverSearch(e.target.value)}
+                  placeholder="Search employee or role..."
+                  className="mb-1.5 w-full h-9 px-3 rounded-xl border border-[#dee2e6] bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2d6a4f]"
+                />
+              )}
+              <div className="max-h-40 overflow-y-auto rounded-xl border border-[#dee2e6] bg-[#f8f9fa] p-1.5 space-y-1">
+                {approvers
+                  .filter((ap) => {
+                    const q = approverSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return ap.fullName.toLowerCase().includes(q) || ap.role.toLowerCase().includes(q);
+                  })
+                  .map((ap) => {
+                    const checked = assignedToIds.includes(ap.id);
+                    const roleLabel =
+                      ap.role === 'TEAM_LEADER'
+                        ? 'Team Leader'
+                        : ap.role === 'EMPLOYEE'
+                          ? 'Employee'
+                          : ap.role;
+                    return (
+                      <button
+                        key={ap.id}
+                        type="button"
+                        onClick={() =>
+                          setAssignedToIds((prev) =>
+                            prev.includes(ap.id) ? prev.filter((id) => id !== ap.id) : [...prev, ap.id],
+                          )
+                        }
+                        className={`w-full px-2.5 py-2 rounded-lg text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
+                          checked
+                            ? 'bg-[#e8f5ed] text-[#166534] border border-[#b7e4c7] font-semibold'
+                            : 'bg-white text-slate-700 border border-transparent hover:border-slate-200'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
+                              checked ? 'bg-[#2d6a4f] border-[#2d6a4f] text-white' : 'border-slate-300 bg-white'
+                            }`}
+                          >
+                            {checked && <Check className="w-3 h-3 stroke-[3]" />}
+                          </span>
+                          <span className="truncate">
+                            {ap.fullName} ({roleLabel})
+                            {ap.isMyTeamLeader ? ' — Your Team Leader' : ''}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
+              {assignedToIds.length > 1 && (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Final decision runs after all {assignedToIds.length} assigned people vote (majority wins: {Math.floor(assignedToIds.length / 2) + 1}/{assignedToIds.length} Approve required).
+                </p>
+              )}
             </div>
           )}
 

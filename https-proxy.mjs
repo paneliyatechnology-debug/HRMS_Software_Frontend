@@ -10,6 +10,8 @@ const TARGET_HOST = '127.0.0.1';
 const TARGET_PORT = Number(process.env.HTTP_PORT || 3000);
 const HTTPS_PORT = Number(process.env.HTTPS_PORT || 3443);
 
+
+
 const certDir = path.join(process.cwd(), 'certificates');
 const keyPath = path.join(certDir, 'localhost-key.pem');
 const certPath = path.join(certDir, 'localhost.pem');
@@ -23,7 +25,7 @@ function getLocalIpList() {
         if (n.family === 'IPv4' && !n.internal) ips.push(n.address);
       }
     }
-  } catch {}
+  } catch { }
   return Array.from(new Set(ips));
 }
 

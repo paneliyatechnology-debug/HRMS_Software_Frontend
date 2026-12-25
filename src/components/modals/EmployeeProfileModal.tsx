@@ -1663,10 +1663,10 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       />
                     </label>
                   )}
-                  {isOwnProfile && (photoAccess ? photoAccess.canUpload : !(['EMPLOYEE', 'HR', 'MANAGER'].includes(String(user?.role || '').toUpperCase()) && Boolean(currentEmp.avatarUrl))) ? (
+                  {isOwnProfile && (
                     <label className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1b4332] hover:bg-[#2d6a4f] text-white font-bold text-xs shadow-xs cursor-pointer transition active:scale-95">
                       {uploadingPhoto ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                      <span>{currentEmp.avatarUrl ? 'Upload approved photo' : 'Upload Photo'}</span>
+                      <span>{currentEmp.avatarUrl ? 'Change Photo' : 'Upload Photo'}</span>
                       <input
                         type="file"
                         accept=".jpg,.jpeg,.png,image/jpeg,image/png"
@@ -1675,30 +1675,8 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                         className="hidden"
                       />
                     </label>
-                  ) : isOwnProfile ? (
-                    <button
-                      type="button"
-                      disabled={requestingPhoto || photoAccess?.requestStatus === 'Pending'}
-                      onClick={async () => {
-                        setRequestingPhoto(true);
-                        setPhotoError(null);
-                        try {
-                          const result = await api.requestPhotoChange();
-                          setPhotoSuccess(result.message);
-                          const access = await api.getPhotoAccess();
-                          setPhotoAccess(access);
-                        } catch (err: any) {
-                          setPhotoError(err.message || 'Could not request a photo change.');
-                        } finally {
-                          setRequestingPhoto(false);
-                        }
-                      }}
-                      className="px-4 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs cursor-pointer disabled:opacity-60"
-                    >
-                      {photoAccess?.requestStatus === 'Pending' ? 'Waiting for admin approval' : 'Ask admin to change photo'}
-                    </button>
-                  ) : null}
-                  {isOwnProfile && currentEmp.avatarUrl && !photoAccess?.locked && !['EMPLOYEE', 'HR', 'MANAGER'].includes(String(user?.role || '').toUpperCase()) && (
+                  )}
+                  {isOwnProfile && currentEmp.avatarUrl && !['EMPLOYEE', 'HR', 'MANAGER'].includes(String(user?.role || '').toUpperCase()) && (
                     <button
                       type="button"
                       onClick={handleRemoveAvatar}

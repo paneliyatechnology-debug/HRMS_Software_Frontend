@@ -33,6 +33,7 @@ import { canDeleteUser, pickPrimaryRole } from '../../lib/rolePermissions';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 import { CustomAccessModal } from '../modals/CustomAccessModal';
 import { GlobalAccessModal } from '../modals/GlobalAccessModal';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 interface EmployeesModuleProps {
   employees: Employee[];
@@ -92,8 +93,17 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   const [selectedJoining, setSelectedJoining] = useState('Any');
   const [statusLoadingId, setStatusLoadingId] = useState<string | null>(null);
   const [appClockLoadingId, setAppClockLoadingId] = useState<string | null>(null);
+  const [appClockConfirmEmp, setAppClockConfirmEmp] = useState<Employee | null>(null);
 
-  const handleToggleEmployeeAppClock = async (emp: Employee) => {
+  const handleToggleEmployeeAppClock = (emp: Employee) => {
+    const empId = String(emp.id || '').trim();
+    if (!empId || appClockLoadingId === empId) return;
+    setAppClockConfirmEmp(emp);
+  };
+
+  const confirmToggleEmployeeAppClock = async () => {
+    const emp = appClockConfirmEmp;
+    if (!emp) return;
     const empId = String(emp.id || '').trim();
     if (!empId || appClockLoadingId === empId) return;
     const nextVal = !Boolean((emp as any).appClockEnabled);
@@ -111,6 +121,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
         title: nextVal ? 'App Clock-In Enabled' : 'App Clock-In Disabled',
         message: `${emp.firstName} ${emp.lastName} ${nextVal ? 'can now clock in from the mobile app.' : 'mobile app clock-in has been disabled.'}`,
       });
+      setAppClockConfirmEmp(null);
     } catch (err: any) {
       showToast({
         type: 'error',
@@ -1739,6 +1750,29 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
         />,
         document.body,
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(appClockConfirmEmp)}
+        title={
+          Boolean((appClockConfirmEmp as any)?.appClockEnabled)
+            ? 'Turn Off App Clock Permission'
+            : 'Turn On App Clock Permission'
+        }
+        message={
+          appClockConfirmEmp
+            ? `Are you sure you want to ${
+                Boolean((appClockConfirmEmp as any)?.appClockEnabled) ? 'disable' : 'enable'
+              } mobile App Clock permission for ${appClockConfirmEmp.firstName} ${appClockConfirmEmp.lastName}?`
+            : ''
+        }
+        confirmLabel={
+          Boolean((appClockConfirmEmp as any)?.appClockEnabled) ? 'Turn Off' : 'Turn On'
+        }
+        variant={Boolean((appClockConfirmEmp as any)?.appClockEnabled) ? 'danger' : 'primary'}
+        busy={Boolean(appClockLoadingId)}
+        onCancel={() => setAppClockConfirmEmp(null)}
+        onConfirm={confirmToggleEmployeeAppClock}
+      />
     </div>
   );
 };

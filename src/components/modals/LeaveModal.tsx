@@ -437,8 +437,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
           setApproverTotalPages(res.totalPages);
           if (!autoSelectedLeader && approverPage === 1 && !approverSearch.trim()) {
             const myLeader =
-              res.approvers.find((item) => item.isMyTeamLeader) ||
-              res.approvers.find((item) => item.role === 'TEAM_LEADER');
+              res.approvers.find((item: { id: string; role: string; isMyTeamLeader: boolean }) => item.isMyTeamLeader) ||
+              res.approvers.find((item: { id: string; role: string; isMyTeamLeader: boolean }) => item.role === 'TEAM_LEADER');
             if (myLeader) {
               setAssignedToIds((prev) => (prev.length === 0 ? [myLeader.id] : prev));
             }

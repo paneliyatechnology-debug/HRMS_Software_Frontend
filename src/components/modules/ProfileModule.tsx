@@ -1,31 +1,35 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useCompanyLive } from '../../lib/useCompanyLive';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   User,
   Building2,
   Shield,
-  ShieldCheck,
-  CheckCircle2,
   Mail,
   Phone,
   MapPin,
   Calendar,
   Clock,
-  Key,
   RefreshCw,
   Copy,
   Check,
   AlertCircle,
   Briefcase,
-  Search,
+  Pencil,
+  Save,
+  X,
+  Camera,
+  Loader2,
+  CheckCircle2,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useCompanyLive } from '../../lib/useCompanyLive';
 import { api } from '../../lib/api';
-import { getSharpAvatarUrl } from '../../lib/imageUtils';
+import { getSharpAvatarUrl, validateImageFile } from '../../lib/imageUtils';
+import { AvatarCropModal } from '../common/AvatarCropModal';
 
 /* ==========================================================================
-   TYPE DEFINITIONS (Strictly matching the /api/users/profile response)
+   TYPE DEFINITIONS (Matching /api/users/profile response)
    ========================================================================== */
 
 export interface ProfileUser {
@@ -33,21 +37,17 @@ export interface ProfileUser {
   firstName: string;
   lastName: string;
   email: string;
-  phone: string;
-  gender: string | null;
+  phone: string | null;
+  gender: 'Male' | 'Female' | 'Other' | null;
+  dateOfBirth?: string | null;
   address: string | null;
   avatarUrl: string | null;
-  companyId: string;
-  companyName: string;
+  companyId: string | null;
+  companyName: string | null;
   role: string;
   status: string;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface ProfilePermission {
-  key: string;
-  label: string;
 }
 
 export interface ProfileCompany {
@@ -69,59 +69,69 @@ export interface ProfileCompany {
 export interface ProfileResponseData {
   user: ProfileUser;
   role: string;
-  permissions: ProfilePermission[];
-  company: ProfileCompany;
+  company: ProfileCompany | null;
 }
 
 interface ProfileModuleProps {
   onNavigateSettings?: () => void;
 }
 
+type EditFormState = {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  gender: '' | 'Male' | 'Female' | 'Other';
+  dateOfBirth: string;
+  address: string;
+};
+
 export const ProfileModule: React.FC<ProfileModuleProps> = () => {
+  const { updateUserProfile } = useAuth();
   const [profileData, setProfileData] = useState<ProfileResponseData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [permSearch, setPermSearch] = useState<string>('');
 
-  /* ==========================================================================
-     FETCH PROFILE FROM API
-     ========================================================================== */
-  const fetchProfile = useCallback(async (isManualRefresh = false) => {
-    if (isManualRefresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+  const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState<EditFormState>({
+    firstName: '',
+    lastName: '',
+    phone: '',
+    gender: '',
+    dateOfBirth: '',
+    address: '',
+  });
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
+
+  const fetchProfile = useCallback(async () => {
+    setLoading(true);
     setError(null);
-
     try {
       const apiRes = await api.getProfile();
-      const data = apiRes && (apiRes as any).user ? (apiRes as ProfileResponseData) : null;
-
+      const data = apiRes && (apiRes as ProfileResponseData).user ? (apiRes as ProfileResponseData) : null;
       if (data && data.user) {
         setProfileData(data);
       } else {
         throw new Error('Invalid profile response received from server.');
       }
-    } catch (err: any) {
-      const msg =
-        err?.response?.data?.message ||
-        err?.message ||
-        'Unable to load your profile details. Please verify your connection.';
-      setError(Array.isArray(msg) ? msg.join(', ') : msg);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Unable to load your profile details.';
+      setError(msg);
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchProfile(false);
+    void fetchProfile();
   }, [fetchProfile]);
+
   useCompanyLive(['employees', 'settings'], () => {
-    void fetchProfile(false);
+    if (!isEditing) void fetchProfile();
   });
 
   const handleCopy = (text: string, key: string) => {
@@ -129,6 +139,90 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
     navigator.clipboard?.writeText(text);
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2000);
+  };
+
+  const openEdit = () => {
+    const u = profileData?.user;
+    if (!u) return;
+    setForm({
+      firstName: u.firstName || '',
+      lastName: u.lastName || '',
+      phone: u.phone || '',
+      gender: (u.gender || '') as EditFormState['gender'],
+      dateOfBirth: u.dateOfBirth ? String(u.dateOfBirth).slice(0, 10) : '',
+      address: u.address || '',
+    });
+    setFeedback(null);
+    setIsEditing(true);
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const firstName = form.firstName.trim();
+    const lastName = form.lastName.trim();
+    if (!firstName || !lastName) {
+      setFeedback({ tone: 'error', text: 'First name and last name are required.' });
+      return;
+    }
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const payload = {
+        firstName,
+        lastName,
+        phone: form.phone.trim() || null,
+        gender: form.gender ? form.gender : null,
+        dateOfBirth: form.dateOfBirth.trim() || null,
+        address: form.address.trim() || null,
+      };
+      const res = await api.updateOwnProfile(payload);
+      const updatedUser = res?.user;
+      if (updatedUser) {
+        setProfileData((prev) => (prev ? { ...prev, user: { ...prev.user, ...updatedUser } } : prev));
+        updateUserProfile({
+          firstName: updatedUser.firstName,
+          lastName: updatedUser.lastName,
+          phone: updatedUser.phone || undefined,
+          gender: updatedUser.gender || undefined,
+          dateOfBirth: updatedUser.dateOfBirth || undefined,
+          address: updatedUser.address || undefined,
+        });
+      }
+      setIsEditing(false);
+      setFeedback({ tone: 'success', text: 'Profile updated successfully.' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Could not update your profile.';
+      setFeedback({ tone: 'error', text: msg });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handlePhotoConfirm = async (file: File) => {
+    setUploadingPhoto(true);
+    setFeedback(null);
+    try {
+      const roleUpper = String(profileData?.user?.role || '').toUpperCase();
+      const isAdmin = roleUpper === 'ADMIN' || roleUpper === 'SUPER_ADMIN';
+      let faceDescriptor: number[] | null = null;
+      if (!isAdmin) {
+        const { assertFaceInPhoto } = await import('../../lib/faceMatch');
+        faceDescriptor = await assertFaceInPhoto(file);
+      }
+      const saved = await api.uploadProfilePhoto(file, faceDescriptor);
+      if (!saved?.avatarUrl) throw new Error('Profile photo was not saved.');
+      setProfileData((prev) =>
+        prev ? { ...prev, user: { ...prev.user, avatarUrl: saved.avatarUrl } } : prev,
+      );
+      updateUserProfile({ avatarUrl: saved.avatarUrl, photoChangeAllowed: true });
+      setPendingCropFile(null);
+      setFeedback({ tone: 'success', text: 'Profile photo updated successfully.' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Profile photo could not be updated.';
+      setFeedback({ tone: 'error', text: msg });
+    } finally {
+      setUploadingPhoto(false);
+    }
   };
 
   const formatDate = (isoString?: string | null) => {
@@ -163,25 +257,12 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
     }
   };
 
-  const filteredPermissions = useMemo(() => {
-    if (!profileData?.permissions) return [];
-    if (!permSearch.trim()) return profileData.permissions;
-    const q = permSearch.toLowerCase().trim();
-    return profileData.permissions.filter(
-      (p) => p.label.toLowerCase().includes(q) || p.key.toLowerCase().includes(q)
-    );
-  }, [profileData?.permissions, permSearch]);
-
-  /* ==========================================================================
-     LOADING STATE
-     ========================================================================== */
   if (loading) {
     return (
-      <div className="space-y-6 w-full animate-in fade-in duration-200">
-        {/* Skeleton Header */}
+      <div className="space-y-6 w-full p-4 sm:p-6 animate-in fade-in duration-200">
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-slate-100 animate-pulse" />
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-100 animate-pulse" />
             <div className="space-y-2">
               <div className="w-48 h-6 bg-slate-100 rounded-md animate-pulse" />
               <div className="w-32 h-4 bg-slate-100 rounded-md animate-pulse" />
@@ -189,39 +270,25 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
           </div>
           <div className="w-28 h-9 bg-slate-100 rounded-xl animate-pulse" />
         </div>
-
-        {/* Skeleton Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-4">
-            <div className="w-40 h-5 bg-slate-100 rounded-md animate-pulse" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="p-3 bg-slate-50/70 rounded-xl space-y-1">
-                  <div className="w-20 h-3 bg-slate-200/60 rounded-sm animate-pulse" />
-                  <div className="w-32 h-4 bg-slate-200/80 rounded-sm animate-pulse" />
-                </div>
-              ))}
+          {[0, 1].map((card) => (
+            <div key={card} className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-4">
+              <div className="w-40 h-5 bg-slate-100 rounded-md animate-pulse" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[...Array(6)].map((_, i) => (
+                  <div key={i} className="p-3 bg-slate-50/70 rounded-xl space-y-1">
+                    <div className="w-20 h-3 bg-slate-200/60 rounded-sm animate-pulse" />
+                    <div className="w-32 h-4 bg-slate-200/80 rounded-sm animate-pulse" />
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-4">
-            <div className="w-40 h-5 bg-slate-100 rounded-md animate-pulse" />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[...Array(6)].map((_, i) => (
-                <div key={i} className="p-3 bg-slate-50/70 rounded-xl space-y-1">
-                  <div className="w-20 h-3 bg-slate-200/60 rounded-sm animate-pulse" />
-                  <div className="w-32 h-4 bg-slate-200/80 rounded-sm animate-pulse" />
-                </div>
-              ))}
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     );
   }
 
-  /* ==========================================================================
-     ERROR STATE
-     ========================================================================== */
   if (error || !profileData) {
     return (
       <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200/90 shadow-xs text-center max-w-xl mx-auto my-12 space-y-4">
@@ -235,7 +302,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
           </p>
         </div>
         <button
-          onClick={() => fetchProfile(false)}
+          onClick={() => void fetchProfile()}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
         >
           <RefreshCw className="w-4 h-4" />
@@ -245,36 +312,90 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
     );
   }
 
-  const user = profileData?.user || ({} as Partial<ProfileUser>);
-  const role = profileData?.role || user?.role || 'USER';
-  const permissions = Array.isArray(profileData?.permissions) ? profileData.permissions : [];
-  const company = profileData?.company || null;
+  const user = profileData.user;
+  const role = profileData.role || user?.role || 'USER';
+  const company = profileData.company || null;
   const fullName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'User Profile';
   const initials = `${user?.firstName?.[0] || 'U'}${user?.lastName?.[0] || ''}`.toUpperCase();
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-6 animate-in fade-in duration-200 select-none">
-      {/* ==================================================================== */}
-      {/* 1. TOP HERO PROFILE CARD                                             */}
-      {/* ==================================================================== */}
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-6 animate-in fade-in duration-200">
+      <AvatarCropModal
+        file={pendingCropFile}
+        busy={uploadingPhoto}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={handlePhotoConfirm}
+      />
+
+      {feedback && (
+        <div
+          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+            feedback.tone === 'success'
+              ? 'bg-[#E8F5ED] border-[#BCE2C9] text-[#166534]'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2">
+            {feedback.tone === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{feedback.text}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
+            aria-label="Dismiss message"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* 1. TOP HERO PROFILE CARD */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/90 shadow-xs relative overflow-hidden">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 relative z-10">
-          {/* Avatar & Main Info */}
           <div className="flex items-center gap-4 sm:gap-5 min-w-0">
-            {/* Avatar */}
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-md shrink-0 tracking-wider overflow-hidden">
-              {user?.avatarUrl ? (
-                <img
-                  src={getSharpAvatarUrl(user.avatarUrl, 160)}
-                  alt={fullName}
-                  className="w-full h-full object-cover object-top rounded-full"
+            {/* Avatar with direct change button (no approval required) */}
+            <div className="relative shrink-0">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white font-extrabold text-2xl sm:text-3xl flex items-center justify-center shadow-md tracking-wider overflow-hidden">
+                {user?.avatarUrl ? (
+                  <img
+                    src={getSharpAvatarUrl(user.avatarUrl, 160)}
+                    alt={fullName}
+                    className="w-full h-full object-cover object-top rounded-full"
+                  />
+                ) : (
+                  <span>{initials}</span>
+                )}
+              </div>
+              <label
+                title="Change profile photo"
+                className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-[#166534] hover:bg-[#0A4D33] text-white border-2 border-white shadow-sm flex items-center justify-center cursor-pointer transition"
+              >
+                {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  disabled={uploadingPhoto}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file) return;
+                    const validation = validateImageFile(file);
+                    if (!validation.valid) {
+                      setFeedback({ tone: 'error', text: validation.error || 'Choose a valid image.' });
+                      return;
+                    }
+                    setPendingCropFile(file);
+                  }}
                 />
-              ) : (
-                <span>{initials}</span>
-              )}
+              </label>
             </div>
 
-            {/* Name, Badges & Meta */}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight truncate">
@@ -313,8 +434,17 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
             </div>
           </div>
 
-          {/* Member Since */}
-          <div className="flex sm:flex-col items-center sm:items-end justify-end sm:justify-center w-full sm:w-auto gap-3 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+          <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-center w-full sm:w-auto gap-2.5 shrink-0 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={openEdit}
+                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#166534] hover:bg-[#0A4D33] text-white text-xs font-bold shadow-xs transition cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Edit Profile</span>
+              </button>
+            )}
             <span className="text-[11px] text-slate-400 flex items-center gap-1 font-medium">
               <Calendar className="w-3 h-3 text-slate-400" />
               <span>Joined {formatDate(user?.createdAt)}</span>
@@ -323,13 +453,9 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
         </div>
       </div>
 
-      {/* ==================================================================== */}
-      {/* 2-COLUMN DETAILS LAYOUT (User & Company)                             */}
-      {/* ==================================================================== */}
+      {/* 2. 2-COLUMN DETAILS LAYOUT */}
       <div className={`grid grid-cols-1 ${company ? 'lg:grid-cols-2' : 'lg:grid-cols-1'} gap-6 items-start`}>
-        {/* ================================================================== */}
-        {/* CARD A: USER DETAILS                                               */}
-        {/* ================================================================== */}
+        {/* CARD A: USER DETAILS / EDIT FORM */}
         <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <div className="flex items-center gap-2.5">
@@ -337,106 +463,203 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 <User className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-sm sm:text-base font-bold text-slate-900">User Account Details</h2>
-                <p className="text-[11px] text-slate-500">Personal credentials and account identifiers</p>
+                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                  {isEditing ? 'Edit Personal Details' : 'User Account Details'}
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  {isEditing ? 'Update your profile information directly' : 'Personal credentials and account identifiers'}
+                </p>
               </div>
             </div>
-            <span className="text-[10px] font-mono uppercase bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-bold">
-              Profile Data
-            </span>
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={openEdit}
+                className="text-[11px] font-bold text-[#166534] hover:text-[#0A4D33] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E8F5ED] border border-[#CBE7D5] cursor-pointer transition"
+              >
+                <Pencil className="w-3 h-3" />
+                <span>Edit</span>
+              </button>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-            {/* First Name */}
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">First Name</span>
-              <span className="font-semibold text-slate-800 text-sm block">{user?.firstName || '—'}</span>
-            </div>
+          {isEditing ? (
+            <form onSubmit={handleSaveProfile} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-600">First Name *</span>
+                  <input
+                    type="text"
+                    required
+                    value={form.firstName}
+                    onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+                  />
+                </label>
 
-            {/* Last Name */}
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Last Name</span>
-              <span className="font-semibold text-slate-800 text-sm block">{user?.lastName || '—'}</span>
-            </div>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-600">Last Name *</span>
+                  <input
+                    type="text"
+                    required
+                    value={form.lastName}
+                    onChange={(e) => setForm({ ...form, lastName: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+                  />
+                </label>
 
-            {/* Email */}
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Email Address</span>
-              <span className="font-semibold text-slate-800 truncate block" title={user?.email}>
-                {user?.email || '—'}
-              </span>
-            </div>
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-600">Phone Number</span>
+                  <input
+                    type="tel"
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder="Enter phone number"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+                  />
+                </label>
 
-            {/* Phone */}
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Phone Number</span>
-              <span className="font-semibold text-slate-800 block">{user?.phone || '—'}</span>
-            </div>
-
-            {/* Gender */}
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Gender</span>
-              <span className="font-semibold text-slate-800 block capitalize">{user?.gender || 'Not specified'}</span>
-            </div>
-
-            {/* Account Role */}
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Access Role</span>
-              <span className="font-bold text-emerald-700 block">{user?.role || role || '—'}</span>
-            </div>
-
-            {/* Residential Address (Full span) */}
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1 sm:col-span-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Residential Address</span>
-              <span className="font-semibold text-slate-800 block">{user?.address || 'Not specified'}</span>
-            </div>
-
-            {/* User ID (Full span) */}
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1 sm:col-span-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">User System ID</span>
-                {user?.id && (
-                  <button
-                    onClick={() => handleCopy(user.id, 'user-id')}
-                    className="text-[10px] font-semibold text-slate-500 hover:text-emerald-700 flex items-center gap-1 cursor-pointer transition-colors"
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-600">Gender</span>
+                  <select
+                    value={form.gender}
+                    onChange={(e) => setForm({ ...form, gender: e.target.value as EditFormState['gender'] })}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
                   >
-                    {copiedKey === 'user-id' ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-600" />
-                        <span className="text-emerald-600 font-bold">Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                )}
+                    <option value="">Not specified</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </label>
+
+                <label className="block space-y-1 sm:col-span-2">
+                  <span className="text-[11px] font-bold text-slate-600">Date of Birth</span>
+                  <input
+                    type="date"
+                    value={form.dateOfBirth}
+                    onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15"
+                  />
+                </label>
+
+                <label className="block space-y-1 sm:col-span-2">
+                  <span className="text-[11px] font-bold text-slate-600">Residential Address</span>
+                  <textarea
+                    rows={3}
+                    value={form.address}
+                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                    placeholder="Enter your residential address"
+                    className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-800 focus:outline-none focus:bg-white focus:border-[#166534] focus:ring-2 focus:ring-[#166534]/15 resize-none"
+                  />
+                </label>
               </div>
-              <span className="font-mono text-xs text-slate-700 block truncate select-all">{user?.id || '—'}</span>
-            </div>
 
-            {/* Timestamps */}
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
-                <Clock className="w-3 h-3" /> Created At
-              </span>
-              <span className="font-semibold text-slate-700 text-xs block">{formatDateTime(user?.createdAt)}</span>
-            </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => {
+                    setIsEditing(false);
+                    setFeedback(null);
+                  }}
+                  className="px-4 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#166534] hover:bg-[#0A4D33] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+                >
+                  {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                  <span>{saving ? 'Saving...' : 'Save Changes'}</span>
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">First Name</span>
+                <span className="font-semibold text-slate-800 text-sm block">{user?.firstName || '—'}</span>
+              </div>
 
-            <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
-                <Clock className="w-3 h-3" /> Updated At
-              </span>
-              <span className="font-semibold text-slate-700 text-xs block">{formatDateTime(user?.updatedAt)}</span>
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Last Name</span>
+                <span className="font-semibold text-slate-800 text-sm block">{user?.lastName || '—'}</span>
+              </div>
+
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Email Address</span>
+                <span className="font-semibold text-slate-800 truncate block" title={user?.email}>
+                  {user?.email || '—'}
+                </span>
+              </div>
+
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Phone Number</span>
+                <span className="font-semibold text-slate-800 block">{user?.phone || '—'}</span>
+              </div>
+
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Gender</span>
+                <span className="font-semibold text-slate-800 block capitalize">{user?.gender || 'Not specified'}</span>
+              </div>
+
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Date of Birth</span>
+                <span className="font-semibold text-slate-800 block">{user?.dateOfBirth ? formatDate(user.dateOfBirth) : 'Not specified'}</span>
+              </div>
+
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1 sm:col-span-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Residential Address</span>
+                <span className="font-semibold text-slate-800 block">{user?.address || 'Not specified'}</span>
+              </div>
+
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1 sm:col-span-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">User System ID</span>
+                  {user?.id && (
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(user.id, 'user-id')}
+                      className="text-[10px] font-semibold text-slate-500 hover:text-emerald-700 flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      {copiedKey === 'user-id' ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-600" />
+                          <span className="text-emerald-600 font-bold">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+                <span className="font-mono text-xs text-slate-700 block truncate select-all">{user?.id || '—'}</span>
+              </div>
+
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
+                  <Clock className="w-3 h-3" /> Created At
+                </span>
+                <span className="font-semibold text-slate-700 text-xs block">{formatDateTime(user?.createdAt)}</span>
+              </div>
+
+              <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
+                  <Clock className="w-3 h-3" /> Updated At
+                </span>
+                <span className="font-semibold text-slate-700 text-xs block">{formatDateTime(user?.updatedAt)}</span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
-        {/* ================================================================== */}
-        {/* CARD B: COMPANY DETAILS (only shown when company profile exists)   */}
-        {/* ================================================================== */}
+        {/* CARD B: COMPANY DETAILS */}
         {company && (
           <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
@@ -455,13 +678,11 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-              {/* Company Name */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Company Name</span>
                 <span className="font-bold text-slate-900 text-sm block">{company.name || user?.companyName || '—'}</span>
               </div>
 
-              {/* Industry Sector */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
                   <Briefcase className="w-3 h-3" /> Industry Sector
@@ -469,7 +690,6 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 <span className="font-semibold text-slate-800 block">{company.industrySector || '—'}</span>
               </div>
 
-              {/* Company Email */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Official Email</span>
                 <span className="font-semibold text-slate-800 truncate block" title={company.email}>
@@ -477,19 +697,16 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 </span>
               </div>
 
-              {/* Company Phone */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Contact Phone</span>
                 <span className="font-semibold text-slate-800 block">{company.phone || '—'}</span>
               </div>
 
-              {/* GST Number */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">GSTIN / Tax ID</span>
                 <span className="font-semibold text-slate-800 block font-mono">{company.gstNumber || 'Not Registered'}</span>
               </div>
 
-              {/* Location */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
                   <MapPin className="w-3 h-3" /> Location
@@ -499,18 +716,17 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 </span>
               </div>
 
-              {/* Office Address (Full span) */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1 sm:col-span-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Registered Address</span>
                 <span className="font-semibold text-slate-800 block">{company.address || '—'}</span>
               </div>
 
-              {/* Company ID (Full span) */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1 sm:col-span-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Company Workspace ID</span>
                   {company.id && (
                     <button
+                      type="button"
                       onClick={() => handleCopy(company.id, 'company-id')}
                       className="text-[10px] font-semibold text-slate-500 hover:text-emerald-700 flex items-center gap-1 cursor-pointer transition-colors"
                     >
@@ -531,7 +747,6 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 <span className="font-mono text-xs text-slate-700 block truncate select-all">{company.id || user?.companyId || '—'}</span>
               </div>
 
-              {/* Timestamps */}
               <div className="p-3 bg-slate-50/70 border border-slate-100 rounded-xl space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block flex items-center gap-1">
                   <Calendar className="w-3 h-3" /> Established

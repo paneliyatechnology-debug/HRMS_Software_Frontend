@@ -16,11 +16,8 @@ export function ProfilePhotoCard() {
   const { showToast } = useSocket();
   const role = String(user?.role || '').toUpperCase();
   const limited = LIMITED.includes(role);
-  const [access, setAccess] = useState<{ canUpload: boolean; locked: boolean; requestStatus: string | null } | null>(null);
   const [faceStatus, setFaceStatus] = useState<{ enrolled: boolean; embeddingVersion: string | null; needsReenrollment: boolean } | null>(null);
-  const [enrollOpen, setEnrollOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [requesting, setRequesting] = useState(false);
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
 
   const performUpload = async (file: File) => {
@@ -30,12 +27,12 @@ export function ProfilePhotoCard() {
       const faceDescriptor = await assertFaceInPhoto(file);
       const saved = await api.uploadProfilePhoto(file, faceDescriptor);
       if (!saved.avatarUrl) throw new Error('Profile photo was not saved.');
-      updateUserProfile({ avatarUrl: saved.avatarUrl, photoChangeAllowed: false });
-      setAccess({ canUpload: false, locked: true, requestStatus: 'Used' });
+      updateUserProfile({ avatarUrl: saved.avatarUrl, photoChangeAllowed: true });
       setPendingCropFile(null);
-      showToast({ type: 'success', title: 'Photo saved', message: 'This photo is now locked. Ask an admin to change it again.' });
-    } catch (err: any) {
-      showToast({ type: 'error', title: 'Upload failed', message: err.message || 'Photo could not be saved.' });
+      showToast({ type: 'success', title: 'Photo saved', message: 'Your profile photo has been updated.' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Photo could not be saved.';
+      showToast({ type: 'error', title: 'Upload failed', message: msg });
     } finally {
       setUploading(false);
     }
@@ -43,11 +40,10 @@ export function ProfilePhotoCard() {
 
   const load = async () => {
     try {
-      const [acc, fst] = await Promise.all([api.getPhotoAccess(), api.getFaceBiometricStatus()]);
-      setAccess(acc);
+      const fst = await api.getFaceBiometricStatus();
       setFaceStatus(fst);
     } catch {
-      setAccess(null);
+      setFaceStatus(null);
     }
   };
 
@@ -60,81 +56,38 @@ export function ProfilePhotoCard() {
 
   if (!limited) return null;
 
-  const pending = access?.requestStatus === 'Pending';
-  const approved = access?.requestStatus === 'Approved';
-  const rejected = access?.requestStatus === 'Rejected';
-  const canUpload = access ? access.canUpload || approved : !user.avatarUrl;
-  const status = !user.avatarUrl
-    ? 'Upload one clear face photo. After it is saved, you cannot change it yourself.'
-    : pending
-      ? 'Your change request is waiting. Admin or HR must approve it before you can upload again.'
-      : canUpload
-        ? 'Approval is done. Upload the new photo now. It will lock again after this upload.'
-        : rejected
-          ? 'The last request was rejected. You can send a new request.'
-          : 'This photo is locked. Ask an admin or HR if you need to change it.';
-
   return (
     <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-sm font-black text-slate-900">Change profile photo</p>
-          <p className="text-xs text-slate-600">{status}</p>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="text-sm font-black text-slate-900">Profile photo</p>
+          <p className="text-xs text-slate-600">
+            Upload a clear front-facing photo anytime. No admin approval is required.
+          </p>
           <div className="flex flex-wrap gap-2">
-            {canUpload ? (
-              <label className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer">
-                <Camera className="w-3.5 h-3.5" />
-                <span>{uploading ? 'Uploading...' : user.avatarUrl ? 'Upload approved photo' : 'Upload photo'}</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  disabled={uploading}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    if (!file) return;
-                    const validation = validateImageFile(file);
-                    if (!validation.valid) {
-                      showToast({ type: 'error', title: 'Invalid image', message: validation.error || 'Choose a photo.' });
-                      return;
-                    }
-                    setPendingCropFile(file);
-                  }}
-                />
-              </label>
-            ) : (
-              <button
-                type="button"
-                disabled={requesting || pending}
-                onClick={async () => {
-                  setRequesting(true);
-                  try {
-                    const result = await api.requestPhotoChange();
-                    showToast({ type: 'success', title: 'Request sent', message: result.message });
-                    await load();
-                  } catch (err: any) {
-                    showToast({ type: 'error', title: 'Request failed', message: err.message || 'Could not ask the admin.' });
-                  } finally {
-                    setRequesting(false);
+            <label className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer">
+              <Camera className="w-3.5 h-3.5" />
+              <span>{uploading ? 'Uploading...' : user?.avatarUrl ? 'Change photo' : 'Upload photo'}</span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={uploading}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  const validation = validateImageFile(file);
+                  if (!validation.valid) {
+                    showToast({ type: 'error', title: 'Invalid image', message: validation.error || 'Choose a photo.' });
+                    return;
                   }
+                  setPendingCropFile(file);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer disabled:opacity-60"
-              >
-                {pending ? 'Waiting for admin approval' : 'Ask admin to change photo'}
-              </button>
-            )}
+              />
+            </label>
 
-            <button
-              type="button"
-              onClick={() => setEnrollOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-[#087C35] hover:bg-[#065D35] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <ScanFace className="w-3.5 h-3.5" />
-              {faceStatus?.enrolled ? 'Re-enroll Live Face' : 'Enroll Live Face (3 Angles)'}
-            </button>
-
-            {faceStatus?.enrolled && (
+            {faceStatus?.enrolled ? (
               <button
                 type="button"
                 onClick={async () => {
@@ -142,8 +95,9 @@ export function ProfilePhotoCard() {
                     await api.deleteFaceBiometrics();
                     showToast({ type: 'info', title: 'Biometrics removed', message: 'Your face biometrics were deleted.' });
                     await load();
-                  } catch (err: any) {
-                    showToast({ type: 'error', title: 'Delete failed', message: err?.message || 'Could not delete biometrics.' });
+                  } catch (err: unknown) {
+                    const msg = err instanceof Error ? err.message : 'Could not delete biometrics.';
+                    showToast({ type: 'error', title: 'Delete failed', message: msg });
                   }
                 }}
                 className="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold text-xs flex items-center gap-1 cursor-pointer"
@@ -151,11 +105,16 @@ export function ProfilePhotoCard() {
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete Face Data
               </button>
+            ) : (
+              <span className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 font-semibold text-xs inline-flex items-center gap-1.5">
+                <ScanFace className="w-3.5 h-3.5 text-emerald-700" />
+                Face syncs on photo upload
+              </span>
             )}
           </div>
           {faceStatus?.needsReenrollment && (
-            <p className="mt-2 text-[11px] font-semibold text-amber-700">
-              Your legacy face profile needs 3-angle live re-enrollment for the upgraded Face Attendance system.
+            <p className="mt-1 text-[11px] font-semibold text-amber-700">
+              Upload a fresh clear photo to update your face attendance profile.
             </p>
           )}
         </div>

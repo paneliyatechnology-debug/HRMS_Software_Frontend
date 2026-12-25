@@ -646,6 +646,32 @@ async function getProfile() {
   }
 }
 
+// 9b. PATCH /users/profile (Edit own profile - all roles)
+async function updateOwnProfile(data: {
+  firstName?: string;
+  lastName?: string;
+  phone?: string | null;
+  gender?: 'Male' | 'Female' | 'Other' | null;
+  dateOfBirth?: string | null;
+  address?: string | null;
+}) {
+  try {
+    const response = await http.patch('/users/profile', data, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/users/profile');
+    clearApiCache('/users');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Profile could not be updated.');
+  }
+}
+
 // 10. GET /users/:userId (Get user - Admin)
 async function getUser(userId: string) {
   try {
@@ -5057,6 +5083,7 @@ export const api = new Proxy({
   getEmployees,
   listCompanyDirectory,
   getDashboard,
+  updateOwnProfile,
   createEmployee,
   updateEmployee,
   updateEmployeeAccess,

@@ -6,6 +6,7 @@ import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
+import { exportAutoFitExcel } from '../../lib/excelExport';
 import {
   Calendar as CalendarIcon,
   CalendarCheck,
@@ -1989,13 +1990,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   const exportCSV = () => {
-    let csvContent = '';
+    const rows: Array<Array<string | number>> = [];
     let fileName = '';
 
     if (isEmployeeView) {
       const todayDateStr = getTodayDateString();
-      fileName = `My_Attendance_Records_${todayDateStr}.csv`;
-      csvContent += 'Date,Employee ID,Employee Name,Clock In,Clock Out,Break Time,Worked Duration,Status\n';
+      fileName = `My_Attendance_Records_${todayDateStr}.xlsx`;
+      rows.push(['Date', 'Employee ID', 'Employee Name', 'Clock In', 'Clock Out', 'Break Time', 'Worked Duration', 'Status']);
 
       let list = filteredEmployeeDailyRecords.length > 0 ? [...filteredEmployeeDailyRecords] : (empStartDate || empEndDate ? [] : records.filter(isMyAttendanceRecord));
 
@@ -2043,19 +2044,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         const dateFormatted = formatDailyDate(dateIso).formatted;
         const dateStr = dateFormatted && dateFormatted !== '-' ? dateFormatted : dateIso;
 
-        const empCode = (selfEmployee?.employeeCode || rec.employeeCode || selfEmployee?.id || '').replace(/"/g, '""');
-        const empName = `${selfEmployee?.firstName || ''} ${selfEmployee?.lastName || ''}`.trim().replace(/"/g, '""');
-        const checkIn = (rec.checkIn || '-').replace(/"/g, '""');
-        const checkOut = (rec.checkOut || (rec.isCompleted ? 'Completed' : ((rec.status as string) === 'Working' ? 'Working...' : '-'))).replace(/"/g, '""');
+        const empCode = selfEmployee?.employeeCode || rec.employeeCode || selfEmployee?.id || '';
+        const empName = `${selfEmployee?.firstName || ''} ${selfEmployee?.lastName || ''}`.trim();
+        const checkIn = rec.checkIn || '-';
+        const checkOut = rec.checkOut || (rec.isCompleted ? 'Completed' : ((rec.status as string) === 'Working' ? 'Working...' : '-'));
         const breakStr = getRecordBreakDisplay(rec);
         const workHours = getRecordActiveWorkedDisplay(rec);
         const status = rec.status || 'Present';
-        csvContent += `"${dateStr}","${empCode}","${empName}","${checkIn}","${checkOut}","${breakStr}","${workHours}","${status}"\n`;
+        rows.push([dateStr, empCode, empName, checkIn, checkOut, breakStr, workHours, status]);
       });
     } else if (resolvedTab === 'today') {
       const todayDateStr = getTodayDateString();
-      fileName = `Attendance_Workforce_${todayDateStr}.csv`;
-      csvContent += 'Date,Employee ID,Employee Name,Department,Clock In,Clock Out,Break Time,Active Worked,Working Hours,Status,Office / Location,Device / IP\n';
+      fileName = `Attendance_Workforce_${todayDateStr}.xlsx`;
+      rows.push(['Date', 'Employee ID', 'Employee Name', 'Department', 'Clock In', 'Clock Out', 'Break Time', 'Active Worked', 'Working Hours', 'Status', 'Office / Location', 'Device / IP']);
 
       visibleEmployees.forEach((emp) => {
         const rec = getEmpTodayRecord(emp);
@@ -2080,11 +2081,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         const empDateFormatted = formatDailyDate(empDateIso).formatted;
         const dateStr = empDateFormatted && empDateFormatted !== '-' ? empDateFormatted : empDateIso;
 
-        const empCode = (emp.employeeCode || emp.id || '').replace(/"/g, '""');
-        const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim().replace(/"/g, '""');
-        const dept = (emp.departmentName || 'General').replace(/"/g, '""');
-        const checkIn = (rec?.checkIn || '-').replace(/"/g, '""');
-        const checkOut = (rec?.checkOut || (isWorking ? 'In Progress' : '-')).replace(/"/g, '""');
+        const empCode = emp.employeeCode || emp.id || '';
+        const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
+        const dept = emp.departmentName || 'General';
+        const checkIn = rec?.checkIn || '-';
+        const checkOut = rec?.checkOut || (isWorking ? 'In Progress' : '-');
 
         const breakTimeStr = (rec as any)?.formattedTotalBreak || (breakSecs > 0 ? formatSecondsToWords(breakSecs) : rec?.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0m');
         const activeWorkedStr = rec ? getRecordActiveWorkedDisplay(rec) : '00:00:00';
@@ -2094,34 +2095,34 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           ? (isOnBreak ? 'On Break' : isWorking ? 'Working Now' : isDone ? 'Shift Completed' : rec.status || 'Present')
           : 'Not Punched';
 
-        const officeLoc = ((rec as any)?.officeLocationName || '').replace(/"/g, '""');
-        const devInfo = ((rec as any)?.deviceInfo || rec?.checkInDevice?.deviceType || 'Web Punch').replace(/"/g, '""');
-        const ip = ((rec as any)?.ipAddress || '').replace(/"/g, '""');
+        const officeLoc = (rec as any)?.officeLocationName || '';
+        const devInfo = (rec as any)?.deviceInfo || rec?.checkInDevice?.deviceType || 'Web Punch';
+        const ip = (rec as any)?.ipAddress || '';
         const deviceIpStr = ip ? `${devInfo} (${ip})` : devInfo;
 
-        csvContent += `"${dateStr}","${empCode}","${empName}","${dept}","${checkIn}","${checkOut}","${breakTimeStr}","${activeWorkedStr}","${workingHoursStr}","${statusStr}","${officeLoc}","${deviceIpStr}"\n`;
+        rows.push([dateStr, empCode, empName, dept, checkIn, checkOut, breakTimeStr, activeWorkedStr, workingHoursStr, statusStr, officeLoc, deviceIpStr]);
       });
     } else if (resolvedTab === 'summary') {
-      fileName = `Attendance_Summary_${selectedMonth}_${selectedYear}.csv`;
-      csvContent += 'Employee ID,Employee Name,Department,Month,Year,Present Days,Half Days,Absent Days,Total Work Hours,Daily Average (Hrs)\n';
+      fileName = `Attendance_Summary_${selectedMonth}_${selectedYear}.xlsx`;
+      rows.push(['Employee ID', 'Employee Name', 'Department', 'Month', 'Year', 'Present Days', 'Half Days', 'Absent Days', 'Total Work Hours', 'Daily Average (Hrs)']);
 
       visibleEmployees.forEach((emp) => {
         const m = getEmployeeMonthlyMetrics(emp);
-        const empCode = (emp.employeeCode || emp.id || '').replace(/"/g, '""');
-        const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim().replace(/"/g, '""');
-        const dept = (emp.departmentName || 'General').replace(/"/g, '""');
+        const empCode = emp.employeeCode || emp.id || '';
+        const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
+        const dept = emp.departmentName || 'General';
 
-        csvContent += `"${empCode}","${empName}","${dept}","${selectedMonth}","${selectedYear}",${m.presentDays},${m.halfDays},${m.absentDays},${m.totalHours},${m.avgDailyHours}\n`;
+        rows.push([empCode, empName, dept, selectedMonth, selectedYear, m.presentDays, m.halfDays, m.absentDays, m.totalHours, m.avgDailyHours]);
       });
     } else {
       const todayDateStr = getTodayDateString();
-      fileName = `Attendance_Records_${todayDateStr}.csv`;
-      csvContent += 'Date,Employee ID,Employee Name,Department,Clock In,Clock Out,Break Time,Work Hours,Status\n';
+      fileName = `Attendance_Records_${todayDateStr}.xlsx`;
+      rows.push(['Date', 'Employee ID', 'Employee Name', 'Department', 'Clock In', 'Clock Out', 'Break Time', 'Work Hours', 'Status']);
       records.forEach((rec) => {
-        const emp = employees.find((e) => e.id === rec.employeeId);
-        const empCode = (emp?.employeeCode || rec.employeeId || '').replace(/"/g, '""');
-        const empName = (emp ? `${emp.firstName} ${emp.lastName}` : (rec as any).employeeName || 'Staff').replace(/"/g, '""');
-        const dept = (emp?.departmentName || 'General').replace(/"/g, '""');
+        const emp = effectiveEmployees.find((e) => e.id === rec.employeeId);
+        const empCode = emp?.employeeCode || rec.employeeId || '';
+        const empName = emp ? `${emp.firstName} ${emp.lastName}` : (rec as any).employeeName || 'Staff';
+        const dept = emp?.departmentName || 'General';
 
         let rawDate =
           rec.date ||
@@ -2137,25 +2138,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         const dateFormatted = formatDailyDate(dateIso).formatted;
         const dateStr = dateFormatted && dateFormatted !== '-' ? dateFormatted : dateIso;
 
-        const checkIn = (rec.checkIn || '-').replace(/"/g, '""');
-        const checkOut = (rec.checkOut || '-').replace(/"/g, '""');
+        const checkIn = rec.checkIn || '-';
+        const checkOut = rec.checkOut || '-';
         const breakStr = getRecordBreakDisplay(rec);
         const workHours = getRecordActiveWorkedDisplay(rec);
         const status = rec.status || 'Present';
 
-        csvContent += `"${dateStr}","${empCode}","${empName}","${dept}","${checkIn}","${checkOut}","${breakStr}","${workHours}","${status}"\n`;
+        rows.push([dateStr, empCode, empName, dept, checkIn, checkOut, breakStr, workHours, status]);
       });
     }
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', fileName);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    exportAutoFitExcel(rows, fileName, 'Attendance');
   };
 
   return (
@@ -2168,6 +2161,91 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           <DailyShiftConsole variant="banner" clockSize="sm" showHeaderClock={false} />
         </div>
       )}
+
+      {/* Attendance Statistics Strip (above Filter Toolbar) */}
+      {resolvedTab === 'today' && !isEmployeeView && (() => {
+        const todayDate = selectedDate || getTodayDateString();
+        const mergedRecords = selectedDate !== getTodayDateString()
+          ? dateRecords
+          : (Array.isArray(records) && records.length > 0 ? records : liveRecords);
+        const employeeTodayRecords = effectiveEmployees
+          .map((emp) => getEmpTodayRecord(emp))
+          .filter(Boolean) as AttendanceRecord[];
+        const todayRecords = employeeTodayRecords.length > 0
+          ? employeeTodayRecords
+          : mergedRecords.filter((r) => r.date === todayDate);
+        const isTodayViewing = todayDate === getTodayDateString();
+        const isRecDone = (r: AttendanceRecord) =>
+          Boolean(r.isCompleted || (r.checkOut && r.checkOut.trim() !== '' && r.checkOut !== '-') || (r as any).status === 'Completed');
+        const isRecBreak = (r: AttendanceRecord) =>
+          Boolean(isTodayViewing && !isRecDone(r) && r.isOnBreak);
+        const isRecWorking = (r: AttendanceRecord) =>
+          Boolean(isTodayViewing && !isRecDone(r) && !r.isOnBreak && ((r.checkIn && r.checkIn !== '-') || (r as any).clock?.isLive));
+
+        const workingCount = todayRecords.filter(isRecWorking).length;
+        const onBreakCount = todayRecords.filter(isRecBreak).length;
+        const completedCount = todayRecords.filter(isRecDone).length;
+
+        return (
+          <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white">
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-semibold text-[#64748B]">Punched Today</span>
+                {isDataLoading ? (
+                  <div className="h-6 w-16 bg-slate-200/80 animate-pulse rounded mt-1" />
+                ) : (
+                  <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
+                    {todayRecords.length} / {effectiveEmployees.length}
+                  </p>
+                )}
+              </div>
+              <Users className="w-4 h-4 text-[#166534] shrink-0" />
+            </div>
+
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-semibold text-[#64748B]">Working Now</span>
+                {isDataLoading ? (
+                  <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
+                ) : (
+                  <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
+                    {workingCount}
+                  </p>
+                )}
+              </div>
+              <Clock className="w-4 h-4 text-[#166534] shrink-0" />
+            </div>
+
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-semibold text-[#64748B]">On Break</span>
+                {isDataLoading ? (
+                  <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
+                ) : (
+                  <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
+                    {onBreakCount}
+                  </p>
+                )}
+              </div>
+              <Pause className="w-4 h-4 text-[#166534] shrink-0" />
+            </div>
+
+            <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[11px] font-semibold text-[#64748B]">Shift Completed</span>
+                {isDataLoading ? (
+                  <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
+                ) : (
+                  <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
+                    {completedCount}
+                  </p>
+                )}
+              </div>
+              <Check className="w-4 h-4 text-[#166534] shrink-0" />
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 2. Flat Attendance Filter Toolbar */}
       {(resolvedTab === 'today' || (resolvedTab as string) === 'summary') && (
@@ -2470,93 +2548,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       )}
 
       {/* TAB: Today's Live Attendance & Break Tracker */}
-      {resolvedTab === 'today' && (() => {
-        const todayDate = !isEmployeeView && selectedDate ? selectedDate : getTodayDateString();
-        const mergedRecords = !isEmployeeView && selectedDate !== getTodayDateString()
-          ? dateRecords
-          : (Array.isArray(records) && records.length > 0 ? records : liveRecords);
-        const employeeTodayRecords = effectiveEmployees
-          .map((emp) => getEmpTodayRecord(emp))
-          .filter(Boolean) as AttendanceRecord[];
-        const todayRecords = isEmployeeView
-          ? mergedRecords.filter((r) => r.date === todayDate && isMyAttendanceRecord(r))
-          : (employeeTodayRecords.length > 0 ? employeeTodayRecords : mergedRecords.filter((r) => r.date === todayDate));
-        const isTodayViewing = todayDate === getTodayDateString();
-        const isRecDone = (r: AttendanceRecord) =>
-          Boolean(r.isCompleted || (r.checkOut && r.checkOut.trim() !== '' && r.checkOut !== '-') || (r as any).status === 'Completed');
-        const isRecBreak = (r: AttendanceRecord) =>
-          Boolean(isTodayViewing && !isRecDone(r) && r.isOnBreak);
-        const isRecWorking = (r: AttendanceRecord) =>
-          Boolean(isTodayViewing && !isRecDone(r) && !r.isOnBreak && ((r.checkIn && r.checkIn !== '-') || (r as any).clock?.isLive));
-
-        const workingCount = todayRecords.filter(isRecWorking).length;
-        const onBreakCount = todayRecords.filter(isRecBreak).length;
-        const completedCount = todayRecords.filter(isRecDone).length;
-
-        return (
+      {resolvedTab === 'today' && (
           <div className="flex-1 bg-white">
-            {/* 3. Attendance Statistics Strip */}
-            {!isEmployeeView && (
-              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white">
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] font-semibold text-[#64748B]">Punched Today</span>
-                    {isDataLoading ? (
-                      <div className="h-6 w-16 bg-slate-200/80 animate-pulse rounded mt-1" />
-                    ) : (
-                      <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
-                        {todayRecords.length} / {effectiveEmployees.length}
-                      </p>
-                    )}
-                  </div>
-                  <Users className="w-4 h-4 text-[#166534] shrink-0" />
-                </div>
-
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] font-semibold text-[#64748B]">Working Now</span>
-                    {isDataLoading ? (
-                      <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
-                    ) : (
-                      <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
-                        {workingCount}
-                      </p>
-                    )}
-                  </div>
-                  <Clock className="w-4 h-4 text-[#166534] shrink-0" />
-                </div>
-
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] font-semibold text-[#64748B]">On Break</span>
-                    {isDataLoading ? (
-                      <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
-                    ) : (
-                      <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
-                        {onBreakCount}
-                      </p>
-                    )}
-                  </div>
-                  <Pause className="w-4 h-4 text-[#166534] shrink-0" />
-                </div>
-
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] font-semibold text-[#64748B]">Shift Completed</span>
-                    {isDataLoading ? (
-                      <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
-                    ) : (
-                      <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
-                        {completedCount}
-                      </p>
-                    )}
-                  </div>
-                  <Check className="w-4 h-4 text-[#166534] shrink-0" />
-                </div>
-              </div>
-            )}
-
-
             {/* WFH Action Toast Notice */}
             {wfhNotice && (
               <div className="mb-3 p-3 rounded-2xl bg-purple-50 border-2 border-purple-400 text-purple-950 text-xs font-bold flex items-center justify-between shadow-xs animate-in fade-in">
@@ -3299,8 +3292,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               )}
             </div>
           </div>
-        );
-      })()}
+      )}
 
       {/* TAB 1: Attendance Summary (Employee-Wise & Grid View) - strictly disabled for admin */}
       {(resolvedTab as string) === 'summary' && isEmployeeView && (

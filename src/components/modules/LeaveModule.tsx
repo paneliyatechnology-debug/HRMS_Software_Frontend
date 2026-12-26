@@ -44,6 +44,7 @@ import {
 import { LeaveRequest } from '../../types/hrms';
 import { api } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
+import { exportAutoFitExcel } from '../../lib/excelExport';
 import { ThemedSelect } from '../common/ThemedControls';
 import {
   fetchLeaveQuotaData,
@@ -202,6 +203,19 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [duration, setDuration] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'>('All');
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  const statusDropdownRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!statusDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (statusDropdownRef.current && !statusDropdownRef.current.contains(e.target as Node)) {
+        setStatusDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [statusDropdownOpen]);
   const currentYearNum = new Date().getFullYear();
   const [selectedYear, setSelectedYear] = useState<string>('');
   const [selectedMonth, setSelectedMonth] = useState<string>('');
@@ -898,20 +912,19 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   };
 
   const exportCSV = () => {
-    const csvContent =
-      'data:text/csv;charset=utf-8,Employee,Department,Leave Date,Duration,Status,Type,Reason\n' +
-      displayedLeaves
-        .map(
-          (l) =>
-            `"${l.employeeName}","${l.departmentName || '--'}","${l.startDate} to ${l.endDate}","${l.daysCount} days","${l.status}","${l.leaveType}","${l.reason?.replace(/"/g, '""') || ''}"`
-        )
-        .join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', 'leaves_export.csv');
-    document.body.appendChild(link);
-    link.click();
+    const rows: Array<Array<string | number>> = [
+      ['Employee', 'Department', 'Leave Date', 'Duration', 'Status', 'Type', 'Reason'],
+      ...displayedLeaves.map((l) => [
+        l.employeeName || '',
+        l.departmentName || '--',
+        `${l.startDate} to ${l.endDate}`,
+        `${l.daysCount} days`,
+        l.status || '',
+        l.leaveType || '',
+        l.reason || '',
+      ]),
+    ];
+    exportAutoFitExcel(rows, 'leaves_export.xlsx', 'Leave Requests');
   };
 
   const isEmployeePortalView = !canManageLeaves;
@@ -1341,43 +1354,81 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* ========================================================================= */}
           {!isEmployeePortalView ? (
             <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
-              {/* Status Filter Tabs */}
-              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
-                {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
-                  const count =
-                    tab === 'All'
-                      ? relevantLeaves.length
-                      : tab === 'Pending'
-                        ? pendingLeaves.length
-                        : tab === 'Approved'
-                          ? approvedLeaves.length
-                          : tab === 'Rejected'
-                            ? rejectedLeaves.length
-                            : cancelledLeaves.length;
-                  const isActive = statusFilter === tab;
-
+              {/* Status Filter Dropdown Button */}
+              <div className="relative shrink-0" ref={statusDropdownRef}>
+                {(() => {
+                  const statusCounts: Record<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled', number> = {
+                    All: relevantLeaves.length,
+                    Pending: pendingLeaves.length,
+                    Approved: approvedLeaves.length,
+                    Rejected: rejectedLeaves.length,
+                    Cancelled: cancelledLeaves.length,
+                  };
+                  const activeCount = statusCounts[statusFilter];
                   return (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setStatusFilter(tab)}
-                      className={`h-[42px] inline-flex items-center gap-1.5 px-3 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive
-                          ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                          : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setStatusDropdownOpen((prev) => !prev)}
+                        className={`h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                          statusDropdownOpen || statusFilter !== 'All'
+                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                            : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
                         }`}
-                    >
-                      <span>{tab}</span>
-                      <span
-                        className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${isActive
-                            ? 'bg-white text-[#166534]'
-                            : 'bg-slate-100 text-[#64748B]'
-                          }`}
                       >
-                        {count}
-                      </span>
-                    </button>
+                        <Filter className="w-3.5 h-3.5" />
+                        <span>{statusFilter === 'All' ? 'Filter' : `Filter: ${statusFilter}`}</span>
+                        <span
+                          className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
+                            statusDropdownOpen || statusFilter !== 'All'
+                              ? 'bg-white text-[#166534]'
+                              : 'bg-slate-100 text-[#64748B]'
+                          }`}
+                        >
+                          {activeCount}
+                        </span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${statusDropdownOpen ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+
+                      {statusDropdownOpen && (
+                        <div className="absolute left-0 top-full mt-1.5 w-52 rounded-2xl border border-[#E2EAE5] bg-white shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] p-1.5 z-40 divide-y divide-slate-100/70">
+                          {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
+                            const count = statusCounts[tab];
+                            const isActive = statusFilter === tab;
+                            return (
+                              <button
+                                key={tab}
+                                type="button"
+                                onClick={() => {
+                                  setStatusFilter(tab);
+                                  setStatusDropdownOpen(false);
+                                }}
+                                className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  isActive
+                                    ? 'bg-[#166534] text-white'
+                                    : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                                }`}
+                              >
+                                <span>{tab}</span>
+                                <span
+                                  className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
+                                    isActive
+                                      ? 'bg-white text-[#166534]'
+                                      : 'bg-slate-100 text-[#64748B]'
+                                  }`}
+                                >
+                                  {count}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
                   );
-                })}
+                })()}
               </div>
 
               {/* Search & Action Toolbar */}
@@ -2430,9 +2481,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-base font-bold text-slate-900 truncate">Manage Leave Types</h3>
-                  <p className="text-xs text-slate-500 truncate mt-0.5">
-                    Configure company leave categories.
-                  </p>
                 </div>
               </div>
               <button
@@ -2456,9 +2504,11 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               {isAdminOrHr && (
                 <form onSubmit={handleCreateLeaveType} className="space-y-2 p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-2xl">
                   <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Add Leave Type</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 mb-1">Leave Type Name</label>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Leave Type Name
+                      </label>
                       <input
                         type="text"
                         value={newLeaveTypeName}
@@ -2470,6 +2520,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       />
                     </div>
                     <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Days / Year
+                      </label>
                       <input
                         type="number"
                         min="0"
@@ -2483,7 +2536,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       />
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                     <div>
                       <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
                         Pre Apply (Days Before)

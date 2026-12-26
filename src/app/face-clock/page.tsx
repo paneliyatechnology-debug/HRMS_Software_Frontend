@@ -1300,28 +1300,6 @@ export default function FaceClockPage() {
             </div>
           </div>
 
-          {/* Center Face Scanning Frame & Animated Scan Line */}
-          {cameraReady && !needsHttps && (
-            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-              <div className="relative w-52 h-56 sm:w-64 sm:h-72">
-                <span className={`absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 rounded-tl-2xl transition-colors ${frameCornerColor}`} />
-                <span className={`absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 rounded-tr-2xl transition-colors ${frameCornerColor}`} />
-                <span className={`absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 rounded-bl-2xl transition-colors ${frameCornerColor}`} />
-                <span className={`absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 rounded-br-2xl transition-colors ${frameCornerColor}`} />
-
-                {!isErrorTone && (
-                  <div
-                    className={`absolute inset-x-3 h-0.5 rounded-full ${isWarnTone
-                      ? 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]'
-                      : 'bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.95)]'
-                      }`}
-                    style={{ animation: 'faceScanLine 2.4s ease-in-out infinite' }}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-
           {/* Bottom Camera Instruction Pill */}
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
             <div

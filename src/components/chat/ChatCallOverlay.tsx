@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -293,6 +293,16 @@ export const ChatCallOverlay: React.FC<{
     cleanupMedia();
     setCall(null);
   }, [socket, cleanupMedia]);
+
+  // Auto-dismiss incoming call notification after 30 seconds if not picked or cut
+  useEffect(() => {
+    if (!call || call.direction !== 'incoming' || call.status !== 'ringing') return;
+    const timer = window.setTimeout(() => {
+      cleanupMedia();
+      setCall(null);
+    }, 30000);
+    return () => window.clearTimeout(timer);
+  }, [call?.callId, call?.direction, call?.status, cleanupMedia]);
 
   const getUserMediaSafe = useCallback(async (callType: 'audio' | 'video'): Promise<MediaStream> => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {

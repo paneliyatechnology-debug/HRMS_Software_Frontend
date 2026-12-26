@@ -2637,9 +2637,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 stroke={
                                   currentStatus === 'on_break'
                                     ? '#d97706'
-                                    : isCheckedIn
-                                      ? '#159653'
-                                      : '#cbd5e1'
+                                    : !isCheckedIn
+                                      ? '#cbd5e1'
+                                      : progressPct <= 33
+                                        ? '#ef4444'
+                                        : progressPct <= 66
+                                          ? '#f97316'
+                                          : progressPct < 90
+                                            ? '#eab308'
+                                            : '#159653'
                                 }
                                 strokeWidth="7.5"
                                 strokeLinecap="round"
@@ -2649,11 +2655,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               />
                             </svg>
                             <div
-                              className={`absolute w-12 h-12 rounded-full flex items-center justify-center shadow-2xs ${currentStatus === 'on_break'
+                              className={`absolute w-12 h-12 rounded-full flex items-center justify-center shadow-2xs transition-colors duration-500 ${currentStatus === 'on_break'
                                 ? 'bg-amber-600 text-white'
-                                : isCheckedIn
-                                  ? 'bg-[#087A4B] text-white'
-                                  : 'bg-[#f1f5f3] text-[#94a3b8]'
+                                : !isCheckedIn
+                                  ? 'bg-[#f1f5f3] text-[#94a3b8]'
+                                  : progressPct <= 33
+                                    ? 'bg-[#dc2626] text-white'
+                                    : progressPct <= 66
+                                      ? 'bg-[#ea580c] text-white'
+                                      : progressPct < 90
+                                        ? 'bg-[#ca8a04] text-white'
+                                        : 'bg-[#087A4B] text-white'
                                 }`}
                             >
                               {isCheckedIn ? (

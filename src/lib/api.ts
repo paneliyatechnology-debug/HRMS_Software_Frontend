@@ -2696,15 +2696,28 @@ async function createAnnouncement(payload: {
   content: string;
   priority: string;
   targetAudience: string;
+  targetEmployeeId?: string;
+  targetUserId?: string;
+  departmentName?: string;
 }) {
   try {
-    const res = await http.post('/notices', {
+    const body: Record<string, string> = {
       title: payload.title,
       content: payload.content,
       priority: payload.priority,
       targetAudience: payload.targetAudience,
-    }, { headers: { 'Content-Type': 'application/json' } });
+    };
+    const targetId = payload.targetEmployeeId || payload.targetUserId;
+    if (targetId) {
+      body.targetEmployeeId = targetId;
+      body.targetUserId = targetId;
+    }
+    if (payload.departmentName) {
+      body.departmentName = payload.departmentName;
+    }
+    const res = await http.post('/notices', body, { headers: { 'Content-Type': 'application/json' } });
     clearApiCache('/notices');
+    clearApiCache('/dashboard');
     return res.data?.notice || res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)

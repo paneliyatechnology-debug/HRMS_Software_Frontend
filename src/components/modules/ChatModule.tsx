@@ -763,7 +763,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     if (container) {
       container.scrollTop = container.scrollHeight;
     }
-  }, [messages, activeConversationId]);
+  }, [messages, activeConversationId, typingUser]);
 
   // Real-time remote typing indicator via WebSocket (WhatsApp-style per-conversation)
   useEffect(() => {
@@ -2764,6 +2764,22 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                 isTyping: isTypingNow,
                               });
                             }
+                          }
+                        }
+                      }}
+                      onBlur={() => {
+                        if (activeConversation && lastTypingEmitRef.current.isTyping) {
+                          lastTypingEmitRef.current = {
+                            convId: activeConversation.id,
+                            at: Date.now(),
+                            isTyping: false,
+                          };
+                          const directPeerId = staffEmployeeId(activeConversation.id);
+                          const gid = groupIdOf(activeConversation.id);
+                          if (directPeerId) {
+                            emitDirectTyping(directPeerId, false);
+                          } else if (gid) {
+                            emitGroupTyping(gid, false);
                           }
                         }
                       }}

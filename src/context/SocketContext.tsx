@@ -376,13 +376,13 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   };
 
   const emitDirectTyping = (targetUserId: string, isTyping: boolean) => {
-    if (socket && isConnected && targetUserId) {
+    if (socket && (isConnected || socket.connected) && targetUserId) {
       socket.emit('direct_chat_typing', { targetUserId, isTyping });
     }
   };
 
   const emitGroupTyping = (groupId: string, isTyping: boolean) => {
-    if (socket && isConnected && groupId) {
+    if (socket && (isConnected || socket.connected) && groupId) {
       socket.emit('group_chat_typing', { groupId, isTyping });
     }
   };

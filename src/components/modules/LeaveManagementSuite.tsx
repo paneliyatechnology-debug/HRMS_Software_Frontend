@@ -101,7 +101,6 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
     { id: 'carry_forward', label: 'Carry Forward', icon: Repeat, adminOnly: true },
     { id: 'encashment', label: 'Encashment', icon: Coins },
     { id: 'comp_off', label: 'Comp-Off', icon: CalendarDays },
-    { id: 'calendar', label: 'Calendar', icon: CalendarDays },
     { id: 'reports', label: 'Reports', icon: BarChart3, adminOnly: true },
     { id: 'scheduler', label: 'Scheduler', icon: Play, adminOnly: true },
     { id: 'payroll_settings', label: 'Payroll Settings', icon: Settings2, adminOnly: true },

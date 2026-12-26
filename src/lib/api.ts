@@ -1412,6 +1412,7 @@ async function addHoliday(data: { date: string; name: string; type?: string; des
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/attendance/holidays');
+    clearApiCache('/dashboard');
     const result = response.data;
     return backendHolidayToFrontend(result?.holiday || result?.data || result);
   } catch (error) {
@@ -1429,6 +1430,7 @@ async function deleteHoliday(holidayId: string) {
   try {
     const response = await http.delete(`/attendance/holidays/${holidayId}`);
     clearApiCache('/attendance/holidays');
+    clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -1468,6 +1470,7 @@ async function createCalendarEvent(data: { date: string; title: string; category
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/attendance/events');
+    clearApiCache('/dashboard');
     return response.data?.event || response.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -1483,6 +1486,7 @@ async function deleteCalendarEvent(eventId: string) {
   try {
     const response = await http.delete(`/attendance/events/${eventId}`);
     clearApiCache('/attendance/events');
+    clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -1722,50 +1726,58 @@ function backendLeaveTypeToFrontend(lt: any) {
     companyId: lt.companyId || '',
     createdAt: lt.createdAt || '',
     code: lt.code || '',
-    color: lt.color || '',
+    description: lt.description || '',
+    color: lt.color || '#086B43',
     isPaid: lt.isPaid !== undefined ? Boolean(lt.isPaid) : true,
+    paidPercentage: lt.paidPercentage !== undefined && lt.paidPercentage !== null ? Number(lt.paidPercentage) : (lt.isPaid === false ? 0 : 100),
+    maxEntitlement: lt.maxEntitlement !== undefined && lt.maxEntitlement !== null ? Number(lt.maxEntitlement) : days,
+    allowHalfDay: lt.allowHalfDay !== undefined ? Boolean(lt.allowHalfDay) : true,
+    requiresDocument: Boolean(lt.requiresDocument),
+    requiresApproval: lt.requiresApproval !== undefined ? Boolean(lt.requiresApproval) : true,
+    eligibility: lt.eligibility || null,
+    isActive: lt.isActive !== undefined ? Boolean(lt.isActive) : true,
     usedDays: rawUsed !== undefined && !isNaN(rawUsed) ? rawUsed : undefined,
     remainingDays: rawRemaining !== undefined && !isNaN(rawRemaining) ? rawRemaining : undefined,
   };
 }
 
+export interface LeaveTypeWritePayload {
+  name: string;
+  daysPerYear?: number | null;
+  preDays?: number | null;
+  postDays?: number | null;
+  code?: string | null;
+  description?: string | null;
+  color?: string | null;
+  isPaid?: boolean;
+  paidPercentage?: number;
+  maxEntitlement?: number | null;
+  allowHalfDay?: boolean;
+  requiresDocument?: boolean;
+  requiresApproval?: boolean;
+  eligibility?: Record<string, unknown> | null;
+  isActive?: boolean;
+}
+
 // 31. POST /leave-types (Create leave type - Admin/HR only)
 async function createLeaveType(
-  dataOrName: { name: string; daysPerYear?: number; preDays?: number | null; postDays?: number | null } | string,
+  dataOrName: LeaveTypeWritePayload | string,
   maybeDays?: number,
 ) {
-  let name = '';
-  let daysPerYear: number | undefined = undefined;
-  let preDays: number | null | undefined = undefined;
-  let postDays: number | null | undefined = undefined;
+  let payload: Record<string, unknown> = {};
 
   if (typeof dataOrName === 'string') {
-    name = dataOrName;
-    if (maybeDays !== undefined) daysPerYear = Number(maybeDays);
+    payload.name = dataOrName.trim();
+    if (maybeDays !== undefined) payload.daysPerYear = Number(maybeDays);
   } else if (dataOrName && typeof dataOrName === 'object') {
-    name = dataOrName.name;
-    if (dataOrName.daysPerYear !== undefined) {
-      daysPerYear = Number(dataOrName.daysPerYear);
-    } else if (maybeDays !== undefined) {
-      daysPerYear = Number(maybeDays);
+    payload = { ...dataOrName, name: String(dataOrName.name || '').trim() };
+    if (payload.daysPerYear === undefined && maybeDays !== undefined) {
+      payload.daysPerYear = Number(maybeDays);
     }
-    if ('preDays' in dataOrName) preDays = dataOrName.preDays;
-    if ('postDays' in dataOrName) postDays = dataOrName.postDays;
   }
 
-  if (!name || !name.trim()) {
+  if (!payload.name) {
     throw new Error('Leave type name is required.');
-  }
-
-  const payload: any = { name: name.trim() };
-  if (daysPerYear !== undefined && !isNaN(daysPerYear)) {
-    payload.daysPerYear = daysPerYear;
-  }
-  if (preDays !== undefined) {
-    payload.preDays = preDays === null ? null : Number(preDays);
-  }
-  if (postDays !== undefined) {
-    payload.postDays = postDays === null ? null : Number(postDays);
   }
 
   try {
@@ -1830,41 +1842,23 @@ async function listLeaveTypes(params?: { companyId?: string }) {
 // 33. PATCH / PUT /leave-types/:leaveTypeId (Edit leave type - Admin/HR)
 async function updateLeaveType(
   leaveTypeId: string,
-  dataOrName: { name: string; daysPerYear?: number; preDays?: number | null; postDays?: number | null } | string,
+  dataOrName: LeaveTypeWritePayload | string,
   maybeDays?: number,
 ) {
-  let name = '';
-  let daysPerYear: number | undefined = undefined;
-  let preDays: number | null | undefined = undefined;
-  let postDays: number | null | undefined = undefined;
+  let payload: Record<string, unknown> = {};
 
   if (typeof dataOrName === 'string') {
-    name = dataOrName;
-    if (maybeDays !== undefined) daysPerYear = Number(maybeDays);
+    payload.name = dataOrName.trim();
+    if (maybeDays !== undefined) payload.daysPerYear = Number(maybeDays);
   } else if (dataOrName && typeof dataOrName === 'object') {
-    name = dataOrName.name;
-    if (dataOrName.daysPerYear !== undefined) {
-      daysPerYear = Number(dataOrName.daysPerYear);
-    } else if (maybeDays !== undefined) {
-      daysPerYear = Number(maybeDays);
+    payload = { ...dataOrName, name: String(dataOrName.name || '').trim() };
+    if (payload.daysPerYear === undefined && maybeDays !== undefined) {
+      payload.daysPerYear = Number(maybeDays);
     }
-    if ('preDays' in dataOrName) preDays = dataOrName.preDays;
-    if ('postDays' in dataOrName) postDays = dataOrName.postDays;
   }
 
-  if (!name || !name.trim()) {
+  if (!payload.name) {
     throw new Error('Leave type name is required.');
-  }
-
-  const payload: any = { name: name.trim() };
-  if (daysPerYear !== undefined && !isNaN(daysPerYear)) {
-    payload.daysPerYear = daysPerYear;
-  }
-  if (preDays !== undefined) {
-    payload.preDays = preDays === null ? null : Number(preDays);
-  }
-  if (postDays !== undefined) {
-    payload.postDays = postDays === null ? null : Number(postDays);
   }
 
   try {

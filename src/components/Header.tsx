@@ -1025,10 +1025,10 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="border-t border-[#f8f9fa] my-1" />
 
               <button
-                onClick={() => {
+                onClick={async () => {
                   setProfileMenuOpen(false);
-                  logout();
-                  router.push('/login');
+                  await logout();
+                  router.replace('/login');
                 }}
                 className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#ef4444] hover:bg-[#fee2e2] flex items-center gap-2 transition-colors cursor-pointer"
               >

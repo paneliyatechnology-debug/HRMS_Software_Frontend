@@ -125,7 +125,7 @@ interface AuthContextType {
   updateUserProfile: (updates: Partial<User>) => void;
   hasPermission: (action: string) => boolean;
   allUsers: User[];
-  logout: () => void;
+  logout: () => Promise<void>;
   planStatus: { checked: boolean; premium: boolean; expired: boolean; features: string[] };
   refreshPlanStatus: () => Promise<void>;
 }
@@ -836,9 +836,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-    try {
-      await api.logout();
-    } catch { }
+    // Clear client session state & cookies immediately so any refresh or route guard sees logged-out state
     setIsAuthenticated(false);
     setUser(emptyUser);
     removeCookie('hrms_is_authenticated');
@@ -847,11 +845,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     removeCookie('hrms_auth_user');
     removeCookie('hrms_auth_token');
     removeCookie('bearerToken');
+    removeCookie('accessToken');
+    removeCookie('refreshToken');
+    removeCookie('token');
     try {
       sessionStorage.removeItem('hrms_auth_user_full');
     } catch { }
     purgeAuthLocalStorage();
     window.dispatchEvent(new Event('hrms_auth_logout'));
+    try {
+      await api.logout();
+    } catch { }
   };
 
   const hasPermission = (action: string): boolean => {

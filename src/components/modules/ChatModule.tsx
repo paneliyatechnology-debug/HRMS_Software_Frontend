@@ -83,7 +83,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 }) => {
   const { user, portalMode: authPortalMode } = useAuth();
   const portalMode = propPortalMode || authPortalMode || 'admin';
-  const { socket, isConnected, onlineUserIds, hasPresenceSnapshot, showToast, emitChatMessage, emitChatEdit, emitChatDelete, emitChatTyping, emitChatRead, joinTeamChat, emitTeamChatTyping } = useSocket();
+  const { socket, isConnected, onlineUserIds, hasPresenceSnapshot, showToast, emitChatMessage, emitChatEdit, emitChatDelete, emitChatTyping, emitDirectTyping, emitGroupTyping, emitChatRead, joinTeamChat, emitTeamChatTyping } = useSocket();
   const onlineUserSet = React.useMemo(() => new Set(onlineUserIds), [onlineUserIds]);
   const [chatPeople, setChatPeople] = useState<Array<{ userId: string; name: string; role: string; avatarUrl?: string; avatar?: string; profilePhoto?: string; photoUrl?: string; image?: string; blockedByMe?: boolean; blockedMe?: boolean; isOnline?: boolean }>>([]);
   const isDirectUserOnline = (convId: string): boolean => {
@@ -149,9 +149,16 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const recordingSecondsRef = useRef<number>(0);
   const recordingActionRef = useRef<'attach' | 'send' | 'cancel'>('attach');
 
-  // Real-time socket typing state
-  const [typingUser, setTypingUser] = useState<string | null>(null);
-  const typingTimeoutRef = useRef<any>(null);
+  // Real-time socket typing state (per-conversation for WhatsApp-style list + header + bubble)
+  const [typingByConv, setTypingByConv] = useState<Record<string, { userId: string; userName: string }>>({});
+  const typingTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const lastTypingEmitRef = useRef<{ convId: string; at: number; isTyping: boolean }>({
+    convId: '',
+    at: 0,
+    isTyping: false,
+  });
+  const activeTypingInfo = activeConversationId ? typingByConv[activeConversationId] || null : null;
+  const typingUser = activeTypingInfo ? activeTypingInfo.userName : null;
 
   // Custom confirmation modal state (replaces native window.confirm)
   const [customConfirmAction, setCustomConfirmAction] = useState<{
@@ -758,29 +765,64 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
     }
   }, [messages, activeConversationId]);
 
-  // Real-time remote typing indicator via WebSocket
+  // Real-time remote typing indicator via WebSocket (WhatsApp-style per-conversation)
   useEffect(() => {
+    const clearConvTyping = (convId: string) => {
+      if (typingTimersRef.current[convId]) {
+        clearTimeout(typingTimersRef.current[convId]);
+        delete typingTimersRef.current[convId];
+      }
+      setTypingByConv((prev) => {
+        if (!prev[convId]) return prev;
+        const next = { ...prev };
+        delete next[convId];
+        return next;
+      });
+    };
+
     const handleRemoteTyping = (e: any) => {
       const data = e.detail;
-      if (data && data.conversationId === activeConversationId && data.userId !== currentUserId) {
-        if (data.isTyping) {
-          setTypingUser(data.userName || 'Staff Member');
-          if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
-          typingTimeoutRef.current = setTimeout(() => {
-            setTypingUser(null);
-          }, 3000);
-        } else {
-          setTypingUser(null);
-        }
+      if (!data) return;
+      const convId = String(data.conversationId || '');
+      const senderId = String(data.userId || '');
+      if (!convId || !senderId) return;
+      if (senderId === currentUserId || senderId === user?.id || senderId === user?.employeeId) return;
+
+      if (data.isTyping) {
+        setTypingByConv((prev) => ({
+          ...prev,
+          [convId]: { userId: senderId, userName: String(data.userName || 'Staff Member') },
+        }));
+        if (typingTimersRef.current[convId]) clearTimeout(typingTimersRef.current[convId]);
+        typingTimersRef.current[convId] = setTimeout(() => {
+          clearConvTyping(convId);
+        }, 3200);
+      } else {
+        clearConvTyping(convId);
+      }
+    };
+
+    const handleIncomingMessageClearTyping = (e: any) => {
+      const msg = e.detail;
+      if (!msg) return;
+      if (msg.groupId) {
+        clearConvTyping(`group-${msg.groupId}`);
+      } else if (msg.userId) {
+        clearConvTyping(`direct-${msg.userId}`);
       }
     };
 
     window.addEventListener('hrms_chat_socket_typing', handleRemoteTyping);
+    window.addEventListener('hrms_direct_chat_message', handleIncomingMessageClearTyping);
+    window.addEventListener('hrms_group_chat_message', handleIncomingMessageClearTyping);
     return () => {
       window.removeEventListener('hrms_chat_socket_typing', handleRemoteTyping);
-      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      window.removeEventListener('hrms_direct_chat_message', handleIncomingMessageClearTyping);
+      window.removeEventListener('hrms_group_chat_message', handleIncomingMessageClearTyping);
+      Object.values(typingTimersRef.current).forEach((t) => clearTimeout(t));
+      typingTimersRef.current = {};
     };
-  }, [activeConversationId, currentUserId]);
+  }, [currentUserId, user?.id, user?.employeeId]);
 
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
 
@@ -974,12 +1016,21 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       });
     });
     emitChatMessage(sent);
-    emitChatTyping({
-      conversationId: activeConversation.id,
-      userId: currentUserId,
-      userName: currentUserName,
-      isTyping: false,
-    });
+    const directPeerId = staffEmployeeId(activeConversation.id);
+    const gid = groupIdOf(activeConversation.id);
+    if (directPeerId) {
+      emitDirectTyping(directPeerId, false);
+    } else if (gid) {
+      emitGroupTyping(gid, false);
+    } else {
+      emitChatTyping({
+        conversationId: activeConversation.id,
+        userId: currentUserId,
+        userName: currentUserName,
+        isTyping: false,
+      });
+    }
+    lastTypingEmitRef.current = { convId: activeConversation.id, at: Date.now(), isTyping: false };
   };
 
   const handleSendMessage = (e?: React.FormEvent) => {
@@ -1542,9 +1593,22 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                         ) : null}
                       </div>
 
-                      <p className={`text-[13px] truncate ${unread > 0 ? 'text-[#111827] font-medium' : 'text-[#64748B]'}`}>
-                        {conv.lastMessage || 'No messages yet'}
-                      </p>
+                      {(() => {
+                        const convTyping = typingByConv[conv.id];
+                        if (convTyping) {
+                          const firstName = convTyping.userName.split(' ')[0] || convTyping.userName;
+                          return (
+                            <p className="text-[13px] truncate text-emerald-600 font-medium">
+                              {conv.id.startsWith('group-') ? `${firstName} is typing...` : 'typing...'}
+                            </p>
+                          );
+                        }
+                        return (
+                          <p className={`text-[13px] truncate ${unread > 0 ? 'text-[#111827] font-medium' : 'text-[#64748B]'}`}>
+                            {conv.lastMessage || 'No messages yet'}
+                          </p>
+                        );
+                      })()}
                     </div>
 
                     {unread > 0 && (
@@ -1585,7 +1649,9 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                     <h3 className="text-[15px] sm:text-[16px] font-semibold text-[#111827] truncate">{activeOtherInfo.name}</h3>
                     {typingUser ? (
                       <p className="text-xs text-emerald-600 font-medium truncate">
-                        {typingUser} is typing...
+                        {activeConversation.id.startsWith('group-')
+                          ? `${typingUser.split(' ')[0] || typingUser} is typing...`
+                          : 'typing...'}
                       </p>
                     ) : activeConversation.id.startsWith('direct-') ? (
                       (() => {
@@ -2430,6 +2496,25 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                     );
                   })
                 )}
+
+                {/* WhatsApp-style animated 3-dot typing bubble */}
+                {typingUser && (
+                  <div className="flex justify-start animate-in fade-in duration-150">
+                    <div className="max-w-[70%] px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-white border border-[#E2EAE5] shadow-2xs flex flex-col gap-1">
+                      {activeConversation.id.startsWith('group-') && (
+                        <span className="text-[10.5px] font-semibold text-[#166534] leading-none">
+                          {typingUser.split(' ')[0] || typingUser}
+                        </span>
+                      )}
+                      <div className="flex items-center gap-1 py-0.5" aria-label={`${typingUser} is typing`}>
+                        <span className="w-2 h-2 rounded-full bg-[#166534]/70 animate-bounce [animation-delay:0ms]" />
+                        <span className="w-2 h-2 rounded-full bg-[#166534]/70 animate-bounce [animation-delay:150ms]" />
+                        <span className="w-2 h-2 rounded-full bg-[#166534]/70 animate-bounce [animation-delay:300ms]" />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div ref={messagesEndRef} />
               </div>
 
@@ -2518,14 +2603,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                </div>
-              )}
-
-              {/* Real-time Remote Typing Indicator */}
-              {typingUser && (
-                <div className="px-4 py-1.5 text-[11px] font-medium text-indigo-700 bg-indigo-50/80 border-t border-indigo-100 flex items-center gap-2 animate-in fade-in duration-150">
-                  <span className="w-2 h-2 rounded-full bg-indigo-600 animate-ping" />
-                  <span className="inline-flex items-center gap-1"><Pencil className="w-3 h-3" /> {typingUser} is typing...</span>
                 </div>
               )}
 
@@ -2660,15 +2737,33 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                         const val = e.target.value;
                         setInputText(val);
                         if (activeConversation) {
-                          if (activeConversation && (staffEmployeeId(activeConversation.id) || groupIdOf(activeConversation.id))) {
-                            if (val.length > 0) emitTeamChatTyping(activeConversation.id);
-                          } else {
-                            emitChatTyping({
-                              conversationId: activeConversation.id,
-                              userId: currentUserId,
-                              userName: currentUserName,
-                              isTyping: val.length > 0,
-                            });
+                          const isTypingNow = val.trim().length > 0;
+                          const now = Date.now();
+                          const last = lastTypingEmitRef.current;
+                          const shouldEmit =
+                            last.convId !== activeConversation.id ||
+                            last.isTyping !== isTypingNow ||
+                            (isTypingNow && now - last.at > 1500);
+                          if (shouldEmit) {
+                            lastTypingEmitRef.current = {
+                              convId: activeConversation.id,
+                              at: now,
+                              isTyping: isTypingNow,
+                            };
+                            const directPeerId = staffEmployeeId(activeConversation.id);
+                            const gid = groupIdOf(activeConversation.id);
+                            if (directPeerId) {
+                              emitDirectTyping(directPeerId, isTypingNow);
+                            } else if (gid) {
+                              emitGroupTyping(gid, isTypingNow);
+                            } else {
+                              emitChatTyping({
+                                conversationId: activeConversation.id,
+                                userId: currentUserId,
+                                userName: currentUserName,
+                                isTyping: isTypingNow,
+                              });
+                            }
                           }
                         }
                       }}

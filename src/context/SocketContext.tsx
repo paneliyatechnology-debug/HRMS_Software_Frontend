@@ -55,6 +55,8 @@ interface SocketContextType {
   emitChatEdit: (payload: any) => void;
   emitChatDelete: (payload: any) => void;
   emitChatTyping: (payload: any) => void;
+  emitDirectTyping: (targetUserId: string, isTyping: boolean) => void;
+  emitGroupTyping: (groupId: string, isTyping: boolean) => void;
   emitChatRead: (payload: any) => void;
   joinTeamChat: (teamId: string) => void;
   emitTeamChat: (payload: { teamId: string; text: string }) => void;
@@ -93,6 +95,8 @@ const SocketContext = createContext<SocketContextType>({
   emitChatEdit: () => { },
   emitChatDelete: () => { },
   emitChatTyping: () => { },
+  emitDirectTyping: () => { },
+  emitGroupTyping: () => { },
   emitChatRead: () => { },
   joinTeamChat: () => { },
   emitTeamChat: () => { },
@@ -368,6 +372,18 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const emitChatTyping = (payload: any) => {
     if (socket && isConnected) {
       socket.emit('chat_typing', payload);
+    }
+  };
+
+  const emitDirectTyping = (targetUserId: string, isTyping: boolean) => {
+    if (socket && isConnected && targetUserId) {
+      socket.emit('direct_chat_typing', { targetUserId, isTyping });
+    }
+  };
+
+  const emitGroupTyping = (groupId: string, isTyping: boolean) => {
+    if (socket && isConnected && groupId) {
+      socket.emit('group_chat_typing', { groupId, isTyping });
     }
   };
 
@@ -976,6 +992,14 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       window.dispatchEvent(new CustomEvent('hrms_chat_socket_typing', { detail: payload }));
     });
 
+    s.on('direct_chat_typing', (payload: any) => {
+      window.dispatchEvent(new CustomEvent('hrms_chat_socket_typing', { detail: payload }));
+    });
+
+    s.on('group_chat_typing', (payload: any) => {
+      window.dispatchEvent(new CustomEvent('hrms_chat_socket_typing', { detail: payload }));
+    });
+
     s.on('chat_messages_read', (payload: any) => {
       applyReadReceipt(payload);
       window.dispatchEvent(new CustomEvent('hrms_chat_updated'));
@@ -1040,6 +1064,8 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         emitChatEdit,
         emitChatDelete,
         emitChatTyping,
+        emitDirectTyping,
+        emitGroupTyping,
         emitChatRead,
         joinTeamChat,
         emitTeamChat,

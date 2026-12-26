@@ -2835,201 +2835,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               );
             })()}
 
-            {/* Row 1 Right: Upcoming Calendar */}
+            {/* Row 1 Right: Celebration */}
             <div className="lg:col-span-7 flex flex-col min-w-0">
-              {(() => {
-                const todayObj = new Date();
-                const todayWeekday = todayObj.toLocaleDateString('en-US', { weekday: 'short' });
-                const todayDayNum = todayObj.getDate();
-                const todayMonthShort = todayObj.toLocaleDateString('en-US', { month: 'short' });
-
-                const todayHoliday = upcomingHolidays.find(
-                  (h: any) => String(h.date || '').slice(0, 10) === todayDate
-                );
-
-                const eId = currentEmp?.id || user?.employeeId || user?.id || '';
-                const todayApprovedLeave = leaves.find((l) => {
-                  const statusOk = String(l.status || '').toLowerCase() === 'approved';
-                  if (!statusOk) return false;
-                  const mine =
-                    (eId && l.employeeId === eId) ||
-                    (user?.email && (l as any).employeeEmail?.toLowerCase() === user.email.toLowerCase());
-                  if (!mine) return false;
-                  const s = String(l.startDate || '').slice(0, 10);
-                  const e = String(l.endDate || l.startDate || '').slice(0, 10);
-                  return s <= todayDate && e >= todayDate;
-                });
-
-                const todayBannerTitle = todayHoliday
-                  ? todayHoliday.name
-                  : todayApprovedLeave
-                    ? `On Leave (${todayApprovedLeave.leaveType || 'Approved'})`
-                    : 'No Events Today';
-                const todayBannerSub = todayHoliday
-                  ? todayHoliday.type || 'Company Holiday'
-                  : todayApprovedLeave
-                    ? 'Enjoy your approved time off.'
-                    : 'Enjoy your day!';
-
-                return (
-                  <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full min-w-0">
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
-                          <Calendar className="w-4 h-4" />
-                        </span>
-                        <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug">
-                          Upcoming Calendar
-                        </h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigateModule('calendar')}
-                        className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#dce8e0] bg-[#f5faf7] hover:bg-[#e5f4eb] hover:border-[#b7dec7] hover:text-[#075B3D] text-[11px] font-semibold text-[#2d3b34] transition-colors cursor-pointer shrink-0"
-                      >
-                        <span>View Calendar</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    <div className="mt-3 space-y-3 flex-1 flex flex-col justify-between">
-                      {/* Today highlight box */}
-                      <div className="relative rounded-2xl bg-gradient-to-r from-[#f8fbf9] via-[#edf8f1] to-[#d5efe0] border border-[#dce8e0] px-3.5 py-2.5 sm:py-3 flex items-center justify-between gap-3 overflow-hidden">
-                        <div className="flex items-center gap-3.5 min-w-0 flex-1 relative z-10">
-                          <div className="w-13 h-15 rounded-2xl bg-white border border-[#e3ece6] shadow-2xs flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[10px] font-semibold text-[#5c6b63] leading-none">
-                              {todayWeekday}
-                            </span>
-                            <span className="text-[21px] font-extrabold text-[#17221D] leading-tight mt-0.5 tabular-nums">
-                              {todayDayNum}
-                            </span>
-                            <span className="text-[10px] font-semibold text-[#5c6b63] leading-none">
-                              {todayMonthShort}
-                            </span>
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[15px] font-bold text-[#17221D] leading-snug break-words">{todayBannerTitle}</p>
-                            <p className="text-xs text-[#64736B] mt-0.5 leading-snug break-words">{todayBannerSub}</p>
-                          </div>
-                        </div>
-
-                        {/* Soft Mint Calendar & Trees Landscape SVG anchored cleanly */}
-                        <svg
-                          viewBox="0 0 140 84"
-                          className="hidden sm:block -mr-3.5 -mb-3 w-[124px] h-[78px] shrink-0 select-none pointer-events-none"
-                          fill="none"
-                          aria-hidden="true"
-                        >
-                          <path d="M6 84C38 58 72 56 140 42V84H6Z" fill="#9bd7b3" fillOpacity="0.48" />
-                          <rect x="38" y="14" width="66" height="54" rx="9" fill="#ffffff" stroke="#cde4d5" strokeWidth="1.5" />
-                          <path d="M38 23C38 18.029 42.029 14 47 14H95C99.971 14 104 18.029 104 23V28H38V23Z" fill="#087A50" />
-                          <rect x="50" y="9" width="4" height="9" rx="2" fill="#065f3d" />
-                          <rect x="88" y="9" width="4" height="9" rx="2" fill="#065f3d" />
-                          <rect x="47" y="35" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="60" y="35" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="73" y="35" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="86" y="35" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="47" y="46" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="60" y="46" width="9" height="7" rx="2" fill="#159653" />
-                          <rect x="73" y="46" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <circle cx="90.5" cy="49.5" r="4.5" fill="#f59e0b" fillOpacity="0.9" />
-                          <ellipse cx="22" cy="59" rx="7" ry="12" fill="#2d6a4f" fillOpacity="0.72" />
-                          <rect x="21" y="67" width="2" height="11" fill="#176B4D" />
-                          <ellipse cx="118" cy="56" rx="8" ry="13" fill="#43ae7d" fillOpacity="0.78" />
-                          <rect x="117" y="65" width="2" height="11" fill="#176B4D" />
-                        </svg>
-                      </div>
-
-                      {/* Upcoming Holidays list */}
-                      <div>
-                        <p className="text-[12.5px] font-bold text-[#17221D] mb-2">Upcoming Holidays</p>
-                        {holidaysLoading ? (
-                          <div className="space-y-2 animate-pulse">
-                            {[0, 1].map((idx) => (
-                              <div key={idx} className="h-11 rounded-xl bg-slate-100" />
-                            ))}
-                          </div>
-                        ) : holidaysError ? (
-                          <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
-                            <span>{holidaysError}</span>
-                            <button
-                              type="button"
-                              onClick={() => setLiveTick((t) => t + 1)}
-                              className="px-2.5 py-1 rounded-full bg-white border border-rose-200 text-rose-700 font-semibold hover:bg-rose-50 cursor-pointer shrink-0"
-                            >
-                              Retry
-                            </button>
-                          </div>
-                        ) : upcomingHolidays.length === 0 ? (
-                          <div className="py-4 px-3 rounded-xl bg-[#f7faf8] border border-[#e6efe9] text-center text-xs text-[#64736B]">
-                            No upcoming holidays scheduled.
-                          </div>
-                        ) : (
-                          <div className="space-y-2">
-                            {upcomingHolidays.slice(0, 3).map((h: any) => {
-                              const holDate = new Date(h.date);
-                              const dateLabel = isNaN(holDate.getTime())
-                                ? String(h.date || '')
-                                : holDate.toLocaleDateString('en-US', {
-                                  weekday: 'short',
-                                  day: '2-digit',
-                                  month: 'short',
-                                  year: 'numeric',
-                                });
-                              const todayMidnight = new Date();
-                              todayMidnight.setHours(0, 0, 0, 0);
-                              const holMidnight = new Date(holDate);
-                              holMidnight.setHours(0, 0, 0, 0);
-                              const diffDays = isNaN(holMidnight.getTime())
-                                ? null
-                                : Math.max(
-                                  0,
-                                  Math.round((holMidnight.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24))
-                                );
-                              const daysPill =
-                                diffDays === null
-                                  ? ''
-                                  : diffDays === 0
-                                    ? 'Today'
-                                    : diffDays === 1
-                                      ? 'Tomorrow'
-                                      : `In ${diffDays} days`;
-
-                              return (
-                                <div
-                                  key={h.id || `${h.name}-${h.date}`}
-                                  className="flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-xl bg-[#f8fbf9] border border-[#e7efe9] hover:border-[#b7dec7] transition-colors"
-                                >
-                                  <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
-                                    <span className="w-8 h-8 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
-                                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M12 2L6.5 10h3.1L5 16.5h4.2L8 20h3v2h2v-2h3l-1.2-3.5H19L14.4 10h3.1L12 2z" />
-                                      </svg>
-                                    </span>
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-[12.5px] font-bold text-[#17221D] leading-snug break-words">{h.name}</p>
-                                      <p className="text-[11px] text-[#64736B] mt-0.5 leading-snug break-words">{dateLabel}</p>
-                                    </div>
-                                  </div>
-                                  {daysPill && (
-                                    <span className="px-3 py-1 rounded-full bg-[#DDF3E5] text-[#087A4B] border border-[#c6e8d2] text-[10.5px] font-semibold shrink-0 whitespace-nowrap self-center">
-                                      {daysPill}
-                                    </span>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-
-            {/* Row 2 Left: Celebration */}
-            <div className="lg:col-span-6 flex flex-col min-w-0">
               <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
                   <div className="flex items-center gap-2 min-w-0">
@@ -3050,85 +2857,198 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </button>
                 </div>
 
-                <div className="mt-3 flex-1 flex flex-col justify-center">
-                  {todayCelebrations.length === 0 ? (
-                    <p className="text-xs font-medium text-[#64748B] py-4 text-center">
-                      No celebrations today.
-                    </p>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {todayCelebrations.slice(0, 4).map((item: any, idx: number) => {
-                        const displayName = item.name || item.employeeName || item.title || 'Celebration';
-                        const isBirthday = item.type === 'birthday';
-                        const isAnniversary = item.type === 'anniversary';
-                        const badgeLabel = isBirthday
-                          ? 'Birthday'
-                          : isAnniversary
-                            ? 'Anniversary'
-                            : item.type || 'Celebration';
-                        const subtitle = isBirthday
-                          ? item.label || '🎂 Happy Birthday'
-                          : isAnniversary
-                            ? item.label || (item.years ? `🎉 ${item.years}-Year Work Anniversary` : '🎉 Work Anniversary')
-                            : item.label || item.description || item.time || '';
-                        const busy = wishingId === item.id;
-                        return (
-                          <div key={item.id || idx} className="p-3 rounded-xl bg-[#f8fbf9] border border-[#e7efe9] flex items-center justify-between gap-2.5">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              {item.avatarUrl && (
-                                <img
-                                  src={getSharpAvatarUrl(item.avatarUrl)}
-                                  alt={displayName}
-                                  className="w-9 h-9 rounded-full object-cover object-top border border-[#e7efe9] shrink-0"
-                                />
-                              )}
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <p className="text-[12.5px] font-bold text-[#17221D] truncate">{displayName}</p>
+                <div className="mt-3 flex-1 flex flex-col justify-start space-y-3">
+                  {(() => {
+                    const celNow = new Date();
+                    const celWeekday = celNow.toLocaleDateString('en-US', { weekday: 'short' });
+                    const celDayNum = celNow.getDate();
+                    const celMonthShort = celNow.toLocaleDateString('en-US', { month: 'short' });
+                    const firstCel = todayCelebrations[0];
+                    const restCel = todayCelebrations.slice(1, 4);
+                    const firstDisplayName = firstCel
+                      ? firstCel.name || firstCel.employeeName || firstCel.title || 'Celebration'
+                      : 'No Celebrations Today';
+                    const firstIsBirthday = firstCel?.type === 'birthday';
+                    const firstIsAnniversary = firstCel?.type === 'anniversary';
+                    const firstBadge = firstCel
+                      ? firstIsBirthday
+                        ? 'Birthday'
+                        : firstIsAnniversary
+                          ? 'Anniversary'
+                          : firstCel.type || 'Celebration'
+                      : '';
+                    const firstSub = firstCel
+                      ? firstIsBirthday
+                        ? firstCel.label || '🎂 Happy Birthday'
+                        : firstIsAnniversary
+                          ? firstCel.label || (firstCel.years ? `🎉 ${firstCel.years}-Year Work Anniversary` : '🎉 Work Anniversary')
+                          : firstCel.label || firstCel.description || firstCel.time || 'Celebration today'
+                      : 'No birthdays or anniversaries today.';
+                    const firstBusy = firstCel ? wishingId === firstCel.id : false;
+
+                    return (
+                      <>
+                        {/* Celebration highlight box matching Upcoming Calendar */}
+                        <div className="relative rounded-2xl bg-gradient-to-r from-[#f8fbf9] via-[#edf8f1] to-[#d5efe0] border border-[#dce8e0] px-3.5 py-2.5 sm:py-3 flex items-center justify-between gap-3 overflow-hidden">
+                          <div className="flex items-center gap-3.5 min-w-0 flex-1 relative z-10">
+                            <div className="w-13 h-15 rounded-2xl bg-white border border-[#e3ece6] shadow-2xs flex flex-col items-center justify-center shrink-0">
+                              <span className="text-[10px] font-semibold text-[#5c6b63] leading-none">
+                                {celWeekday}
+                              </span>
+                              <span className="text-[21px] font-extrabold text-[#17221D] leading-tight mt-0.5 tabular-nums">
+                                {celDayNum}
+                              </span>
+                              <span className="text-[10px] font-semibold text-[#5c6b63] leading-none">
+                                {celMonthShort}
+                              </span>
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {firstCel?.avatarUrl && (
+                                  <img
+                                    src={getSharpAvatarUrl(firstCel.avatarUrl)}
+                                    alt={firstDisplayName}
+                                    className="w-6 h-6 rounded-full object-cover object-top border border-[#cde4d5] shrink-0"
+                                  />
+                                )}
+                                <p className="text-[15px] font-bold text-[#17221D] leading-snug truncate">
+                                  {firstDisplayName}
+                                </p>
+                                {firstBadge && (
                                   <span className="px-2 py-0.5 rounded-full bg-[#DDF3E5] text-[#087A4B] text-[10px] font-semibold shrink-0">
-                                    {badgeLabel}
+                                    {firstBadge}
                                   </span>
-                                </div>
-                                {subtitle && (
-                                  <p className="text-[11px] text-[#5c6b63] mt-0.5 truncate">{subtitle}</p>
                                 )}
                               </div>
+                              <p className="text-xs text-[#64736B] mt-0.5 leading-snug break-words">
+                                {firstSub}
+                              </p>
+                              {firstCel?.userId && !firstCel?.isSelf && (
+                                <button
+                                  type="button"
+                                  disabled={firstBusy || firstCel.wishedToday}
+                                  onClick={() => handleSendCelebrationWish(firstCel)}
+                                  className={`mt-2 h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
+                                    firstCel.wishedToday
+                                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                                      : 'bg-[#086B43] hover:bg-[#065736] text-white disabled:opacity-60'
+                                  }`}
+                                >
+                                  {firstCel.wishedToday ? (
+                                    <>
+                                      <Check className="w-3 h-3" />
+                                      <span>Wished</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Send className="w-3 h-3" />
+                                      <span>{firstBusy ? '...' : 'Wish'}</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
                             </div>
-                            {item.userId && !item.isSelf && (
-                              <button
-                                type="button"
-                                disabled={busy || item.wishedToday}
-                                onClick={() => handleSendCelebrationWish(item)}
-                                className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition cursor-pointer ${
-                                  item.wishedToday
-                                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
-                                    : 'bg-[#086B43] hover:bg-[#065736] text-white disabled:opacity-60'
-                                }`}
-                              >
-                                {item.wishedToday ? (
-                                  <>
-                                    <Check className="w-3 h-3" />
-                                    <span>Wished</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Send className="w-3 h-3" />
-                                    <span>{busy ? '...' : 'Wish'}</span>
-                                  </>
-                                )}
-                              </button>
-                            )}
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
+
+                          {/* Soft Mint Celebration Cake & Confetti SVG */}
+                          <svg
+                            viewBox="0 0 140 84"
+                            className="hidden sm:block -mr-3.5 -mb-3 w-[124px] h-[78px] shrink-0 select-none pointer-events-none"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path d="M6 84C38 58 72 56 140 42V84H6Z" fill="#9bd7b3" fillOpacity="0.48" />
+                            <rect x="44" y="40" width="52" height="28" rx="6" fill="#ffffff" stroke="#cde4d5" strokeWidth="1.5" />
+                            <path d="M44 46C44 42.686 46.686 40 50 40H90C93.314 40 96 42.686 96 46V51C91 54 86 49 81 52C76 55 71 49 66 52C61 55 56 49 51 52C48 53.5 45.5 52 44 50V46Z" fill="#087A50" />
+                            <rect x="57" y="25" width="4" height="15" rx="2" fill="#159653" />
+                            <rect x="68" y="22" width="4" height="18" rx="2" fill="#159653" />
+                            <rect x="79" y="25" width="4" height="15" rx="2" fill="#159653" />
+                            <circle cx="59" cy="21" r="3" fill="#f59e0b" />
+                            <circle cx="70" cy="18" r="3" fill="#f59e0b" />
+                            <circle cx="81" cy="21" r="3" fill="#f59e0b" />
+                            <circle cx="28" cy="30" r="3" fill="#43ae7d" fillOpacity="0.7" />
+                            <circle cx="114" cy="26" r="3.5" fill="#f59e0b" fillOpacity="0.8" />
+                            <circle cx="118" cy="54" r="2.5" fill="#2d6a4f" fillOpacity="0.7" />
+                          </svg>
+                        </div>
+
+                        {restCel.length > 0 && (
+                          <div className="space-y-2">
+                            {restCel.map((item: any, idx: number) => {
+                              const displayName = item.name || item.employeeName || item.title || 'Celebration';
+                              const isBirthday = item.type === 'birthday';
+                              const isAnniversary = item.type === 'anniversary';
+                              const badgeLabel = isBirthday
+                                ? 'Birthday'
+                                : isAnniversary
+                                  ? 'Anniversary'
+                                  : item.type || 'Celebration';
+                              const subtitle = isBirthday
+                                ? item.label || '🎂 Happy Birthday'
+                                : isAnniversary
+                                  ? item.label || (item.years ? `🎉 ${item.years}-Year Work Anniversary` : '🎉 Work Anniversary')
+                                  : item.label || item.description || item.time || '';
+                              const busy = wishingId === item.id;
+                              return (
+                                <div key={item.id || idx} className="p-2.5 rounded-xl bg-[#f8fbf9] border border-[#e7efe9] flex items-center justify-between gap-2.5">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    {item.avatarUrl && (
+                                      <img
+                                        src={getSharpAvatarUrl(item.avatarUrl)}
+                                        alt={displayName}
+                                        className="w-8 h-8 rounded-full object-cover object-top border border-[#e7efe9] shrink-0"
+                                      />
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2">
+                                        <p className="text-[12.5px] font-bold text-[#17221D] truncate">{displayName}</p>
+                                        <span className="px-2 py-0.5 rounded-full bg-[#DDF3E5] text-[#087A4B] text-[10px] font-semibold shrink-0">
+                                          {badgeLabel}
+                                        </span>
+                                      </div>
+                                      {subtitle && (
+                                        <p className="text-[11px] text-[#5c6b63] mt-0.5 truncate">{subtitle}</p>
+                                      )}
+                                    </div>
+                                  </div>
+                                  {item.userId && !item.isSelf && (
+                                    <button
+                                      type="button"
+                                      disabled={busy || item.wishedToday}
+                                      onClick={() => handleSendCelebrationWish(item)}
+                                      className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition cursor-pointer ${
+                                        item.wishedToday
+                                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                                          : 'bg-[#086B43] hover:bg-[#065736] text-white disabled:opacity-60'
+                                      }`}
+                                    >
+                                      {item.wishedToday ? (
+                                        <>
+                                          <Check className="w-3 h-3" />
+                                          <span>Wished</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Send className="w-3 h-3" />
+                                          <span>{busy ? '...' : 'Wish'}</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
 
-            {/* Row 2 Right: Announcements */}
-            <div className="lg:col-span-6 flex flex-col min-w-0">
+            {/* Row 2: Announcements */}
+            <div className="lg:col-span-12 flex flex-col min-w-0">
               <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_3px_12px_rgba(20,60,40,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#eef3ef]">
                   <div className="flex items-center gap-2 min-w-0">
@@ -3151,7 +3071,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </button>
                 </div>
 
-                <div className="mt-3 flex-1 flex flex-col justify-center">
+                <div className="mt-3 flex-1 flex flex-col justify-start">
                   {announcementsLoading ? (
                     <div className="space-y-2.5 animate-pulse">
                       {[0, 1].map((idx) => (

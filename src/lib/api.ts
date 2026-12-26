@@ -1534,6 +1534,7 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
     employeeId: a.userId || a.employeeId || '',
     userId: a.userId || a.employeeId || '',
     employeeName: userName,
+    avatarUrl: a.avatarUrl || a.user?.avatarUrl || null,
     employeeCode: a.employeeCode || (a.user?.employeeCode) || 'EMP',
     departmentName: a.departmentName || (a.user?.departmentName) || 'General',
     date: String(a.workDate || a.date || '').slice(0, 10) || new Date().toISOString().split('T')[0],

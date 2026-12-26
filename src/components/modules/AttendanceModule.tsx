@@ -2971,6 +2971,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             id: rec.employeeId || '',
                             firstName: rec.employeeName || 'Employee',
                             lastName: '',
+                            avatarUrl: rec.avatarUrl || undefined,
                             employeeCode: rec.employeeCode || '',
                             departmentName: 'General',
                           } as Employee);

@@ -468,6 +468,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   } = useWorkSession();
 
   const [allAttendance, setAllAttendance] = useState<AttendanceRecord[]>(() => getAllAttendanceRecords());
+  const [breakConfirmAction, setBreakConfirmAction] = useState<'take_break' | 'resume_work' | null>(null);
   const activeEmpId = (currentEmp.id && currentEmp.id !== 'emp-self' ? currentEmp.id : '') || user.employeeId || user.id || '';
 
   // Sync attendance records on system events
@@ -2780,11 +2781,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 type="button"
                                 disabled={actionLoading}
                                 onClick={() => {
-                                  if (isOnBreak) {
-                                    void handleResumeWorkAction();
-                                  } else {
-                                    void handleTakeBreakAction();
-                                  }
+                                  setBreakConfirmAction(isOnBreak ? 'resume_work' : 'take_break');
                                 }}
                                 className={`px-3.5 py-1.5 rounded-full border text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${isOnBreak
                                   ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
@@ -3632,6 +3629,75 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
 
+      {typeof document !== 'undefined' &&
+        breakConfirmAction &&
+        createPortal(
+          <div
+            onClick={() => {
+              if (!actionLoading) setBreakConfirmAction(null);
+            }}
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/25 animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl border border-emerald-200 text-[#166534] flex items-center justify-center shrink-0">
+                  {breakConfirmAction === 'take_break' ? (
+                    <Coffee className="w-5 h-5" />
+                  ) : (
+                    <Play className="w-5 h-5 fill-current" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {breakConfirmAction === 'take_break' ? 'Start Break?' : 'Resume Work?'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    {breakConfirmAction === 'take_break'
+                      ? 'Your active work timer will pause and your break timer will start.'
+                      : 'Your break will end and your active work timer will resume.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => setBreakConfirmAction(null)}
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={async () => {
+                    const action = breakConfirmAction;
+                    setBreakConfirmAction(null);
+                    if (action === 'take_break') {
+                      await handleTakeBreakAction();
+                    } else if (action === 'resume_work') {
+                      await handleResumeWorkAction();
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-xs font-bold text-white shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                >
+                  {actionLoading
+                    ? breakConfirmAction === 'take_break'
+                      ? 'Starting...'
+                      : 'Resuming...'
+                    : breakConfirmAction === 'take_break'
+                      ? 'Confirm Break'
+                      : 'Confirm Resume'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

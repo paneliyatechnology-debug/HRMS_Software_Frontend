@@ -752,9 +752,17 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             ref={typeDropdownRef}
             className="relative"
           >
-            <label htmlFor="leave-type-select" className="block text-xs font-bold text-slate-800 mb-1.5">
-              Type
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label htmlFor="leave-type-select" className="text-xs font-bold text-slate-800">
+                Type
+              </label>
+              {fieldErrors.leaveType && (
+                <span className="text-[11px] font-bold text-rose-600 flex items-center gap-1 animate-in fade-in">
+                  <AlertCircle className="w-3 h-3 shrink-0" />
+                  {fieldErrors.leaveType}
+                </span>
+              )}
+            </div>
             <button
               id="leave-type-select"
               type="button"
@@ -823,12 +831,6 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
               </div>
             )}
 
-            {fieldErrors.leaveType && (
-              <span className="text-[11px] font-bold text-rose-600 flex items-center gap-1 mt-1 animate-in fade-in">
-                <AlertCircle className="w-3 h-3 shrink-0" />
-                {fieldErrors.leaveType}
-              </span>
-            )}
             {selectedLeaveTypeObj && (selectedLeaveTypeObj.preDays != null || selectedLeaveTypeObj.postDays != null) && (
               <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px]">
                 {selectedLeaveTypeObj.preDays != null && (
@@ -993,9 +995,17 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="leave-start-date" className="block text-xs font-bold text-slate-800 mb-1.5">
-                From
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label htmlFor="leave-start-date" className="text-xs font-bold text-slate-800">
+                  From
+                </label>
+                {fieldErrors.startDate && (
+                  <span className="text-[10px] font-bold text-rose-600 flex items-center gap-1 animate-in fade-in">
+                    <AlertCircle className="w-3 h-3 shrink-0" />
+                    {fieldErrors.startDate}
+                  </span>
+                )}
+              </div>
               <ThemedDatePicker
                 id="leave-start-date"
                 value={startDate}
@@ -1005,12 +1015,6 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                 hasError={Boolean(fieldErrors.startDate)}
                 align="left"
               />
-              {fieldErrors.startDate && (
-                <span className="text-[10px] font-bold text-rose-600 flex items-center gap-1 mt-1 animate-in fade-in">
-                  <AlertCircle className="w-3 h-3 shrink-0" />
-                  {fieldErrors.startDate}
-                </span>
-              )}
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">

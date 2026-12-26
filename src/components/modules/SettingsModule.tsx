@@ -1290,9 +1290,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                   <Building className="w-4 h-4 text-emerald-600" />
                   Company Identity & Registration
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Official registered organization details used on tax slips, payslips, and correspondence.
-                </p>
+               
               </div>
 
               {/* Admin / Company Profile Photo */}

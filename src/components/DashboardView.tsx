@@ -139,7 +139,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { showToast, emitLeaveStatusUpdated } = useSocket();
   const officeRole = String(user?.role || '').toUpperCase();
   const isSuperAdmin = officeRole === 'SUPER_ADMIN';
-  const officeDashboard = portalMode === 'admin' || officeRole === 'MANAGER' || officeRole === 'SUPERVISOR';
+  const officeDashboard = portalMode === 'admin';
   const canReviewPhotos = ['ADMIN', 'HR', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(officeRole);
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
@@ -152,9 +152,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     attendance: AttendanceRecord[];
     notices: any[];
     celebrations: any[];
+    holidays: any[];
     events: any[];
+    leaveBalance: { quota?: number; taken?: number; available?: number } | null;
+    meetings: any[];
+    payslips: any[];
+    tasks: any[];
+    shiftSettings: any | null;
   } | null>(null);
   const [dashLoading, setDashLoading] = useState<boolean>(true);
+  const hasLoadedDashRef = React.useRef<boolean>(false);
 
   const stats = dashPayload?.stats ?? propStats;
   const employees = dashPayload?.employees ?? propEmployees;
@@ -183,35 +190,63 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     loading: boolean;
   }>({ stats: {}, charts: null, companies: [], plans: [], orders: [], support: [], loading: isSuperAdmin });
 
+  const [liveTick, setLiveTick] = useState(0);
+
   useEffect(() => {
     let active = true;
-    setDashLoading(true);
-    if (isSuperAdmin) {
+    if (!hasLoadedDashRef.current) {
+      setDashLoading(true);
+    }
+    if (isSuperAdmin && !hasLoadedDashRef.current) {
       setSaStats((prev) => ({ ...prev, loading: true }));
     }
     api.getDashboard()
       .then((res: any) => {
         if (!active) return;
+        hasLoadedDashRef.current = true;
+        const nextNotices = Array.isArray(res?.notices) ? res.notices : [];
+        const nextCelebrations = Array.isArray(res?.celebrations)
+          ? res.celebrations
+          : Array.isArray(res?.celebration)
+            ? res.celebration
+            : [];
+        const nextHolidays = Array.isArray(res?.holidays) ? res.holidays : [];
+        const nextEvents = Array.isArray(res?.events)
+          ? res.events
+          : Array.isArray(res?.calendarEvents)
+            ? res.calendarEvents
+            : [];
+        const nextMeetings = Array.isArray(res?.meetings) ? res.meetings : [];
+        const nextPayslips = Array.isArray(res?.payslips) ? res.payslips : [];
+        const nextTasks = Array.isArray(res?.tasks) ? res.tasks : [];
+        const nextLeaveBalance = res?.leaveBalance ?? res?.stats?.leaveBalance ?? null;
+        const nextShiftSettings = res?.shiftSettings ?? null;
         setDashPayload({
           stats: res?.stats || {},
           employees: Array.isArray(res?.employees) ? res.employees : [],
           leaves: Array.isArray(res?.leaves) ? res.leaves : [],
           attendance: Array.isArray(res?.attendance) ? res.attendance : [],
-          notices: Array.isArray(res?.notices) ? res.notices : [],
-          celebrations: Array.isArray(res?.celebrations)
-            ? res.celebrations
-            : Array.isArray(res?.celebration)
-              ? res.celebration
-              : [],
-          events: Array.isArray(res?.events)
-            ? res.events
-            : Array.isArray(res?.calendarEvents)
-              ? res.calendarEvents
-              : [],
+          notices: nextNotices,
+          celebrations: nextCelebrations,
+          holidays: nextHolidays,
+          events: nextEvents,
+          leaveBalance: nextLeaveBalance,
+          meetings: nextMeetings,
+          payslips: nextPayslips,
+          tasks: nextTasks,
+          shiftSettings: nextShiftSettings,
         });
-        setAnnouncements(Array.isArray(res?.notices) ? res.notices : []);
+        setAnnouncements(nextNotices);
+        setHolidays(nextHolidays);
+        setEmpMeetings(nextMeetings);
+        setEmpPayslips(nextPayslips);
+        setEmpTasks(nextTasks);
+        if (Array.isArray(res?.photoRequests)) {
+          setPhotoRequests(res.photoRequests);
+        }
         const rawTargetHrs = Number(
-          res?.stats?.shiftHours ??
+          nextShiftSettings?.targetHours ??
+            res?.stats?.shiftHours ??
             res?.stats?.targetHours ??
             res?.shiftHours ??
             res?.targetHours ??
@@ -244,13 +279,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return () => {
       active = false;
     };
-  }, [isSuperAdmin]);
+  }, [isSuperAdmin, liveTick]);
 
   const loadPhotoRequests = async () => {
     // Dashboard uses only /api/dashboard
   };
 
-  const [liveTick, setLiveTick] = useState(0);
   const [celebrations, setCelebrations] = useState<any[]>([]);
   const [wishingId, setWishingId] = useState<string | null>(null);
 
@@ -1010,7 +1044,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* Employee Welcome Hero Banner */}
-      {portalMode !== 'admin' && !isSuperAdmin && (() => {
+      {!officeDashboard && !isSuperAdmin && (() => {
         const hr = new Date().getHours();
         const greetWord = hr < 12 ? 'Good Morning' : hr < 17 ? 'Good Afternoon' : 'Good Evening';
         const empFullName = formatDisplayName(user.firstName, user.lastName) || user.email || '';
@@ -2167,14 +2201,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               leaveQuotaData?.settings ?? null,
               leaveQuotaData?.balances ?? null
             );
+            const apiLeaveBalance = dashPayload?.leaveBalance ?? stats?.leaveBalance ?? null;
+            const hasApiLeaveBalance = Boolean(
+              apiLeaveBalance &&
+              typeof apiLeaveBalance === 'object' &&
+              Number.isFinite(Number(apiLeaveBalance.available))
+            );
             const hasLeaveBackendData = Boolean(
+              hasApiLeaveBalance ||
               leaveQuotaData?.settings ||
               leaveQuotaData?.balances ||
               leaveTypesList.length > 0
             );
-            const empLeftDays = empLeaveResult.hasConfiguredTypes
-              ? empLeaveResult.totalAvailable
-              : empLeaveSummary.total.available;
+            const empLeftDays = hasApiLeaveBalance
+              ? Number(Number(apiLeaveBalance.available).toFixed(1))
+              : empLeaveResult.hasConfiguredTypes
+                ? empLeaveResult.totalAvailable
+                : empLeaveSummary.total.available;
 
             const todayStr = getTodayDateString();
             const myTodayRec = myAllAttendance.find((r) => String(r.date || '').slice(0, 10) === todayStr) || null;

@@ -4325,11 +4325,19 @@ async function getDashboard() {
         : Array.isArray(data?.celebration)
           ? data.celebration
           : [],
+      holidays: Array.isArray(data?.holidays) ? data.holidays : [],
       events: Array.isArray(data?.events)
         ? data.events
         : Array.isArray(data?.calendarEvents)
           ? data.calendarEvents
           : [],
+      leaveBalance: data?.leaveBalance ?? data?.stats?.leaveBalance ?? null,
+      meetings: Array.isArray(data?.meetings) ? data.meetings : [],
+      payslips: Array.isArray(data?.payslips) ? data.payslips : [],
+      tasks: Array.isArray(data?.tasks) ? data.tasks : [],
+      shiftSettings: data?.shiftSettings ?? null,
+      designations: Array.isArray(data?.designations) ? data.designations : [],
+      photoRequests: Array.isArray(data?.photoRequests) ? data.photoRequests : [],
       companies: Array.isArray(data?.companies) ? data.companies : [],
       plans: Array.isArray(data?.plans) ? data.plans : [],
       orders: Array.isArray(data?.orders) ? data.orders : [],

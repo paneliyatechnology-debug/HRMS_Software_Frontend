@@ -83,7 +83,13 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 }) => {
   const { user, portalMode: authPortalMode } = useAuth();
   const portalMode = propPortalMode || authPortalMode || 'admin';
-  const { socket, isConnected, showToast, emitChatMessage, emitChatEdit, emitChatDelete, emitChatTyping, emitChatRead, joinTeamChat, emitTeamChatTyping } = useSocket();
+  const { socket, isConnected, onlineUserIds, showToast, emitChatMessage, emitChatEdit, emitChatDelete, emitChatTyping, emitChatRead, joinTeamChat, emitTeamChatTyping } = useSocket();
+  const onlineUserSet = React.useMemo(() => new Set(onlineUserIds), [onlineUserIds]);
+  const isDirectUserOnline = (convId: string): boolean => {
+    const uid = staffEmployeeId(convId);
+    if (!uid) return false;
+    return onlineUserSet.has(uid);
+  };
 
   // Determine current user chat identity
   const currentUserId = portalMode === 'admin' ? ADMIN_USER_ID : user?.employeeId || user?.id || '';
@@ -1328,6 +1334,8 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       Boolean(info.avatarUrl) &&
       !brokenAvatarUrls[info.avatarUrl!] &&
       conv.type !== 'broadcast';
+    const showPresence = conv.id.startsWith('direct-');
+    const peerOnline = showPresence && isDirectUserOnline(conv.id);
 
     return (
       <div className="relative shrink-0">
@@ -1349,6 +1357,15 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
           >
             {conv.type === 'broadcast' ? 'All' : info.initials}
           </div>
+        )}
+        {showPresence && (
+          <span
+            className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-white ${
+              peerOnline ? 'bg-emerald-500' : 'bg-slate-300'
+            }`}
+            title={peerOnline ? 'Online' : 'Offline'}
+            aria-label={peerOnline ? 'Online' : 'Offline'}
+          />
         )}
       </div>
     );
@@ -1565,9 +1582,27 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 
                   <div className="min-w-0">
                     <h3 className="text-[15px] sm:text-[16px] font-semibold text-[#111827] truncate">{activeOtherInfo.name}</h3>
-                    <p className="text-xs text-[#64748B] truncate">
-                      {typingUser ? `${typingUser} is typing...` : activeOtherInfo.designation}
-                    </p>
+                    {typingUser ? (
+                      <p className="text-xs text-emerald-600 font-medium truncate">
+                        {typingUser} is typing...
+                      </p>
+                    ) : activeConversation.id.startsWith('direct-') ? (
+                      (() => {
+                        const peerOnline = isDirectUserOnline(activeConversation.id);
+                        return (
+                          <p className={`text-xs truncate flex items-center gap-1.5 ${peerOnline ? 'text-emerald-600 font-medium' : 'text-[#64748B]'}`}>
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${peerOnline ? 'bg-emerald-500' : 'bg-slate-400'}`}
+                            />
+                            <span>{peerOnline ? 'Online' : 'Offline'}</span>
+                          </p>
+                        );
+                      })()
+                    ) : (
+                      <p className="text-xs text-[#64748B] truncate">
+                        {activeOtherInfo.designation}
+                      </p>
+                    )}
                   </div>
                 </div>
 

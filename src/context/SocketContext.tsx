@@ -46,6 +46,7 @@ export interface ToastItem {
 interface SocketContextType {
   socket: Socket | null;
   isConnected: boolean;
+  onlineUserIds: string[];
   toasts: ToastItem[];
   showToast: (toast: Omit<ToastItem, 'id' | 'timestamp'>) => void;
   removeToast: (id: string) => void;
@@ -82,6 +83,7 @@ interface SocketContextType {
 const SocketContext = createContext<SocketContextType>({
   socket: null,
   isConnected: false,
+  onlineUserIds: [],
   toasts: [],
   showToast: () => { },
   removeToast: () => { },
@@ -120,6 +122,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [mounted, setMounted] = useState(false);
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [notices, setNotices] = useState<AppNotice[]>([]);
   const [noticesLoading, setNoticesLoading] = useState(false);
@@ -561,12 +564,55 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         name: `${user?.firstName || ''} ${user?.lastName || ''}`.trim(),
         role: currentRole,
       });
+
+      const isVisible = typeof document === 'undefined' ? true : document.visibilityState === 'visible';
+      s.emit('presence_state', { active: isVisible });
+      s.emit('presence_list', (ack: any) => {
+        if (ack?.ok && Array.isArray(ack.onlineUserIds)) {
+          setOnlineUserIds(ack.onlineUserIds.map((id: unknown) => String(id)));
+        }
+      });
+    });
+
+    s.on('presence_snapshot', (payload: any) => {
+      if (Array.isArray(payload?.onlineUserIds)) {
+        setOnlineUserIds(payload.onlineUserIds.map((id: unknown) => String(id)));
+      }
+    });
+
+    s.on('user_presence', (payload: any) => {
+      const uid = String(payload?.userId || '').trim();
+      if (!uid) return;
+      const online = Boolean(payload?.isOnline);
+      setOnlineUserIds((prev) => {
+        const exists = prev.includes(uid);
+        if (online && !exists) return [...prev, uid];
+        if (!online && exists) return prev.filter((id) => id !== uid);
+        return prev;
+      });
     });
 
     s.on('disconnect', () => {
       setIsConnected(false);
+      setOnlineUserIds([]);
       console.log('Disconnected from WebSocket Gateway');
     });
+
+    const handleVisibilityChange = () => {
+      if (!s.connected) return;
+      s.emit('presence_state', { active: document.visibilityState === 'visible' });
+    };
+    const handlePageHide = () => {
+      if (!s.connected) return;
+      s.emit('presence_state', { active: false });
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', handlePageHide);
+      window.addEventListener('beforeunload', handlePageHide);
+    }
 
     s.on('notification', (payload: any) => {
       showToast({
@@ -957,9 +1003,17 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     setSocket(s);
 
     return () => {
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', handlePageHide);
+        window.removeEventListener('beforeunload', handlePageHide);
+      }
       if (bc) {
         bc.close();
       }
+      setOnlineUserIds([]);
       s.disconnect();
     };
   }, [isAuthenticated, user?.id, user?.employeeId, user?.role, (user as any)?.companyId]);
@@ -969,6 +1023,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       value={{
         socket,
         isConnected,
+        onlineUserIds,
         toasts,
         showToast,
         removeToast,

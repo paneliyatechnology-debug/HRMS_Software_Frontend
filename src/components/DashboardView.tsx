@@ -2553,6 +2553,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               const ringRadius = 42;
               const ringCirc = 2 * Math.PI * ringRadius;
               const ringOffset = ringCirc - (ringCirc * progressPct) / 100;
+              const pctStep = Math.min(9, Math.max(0, Math.floor(progressPct / 10)));
+              const progressStepPalette = [
+                { color: '#fca5a5', text: '#7f1d1d' }, // 0-9% Light Red
+                { color: '#ef4444', text: '#ffffff' }, // 10-19% Red
+                { color: '#dc2626', text: '#ffffff' }, // 20-29% Dark Red
+                { color: '#fdba74', text: '#7c2d12' }, // 30-39% Light Orange
+                { color: '#f97316', text: '#ffffff' }, // 40-49% Orange
+                { color: '#fde047', text: '#713f12' }, // 50-59% Light Yellow
+                { color: '#eab308', text: '#ffffff' }, // 60-69% Yellow
+                { color: '#4ade80', text: '#14532d' }, // 70-79% Light Green
+                { color: '#16a34a', text: '#ffffff' }, // 80-89% Green
+                { color: '#15803d', text: '#ffffff' }, // 90-100% Dark Green
+              ];
+              const activeStepColor = progressStepPalette[pctStep];
 
               const statusHeading =
                 currentStatus === 'working'
@@ -2639,13 +2653,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     ? '#d97706'
                                     : !isCheckedIn
                                       ? '#cbd5e1'
-                                      : progressPct <= 33
-                                        ? '#ef4444'
-                                        : progressPct <= 66
-                                          ? '#f97316'
-                                          : progressPct < 90
-                                            ? '#eab308'
-                                            : '#159653'
+                                      : activeStepColor.color
                                 }
                                 strokeWidth="7.5"
                                 strokeLinecap="round"
@@ -2655,17 +2663,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               />
                             </svg>
                             <div
+                              style={
+                                currentStatus !== 'on_break' && isCheckedIn
+                                  ? { backgroundColor: activeStepColor.color, color: activeStepColor.text }
+                                  : undefined
+                              }
                               className={`absolute w-12 h-12 rounded-full flex items-center justify-center shadow-2xs transition-colors duration-500 ${currentStatus === 'on_break'
                                 ? 'bg-amber-600 text-white'
                                 : !isCheckedIn
                                   ? 'bg-[#f1f5f3] text-[#94a3b8]'
-                                  : progressPct <= 33
-                                    ? 'bg-[#dc2626] text-white'
-                                    : progressPct <= 66
-                                      ? 'bg-[#ea580c] text-white'
-                                      : progressPct < 90
-                                        ? 'bg-[#ca8a04] text-white'
-                                        : 'bg-[#087A4B] text-white'
+                                  : ''
                                 }`}
                             >
                               {isCheckedIn ? (

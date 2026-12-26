@@ -1451,7 +1451,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 ['all', 'All'],
                 ['direct', 'Direct'],
                 ['groups', 'Groups'],
-                ['broadcast', 'General'],
               ] as const).map(([id, label]) => (
                 <button
                   key={id}

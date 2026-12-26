@@ -294,15 +294,24 @@ export const ChatCallOverlay: React.FC<{
     setCall(null);
   }, [socket, cleanupMedia]);
 
-  // Auto-dismiss incoming call notification after 30 seconds if not picked or cut
+  // Auto-end ringing call (both outgoing & incoming) after 30 seconds if not answered
   useEffect(() => {
-    if (!call || call.direction !== 'incoming' || call.status !== 'ringing') return;
+    if (!call || call.status !== 'ringing') return;
     const timer = window.setTimeout(() => {
-      cleanupMedia();
-      setCall(null);
+      if (call.direction === 'outgoing') {
+        onToast({
+          title: 'No Answer',
+          message: `${call.peerName} did not answer. Call ended.`,
+          type: 'info',
+        });
+        endCall();
+      } else {
+        cleanupMedia();
+        setCall(null);
+      }
     }, 30000);
     return () => window.clearTimeout(timer);
-  }, [call?.callId, call?.direction, call?.status, cleanupMedia]);
+  }, [call?.callId, call?.direction, call?.status, call?.peerName, endCall, cleanupMedia, onToast]);
 
   const getUserMediaSafe = useCallback(async (callType: 'audio' | 'video'): Promise<MediaStream> => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {

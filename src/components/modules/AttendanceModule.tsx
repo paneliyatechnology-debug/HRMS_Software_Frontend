@@ -97,7 +97,7 @@ import { TrackedHoursChart } from '../attendance/TrackedHoursChart';
 import { ModernDigitClock } from '../common/ModernDigitClock';
 import { DailyShiftConsole } from '../common/DailyShiftConsole';
 import { isDateWeekend, getWorkScheduleConfig } from '../../lib/shiftScheduleService';
-import { canManageAttendanceSettings, canUserPunch, canUseFaceClock } from '../../lib/rolePermissions';
+import { canManageAttendanceSettings, canUserPunch, canUseFaceClock, hasModuleAction } from '../../lib/rolePermissions';
 
 interface AttendanceModuleProps {
   records: AttendanceRecord[];
@@ -153,6 +153,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       ? false
       : !hasAttendanceManage;
   const isAdminUser = !isEmployeeView && userIsAdminRole;
+  const canEditAttendanceLog = !isEmployeeView && hasModuleAction(user, 'attendance', 'edit', ['attendance.manage']);
+  const canDeleteAttendanceLog = !isEmployeeView && hasModuleAction(user, 'attendance', 'delete', ['attendance.manage']);
 
   const myEmpId = String(user?.employeeId || user?.id || '').trim();
   const myEmpCode = String((user as any)?.employeeCode || '').trim();
@@ -3099,28 +3101,32 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   )}
                                   {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (
                                     <>
-                                      <button
-                                        type="button"
-                                        title="Edit clock-in/out time"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                        }}
-                                        className="p-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors cursor-pointer"
-                                      >
-                                        <Pencil className="w-3.5 h-3.5" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        title="Delete clock-in log"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                        }}
-                                        className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors cursor-pointer"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
+                                      {canEditAttendanceLog && (
+                                        <button
+                                          type="button"
+                                          title="Edit clock-in/out time"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                          }}
+                                          className="p-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors cursor-pointer"
+                                        >
+                                          <Pencil className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                      {canDeleteAttendanceLog && (
+                                        <button
+                                          type="button"
+                                          title="Delete clock-in log"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                          }}
+                                          className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors cursor-pointer"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
                                     </>
                                   )}
                                   <ArrowRight className="w-4 h-4 text-slate-400" />
@@ -3393,30 +3399,34 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       <div className="inline-flex items-center justify-end gap-2">
                                         {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (
                                           <>
-                                            <button
-                                              type="button"
-                                              title="Edit clock-in/out time"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                              }}
-                                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                            >
-                                              <Pencil className="w-3.5 h-3.5" />
-                                              <span>Edit</span>
-                                            </button>
-                                            <button
-                                              type="button"
-                                              title="Delete clock-in log"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                              }}
-                                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                            >
-                                              <Trash2 className="w-3.5 h-3.5" />
-                                              <span>Delete</span>
-                                            </button>
+                                            {canEditAttendanceLog && (
+                                              <button
+                                                type="button"
+                                                title="Edit clock-in/out time"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                                }}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                              >
+                                                <Pencil className="w-3.5 h-3.5" />
+                                                <span>Edit</span>
+                                              </button>
+                                            )}
+                                            {canDeleteAttendanceLog && (
+                                              <button
+                                                type="button"
+                                                title="Delete clock-in log"
+                                                onClick={(e) => {
+                                                  e.stopPropagation();
+                                                  requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                                }}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                              >
+                                                <Trash2 className="w-3.5 h-3.5" />
+                                                <span>Delete</span>
+                                              </button>
+                                            )}
                                           </>
                                         )}
                                         <button
@@ -4134,29 +4144,33 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               <ChevronLeft className="w-4 h-4" />
               <span>Back to Attendance</span>
             </button>
-            {!isEmployeeView && isDeletableAttendanceId(viewingLogDetail.rec?.id) && (
+            {!isEmployeeView && isDeletableAttendanceId(viewingLogDetail.rec?.id) && (canEditAttendanceLog || canDeleteAttendanceLog) && (
               <div className="inline-flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    openEditAttendanceModal(
-                      viewingLogDetail.rec,
-                      viewingLogDetail.rec.employeeName || viewingLogDetail.dateFormatted
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-700 transition cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>Edit Time</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => requestDeleteAttendanceLog(viewingLogDetail.rec, viewingLogDetail.dateFormatted)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Log</span>
-                </button>
+                {canEditAttendanceLog && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openEditAttendanceModal(
+                        viewingLogDetail.rec,
+                        viewingLogDetail.rec.employeeName || viewingLogDetail.dateFormatted
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-700 transition cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit Time</span>
+                  </button>
+                )}
+                {canDeleteAttendanceLog && (
+                  <button
+                    type="button"
+                    onClick={() => requestDeleteAttendanceLog(viewingLogDetail.rec, viewingLogDetail.dateFormatted)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Log</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -4450,7 +4464,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               <th className="py-2.5 px-3">Break</th>
                               <th className="py-2.5 px-3">Work Hours</th>
                               <th className="py-2.5 px-3 text-right">Device / Source</th>
-                              {!isEmployeeView && <th className="py-2.5 px-3 text-right">Action</th>}
+                              {(canEditAttendanceLog || canDeleteAttendanceLog) && <th className="py-2.5 px-3 text-right">Action</th>}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -4583,38 +4597,42 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       )}
                                     </div>
                                   </td>
-                                  {!isEmployeeView && (
+                                  {(canEditAttendanceLog || canDeleteAttendanceLog) && (
                                     <td className="py-2.5 px-3 text-right whitespace-nowrap">
                                       {isDeletableAttendanceId(rec.id) ? (
                                         <div className="inline-flex items-center justify-end gap-1.5">
-                                          <button
-                                            type="button"
-                                            title="Edit clock-in/out time"
-                                            onClick={() =>
-                                              openEditAttendanceModal(
-                                                rec,
-                                                `${detailEmp.firstName} ${detailEmp.lastName}`.trim()
-                                              )
-                                            }
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 transition cursor-pointer"
-                                          >
-                                            <Pencil className="w-3 h-3" />
-                                            <span>Edit</span>
-                                          </button>
-                                          <button
-                                            type="button"
-                                            title="Delete clock-in log"
-                                            onClick={() =>
-                                              requestDeleteAttendanceLog(
-                                                rec,
-                                                `${detailEmp.firstName} ${detailEmp.lastName} (${formattedDate})`.trim()
-                                              )
-                                            }
-                                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition cursor-pointer"
-                                          >
-                                            <Trash2 className="w-3 h-3" />
-                                            <span>Delete</span>
-                                          </button>
+                                          {canEditAttendanceLog && (
+                                            <button
+                                              type="button"
+                                              title="Edit clock-in/out time"
+                                              onClick={() =>
+                                                openEditAttendanceModal(
+                                                  rec,
+                                                  `${detailEmp.firstName} ${detailEmp.lastName}`.trim()
+                                                )
+                                              }
+                                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 transition cursor-pointer"
+                                            >
+                                              <Pencil className="w-3 h-3" />
+                                              <span>Edit</span>
+                                            </button>
+                                          )}
+                                          {canDeleteAttendanceLog && (
+                                            <button
+                                              type="button"
+                                              title="Delete clock-in log"
+                                              onClick={() =>
+                                                requestDeleteAttendanceLog(
+                                                  rec,
+                                                  `${detailEmp.firstName} ${detailEmp.lastName} (${formattedDate})`.trim()
+                                                )
+                                              }
+                                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition cursor-pointer"
+                                            >
+                                              <Trash2 className="w-3 h-3" />
+                                              <span>Delete</span>
+                                            </button>
+                                          )}
                                         </div>
                                       ) : (
                                         <span className="text-[10px] text-slate-300">-</span>

@@ -323,6 +323,16 @@ export function isModuleAllowedForUser(moduleId: string, user?: User | null): bo
     return false;
   }
 
+  // Dynamic role defaults from backend (Settings -> Role & Permissions) override static role module list!
+  const roleAllowedModules = (user as User & { allowedModules?: string[] }).allowedModules;
+  if (Array.isArray(roleAllowedModules) && roleAllowedModules.length > 0) {
+    const normalized = roleAllowedModules.map((m) => String(m).toLowerCase().trim());
+    if (normalized.includes(moduleId.toLowerCase())) return true;
+    if (moduleId === 'meetings' && normalized.includes('chat')) return true;
+    if (moduleId === 'profile') return true;
+    return false;
+  }
+
   const unionSet = new Set<HrmsModuleId>();
   for (const r of effectiveRoles) {
     for (const m of ROLE_MODULE_PERMISSIONS[r] || ROLE_MODULE_PERMISSIONS.EMPLOYEE) {
@@ -427,15 +437,42 @@ export function canApplyOwnLeave(user?: User | null): boolean {
   return true;
 }
 
+export function hasModuleAction(
+  user: User | null | undefined,
+  moduleId: string,
+  action: 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'manage',
+  fallbackPermKeys?: string[],
+): boolean {
+  if (!user) return false;
+  const role = normalizeRoleKey(user.role);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return true;
+  const matrix = user.permissionMatrix;
+  if (matrix && typeof matrix === 'object') {
+    const modEntry = matrix[moduleId];
+    if (modEntry && action in modEntry) {
+      return Boolean(modEntry[action] || modEntry.manage);
+    }
+  }
+  if (fallbackPermKeys?.length) {
+    const perm = userHasPermissionKey(user, ...fallbackPermKeys);
+    if (perm !== null) return perm;
+  }
+  return false;
+}
+
 /**
  * Returns whether user can create staff/users in Directory (Admin and HR only).
  */
 export function canCreateUser(user?: User | null): boolean {
   if (!user) return false;
+  const role = normalizeRoleKey(user.role);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return true;
+  if (user.permissionMatrix?.[ 'employees' ]) {
+    return hasModuleAction(user, 'employees', 'create', ['users.manage']);
+  }
   const perm = userHasPermissionKey(user, 'users.manage');
   if (perm !== null) return perm;
-  const role = normalizeRoleKey(user.role);
-  return role === 'ADMIN' || role === 'SUPER_ADMIN';
+  return false;
 }
 
 /**
@@ -443,10 +480,14 @@ export function canCreateUser(user?: User | null): boolean {
  */
 export function canDeleteUser(user?: User | null): boolean {
   if (!user) return false;
+  const role = normalizeRoleKey(user.role);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') return true;
+  if (user.permissionMatrix?.['employees']) {
+    return hasModuleAction(user, 'employees', 'delete', ['users.manage']);
+  }
   const perm = userHasPermissionKey(user, 'users.manage');
   if (perm !== null) return perm;
-  const role = normalizeRoleKey(user.role);
-  return role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'HR';
+  return role === 'HR';
 }
 
 /**
@@ -590,7 +631,12 @@ export function getAllowedModulesForUser(user?: User | null): HrmsModuleId[] {
   if (!user) return [];
   const effectiveRoles = getEffectiveRoles(user);
   const customModules = (user as User & { customModules?: string[] | null }).customModules;
-  if (Array.isArray(customModules) && !effectiveRoles.includes('ADMIN') && !effectiveRoles.includes('SUPER_ADMIN')) {
+  const dynamicModules = (user as User & { allowedModules?: string[] }).allowedModules;
+  if (
+    (Array.isArray(customModules) || (Array.isArray(dynamicModules) && dynamicModules.length > 0)) &&
+    !effectiveRoles.includes('ADMIN') &&
+    !effectiveRoles.includes('SUPER_ADMIN')
+  ) {
     const allIds = CUSTOMIZABLE_MODULES.map((m) => m.id);
     return allIds.filter((m) => isModuleAllowedForUser(m, user));
   }

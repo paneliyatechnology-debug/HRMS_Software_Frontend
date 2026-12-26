@@ -4603,6 +4603,92 @@ async function updateGlobalEmployeeAccess(payload: {
   }
 }
 
+export type RolePermissionAction = 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'manage';
+export type RolePermissionMatrix = Record<string, Partial<Record<RolePermissionAction, boolean>>>;
+
+export interface RolePermissionCatalogItem {
+  id: string;
+  label: string;
+  description: string;
+  category: string;
+  actions: RolePermissionAction[];
+}
+
+export interface RolePermissionConfig {
+  role: 'HR' | 'EMPLOYEE' | 'TEAM_LEADER' | 'MANAGER';
+  label: string;
+  description: string;
+  isCustomized: boolean;
+  modules: string[];
+  permissions: string[];
+  matrix: RolePermissionMatrix;
+  defaultMatrix: RolePermissionMatrix;
+  userCount: number;
+  customOverrideCount: number;
+  updatedAt: string | null;
+}
+
+async function getRolePermissions(companyId?: string) {
+  try {
+    const response = await http.get('/users/role-permissions', {
+      params: companyId ? { companyId } : undefined,
+    });
+    return response.data as {
+      companyId: string;
+      actions: RolePermissionAction[];
+      catalog: RolePermissionCatalogItem[];
+      roles: RolePermissionConfig[];
+    };
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Role permissions could not be loaded.');
+  }
+}
+
+async function saveRolePermissions(
+  role: 'HR' | 'EMPLOYEE' | 'TEAM_LEADER' | 'MANAGER',
+  payload: { matrix: RolePermissionMatrix; overwriteCustom?: boolean; companyId?: string },
+) {
+  try {
+    const response = await http.put(`/users/role-permissions/${role}`, payload, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/users');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Role permissions could not be saved.');
+  }
+}
+
+async function resetRolePermissions(
+  role: 'HR' | 'EMPLOYEE' | 'TEAM_LEADER' | 'MANAGER',
+  payload?: { overwriteCustom?: boolean; companyId?: string },
+) {
+  try {
+    const response = await http.post(`/users/role-permissions/${role}/reset`, payload || {}, {
+      headers: { 'Content-Type': 'application/json' },
+    });
+    clearApiCache('/users');
+    return response.data;
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Role permissions could not be reset.');
+  }
+}
+
 async function deactivateEmployee(id: string) {
   try {
     const response = await http.patch(
@@ -5144,6 +5230,9 @@ export const api = new Proxy({
   updateEmployeeAccess,
   getGlobalEmployeeAccess,
   updateGlobalEmployeeAccess,
+  getRolePermissions,
+  saveRolePermissions,
+  resetRolePermissions,
   deleteEmployee,
   deleteUser,
   deactivateEmployee,

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { OfficeGeofenceCard } from './OfficeGeofenceCard';
+import { RolePermissionsCard } from './RolePermissionsCard';
 import {
   KIOSK_VOICE_LANGUAGES,
   buildKioskPhrase,
@@ -132,7 +133,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
   const canManagePlans = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
 
   // Admin tabs state
-  const [adminActiveTab, setAdminActiveTab] = useState<'company' | 'geofence' | 'schedule' | 'leaves' | 'plans' | 'support'>(
+  const [adminActiveTab, setAdminActiveTab] = useState<'company' | 'roles' | 'geofence' | 'schedule' | 'leaves' | 'plans' | 'support'>(
     canManagePlans ? 'support' : 'company'
   );
 
@@ -1208,6 +1209,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
   // Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
   const allAdminNavItems = [
     { id: 'company', label: 'Company Profile', desc: 'Name, GSTIN, contacts & address', icon: Building },
+    { id: 'roles', label: 'Role & Permissions', desc: 'Default module access per role', icon: ShieldCheck },
     { id: 'geofence', label: 'Office Geofencing', desc: 'GPS coordinates, radius & punch lock', icon: MapPin },
     { id: 'schedule', label: 'Shifts & Timing', desc: 'Working hours, buffer & clock-in window', icon: Clock },
     { id: 'plans', label: 'Subscription & Plans', desc: 'Active tier, checkout & orders', icon: Crown },
@@ -1259,6 +1261,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
 
         {/* Right Main Content Area */}
         <div className="flex-1 min-w-0 w-full lg:h-full lg:overflow-y-auto lg:pr-1 [scrollbar-width:thin]">
+          {/* ── Tab: Role & Permissions ── */}
+          {adminActiveTab === 'roles' && (
+            <div className="animate-in fade-in duration-200">
+              <RolePermissionsCard />
+            </div>
+          )}
+
           {/* â”€â”€ Tab: Office Geofencing â”€â”€ */}
           {adminActiveTab === 'geofence' && (
             <div className="animate-in fade-in duration-200">

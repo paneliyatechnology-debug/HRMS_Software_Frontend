@@ -91,6 +91,8 @@ export interface User {
   permissions?: { key: string; label: string }[];
   customModules?: string[] | null;
   customPermissions?: string[] | null;
+  hasCustomAccess?: boolean;
+  permissionMatrix?: Record<string, Partial<Record<'view' | 'create' | 'edit' | 'delete' | 'approve' | 'manage', boolean>>> | null;
   industryModules?: string[];
   companyProfile?: {
     id: string;

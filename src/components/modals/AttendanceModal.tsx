@@ -1404,7 +1404,11 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
                       if (!file) return;
                       const validation = validateImageFile(file);
                       if (!validation.valid) {
-                        alert(validation.error || 'Invalid image file.');
+                        showToast({
+                          type: 'error',
+                          title: 'Invalid Image',
+                          message: validation.error || 'Invalid image file.',
+                        });
                         return;
                       }
                       setPendingCropFile(file);
@@ -1535,7 +1539,11 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
             updateUserProfile({ avatarUrl: saved.avatarUrl, photoChangeAllowed: false });
             setPendingCropFile(null);
           } catch (err: any) {
-            alert(err.message || 'Profile photo could not be saved.');
+            showToast({
+              type: 'error',
+              title: 'Photo Upload Failed',
+              message: err?.message || 'Profile photo could not be saved.',
+            });
           } finally {
             setLoading(false);
           }

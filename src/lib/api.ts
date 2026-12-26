@@ -886,7 +886,7 @@ async function registerCompany(data: CompanyRegisterInput) {
 
 function backendDocToEmployeeDocument(d: any) {
   if (!d) return null;
-  const userName = d.userName || (d.user ? `${d.user.firstName || ''} ${d.user.lastName || ''}`.trim() : '') || 'Keyur Sangani';
+  const userName = d.userName || (d.user ? `${d.user.firstName || ''} ${d.user.lastName || ''}`.trim() : '') || 'Staff Member';
   const uploadedByName = d.uploadedByName || (d.uploadedByUser ? `${d.uploadedByUser.firstName || ''} ${d.uploadedByUser.lastName || ''}`.trim() : '') || userName;
   const fileExt = d.fileName
     ? d.fileName.split('.').pop()?.toUpperCase()

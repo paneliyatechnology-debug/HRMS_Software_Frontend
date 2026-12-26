@@ -126,7 +126,12 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
   const handleFileUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFile) {
-      alert('Please select a file to upload');
+      showToast({
+        title: 'File Required',
+        message: 'Please select a file to upload.',
+        type: 'error',
+        module: 'documents',
+      });
       return;
     }
 
@@ -163,7 +168,12 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       setDocTitle('');
       setSelectedFile(null);
     } catch (err: any) {
-      alert(err.message || 'Failed to upload document');
+      showToast({
+        title: 'Upload Failed',
+        message: err?.message || 'Failed to upload document.',
+        type: 'error',
+        module: 'documents',
+      });
     } finally {
       setUploading(false);
     }

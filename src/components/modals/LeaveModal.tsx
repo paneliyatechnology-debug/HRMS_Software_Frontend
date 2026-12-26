@@ -835,7 +835,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
               <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px]">
                 {selectedLeaveTypeObj.preDays != null && (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
-                    pre-apply: {selectedLeaveTypeObj.preDays === 0 ? 'No past dates' : `Up to ${selectedLeaveTypeObj.preDays}d after`}
+                    Pre-apply: {selectedLeaveTypeObj.preDays === 0 ? 'Same day or past only' : `At least ${selectedLeaveTypeObj.preDays}d before`}
                   </span>
                 )}
                 {selectedLeaveTypeObj.postDays != null && (

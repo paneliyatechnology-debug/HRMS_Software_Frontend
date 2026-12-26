@@ -1078,6 +1078,9 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white"
                           />
                           <div>
+                            {bankFieldErrors.accountNumber && (
+                              <p className="text-[11px] text-rose-600 font-medium mb-1">{bankFieldErrors.accountNumber}</p>
+                            )}
                             <input
                               type="text"
                               required
@@ -1092,11 +1095,11 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                               placeholder="Account Number * (9-18 digits)"
                               className={`w-full rounded-xl border bg-slate-50 px-3 py-2 text-xs font-mono font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white ${bankFieldErrors.accountNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                             />
-                            {bankFieldErrors.accountNumber && (
-                              <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFieldErrors.accountNumber}</p>
-                            )}
                           </div>
                           <div>
+                            {bankFieldErrors.ifsc && (
+                              <p className="text-[11px] text-rose-600 font-medium mb-1">{bankFieldErrors.ifsc}</p>
+                            )}
                             <input
                               type="text"
                               required
@@ -1110,9 +1113,6 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                               placeholder="IFSC Code * (e.g. HDFC0001234)"
                               className={`w-full rounded-xl border bg-slate-50 px-3 py-2 text-xs font-mono font-semibold uppercase focus:outline-hidden focus:border-emerald-600 focus:bg-white ${bankFieldErrors.ifsc ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                             />
-                            {bankFieldErrors.ifsc && (
-                              <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFieldErrors.ifsc}</p>
-                            )}
                           </div>
                         </div>
                         <div className="flex justify-end">
@@ -2095,7 +2095,12 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">Account Number *</label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="text-xs font-bold text-slate-700">Account Number *</label>
+                      {bankFieldErrors.accountNumber && (
+                        <p className="text-[11px] text-rose-600 font-medium">{bankFieldErrors.accountNumber}</p>
+                      )}
+                    </div>
                     <input
                       type="text"
                       required
@@ -2110,12 +2115,14 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       placeholder="Enter 9-18 digit account number"
                       className={`w-full rounded-xl border bg-slate-50 px-3 py-2 text-xs font-mono font-semibold focus:outline-hidden focus:border-emerald-600 focus:bg-white ${bankFieldErrors.accountNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                     />
-                    {bankFieldErrors.accountNumber && (
-                      <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFieldErrors.accountNumber}</p>
-                    )}
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1">IFSC Code *</label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="text-xs font-bold text-slate-700">IFSC Code *</label>
+                      {bankFieldErrors.ifsc && (
+                        <p className="text-[11px] text-rose-600 font-medium">{bankFieldErrors.ifsc}</p>
+                      )}
+                    </div>
                     <input
                       type="text"
                       required
@@ -2129,9 +2136,6 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                       placeholder="e.g. HDFC0001234"
                       className={`w-full rounded-xl border bg-slate-50 px-3 py-2 text-xs font-mono font-semibold uppercase focus:outline-hidden focus:border-emerald-600 focus:bg-white ${bankFieldErrors.ifsc ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                     />
-                    {bankFieldErrors.ifsc && (
-                      <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFieldErrors.ifsc}</p>
-                    )}
                   </div>
                 </div>
 

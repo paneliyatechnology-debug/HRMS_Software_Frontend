@@ -332,10 +332,7 @@ export const RolePermissionsCard: React.FC = () => {
             <ShieldCheck className="w-4 h-4 text-[#086B43]" />
             <span>Role &amp; Permissions</span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5 max-w-2xl">
-            Configure default module-wise permissions for each role. Changes apply automatically to new hires, role
-            changes, and existing users assigned to that role across Web and Mobile.
-          </p>
+       
         </div>
 
         <button

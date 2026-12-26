@@ -47,6 +47,7 @@ interface SocketContextType {
   socket: Socket | null;
   isConnected: boolean;
   onlineUserIds: string[];
+  hasPresenceSnapshot: boolean;
   toasts: ToastItem[];
   showToast: (toast: Omit<ToastItem, 'id' | 'timestamp'>) => void;
   removeToast: (id: string) => void;
@@ -84,6 +85,7 @@ const SocketContext = createContext<SocketContextType>({
   socket: null,
   isConnected: false,
   onlineUserIds: [],
+  hasPresenceSnapshot: false,
   toasts: [],
   showToast: () => { },
   removeToast: () => { },
@@ -123,6 +125,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+  const [hasPresenceSnapshot, setHasPresenceSnapshot] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [notices, setNotices] = useState<AppNotice[]>([]);
   const [noticesLoading, setNoticesLoading] = useState(false);
@@ -570,6 +573,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       s.emit('presence_list', (ack: any) => {
         if (ack?.ok && Array.isArray(ack.onlineUserIds)) {
           setOnlineUserIds(ack.onlineUserIds.map((id: unknown) => String(id)));
+          setHasPresenceSnapshot(true);
         }
       });
     });
@@ -577,6 +581,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     s.on('presence_snapshot', (payload: any) => {
       if (Array.isArray(payload?.onlineUserIds)) {
         setOnlineUserIds(payload.onlineUserIds.map((id: unknown) => String(id)));
+        setHasPresenceSnapshot(true);
       }
     });
 
@@ -584,6 +589,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       const uid = String(payload?.userId || '').trim();
       if (!uid) return;
       const online = Boolean(payload?.isOnline);
+      setHasPresenceSnapshot(true);
       setOnlineUserIds((prev) => {
         const exists = prev.includes(uid);
         if (online && !exists) return [...prev, uid];
@@ -595,6 +601,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     s.on('disconnect', () => {
       setIsConnected(false);
       setOnlineUserIds([]);
+      setHasPresenceSnapshot(false);
       console.log('Disconnected from WebSocket Gateway');
     });
 
@@ -1014,6 +1021,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         bc.close();
       }
       setOnlineUserIds([]);
+      setHasPresenceSnapshot(false);
       s.disconnect();
     };
   }, [isAuthenticated, user?.id, user?.employeeId, user?.role, (user as any)?.companyId]);
@@ -1024,6 +1032,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         socket,
         isConnected,
         onlineUserIds,
+        hasPresenceSnapshot,
         toasts,
         showToast,
         removeToast,

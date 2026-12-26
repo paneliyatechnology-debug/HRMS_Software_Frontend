@@ -83,12 +83,14 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 }) => {
   const { user, portalMode: authPortalMode } = useAuth();
   const portalMode = propPortalMode || authPortalMode || 'admin';
-  const { socket, isConnected, onlineUserIds, showToast, emitChatMessage, emitChatEdit, emitChatDelete, emitChatTyping, emitChatRead, joinTeamChat, emitTeamChatTyping } = useSocket();
+  const { socket, isConnected, onlineUserIds, hasPresenceSnapshot, showToast, emitChatMessage, emitChatEdit, emitChatDelete, emitChatTyping, emitChatRead, joinTeamChat, emitTeamChatTyping } = useSocket();
   const onlineUserSet = React.useMemo(() => new Set(onlineUserIds), [onlineUserIds]);
+  const [chatPeople, setChatPeople] = useState<Array<{ userId: string; name: string; role: string; avatarUrl?: string; avatar?: string; profilePhoto?: string; photoUrl?: string; image?: string; blockedByMe?: boolean; blockedMe?: boolean; isOnline?: boolean }>>([]);
   const isDirectUserOnline = (convId: string): boolean => {
     const uid = staffEmployeeId(convId);
     if (!uid) return false;
-    return onlineUserSet.has(uid);
+    if (hasPresenceSnapshot) return onlineUserSet.has(uid);
+    return Boolean(chatPeople.find((p) => p.userId === uid)?.isOnline) || onlineUserSet.has(uid);
   };
 
   // Determine current user chat identity
@@ -116,7 +118,6 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
   const [groupPhotoFile, setGroupPhotoFile] = useState<File | null>(null);
   const [groupPhotoPreview, setGroupPhotoPreview] = useState('');
   const [groupPhotoUpdating, setGroupPhotoUpdating] = useState(false);
-  const [chatPeople, setChatPeople] = useState<Array<{ userId: string; name: string; role: string; avatarUrl?: string; avatar?: string; profilePhoto?: string; photoUrl?: string; image?: string; blockedByMe?: boolean; blockedMe?: boolean }>>([]);
   const [staffAvatarMap, setStaffAvatarMap] = useState<Record<string, string>>({});
   const [brokenAvatarUrls, setBrokenAvatarUrls] = useState<Record<string, boolean>>({});
   const [unreadMap, setUnreadMap] = useState<Record<string, number>>({});

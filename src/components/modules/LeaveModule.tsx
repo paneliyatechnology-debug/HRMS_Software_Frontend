@@ -56,7 +56,6 @@ import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { canApplyOwnLeave, canApproveRejectLeave, canManageLeaveTypes } from '../../lib/rolePermissions';
 import { useCompanyLive } from '../../lib/useCompanyLive';
-import { LeaveManagementSuite } from './LeaveManagementSuite';
 
 interface LeaveModuleProps {
   leaves: LeaveRequest[];
@@ -241,7 +240,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
-  const [leaveViewMode, setLeaveViewMode] = useState<'requests' | 'suite'>('requests');
   const [fetchedLeaves, setFetchedLeaves] = useState<LeaveRequest[] | null>(null);
   const [leavesListLoading, setLeavesListLoading] = useState<boolean>(false);
   const [avatarByEmployee, setAvatarByEmployee] = useState<Record<string, string>>({});
@@ -1199,40 +1197,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
         })()
       ) : (
         <>
-          <div className="px-4 sm:px-6 pt-3 pb-2 border-b border-[#E2EAE5] bg-white flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setLeaveViewMode('requests')}
-              className={`h-9 px-3.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                leaveViewMode === 'requests'
-                  ? 'bg-[#086B43] text-white border-[#086B43] shadow-xs'
-                  : 'bg-white text-slate-600 border-[#E2EAE5] hover:bg-[#E8F5EC] hover:text-[#065C32]'
-              }`}
-            >
-              Requests &amp; Leave Types
-            </button>
-            <button
-              type="button"
-              onClick={() => setLeaveViewMode('suite')}
-              className={`h-9 px-3.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                leaveViewMode === 'suite'
-                  ? 'bg-[#086B43] text-white border-[#086B43] shadow-xs'
-                  : 'bg-white text-slate-600 border-[#E2EAE5] hover:bg-[#E8F5EC] hover:text-[#065C32]'
-              }`}
-            >
-              Policies, Ledger &amp; Encashment
-            </button>
-          </div>
-          {leaveViewMode === 'suite' ? (
-            <div className="p-4 sm:p-6">
-              <LeaveManagementSuite
-                isAdmin={canManageLeaves || canManageLeaveTypes(user)}
-                leaveTypes={initialLeaveTypes || []}
-                onRefreshParent={onRefresh}
-              />
-            </div>
-          ) : (
-            <>
           {/* ========================================================================= */}
           {/* PERSONAL LEAVE BALANCES (Shown for Employee, Team Leader, HR, Manager) */}
           {/* ========================================================================= */}
@@ -1552,44 +1516,81 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
             </div>
           ) : (
             <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
-              {/* Status Segmented Tabs (Scrollable on mobile) */}
-              <div className="min-h-[42px] flex flex-wrap sm:flex-nowrap items-center gap-0.5 p-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs shrink-0 max-w-full">
-                {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab, idx, arr) => {
-                  const count =
-                    tab === 'All'
-                      ? relevantLeaves.length
-                      : tab === 'Pending'
-                        ? pendingLeaves.length
-                        : tab === 'Approved'
-                          ? approvedLeaves.length
-                          : tab === 'Rejected'
-                            ? rejectedLeaves.length
-                            : cancelledLeaves.length;
-                  const isActive = statusFilter === tab;
-                  const nextTab = arr[idx + 1];
-                  const showDivider = nextTab && !isActive && statusFilter !== nextTab;
-
+              {/* Status Filter Dropdown Button */}
+              <div className="relative shrink-0" ref={statusDropdownRef}>
+                {(() => {
+                  const statusCounts: Record<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled', number> = {
+                    All: relevantLeaves.length,
+                    Pending: pendingLeaves.length,
+                    Approved: approvedLeaves.length,
+                    Rejected: rejectedLeaves.length,
+                    Cancelled: cancelledLeaves.length,
+                  };
+                  const activeCount = statusCounts[statusFilter];
                   return (
-                    <React.Fragment key={tab}>
+                    <>
                       <button
-                        onClick={() => setStatusFilter(tab)}
-                        className={`h-[34px] flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive
-                          ? 'bg-[#086B43] text-white shadow-xs'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                          }`}
+                        type="button"
+                        onClick={() => setStatusDropdownOpen((prev) => !prev)}
+                        className={`h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                          statusDropdownOpen || statusFilter !== 'All'
+                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                            : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
+                        }`}
                       >
-                        <span>{tab}</span>
+                        <Filter className="w-3.5 h-3.5" />
+                        <span>{statusFilter === 'All' ? 'Filter' : `Filter: ${statusFilter}`}</span>
                         <span
-                          className={`min-w-[18px] h-[18px] inline-flex items-center justify-center px-1 rounded-full text-[10px] font-bold leading-none ${isActive ? 'bg-white text-[#086B43]' : 'bg-slate-100 text-slate-600'
-                            }`}
+                          className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
+                            statusDropdownOpen || statusFilter !== 'All'
+                              ? 'bg-white text-[#166534]'
+                              : 'bg-slate-100 text-[#64748B]'
+                          }`}
                         >
-                          {count}
+                          {activeCount}
                         </span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${statusDropdownOpen ? 'rotate-180' : ''}`}
+                        />
                       </button>
-                      {showDivider && <span className="w-px h-4 bg-slate-200/90 shrink-0" aria-hidden="true" />}
-                    </React.Fragment>
+
+                      {statusDropdownOpen && (
+                        <div className="absolute left-0 top-full mt-1.5 w-52 rounded-2xl border border-[#E2EAE5] bg-white shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] p-1.5 z-40 divide-y divide-slate-100/70">
+                          {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
+                            const count = statusCounts[tab];
+                            const isActive = statusFilter === tab;
+                            return (
+                              <button
+                                key={tab}
+                                type="button"
+                                onClick={() => {
+                                  setStatusFilter(tab);
+                                  setStatusDropdownOpen(false);
+                                }}
+                                className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  isActive
+                                    ? 'bg-[#166534] text-white'
+                                    : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                                }`}
+                              >
+                                <span>{tab}</span>
+                                <span
+                                  className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
+                                    isActive
+                                      ? 'bg-white text-[#166534]'
+                                      : 'bg-slate-100 text-[#64748B]'
+                                  }`}
+                                >
+                                  {count}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
                   );
-                })}
+                })()}
               </div>
 
               {/* Search & Actions */}
@@ -2237,8 +2238,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </div>
             )}
           </div>
-            </>
-          )}
         </>
       )}
 

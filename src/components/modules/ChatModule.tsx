@@ -292,7 +292,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
       participantIds: [`group-${group.id}`],
       participantNames: { [`group-${group.id}`]: group.name },
       participantAvatars: rawAvatar ? { [`group-${group.id}`]: rawAvatar } : undefined,
-      participantDesignations: { [`group-${group.id}`]: `Group Â· ${group.memberCount || 0} members` },
+      participantDesignations: { [`group-${group.id}`]: `Group · ${group.memberCount || 0} members` },
       lastMessage: group.lastMessage?.startsWith('system:') ? group.lastMessage.slice(7) : (group.lastMessage || ''),
       lastMessageTimestamp: group.lastMessageAt || undefined,
       unreadCount: {},
@@ -1973,7 +1973,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                             {member.name}
                             <span className="ml-2 text-[11px] text-slate-400">
                               {roleLabel(member.role)}
-                              {member.userId === activeConversation.createdBy ? ' Â· Creator' : ''}
+                              {member.userId === activeConversation.createdBy ? ' · Creator' : ''}
                             </span>
                           </span>
                           {groupBoss && member.userId !== user?.id && (
@@ -2823,7 +2823,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       onChange={() => setGroupMemberIds((prev) => prev.includes(person.userId) ? prev.filter((id) => id !== person.userId) : [...prev, person.userId])}
                     />
                     <span>{person.name}</span>
-                    <span className="text-[11px] text-slate-400">{person.role === 'ADMIN' ? 'Admin Â· always added' : roleLabel(person.role)}</span>
+                    <span className="text-[11px] text-slate-400">{person.role === 'ADMIN' ? 'Admin · always added' : roleLabel(person.role)}</span>
                   </label>
                 ))}
               </div>

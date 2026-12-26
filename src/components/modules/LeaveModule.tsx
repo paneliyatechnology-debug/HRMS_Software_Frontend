@@ -56,6 +56,7 @@ import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { canApplyOwnLeave, canApproveRejectLeave, canManageLeaveTypes } from '../../lib/rolePermissions';
 import { useCompanyLive } from '../../lib/useCompanyLive';
+import { LeaveManagementSuite } from './LeaveManagementSuite';
 
 interface LeaveModuleProps {
   leaves: LeaveRequest[];
@@ -240,6 +241,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
+  const [leaveViewMode, setLeaveViewMode] = useState<'requests' | 'suite'>('requests');
   const [fetchedLeaves, setFetchedLeaves] = useState<LeaveRequest[] | null>(null);
   const [leavesListLoading, setLeavesListLoading] = useState<boolean>(false);
   const [avatarByEmployee, setAvatarByEmployee] = useState<Record<string, string>>({});
@@ -1197,6 +1199,40 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
         })()
       ) : (
         <>
+          <div className="px-4 sm:px-6 pt-3 pb-2 border-b border-[#E2EAE5] bg-white flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setLeaveViewMode('requests')}
+              className={`h-9 px-3.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                leaveViewMode === 'requests'
+                  ? 'bg-[#086B43] text-white border-[#086B43] shadow-xs'
+                  : 'bg-white text-slate-600 border-[#E2EAE5] hover:bg-[#E8F5EC] hover:text-[#065C32]'
+              }`}
+            >
+              Requests &amp; Leave Types
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeaveViewMode('suite')}
+              className={`h-9 px-3.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                leaveViewMode === 'suite'
+                  ? 'bg-[#086B43] text-white border-[#086B43] shadow-xs'
+                  : 'bg-white text-slate-600 border-[#E2EAE5] hover:bg-[#E8F5EC] hover:text-[#065C32]'
+              }`}
+            >
+              Policies, Ledger &amp; Encashment
+            </button>
+          </div>
+          {leaveViewMode === 'suite' ? (
+            <div className="p-4 sm:p-6">
+              <LeaveManagementSuite
+                isAdmin={canManageLeaves || canManageLeaveTypes(user)}
+                leaveTypes={initialLeaveTypes || []}
+                onRefreshParent={onRefresh}
+              />
+            </div>
+          ) : (
+            <>
           {/* ========================================================================= */}
           {/* PERSONAL LEAVE BALANCES (Shown for Employee, Team Leader, HR, Manager) */}
           {/* ========================================================================= */}
@@ -2201,6 +2237,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </div>
             )}
           </div>
+            </>
+          )}
         </>
       )}
 

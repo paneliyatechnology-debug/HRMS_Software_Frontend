@@ -4706,6 +4706,128 @@ async function resetRolePermissions(
   }
 }
 
+/* ==========================================================================
+   ADVANCED LEAVE MANAGEMENT & POLICY ENGINE APIs
+   ========================================================================== */
+async function listLeavePolicies(leaveTypeId?: string) {
+  const res = await http.get('/leave-policies', { params: leaveTypeId ? { leaveTypeId } : undefined });
+  return Array.isArray(res.data) ? res.data : [];
+}
+async function previewLeavePolicy(payload: Record<string, unknown>) {
+  const res = await http.post('/leave-policies/preview', payload);
+  return res.data;
+}
+async function createLeavePolicy(payload: Record<string, unknown>) {
+  const res = await http.post('/leave-policies', payload);
+  clearApiCache('/leave-policies');
+  return res.data;
+}
+async function updateLeavePolicy(id: string, payload: Record<string, unknown>) {
+  const res = await http.put(`/leave-policies/${id}`, payload);
+  clearApiCache('/leave-policies');
+  return res.data;
+}
+async function deleteLeavePolicy(id: string) {
+  const res = await http.delete(`/leave-policies/${id}`);
+  clearApiCache('/leave-policies');
+  return res.data;
+}
+async function getLeavePolicyVersions(id: string) {
+  const res = await http.get(`/leave-policies/${id}/versions`);
+  return Array.isArray(res.data) ? res.data : [];
+}
+async function getLeaveManagementDashboard(year?: number) {
+  const res = await http.get('/leave-management/dashboard', { params: year ? { year } : undefined });
+  return res.data;
+}
+async function getLeaveBalances(params?: { userId?: string; leaveTypeId?: string; year?: number; search?: string }) {
+  const res = await http.get('/leave-management/balances', { params });
+  return Array.isArray(res.data) ? res.data : [];
+}
+async function getMyLeaveBalances(year?: number) {
+  const res = await http.get('/leave-management/balances/me', { params: year ? { year } : undefined });
+  return Array.isArray(res.data) ? res.data : [];
+}
+async function allocateLeavesBulk(payload: { userIds: string[]; leaveTypeId: string; days: number; year?: number; note?: string }) {
+  const res = await http.post('/leave-management/allocations', payload);
+  return res.data;
+}
+async function adjustLeaveBalance(payload: { userId: string; leaveTypeId: string; days: number; year?: number; note?: string }) {
+  const res = await http.post('/leave-management/balances/adjust', payload);
+  return res.data;
+}
+async function getLeaveTransactions(params?: { userId?: string; leaveTypeId?: string; txType?: string; year?: number; page?: number; limit?: number }) {
+  const res = await http.get('/leave-management/transactions', { params });
+  return res.data;
+}
+async function calculateLeaveBreakdown(payload: { leaveType: string; startDate: string; endDate: string; days?: Array<{ date: string; portion: string }>; userId?: string }) {
+  const res = await http.post('/leave-management/calculate-preview', payload);
+  return res.data;
+}
+async function listCarryForwardRecords(year?: number) {
+  const res = await http.get('/leave-management/carry-forward', { params: year ? { year } : undefined });
+  return Array.isArray(res.data) ? res.data : [];
+}
+async function processCarryForwardRun(fromYear: number) {
+  const res = await http.post('/leave-management/carry-forward/process', { fromYear });
+  return res.data;
+}
+async function listLeaveEncashments(params?: { userId?: string; status?: string }) {
+  const res = await http.get('/leave-management/encashments', { params });
+  return Array.isArray(res.data) ? res.data : [];
+}
+async function requestLeaveEncashment(payload: { leaveTypeId: string; days: number; reason?: string; payrollMonth?: string }) {
+  const res = await http.post('/leave-management/encashments', payload);
+  return res.data;
+}
+async function decideLeaveEncashment(id: string, action: 'approve' | 'reject', response?: string) {
+  const res = await http.post(`/leave-management/encashments/${id}/${action}`, { response });
+  return res.data;
+}
+async function listLeaveCompOffs(params?: { userId?: string; status?: string }) {
+  const res = await http.get('/leave-management/comp-off', { params });
+  return Array.isArray(res.data) ? res.data : [];
+}
+async function requestLeaveCompOff(payload: { workedDate: string; days?: number; reason?: string }) {
+  const res = await http.post('/leave-management/comp-off', payload);
+  return res.data;
+}
+async function decideLeaveCompOff(id: string, action: 'approve' | 'reject', response?: string) {
+  const res = await http.post(`/leave-management/comp-off/${id}/${action}`, { response });
+  return res.data;
+}
+async function getLeaveCalendar(year: number, month: number) {
+  const res = await http.get('/leave-management/calendar', { params: { year, month } });
+  return res.data;
+}
+async function getLeavePayrollSettings() {
+  const res = await http.get('/leave-management/payroll-settings');
+  return res.data;
+}
+async function saveLeavePayrollSettings(payload: Record<string, unknown>) {
+  const res = await http.put('/leave-management/payroll-settings', payload);
+  return res.data;
+}
+async function getLeaveSchedulerHistory() {
+  const res = await http.get('/leave-management/scheduler-history');
+  return Array.isArray(res.data) ? res.data : [];
+}
+async function runLeaveSchedulerNow() {
+  const res = await http.post('/leave-management/scheduler/run', {});
+  return res.data;
+}
+async function getLeaveAuditLogs() {
+  const res = await http.get('/leave-management/audit-logs');
+  return Array.isArray(res.data) ? res.data : [];
+}
+async function getLeaveReport(year: number, month?: number) {
+  const res = await http.get('/leave-management/reports', { params: { year, ...(month ? { month } : {}) } });
+  return Array.isArray(res.data) ? res.data : [];
+}
+export function getLeaveReportExportUrl(year: number, month?: number) {
+  return `/api/leave-management/reports/export?year=${year}${month ? `&month=${month}` : ''}`;
+}
+
 async function deactivateEmployee(id: string) {
   try {
     const response = await http.patch(
@@ -5250,6 +5372,34 @@ export const api = new Proxy({
   getRolePermissions,
   saveRolePermissions,
   resetRolePermissions,
+  listLeavePolicies,
+  previewLeavePolicy,
+  createLeavePolicy,
+  updateLeavePolicy,
+  deleteLeavePolicy,
+  getLeavePolicyVersions,
+  getLeaveManagementDashboard,
+  getLeaveBalances,
+  getMyLeaveBalances,
+  allocateLeavesBulk,
+  adjustLeaveBalance,
+  getLeaveTransactions,
+  calculateLeaveBreakdown,
+  listCarryForwardRecords,
+  processCarryForwardRun,
+  listLeaveEncashments,
+  requestLeaveEncashment,
+  decideLeaveEncashment,
+  listLeaveCompOffs,
+  requestLeaveCompOff,
+  decideLeaveCompOff,
+  getLeaveCalendar,
+  getLeavePayrollSettings,
+  saveLeavePayrollSettings,
+  getLeaveSchedulerHistory,
+  runLeaveSchedulerNow,
+  getLeaveAuditLogs,
+  getLeaveReport,
   deleteEmployee,
   deleteUser,
   deactivateEmployee,

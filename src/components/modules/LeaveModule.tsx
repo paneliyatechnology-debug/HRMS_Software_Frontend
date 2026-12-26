@@ -57,7 +57,6 @@ import { useAuth } from '../../context/AuthContext';
 import { canApplyOwnLeave, canApproveRejectLeave, canManageLeaveTypes } from '../../lib/rolePermissions';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { LeaveManagementSuite } from './LeaveManagementSuite';
-import { LeaveTypePolicyModal, type LeaveTypeItem } from '../modals/LeaveTypePolicyModal';
 
 interface LeaveModuleProps {
   leaves: LeaveRequest[];
@@ -243,11 +242,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
   const [leaveViewMode, setLeaveViewMode] = useState<'requests' | 'suite'>('requests');
-  const [policyModalTarget, setPolicyModalTarget] = useState<{ open: boolean; editing: LeaveTypeItem | null; seq: number }>({
-    open: false,
-    editing: null,
-    seq: 0,
-  });
   const [fetchedLeaves, setFetchedLeaves] = useState<LeaveRequest[] | null>(null);
   const [leavesListLoading, setLeavesListLoading] = useState<boolean>(false);
   const [avatarByEmployee, setAvatarByEmployee] = useState<Record<string, string>>({});
@@ -2508,167 +2502,299 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
         </div>,
         document.body
       )}
-      {/* Leave Types Management Modal (Upgraded with 6-Tab Add/Edit Leave Type Modal) */}
+      {/* Leave Types Management Modal (Accessible by Admin, HR, Employee, Manager) */}
       {isLeaveTypesModalOpen && typeof document !== 'undefined' && createPortal(
         <div
           onClick={() => setIsLeaveTypesModalOpen(false)}
-          className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-900/35 animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-900/30 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-[20px] max-w-2xl w-[95vw] shadow-2xl border border-[#DCE5E1] overflow-hidden cursor-default transition-all my-auto max-h-[88vh] flex flex-col"
+            className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col"
           >
-            <div className="px-5 py-4 border-b border-[#EEF2F0] flex items-center justify-between gap-3 shrink-0 bg-white">
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-[#ECF8F0] text-[#065C32] flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold shrink-0">
                   <List className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base font-extrabold text-slate-900 truncate">Manage Leave Types</h3>
-                  <p className="text-[11px] text-slate-500">Configure dynamic leave types, credit policies, carry forward &amp; encashment</p>
+                  <h3 className="text-base font-bold text-slate-900 truncate">Manage Leave Types</h3>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {isAdminOrHr && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setPolicyModalTarget((prev) => ({ open: true, editing: null, seq: prev.seq + 1 }))
-                    }
-                    className="h-9 px-3.5 rounded-xl bg-[#065C32] hover:bg-[#0A4D33] text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer transition"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add Leave Type</span>
-                  </button>
-                )}
-                <button
-                  onClick={() => setIsLeaveTypesModalOpen(false)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+              <button
+                onClick={() => setIsLeaveTypesModalOpen(false)}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            <div className="p-4 sm:p-5 flex-1 overflow-y-auto space-y-3">
+            <div className="p-4 sm:p-6 flex-1 overflow-y-auto space-y-4">
+              {/* Role restriction banner for non-admin/hr */}
               {!isAdminOrHr && (
-                <div className="p-3 bg-[#ECF8F0] border border-[#CFEAD8] text-[#065C32] rounded-xl text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                <div className="p-3 bg-emerald-50/70 border border-emerald-200 text-emerald-900 rounded-xl text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-emerald-700 shrink-0" />
                   <span>Company leave categories and annual allowances. (View only)</span>
                 </div>
               )}
 
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                  Configured Types ({leaveTypesList.length})
-                </h4>
+              {/* Add New Leave Type Form (Admin & HR only) */}
+              {isAdminOrHr && (
+                <form onSubmit={handleCreateLeaveType} className="space-y-2 p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-2xl">
+                  <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Add Leave Type</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Leave Type Name
+                      </label>
+                      <input
+                        type="text"
+                        value={newLeaveTypeName}
+                        onChange={(e) => setNewLeaveTypeName(e.target.value)}
+                        placeholder="e.g. Privilege, Sick..."
+                        disabled={isSubmittingLeaveType}
+                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Days / Year
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={newLeaveTypeDays}
+                        onChange={(e) => setNewLeaveTypeDays(e.target.value)}
+                        placeholder="Days / Year"
+                        disabled={isSubmittingLeaveType}
+                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Pre Apply (Days Before)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="366"
+                        step="1"
+                        value={newLeaveTypePreDays}
+                        onChange={(e) => setNewLeaveTypePreDays(e.target.value)}
+                        placeholder="Optional (e.g. 2)"
+                        disabled={isSubmittingLeaveType}
+                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Post Apply (Days After)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="366"
+                        step="1"
+                        value={newLeaveTypePostDays}
+                        onChange={(e) => setNewLeaveTypePostDays(e.target.value)}
+                        placeholder="Optional (e.g. 3)"
+                        disabled={isSubmittingLeaveType}
+                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="submit"
+                      disabled={isSubmittingLeaveType || !newLeaveTypeName.trim()}
+                      className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95"
+                    >
+                      {isSubmittingLeaveType ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Adding...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="w-4 h-4" />
+                          <span>Add Leave Type</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Leave Types List */}
+              <div className="space-y-2 pt-1">
+                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Configured Types</h4>
                 {leaveTypesLoading ? (
                   <div className="py-8 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#065C32]" />
+                    <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
                     <span>Loading leave types from server...</span>
                   </div>
                 ) : leaveTypesList.length === 0 ? (
-                  <div className="py-8 text-center text-slate-400 text-xs border border-dashed border-[#DCE5E1] rounded-2xl bg-[#F8FCFA]">
-                    No leave types created yet. Click <strong>Add Leave Type</strong> above to configure one.
+                  <div className="py-6 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+                    No leave types created yet. Add one above.
                   </div>
                 ) : (
-                  <div className="divide-y divide-[#EEF2F0] border border-[#E2EAE5] rounded-2xl overflow-hidden">
-                    {leaveTypesList.map((lt) => {
-                      const ltAny = lt as LeaveTypeItem;
-                      const activeFlag = ltAny.isActive !== false;
-                      const paidLabel =
-                        ltAny.isPaid === false
-                          ? 'Unpaid'
-                          : Number(ltAny.paidPercentage ?? 100) < 100
-                            ? `${ltAny.paidPercentage}% Paid`
-                            : 'Paid';
-                      return (
-                        <div key={lt.id} className="p-3.5 flex flex-wrap items-center justify-between gap-2.5 hover:bg-[#F8FCFA] transition">
-                          <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <span
-                              className="w-3 h-3 rounded-full shrink-0 border border-black/10"
-                              style={{ backgroundColor: ltAny.color || '#065C32' }}
-                            />
-                            <span className="font-bold text-xs sm:text-sm text-slate-900">{lt.name}</span>
-                            {ltAny.code && (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 uppercase">
-                                {ltAny.code}
-                              </span>
-                            )}
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#ECF8F0] text-[#065C32] border border-[#CFEAD8]">
-                              {lt.daysPerYear ?? lt.daysAllowed ?? 0} Days/Yr
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                                ltAny.isPaid === false
-                                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                  : 'bg-blue-50 text-blue-700 border border-blue-200'
-                              }`}
-                            >
-                              {paidLabel}
-                            </span>
-                            {!activeFlag && (
-                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-200 text-slate-600">
-                                Inactive
-                              </span>
-                            )}
-                            {lt.preDays !== undefined && lt.preDays !== null && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-50 text-slate-600 border border-slate-200">
-                                Pre: {lt.preDays}d
-                              </span>
-                            )}
-                            {lt.postDays !== undefined && lt.postDays !== null && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-50 text-slate-600 border border-slate-200">
-                                Post: {lt.postDays}d
-                              </span>
-                            )}
-                          </div>
-                          {isAdminOrHr && (
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setPolicyModalTarget((prev) => ({
-                                    open: true,
-                                    editing: ltAny,
-                                    seq: prev.seq + 1,
-                                  }))
-                                }
-                                disabled={deletingLeaveTypeId !== null}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CFEAD8] bg-[#ECF8F0] hover:bg-[#DCF2E4] text-[#065C32] text-xs font-bold disabled:opacity-40 cursor-pointer transition"
-                                title="Edit leave type & policy"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                                <span>Edit</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => requestDeleteLeaveType((lt as any).slug || lt.id, lt.name, lt)}
-                                disabled={deletingLeaveTypeId !== null}
-                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 cursor-pointer transition-colors"
-                                title="Delete leave type"
-                              >
-                                {deletingLeaveTypeId === lt.id || (Boolean((lt as any).slug) && deletingLeaveTypeId === (lt as any).slug) ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
-                                ) : (
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                )}
-                              </button>
+                  <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
+                    {leaveTypesList.map((lt) => (
+                      <div key={lt.id} className="p-3 flex items-center justify-between gap-2 hover:bg-slate-50/70">
+                        {editingLeaveTypeId === lt.id ? (
+                          <div className="flex-1 flex flex-col gap-2">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                              <input
+                                type="text"
+                                value={editingLeaveTypeName}
+                                onChange={(e) => setEditingLeaveTypeName(e.target.value)}
+                                placeholder="Leave type name"
+                                className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                autoFocus
+                              />
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="365"
+                                  value={editingLeaveTypeDays}
+                                  onChange={(e) => setEditingLeaveTypeDays(e.target.value)}
+                                  placeholder="Days/Yr"
+                                  className="w-20 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                                <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">Days/Yr</span>
+                              </div>
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[11px] text-slate-500 font-medium">Pre:</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="366"
+                                    value={editingLeaveTypePreDays}
+                                    onChange={(e) => setEditingLeaveTypePreDays(e.target.value)}
+                                    placeholder="-"
+                                    className="w-16 px-2 py-1 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                  />
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[11px] text-slate-500 font-medium">Post:</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="366"
+                                    value={editingLeaveTypePostDays}
+                                    onChange={(e) => setEditingLeaveTypePostDays(e.target.value)}
+                                    placeholder="-"
+                                    className="w-16 px-2 py-1 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                  />
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateLeaveType(lt.id)}
+                                  disabled={isSubmittingLeaveType || !editingLeaveTypeName.trim()}
+                                  className="px-3 py-1.5 bg-emerald-700 text-white text-xs font-semibold rounded-lg hover:bg-emerald-800 disabled:opacity-50 flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  {isSubmittingLeaveType ? (
+                                    <>
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                      <span>Saving...</span>
+                                    </>
+                                  ) : (
+                                    <span>Save</span>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingLeaveTypeId(null);
+                                    setEditingLeaveTypeName('');
+                                    setEditingLeaveTypeDays('12');
+                                    setEditingLeaveTypePreDays('');
+                                    setEditingLeaveTypePostDays('');
+                                  }}
+                                  disabled={isSubmittingLeaveType}
+                                  className="px-2.5 py-1.5 border border-slate-200 text-slate-600 text-xs rounded-lg hover:bg-slate-100 disabled:opacity-50 cursor-pointer transition-colors"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-xs text-slate-800">{lt.name}</span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                {lt.daysPerYear ?? lt.daysAllowed ?? 0} Days/Year
+                              </span>
+                              {lt.preDays !== undefined && lt.preDays !== null && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                  Pre: {lt.preDays}d
+                                </span>
+                              )}
+                              {lt.postDays !== undefined && lt.postDays !== null && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                                  Post: {lt.postDays}d
+                                </span>
+                              )}
+                            </div>
+                            {isAdminOrHr && (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingLeaveTypeId(lt.id);
+                                    setEditingLeaveTypeName(lt.name);
+                                    setEditingLeaveTypeDays(String(lt.daysPerYear ?? lt.daysAllowed ?? 12));
+                                    setEditingLeaveTypePreDays(lt.preDays !== undefined && lt.preDays !== null ? String(lt.preDays) : '');
+                                    setEditingLeaveTypePostDays(lt.postDays !== undefined && lt.postDays !== null ? String(lt.postDays) : '');
+                                  }}
+                                  disabled={isSubmittingLeaveType || deletingLeaveTypeId !== null}
+                                  className="p-1.5 rounded-md text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer transition-colors"
+                                  title="Edit leave type"
+                                >
+                                  <Edit2 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => requestDeleteLeaveType((lt as any).slug || lt.id, lt.name, lt)}
+                                  disabled={isSubmittingLeaveType || deletingLeaveTypeId !== null}
+                                  className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 cursor-pointer transition-colors"
+                                  title="Delete leave type"
+                                >
+                                  {deletingLeaveTypeId === lt.id || (Boolean((lt as any).slug) && deletingLeaveTypeId === (lt as any).slug) ? (
+                                    <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-600" />
+                                  ) : (
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
+
             </div>
 
-            <div className="px-5 py-3.5 bg-[#F8FCFA] border-t border-[#EEF2F0] flex justify-end shrink-0">
+            <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setIsLeaveTypesModalOpen(false)}
-                className="px-5 py-2 rounded-xl border border-[#DCE5E1] bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Close
               </button>
@@ -2676,24 +2802,6 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           </div>
         </div>,
         document.body
-      )}
-
-      {/* 6-Tab Redesigned Add / Edit Leave Type Modal */}
-      {policyModalTarget.open && (
-        <LeaveTypePolicyModal
-          key={`ltp-${policyModalTarget.editing?.id || 'new'}-${policyModalTarget.seq}`}
-          isOpen={policyModalTarget.open}
-          editingType={policyModalTarget.editing}
-          existingTypes={leaveTypesList as LeaveTypeItem[]}
-          onClose={() => setPolicyModalTarget((prev) => ({ ...prev, open: false, editing: null }))}
-          onSaved={(message) => {
-            setPolicyModalTarget((prev) => ({ ...prev, open: false, editing: null }));
-            showToast({ type: 'success', title: 'Leave Type Saved', message });
-            void loadLeaveTypes();
-            void loadQuotaData();
-            onRefresh();
-          }}
-        />
       )}
 
       {/* Delete Leave Type Confirmation Modal */}

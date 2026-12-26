@@ -642,7 +642,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
               <div>
                 <div className="mb-7">
                   <div className="flex items-center gap-3 mb-5">
-                    <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-2xs p-1">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center p-0.5">
                       <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
                     </div>
                     <div>
@@ -900,17 +900,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
           <div className={`w-full ${viewMode === 'signup' ? 'max-w-6xl' : 'max-w-lg'} transition-all duration-300 ease-out will-change-transform ${signupAnimationClass}`}>
             {/* Luxury Card */}
             <div className="bg-white/95 backdrop-blur-xl rounded-3xl border border-[#95d5b2]/70 shadow-[0_24px_64px_-16px_rgba(27,67,50,0.22),0_1px_3px_rgba(0,0,0,0.05)] overflow-hidden">
-              {/* Rich Forest-Emerald Brand Header Banner */}
-              <div className="bg-gradient-to-r from-[#1b4332] via-[#2d6a4f] to-[#1b4332] px-6 sm:px-8 py-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-white">
+              {/* Clean White Header Banner */}
+              <div className="bg-white border-b border-slate-200/80 px-6 sm:px-8 py-5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-slate-900">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-xl bg-white border border-white/30 flex items-center justify-center shadow-md p-1.5">
+                  <div className="w-11 h-11 rounded-xl flex items-center justify-center p-0.5">
                     <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
                   </div>
                   <div>
-                    <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-white">
+                    <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">
                       {viewMode === 'signup' ? 'Create Company Workspace' : 'Registration Status'}
                     </h2>
-                    <span className="text-[11px] font-semibold text-[#d8f3dc] block mt-0.5">
+                    <span className="text-[11px] font-semibold text-[#2d6a4f] block mt-0.5">
                       {viewMode === 'signup' ? 'MyOwn HRMS • 2-Step Organization Setup' : 'Workspace Verification'}
                     </span>
                   </div>
@@ -921,7 +921,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onBackToHome, initialMode 
                     type="button"
                     onClick={handleSwitchToLogin}
                     disabled={isTransitioning}
-                    className="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-bold text-white transition-all cursor-pointer shrink-0 flex items-center gap-1.5 active:scale-95 disabled:opacity-50 group"
+                    className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-xs font-bold text-slate-700 transition-all cursor-pointer shrink-0 flex items-center gap-1.5 active:scale-95 disabled:opacity-50 group"
                   >
                     <ArrowLeft className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform" />
                     <span>Back to Sign In</span>

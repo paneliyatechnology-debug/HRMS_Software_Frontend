@@ -376,7 +376,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 id="btn-sidebar-logo-expand"
                 onClick={toggleCollapse}
-                className="relative w-[42px] h-[42px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs hover:scale-105 active:scale-95 transition-transform cursor-pointer p-0.5"
+                className="relative w-[42px] h-[42px] rounded-[12px] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer p-0.5"
                 title="Expand sidebar - MyOwn HRMS"
               >
                 <img
@@ -392,7 +392,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ) : (
             <>
               <div className="flex items-center gap-2.5 min-w-0 pr-1">
-                <div className="w-[42px] h-[42px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs shrink-0 overflow-hidden p-0.5">
+                <div className="w-[42px] h-[42px] rounded-[12px] flex items-center justify-center shrink-0 overflow-hidden p-0.5">
                   <img
                     src="/logo.png"
                     alt="MyOwn HRMS"

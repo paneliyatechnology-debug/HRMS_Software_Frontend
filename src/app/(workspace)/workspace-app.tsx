@@ -103,6 +103,12 @@ export function WorkspaceApp() {
   }, [router]);
 
   useEffect(() => {
+    if (!isLoading && !isAuthenticated && pathname && pathname !== '/') {
+      router.replace('/login');
+    }
+  }, [isLoading, isAuthenticated, pathname, router]);
+
+  useEffect(() => {
     if (!isAuthenticated || typeof window === 'undefined') return;
     if ((user as any)?.faceKioskOnly) {
       router.replace('/face-clock');
@@ -468,6 +474,14 @@ if (!mounted || (isLoading && isAuthenticated)) {
 }
 
 if (!isAuthenticated) {
+  if (pathname && pathname !== '/') {
+    return (
+      <div className="h-screen w-full bg-[#e9ecef] flex flex-col items-center justify-center gap-3">
+        <BouncingDotsLoader size="lg" />
+        <img src="/brand-name.png" alt="myown hrms" className="h-5 w-auto object-contain" />
+      </div>
+    );
+  }
   return <LandingPage onOpenLogin={() => router.push('/login')} />;
 }
 

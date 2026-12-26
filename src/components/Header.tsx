@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { ConfirmDialog } from './common/ConfirmDialog';
 import {
   Menu,
   Bell,
@@ -133,6 +134,8 @@ export const Header: React.FC<HeaderProps> = ({
   } = useWorkSession();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [breakConfirmAction, setBreakConfirmAction] = useState<'start_break' | 'resume_work' | null>(null);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
   const [subRoute, setSubRoute] = useState<{ title: string; onBack?: () => void } | null>(null);
 
   useEffect(() => {
@@ -1025,10 +1028,9 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="border-t border-[#f8f9fa] my-1" />
 
               <button
-                onClick={async () => {
+                onClick={() => {
                   setProfileMenuOpen(false);
-                  await logout();
-                  router.replace('/login');
+                  setLogoutConfirmOpen(true);
                 }}
                 className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#ef4444] hover:bg-[#fee2e2] flex items-center gap-2 transition-colors cursor-pointer"
               >
@@ -1039,6 +1041,32 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={logoutConfirmOpen}
+        title="Sign Out"
+        message="Are you sure you want to sign out of your account?"
+        confirmLabel={logoutLoading ? 'Signing Out...' : 'Sign Out'}
+        cancelLabel="Cancel"
+        variant="danger"
+        onCancel={() => {
+          if (!logoutLoading) setLogoutConfirmOpen(false);
+        }}
+        onConfirm={async () => {
+          setLogoutLoading(true);
+          try {
+            await logout();
+            if (typeof window !== 'undefined') {
+              window.location.replace('/login');
+            } else {
+              router.replace('/login');
+            }
+          } finally {
+            setLogoutLoading(false);
+            setLogoutConfirmOpen(false);
+          }
+        }}
+      />
 
       {typeof document !== 'undefined' &&
         breakConfirmAction &&

@@ -254,8 +254,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [startDate, setStartDate] = useState(() => getTodayDateString());
   const [endDate, setEndDate] = useState(() => getTodayDateString());
   const [endDateOpenSignal, setEndDateOpenSignal] = useState(0);
-  const [empStartDate, setEmpStartDate] = useState('');
-  const [empEndDate, setEmpEndDate] = useState('');
+  const [empStartDate, setEmpStartDate] = useState(() => `${getTodayDateString().slice(0, 7)}-01`);
+  const [empEndDate, setEmpEndDate] = useState(() => getTodayDateString());
   const [empEndDateOpenSignal, setEmpEndDateOpenSignal] = useState(0);
   const [showCustomDateFilter, setShowCustomDateFilter] = useState(false);
   const isDateRangeMode = Boolean(
@@ -2491,17 +2491,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       {(resolvedTab === 'today' || (resolvedTab as string) === 'summary') && (
         <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-            {/* Face Clock Navigation */}
+            {/* Kiosk Users */}
             {!isEmployeeView && canUseFaceClock(user) && planStatus.premium && planStatus.features.includes('face_clock') && (
               <>
-                <button
-                  type="button"
-                  onClick={() => { window.location.href = '/face-clock'; }}
-                  className="h-[42px] inline-flex items-center gap-2 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
-                >
-                  <ScanFace className="w-4 h-4" />
-                  <span>Face Clock</span>
-                </button>
                 {['ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
                   <button
                     type="button"

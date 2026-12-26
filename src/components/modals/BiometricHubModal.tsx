@@ -39,6 +39,7 @@ import {
 import { api } from '../../lib/api';
 import { Employee } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
+import { useSocket } from '../../context/SocketContext';
 import { useModalOverlay } from '../../lib/useModalOverlay';
 import { ThemedSelect } from '../common/ThemedControls';
 
@@ -60,6 +61,7 @@ export const BiometricHubModal: React.FC<BiometricHubModalProps> = ({
   currentCompanyName = 'Paneliya Technology Inc.',
 }) => {
   const { user } = useAuth();
+  const { showToast } = useSocket();
   const [activeTab, setActiveTab] = useState<'devices' | 'add' | 'adms' | 'agent' | 'test'>('devices');
   const [devices, setDevices] = useState<BiometricDevice[]>([]);
   const [selectedDevice, setSelectedDevice] = useState<BiometricDevice | null>(null);
@@ -108,11 +110,19 @@ export const BiometricHubModal: React.FC<BiometricHubModalProps> = ({
 
   const handleCreateDevice = (e: React.FormEvent) => {
     e.preventDefault();
-    alert('Biometric Hardware Registration Blocked: Backend API endpoint for hardware device CRUD is not implemented. Contact system administrator.');
+    showToast({
+      type: 'warning',
+      title: 'Device Registration Unavailable',
+      message: 'Backend API endpoint for biometric hardware device registration is not implemented yet. Contact your system administrator.',
+    });
   };
 
   const handleDeleteDevice = (id: string, name: string) => {
-    alert(`Biometric Device Deletion Blocked: Backend API endpoint for device deletion (${name}) is not implemented.`);
+    showToast({
+      type: 'warning',
+      title: 'Device Deletion Unavailable',
+      message: `Backend API endpoint for removing "${name}" is not implemented yet.`,
+    });
   };
 
   const handleRunTestPunch = async () => {

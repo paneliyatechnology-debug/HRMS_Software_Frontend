@@ -1528,12 +1528,30 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
   const isOnBreak = Boolean(a.isOnBreak) || lastPunchType === 'BREAK' || lastPunchType === 'BREAK_START';
   const isCompleted = Boolean(a.isCompleted || checkOut) || lastPunchType === 'OUT';
 
+  const punchPhoto = punches.find((p: any) => p?.photoUrl || p?.avatarUrl);
   return {
     id: a.id || `att-${Date.now()}`,
     companyId: a.companyId || '',
     employeeId: a.userId || a.employeeId || '',
     userId: a.userId || a.employeeId || '',
     employeeName: userName,
+    avatarUrl:
+      a.avatarUrl ||
+      a.photoUrl ||
+      a.avatar ||
+      a.profilePic ||
+      a.profilePicture ||
+      a.user?.avatarUrl ||
+      a.user?.photoUrl ||
+      a.user?.avatar ||
+      a.user?.profilePic ||
+      a.user?.profilePicture ||
+      a.employee?.avatarUrl ||
+      a.employee?.photoUrl ||
+      a.employee?.avatar ||
+      punchPhoto?.photoUrl ||
+      punchPhoto?.avatarUrl ||
+      '',
     employeeCode: a.employeeCode || (a.user?.employeeCode) || 'EMP',
     departmentName: a.departmentName || (a.user?.departmentName) || 'General',
     date: String(a.workDate || a.date || '').slice(0, 10) || new Date().toISOString().split('T')[0],

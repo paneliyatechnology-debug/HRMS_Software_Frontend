@@ -558,13 +558,43 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       const dt = new Date(Date.UTC(y, m - 1, d + delta));
       return dt.toISOString().slice(0, 10);
     };
-    if (postDays !== null) {
-      if (postDays > 0) return shiftYmd(todayStr, -postDays);
-      if (preDays !== null && preDays > 0) return shiftYmd(todayStr, preDays);
-      return todayStr;
+    if (postDays !== null && postDays > 0) {
+      return shiftYmd(todayStr, -postDays);
+    }
+    if (preDays !== null && preDays > 0) {
+      return shiftYmd(todayStr, preDays);
+    }
+    return todayStr;
+  }, [selectedLeaveTypeObj]);
+
+  const dynamicMaxDate = useMemo(() => {
+    const preDays = selectedLeaveTypeObj?.preDays != null ? Number(selectedLeaveTypeObj.preDays) : null;
+    if (preDays === 0) {
+      return getTodayDate();
     }
     return undefined;
   }, [selectedLeaveTypeObj]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let nextStart = startDate;
+    if (dynamicMinStartDate && nextStart < dynamicMinStartDate) {
+      nextStart = dynamicMinStartDate;
+    }
+    if (dynamicMaxDate && nextStart > dynamicMaxDate) {
+      nextStart = dynamicMaxDate;
+    }
+    if (nextStart !== startDate) {
+      setStartDate(nextStart);
+    }
+    let nextEnd = endDate < nextStart ? nextStart : endDate;
+    if (dynamicMaxDate && nextEnd > dynamicMaxDate) {
+      nextEnd = dynamicMaxDate;
+    }
+    if (nextEnd !== endDate) {
+      setEndDate(nextEnd);
+    }
+  }, [isOpen, dynamicMinStartDate, dynamicMaxDate, startDate, endDate]);
 
   if (!isOpen) return null;
 
@@ -586,15 +616,18 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     const preDays = selectedLeaveTypeObj?.preDays != null ? Number(selectedLeaveTypeObj.preDays) : null;
     if (diffDays < 0) {
       const daysAgo = Math.abs(diffDays);
-      if (postDays !== null) {
-        if (postDays === 0) {
-          errors.startDate = `${leaveType || 'This'} leave cannot be applied for past dates.`;
-        } else if (daysAgo > postDays) {
-          errors.startDate = `${leaveType || 'This'} leave can only be applied up to ${postDays} day(s) after the leave date.`;
-        }
+      if (postDays === null || postDays === 0) {
+        errors.startDate = `${leaveType || 'This'} leave cannot be applied for past dates.`;
+      } else if (daysAgo > postDays) {
+        errors.startDate = `${leaveType || 'This'} leave can only be applied up to ${postDays} day(s) after the leave date.`;
       }
+    } else if (diffDays > 0 && preDays === 0) {
+      errors.startDate = `${leaveType || 'This'} leave cannot be pre-applied for future dates.`;
     } else if (preDays !== null && preDays > 0 && diffDays < preDays) {
       errors.startDate = `${leaveType || 'This'} leave must be applied at least ${preDays} day(s) in advance.`;
+    }
+    if (dynamicMaxDate && endDate > dynamicMaxDate) {
+      errors.endDate = `${leaveType || 'This'} leave cannot be pre-applied for future dates.`;
     }
     if (endDate < startDate) {
       errors.endDate = 'End date cannot be earlier than start date.';
@@ -967,6 +1000,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                 id="leave-start-date"
                 value={startDate}
                 minDate={dynamicMinStartDate}
+                maxDate={dynamicMaxDate}
                 onChange={handleStartDateChange}
                 hasError={Boolean(fieldErrors.startDate)}
                 align="left"
@@ -994,6 +1028,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                 id="leave-end-date"
                 value={endDate}
                 minDate={startDate}
+                maxDate={dynamicMaxDate}
                 onChange={handleEndDateChange}
                 hasError={Boolean(fieldErrors.endDate)}
                 align="right"
@@ -1035,13 +1070,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             {isHalfDay && (
               <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2 animate-in fade-in duration-150">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5">
-                    <CalendarDays className="w-3.5 h-3.5 text-[#2d6a4f]" />
-                    <span>Day-Wise Session Selection</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-[#1b4332]">
-                    Total: {totalDaysCount} {totalDaysCount === 1 ? 'day' : 'days'}
-                  </span>
+                 
+                 
                 </div>
 
                 <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5 [scrollbar-width:thin]">

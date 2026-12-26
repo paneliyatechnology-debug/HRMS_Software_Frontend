@@ -245,6 +245,7 @@ export interface AttendanceRecord {
   userId?: string;
   employeeId: string;
   employeeName?: string;
+  avatarUrl?: string;
   employeeCode?: string;
   departmentName?: string;
   date: string;

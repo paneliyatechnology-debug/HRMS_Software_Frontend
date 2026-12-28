@@ -3024,8 +3024,19 @@ async function listMyTeams() {
   }
 }
 
+function canAccessTeamCandidates() {
+  const teamPerm = cookiePermissionState('team.manage');
+  const taskPerm = cookiePermissionState('task.manage');
+  if (teamPerm !== null || taskPerm !== null) {
+    return teamPerm === true || taskPerm === true;
+  }
+  const role = String(getCookie('hrms_current_role') || '').toUpperCase();
+  return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(role);
+}
+
 // 46b. GET /teams/candidates (Employees & Team Leaders list for Team management)
 async function getTeamCandidates() {
+  if (!canAccessTeamCandidates()) return [];
   try {
     const data = await deduplicatedGet('/teams/candidates');
     const rows = Array.isArray(data) ? data : (data?.data || []);

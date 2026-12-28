@@ -274,15 +274,19 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
       canReadCompanyLists && hasRecruitment && targetModule === 'recruitment';
     const needAssets = canReadCompanyLists && targetModule === 'assets';
 
-    const canManageTeamOrTasks = [
-      'ADMIN',
-      'COMPANY_ADMIN',
-      'ORG_ADMIN',
-      'HR',
-      'MANAGER',
-      'TEAM_LEADER',
-      'SUPERVISOR',
-    ].includes(role);
+    const userPermKeys = new Set(
+      (Array.isArray(user?.customPermissions)
+        ? user.customPermissions
+        : Array.isArray((user as any)?.permissions)
+          ? (user as any).permissions.map((p: any) => (typeof p === 'string' ? p : p?.key))
+          : []
+      ).filter(Boolean),
+    );
+    const hasTeamOrTaskPerm =
+      userPermKeys.size > 0
+        ? userPermKeys.has('team.manage') || userPermKeys.has('task.manage')
+        : ['ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(role);
+    const canManageTeamOrTasks = hasTeamOrTaskPerm;
     const [
       statsData,
       employeesData,

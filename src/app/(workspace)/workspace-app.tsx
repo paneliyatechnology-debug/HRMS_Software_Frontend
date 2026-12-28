@@ -199,6 +199,27 @@ useEffect(() => {
   }
 }, [isAuthenticated, portalMode, user]);
 
+// Auto-sync office Wi-Fi IP when Admin opens the workspace from office geofence
+useEffect(() => {
+  if (!isAuthenticated || isLoading || !user?.id) return;
+  if (String(user.role || '').toUpperCase() !== 'ADMIN') return;
+  if (!planGate.checked || !planGate.premium) return;
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      void api
+        .syncOfficeIp({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        })
+        .catch(() => {});
+    },
+    () => {},
+    { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
+  );
+}, [isAuthenticated, isLoading, user?.id, user?.role, planGate.checked, planGate.premium]);
+
 // Global keyboard shortcut for Global Search (Ctrl+K or Cmd+K)
 useEffect(() => {
   const handleGlobalKeyDown = (e: KeyboardEvent) => {

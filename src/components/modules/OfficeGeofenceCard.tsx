@@ -212,11 +212,33 @@ export function OfficeGeofenceCard() {
   const [saving, setSaving] = useState(false);
   const [locating, setLocating] = useState(false);
   const [detectingSlot, setDetectingSlot] = useState<0 | 1 | null>(null);
+  const [currentDetectedIp, setCurrentDetectedIp] = useState<string>('');
   const [notice, setNotice] = useState<StatusNotice | null>(null);
 
   useEffect(() => {
     if (planStatus.checked && !hasGeofenceFeature) return;
     let cancelled = false;
+
+    const autoFillEmptyIp = async () => {
+      try {
+        const res = await api.getMyIp();
+        const detected = String(res?.ip || '').trim();
+        if (cancelled || !detected) return;
+        setCurrentDetectedIp(detected);
+        if (detected === '127.0.0.1' || detected === '::1') return;
+        setFence((prev) => {
+          if (!prev) return prev;
+          const existing = Array.isArray(prev.allowedIpAddresses)
+            ? prev.allowedIpAddresses.map((s) => s.trim()).filter(Boolean)
+            : [];
+          if (existing.length > 0) return prev;
+          return { ...prev, allowedIpAddresses: [detected] };
+        });
+      } catch {
+        // Ignore if IP detection fails
+      }
+    };
+
     const placeHere = (data: Fence) => {
       const rawLat = data?.latitude;
       const rawLng = data?.longitude;
@@ -288,7 +310,10 @@ export function OfficeGeofenceCard() {
     api
       .getGeofence()
       .then((data) => {
-        if (!cancelled) placeHere(data);
+        if (!cancelled) {
+          placeHere(data);
+          void autoFillEmptyIp();
+        }
       })
       .catch((error: Error) => {
         if (!cancelled) setNotice({ tone: 'error', text: error.message || 'Office area could not be loaded.' });
@@ -625,15 +650,34 @@ export function OfficeGeofenceCard() {
 
         {/* Card B: Office Wi-Fi IP Verification */}
         <div className="rounded-2xl border border-slate-200/90 bg-[#FAFCFB] p-4 sm:p-5 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-slate-200/70">
-            <Wifi className="w-4 h-4 text-[#166534]" />
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-800">Office Wi-Fi IP Lock</h4>
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200/70 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Wifi className="w-4 h-4 text-[#166534]" />
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800">Office Wi-Fi IP Lock</h4>
+            </div>
+            {currentDetectedIp && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E8F5ED] border border-[#CBE7D5] text-[10.5px] font-mono font-bold text-[#0A4D33]">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Your IP: {currentDetectedIp}
+              </span>
+            )}
           </div>
 
           <div className="space-y-3.5">
             <ToggleSwitch
               checked={Boolean(fence.ipCheckEnabled)}
-              onChange={(ipCheckEnabled) => setFence({ ...fence, ipCheckEnabled })}
+              onChange={(ipCheckEnabled) => {
+                if (ipCheckEnabled && activeIpCount === 0) {
+                  if (currentDetectedIp && currentDetectedIp !== '127.0.0.1' && currentDetectedIp !== '::1') {
+                    setFence({ ...fence, ipCheckEnabled, allowedIpAddresses: [currentDetectedIp] });
+                    return;
+                  }
+                  setFence({ ...fence, ipCheckEnabled });
+                  void detectForSlot(0);
+                  return;
+                }
+                setFence({ ...fence, ipCheckEnabled });
+              }}
               label="Verify attendance via Office Wi-Fi IP"
               description="Blocks mobile data and remote networks outside your listed office IPs."
             />

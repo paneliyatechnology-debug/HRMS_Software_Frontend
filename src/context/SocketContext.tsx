@@ -838,9 +838,34 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     };
 
     s.on('company_data', (payload: { scope?: string; companyId?: string }) => {
-      clearApiCache();
       const detail = payload || { scope: 'all' };
       const scope = detail.scope || 'all';
+      if (scope === 'all') {
+        clearApiCache('/dashboard');
+        clearApiCache('/users');
+        clearApiCache('/attendance');
+        clearApiCache('/leave');
+        clearApiCache('/payroll');
+        clearApiCache('/companies');
+      } else if (scope === 'employees') {
+        clearApiCache('/users');
+        clearApiCache('/dashboard');
+      } else if (scope === 'attendance') {
+        clearApiCache('/attendance');
+        clearApiCache('/dashboard');
+      } else if (scope === 'leaves') {
+        clearApiCache('/leave');
+        clearApiCache('/dashboard');
+      } else if (scope === 'payroll') {
+        clearApiCache('/payroll');
+        clearApiCache('/dashboard');
+      } else if (scope === 'settings' || scope === 'organization') {
+        clearApiCache('/companies');
+        clearApiCache('/departments');
+        clearApiCache('/dashboard');
+      } else {
+        clearApiCache('/dashboard');
+      }
       const fire = (name: string) => window.dispatchEvent(new CustomEvent(name, { detail }));
       window.dispatchEvent(new CustomEvent('hrms_company_data', { detail }));
       if (scope === 'employees' || scope === 'all') fire('hrms_employees_updated');
@@ -901,7 +926,14 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     }
 
     s.on('app_notification', (payload: AppNotice) => {
-      clearApiCache();
+      clearApiCache('/notices');
+      clearApiCache('/notifications');
+      clearApiCache('/dashboard');
+      if (payload?.module === 'leaves') clearApiCache('/leave');
+      if (payload?.module === 'tasks') clearApiCache('/tasks');
+      if (payload?.module === 'companies') clearApiCache('/companies');
+      if (payload?.module === 'orders') clearApiCache('/orders');
+      if (payload?.module === 'support') clearApiCache('/support');
       pushNotice(payload);
       if (payload?.module === 'leaves') window.dispatchEvent(new CustomEvent('hrms_leaves_updated', { detail: payload }));
       if (payload?.module === 'tasks') window.dispatchEvent(new CustomEvent('hrms_tasks_updated', { detail: payload }));
@@ -920,40 +952,50 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     });
 
     s.on('company_updated', (payload: any) => {
-      clearApiCache();
+      clearApiCache('/companies');
+      clearApiCache('/dashboard');
       window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
       window.dispatchEvent(new CustomEvent('hrms_companies_updated', { detail: payload }));
     });
 
     s.on('order_updated', (payload: any) => {
-      clearApiCache();
+      clearApiCache('/orders');
+      clearApiCache('/plans');
+      clearApiCache('/premium');
+      clearApiCache('/dashboard');
       window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
       window.dispatchEvent(new CustomEvent('hrms_orders_updated', { detail: payload }));
     });
 
     s.on('support_updated', (payload: any) => {
-      clearApiCache();
+      clearApiCache('/support');
+      clearApiCache('/dashboard');
       window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
       window.dispatchEvent(new CustomEvent('hrms_support_updated', { detail: payload }));
     });
 
     s.on('group_chat_message', (incomingMessage: any) => {
+      clearApiCache('/chat/groups');
       window.dispatchEvent(new CustomEvent('hrms_group_chat_message', { detail: incomingMessage }));
     });
 
     s.on('group_chat_list', (payload: any) => {
+      clearApiCache('/chat/groups');
       window.dispatchEvent(new CustomEvent('hrms_group_chat_list', { detail: payload }));
     });
 
     s.on('direct_chat_message', (incomingMessage: any) => {
+      clearApiCache('/chat/direct');
       window.dispatchEvent(new CustomEvent('hrms_direct_chat_message', { detail: incomingMessage }));
     });
 
     s.on('direct_chat_read', (payload: any) => {
+      clearApiCache('/chat/direct');
       window.dispatchEvent(new CustomEvent('hrms_direct_chat_read', { detail: payload }));
     });
 
     s.on('group_chat_read', (payload: any) => {
+      clearApiCache('/chat/groups');
       window.dispatchEvent(new CustomEvent('hrms_group_chat_read', { detail: payload }));
     });
 
@@ -973,10 +1015,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     });
 
     s.on('staff_chat_read', (payload: any) => {
+      clearApiCache('/chat/staff');
       window.dispatchEvent(new CustomEvent('hrms_staff_chat_read', { detail: payload }));
     });
 
     s.on('staff_chat_message', (incomingMessage: any) => {
+      clearApiCache('/chat/staff');
       window.dispatchEvent(new CustomEvent('hrms_staff_chat_message', { detail: incomingMessage }));
     });
 

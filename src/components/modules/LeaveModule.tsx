@@ -421,8 +421,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const loadLeaveTypes = React.useCallback(async () => {
     setLeaveTypesLoading(true);
     try {
-      const userCompId = user?.companyId;
-      const list = await api.listLeaveTypes(userCompId ? { companyId: userCompId } : undefined);
+      const list = await api.listLeaveTypes();
       if (Array.isArray(list) && list.length > 0) {
         setLeaveTypesList(list);
       } else if (Array.isArray(initialLeaveTypes) && initialLeaveTypes.length > 0) {
@@ -437,7 +436,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     } finally {
       setLeaveTypesLoading(false);
     }
-  }, [showToast, user?.companyId, initialLeaveTypes, isAdminOrHr]);
+  }, [showToast, initialLeaveTypes, isAdminOrHr]);
 
   useEffect(() => {
     loadLeaveTypes();

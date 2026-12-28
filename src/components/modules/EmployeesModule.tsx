@@ -246,7 +246,6 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
       showToast({ type: 'success', title: 'Employee Updated', message: `${editForm.firstName} ${editForm.lastName} updated.` });
       setEditingEmp(null);
       window.dispatchEvent(new CustomEvent('hrms_employees_updated'));
-      onRefresh?.();
     } catch (err: any) {
       showToast({ type: 'error', title: 'Update Failed', message: err?.message || 'Could not update employee.' });
     } finally {
@@ -276,10 +275,10 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
   };
 
   useEffect(() => {
-    if (!employees || employees.length === 0) {
+    if (!loading && !onRefresh && (!employees || employees.length === 0)) {
       loadLiveEmployees();
     }
-  }, [employees]);
+  }, [employees, loading, onRefresh]);
 
   // Focus search on '/' key press
   useEffect(() => {

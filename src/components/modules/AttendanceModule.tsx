@@ -647,11 +647,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   }, [currentMonthIdx, currentYearNum]);
 
+  useEffect(() => {
+    if (sessionAttendanceLogic) {
+      setWorkStatusData(sessionAttendanceLogic);
+    }
+  }, [sessionAttendanceLogic]);
+
   const fetchWorkStatus = useCallback(async () => {
     if (isFetchingWorkStatusRef.current) return;
     isFetchingWorkStatusRef.current = true;
     try {
-      clearApiCache('/attendance/logic');
       const data: any = await api.getAttendanceLogic();
       if (!data || typeof data !== 'object') return;
       setWorkStatusData(data);
@@ -683,10 +688,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
   useCompanyLive(['all', 'attendance', 'leaves', 'employees', 'settings'], () => {
     void fetchAttendanceSummaryAndCalendar();
-    void fetchWorkStatus();
     void loadWorkHistory();
     void refreshWorkSession();
-    onRefresh?.();
   });
 
   const fetchWorkStatusRef = useRef(fetchWorkStatus);
@@ -696,11 +699,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const fetchSummaryCalRef = useRef(fetchAttendanceSummaryAndCalendar);
   fetchSummaryCalRef.current = fetchAttendanceSummaryAndCalendar;
 
-  // Sync logged in employee's work status from backend on mount, and on real punch updates
+  // Sync logged in employee's work status from backend on mount (only if not yet loaded by WorkSessionContext), and on real punch updates
   useEffect(() => {
-    fetchWorkStatusRef.current();
-    loadWorkHistoryRef.current();
-    fetchSummaryCalRef.current();
+    if (!sessionAttendanceLogic) {
+      fetchWorkStatusRef.current();
+    }
 
     const handleUpdate = () => {
       fetchWorkStatusRef.current();
@@ -711,6 +714,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     return () => {
       window.removeEventListener('hrms_work_status_updated', handleUpdate);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

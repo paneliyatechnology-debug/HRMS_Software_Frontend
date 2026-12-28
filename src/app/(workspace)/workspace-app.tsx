@@ -297,7 +297,9 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
     ] = await Promise.all([
       needStats ? api.getDashboardStats().catch(() => null) : Promise.resolve(null),
       needEmployees
-        ? api.getEmployees().catch(() => (canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : []))
+        ? api.getEmployees()
+            .then((list) => (Array.isArray(list) && list.length > 0 ? list : canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : []))
+            .catch(() => (canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : []))
         : (targetModule === 'organization' || targetModule === 'tasks') && canManageTeamOrTasks && employeesRef.current.length === 0
           ? api.getTeamCandidates().catch(() => [])
           : Promise.resolve(null),

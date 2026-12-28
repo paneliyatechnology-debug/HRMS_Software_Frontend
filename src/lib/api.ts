@@ -573,9 +573,10 @@ async function refreshToken() {
 function cookiePermissionState(key: string): boolean | null {
   if (typeof window === 'undefined') return null;
   try {
-    const userCookie = getCookie('hrms_auth_user');
-    if (!userCookie) return null;
-    const parsed = JSON.parse(userCookie);
+    const rawUser =
+      sessionStorage.getItem('hrms_auth_user_full') || getCookie('hrms_auth_user');
+    if (!rawUser) return null;
+    const parsed = JSON.parse(rawUser);
     if (Array.isArray(parsed?.customPermissions)) {
       return parsed.customPermissions.includes(key);
     }
@@ -4297,7 +4298,7 @@ function canListUsers() {
   const perm = cookiePermissionState('users.manage');
   if (perm !== null) return perm;
   const role = String(getCookie('hrms_current_role') || '').toUpperCase();
-  return ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
+  return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
 }
 
 async function getDashboard() {

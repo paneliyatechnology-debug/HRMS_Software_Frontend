@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { io, Socket } from 'socket.io-client';
 import { Bell, CheckCircle2, AlertCircle, Info, X, MessageSquare } from 'lucide-react';
@@ -131,6 +131,8 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
   const [hasPresenceSnapshot, setHasPresenceSnapshot] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const recentToastKeysRef = useRef<Map<string, number>>(new Map());
+  const seenChatNotifIdsRef = useRef<Set<string>>(new Set());
   const [notices, setNotices] = useState<AppNotice[]>([]);
   const [noticesLoading, setNoticesLoading] = useState(false);
   const [noticesError, setNoticesError] = useState<string | null>(null);
@@ -332,7 +334,23 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   }, [isAuthenticated, user?.id, fcmEnabled, fcmPermission]);
 
   const showToast = (item: Omit<ToastItem, 'id' | 'timestamp'>) => {
-    const id = `toast-${Date.now()}-${Math.random()}`;
+    const now = Date.now();
+    const dedupeKey =
+      item.module === 'chat'
+        ? `chat|${String(item.message || '').trim()}`
+        : `${item.module || ''}|${item.title}|${item.message}`;
+    const lastSeen = recentToastKeysRef.current.get(dedupeKey);
+    if (lastSeen && now - lastSeen < 4000) {
+      return;
+    }
+    recentToastKeysRef.current.set(dedupeKey, now);
+    if (recentToastKeysRef.current.size > 50) {
+      for (const [k, ts] of recentToastKeysRef.current.entries()) {
+        if (now - ts > 10000) recentToastKeysRef.current.delete(k);
+      }
+    }
+
+    const id = `toast-${now}-${Math.random()}`;
     const newToast: ToastItem = {
       ...item,
       id,
@@ -1007,9 +1025,27 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     s.on('chat_notification', (payload: any) => {
       try {
+        const msgId = String(payload?.messageId || payload?.id || '').trim();
+        if (msgId) {
+          if (seenChatNotifIdsRef.current.has(msgId)) return;
+          seenChatNotifIdsRef.current.add(msgId);
+          if (seenChatNotifIdsRef.current.size > 200) {
+            const first = seenChatNotifIdsRef.current.values().next().value;
+            if (first) seenChatNotifIdsRef.current.delete(first);
+          }
+        }
         const rawUser = getCookie('hrms_auth_user');
         const currentUser = rawUser ? JSON.parse(rawUser) : null;
         const currentUserId = currentUser?.employeeId || currentUser?.id;
+        const senderId = String(payload?.senderId || '').trim();
+        if (
+          senderId &&
+          (senderId === String(currentUserId || '') ||
+            senderId === String(currentUser?.id || '') ||
+            senderId === String(currentUser?.employeeId || ''))
+        ) {
+          return;
+        }
         const role = String(currentUser?.role || '').toUpperCase();
         const isAdminViewer = role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'HR' || role === 'HR_ADMIN' || role === 'COMPANY_ADMIN';
         const addressedToMe =

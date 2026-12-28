@@ -615,7 +615,7 @@ export interface ChatAttachment {
   id: string;
   name: string;
   size: string;
-  type: 'image' | 'document' | 'pdf' | 'audio';
+  type: 'image' | 'video' | 'document' | 'pdf' | 'audio';
   url?: string;
   mimeType?: string;
   duration?: number;

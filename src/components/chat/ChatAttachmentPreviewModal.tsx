@@ -230,6 +230,16 @@ export const ChatAttachmentPreviewModal: React.FC<ChatAttachmentPreviewModalProp
               <p className="text-sm font-medium text-[#212529]">File unavailable</p>
               <p className="text-xs">This attachment does not have stored file data.</p>
             </div>
+          ) : kind === 'video' ? (
+            <div className="w-full h-full flex items-center justify-center">
+              <video
+                controls
+                autoPlay
+                playsInline
+                src={blobPreviewUrl || resolvedUrl}
+                className="max-h-[75vh] max-w-full rounded-lg shadow-md bg-black"
+              />
+            </div>
           ) : kind === 'image' ? (
             <div className={`w-full h-full flex items-center justify-center ${zoomed ? 'overflow-auto' : ''}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}

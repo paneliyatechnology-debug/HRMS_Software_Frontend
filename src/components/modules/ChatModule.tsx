@@ -30,6 +30,7 @@ import {
   Phone,
   Video,
   Ban,
+  Paperclip,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -2703,7 +2704,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                   </div>
                 ) : (
                   <>
-                    {/* Attachment Actions (Image & Voice only) */}
+                    {/* Attachment Actions (Image, Video/File & Voice) */}
                     <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                       <button
                         type="button"
@@ -2713,6 +2714,19 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                         title="Attach Photo"
                       >
                         <ImageIcon className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleOpenAttachFile(
+                            'video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip',
+                          )
+                        }
+                        disabled={isPreparingAttachment}
+                        className="p-2 rounded-full text-[#6c757d] hover:text-[#2d6a4f] hover:bg-[#d8f3dc] transition-colors cursor-pointer disabled:opacity-40"
+                        title="Attach Video or File"
+                      >
+                        <Paperclip className="w-4 h-4" />
                       </button>
                       <button
                         type="button"

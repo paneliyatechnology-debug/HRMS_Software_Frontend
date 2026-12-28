@@ -4485,6 +4485,26 @@ async function getAttendanceStaff() {
   }
 }
 
+async function getPayrollStaff() {
+  const managePerm = cookiePermissionState('payroll.manage');
+  const companyPerm = cookiePermissionState('company.manage');
+  if (managePerm !== null || companyPerm !== null) {
+    if (managePerm !== true && companyPerm !== true) return [];
+  } else {
+    const role = String(getCookie('hrms_current_role') || '').toUpperCase();
+    if (!['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'HR', 'HR_ADMIN'].includes(role)) {
+      return [];
+    }
+  }
+  try {
+    const res = await deduplicatedGet('/payroll/staff');
+    const users = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+    return users.map(userToEmployee);
+  } catch {
+    return [];
+  }
+}
+
 async function getEmployees() {
   if (!canListUsers()) return [];
   try {
@@ -5410,6 +5430,7 @@ export const api = new Proxy({
   listUsers,
   listUsersPaginated,
   getAttendanceStaff,
+  getPayrollStaff,
   getProfile,
   getUser,
   getMe,

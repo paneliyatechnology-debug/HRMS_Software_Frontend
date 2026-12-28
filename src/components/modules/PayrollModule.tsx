@@ -283,19 +283,22 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   useEffect(() => {
     if (!canManage) return;
     api.getBankDetails().then((data) => setBankDate(data?.salaryDate || data?.date || '')).catch(() => undefined);
-    api.getEmployees().then((list) => {
-      if (Array.isArray(list)) {
-        setStaffOptions(
-          list
-            .filter((e: any) => String(e.role || '').toUpperCase() !== 'ADMIN')
-            .map((e: any) => ({
-              id: e.id,
-              name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email,
-              avatarUrl: e.avatarUrl || '',
-            })),
-        );
-      }
-    }).catch(() => undefined);
+    api.getEmployees()
+      .then((list) => (Array.isArray(list) && list.length > 0 ? list : api.getPayrollStaff()))
+      .then((list) => {
+        if (Array.isArray(list)) {
+          setStaffOptions(
+            list
+              .filter((e: any) => String(e.role || '').toUpperCase() !== 'ADMIN')
+              .map((e: any) => ({
+                id: e.id,
+                name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email,
+                avatarUrl: e.avatarUrl || '',
+              })),
+          );
+        }
+      })
+      .catch(() => undefined);
   }, [canManage]);
 
   useEffect(() => {

@@ -294,6 +294,45 @@ export const ChatAttachmentCard: React.FC<ChatAttachmentCardProps> = ({
     );
   }
 
+  // 1b. VIDEO ATTACHMENT
+  if (kind === 'video') {
+    return (
+      <div
+        className={`rounded-xl overflow-hidden border max-w-[280px] sm:max-w-[320px] ${
+          isMe
+            ? 'bg-white/10 border-white/20 text-white'
+            : 'bg-[#f8f9fa] border-[#dee2e6] text-[#212529]'
+        }`}
+      >
+        <video
+          controls
+          playsInline
+          preload="metadata"
+          src={resolvedUrl}
+          className="w-full max-h-[240px] bg-black object-contain"
+        />
+        <div className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+          <button
+            type="button"
+            onClick={() => onPreview(attachment)}
+            className="truncate font-semibold hover:underline text-left cursor-pointer"
+          >
+            {attachment.name || 'Video'}
+          </button>
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={downloading}
+            className="shrink-0 p-1 rounded hover:bg-black/10 cursor-pointer disabled:opacity-50"
+            title="Download video"
+          >
+            {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // 1. IMAGE ATTACHMENT
   if (kind === 'image') {
     return (

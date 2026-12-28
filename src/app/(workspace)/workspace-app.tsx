@@ -302,8 +302,19 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
       needStats ? api.getDashboardStats().catch(() => null) : Promise.resolve(null),
       needEmployees
         ? api.getEmployees()
-            .then((list) => (Array.isArray(list) && list.length > 0 ? list : canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : []))
-            .catch(() => (canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : []))
+            .then((list) => {
+              if (Array.isArray(list) && list.length > 0) return list;
+              if (targetModule === 'attendance' && (userPermKeys.has('attendance.manage') || userPermKeys.has('company.manage'))) {
+                return api.getAttendanceStaff().catch(() => []);
+              }
+              return canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : [];
+            })
+            .catch(() => {
+              if (targetModule === 'attendance' && (userPermKeys.has('attendance.manage') || userPermKeys.has('company.manage'))) {
+                return api.getAttendanceStaff().catch(() => []);
+              }
+              return canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : [];
+            })
         : (targetModule === 'organization' || targetModule === 'tasks') && canManageTeamOrTasks && employeesRef.current.length === 0
           ? api.getTeamCandidates().catch(() => [])
           : Promise.resolve(null),

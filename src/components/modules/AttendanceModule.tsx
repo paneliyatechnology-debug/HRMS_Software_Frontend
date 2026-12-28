@@ -777,6 +777,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
     const todayStr = getTodayDateString();
     const monthStr = String(currentMonthIdx + 1).padStart(2, '0');
+    const rawEmpStart =
+      (emp as any)?.createdAt ||
+      (emp as any)?.joiningDate ||
+      (emp.id === user?.id || emp.id === user?.employeeId ? (user as any)?.createdAt || (user as any)?.joiningDate : '') ||
+      '';
+    const empJoinedDateStr = rawEmpStart && /^\d{4}-\d{2}-\d{2}/.test(String(rawEmpStart))
+      ? String(rawEmpStart).slice(0, 10)
+      : '';
     const scheduleCfg = getWorkScheduleConfig(user?.companyId);
     const holidayDatesSet = new Set<string>(
       Array.isArray(attendanceCalendarData?.days)
@@ -810,6 +818,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           totalWorkSeconds += secs;
         }
       } else {
+        if (empJoinedDateStr && dateStr < empJoinedDateStr) {
+          return;
+        }
         const isWeekend = isDateWeekend(dateStr, scheduleCfg);
         const isHoliday = holidayDatesSet.has(dateStr);
         if (!isWeekend && !isHoliday && dateStr < todayStr && allEmpRecs.length > 0) {
@@ -4797,6 +4808,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             const rec = m.allRecords.find((r) => r.date === dateStr);
 
                             const isWeekend = isDateWeekend(dateStr, getWorkScheduleConfig(user?.companyId));
+                            const rawDetailStart =
+                              (detailEmp as any)?.createdAt || (detailEmp as any)?.joiningDate || '';
+                            const detailJoinedStr =
+                              rawDetailStart && /^\d{4}-\d{2}-\d{2}/.test(String(rawDetailStart))
+                                ? String(rawDetailStart).slice(0, 10)
+                                : '';
+                            const isBeforeJoining = Boolean(detailJoinedStr && dateStr < detailJoinedStr);
                             const isPast = dateStr < todayStr;
                             const isToday = dateStr === todayStr;
 
@@ -4818,6 +4836,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 statusLabel = 'Present';
                                 statusClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
                               }
+                            } else if (isBeforeJoining) {
+                              statusLabel = 'Not Joined';
+                              statusClass = 'bg-slate-50 text-slate-400';
                             } else if (isWeekend) {
                               statusLabel = 'Weekend Off';
                               statusClass = 'bg-slate-100 text-slate-400';

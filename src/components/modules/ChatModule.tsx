@@ -2627,6 +2627,15 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                         onClick={() => setPreviewAttachment(pendingAttachment)}
                         className="w-11 h-11 rounded-lg object-cover border border-[#ced4da] shrink-0 cursor-pointer"
                       />
+                    ) : detectAttachmentKind(pendingAttachment) === 'video' ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewAttachment(pendingAttachment)}
+                        className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0 cursor-pointer"
+                        title="Preview video"
+                      >
+                        <Video className="w-4 h-4" />
+                      </button>
                     ) : detectAttachmentKind(pendingAttachment) === 'audio' ? (
                       <div className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
                         <Mic className="w-4 h-4" />

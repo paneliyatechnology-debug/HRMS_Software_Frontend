@@ -353,14 +353,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/15 z-40 lg:hidden"
+          className="fixed inset-0 bg-slate-900/25 z-[45] lg:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}
 
       <aside
         id="sidebar"
-        className={`fixed lg:relative top-0 left-0 bottom-0 z-50 lg:z-30 h-screen lg:h-full w-[260px] max-w-[85vw] ${isCollapsed ? 'lg:w-[68px]' : 'lg:w-[214px]'
+        className={`fixed lg:relative top-0 left-0 bottom-0 z-50 lg:z-30 h-[100dvh] lg:h-full w-[260px] max-w-[85vw] ${isCollapsed ? 'lg:w-[68px]' : 'lg:w-[214px]'
           } bg-white text-[#212529] flex flex-col shrink-0 select-none transition-all duration-200 ease-in-out border-r border-[#e9ecef] shadow-xs ${isOpen ? 'translate-x-0 shadow-2xl lg:shadow-none' : '-translate-x-full lg:translate-x-0'
           }`}
       >

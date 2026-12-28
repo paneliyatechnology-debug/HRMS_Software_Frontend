@@ -86,6 +86,10 @@ export function WorkspaceApp() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname, urlTab]);
+
+  useEffect(() => {
     if (activeModule === 'organization') {
       setSubTab(urlTab || 'about');
     } else {
@@ -564,7 +568,7 @@ if (user && currentRole !== 'SUPER_ADMIN') {
   };
 
 return (
-  <div className="h-screen w-full bg-[#f2f9f5] text-[#0d271d] flex font-sans antialiased overflow-hidden relative">
+  <div className="h-[100dvh] w-full bg-[#f2f9f5] text-[#0d271d] flex font-sans antialiased overflow-hidden relative">
     {/* Random Wavy Line Luxury Background Layer */}
     <WavyBackground />
 
@@ -648,10 +652,10 @@ return (
 
       <main
         className={`flex-1 overflow-x-hidden w-full min-w-0 [scrollbar-width:thin] bg-transparent relative ${activeModule === 'chat'
-          ? 'overflow-hidden p-0 pb-[64px] sm:pb-0'
+          ? 'overflow-hidden p-0 pb-[68px] lg:pb-0'
           : activeModule === 'dashboard'
-            ? 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 sm:pb-6'
-            : 'overflow-y-auto p-0 pb-[68px] sm:pb-0'
+            ? 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 lg:pb-6'
+            : 'overflow-y-auto p-0 pb-[72px] lg:pb-0'
           }`}
       >
         <div

@@ -2966,6 +2966,18 @@ async function deleteAllDirectChats() {
   }
 }
 
+async function deleteEmptyDirectChats() {
+  const res = await http.delete('/chat/direct/empty');
+  clearApiCache('/chat/direct');
+  return res.data as { deletedCount: number; message: string };
+}
+
+async function deleteDirectConversation(userId: string) {
+  const res = await http.delete(`/chat/direct/${encodeURIComponent(userId)}/conversation`);
+  clearApiCache('/chat/direct');
+  return res.data as { deleted: boolean; userId: string; message: string };
+}
+
 async function listStaffThreads() {
   try {
     return await deduplicatedGet('/chat/staff');
@@ -5625,6 +5637,8 @@ export const api = new Proxy({
   listDirectChats,
   clearDirectChat: deleteDirectChat,
   clearAllDirectChats: deleteAllDirectChats,
+  deleteEmptyDirectChats,
+  deleteDirectConversation,
   getResignations,
   submitResignation,
   assignResignationNotice,

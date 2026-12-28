@@ -1474,6 +1474,45 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                             New group
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setHeaderMenu(null);
+                            try {
+                              const res = await api.deleteEmptyDirectChats();
+                              setConversations((prev) =>
+                                prev.filter(
+                                  (conv) =>
+                                    !conv.id.startsWith('direct-') || Boolean(String(conv.lastMessage || '').trim()),
+                                ),
+                              );
+                              if (
+                                activeConversation &&
+                                activeConversation.id.startsWith('direct-') &&
+                                !String(activeConversation.lastMessage || '').trim()
+                              ) {
+                                setActiveConversationId('');
+                                setMobileShowThread(false);
+                              }
+                              showToast({
+                                title: 'Chat',
+                                message: res?.message || 'Empty chats removed.',
+                                type: 'success',
+                                module: 'chat',
+                              });
+                            } catch (err: any) {
+                              showToast({
+                                title: 'Chat',
+                                message: err?.message || 'Could not remove empty chats.',
+                                type: 'error',
+                                module: 'chat',
+                              });
+                            }
+                          }}
+                          className="w-full px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer"
+                        >
+                          Delete empty chats
+                        </button>
                         {!teamMode && (
                           <button
                             type="button"
@@ -2011,6 +2050,39 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                           >
                             Clear chat
                           </button>
+                          {activeConversation.id.startsWith('direct-') && (
+                            <button
+                              type="button"
+                              id="btn-delete-conversation-chat"
+                              onClick={async () => {
+                                setHeaderMenu(null);
+                                const targetUserId = activeConversation.id.replace('direct-', '');
+                                try {
+                                  await api.deleteDirectConversation(targetUserId);
+                                  setConversations((prev) => prev.filter((c) => c.id !== activeConversation.id));
+                                  setMessages([]);
+                                  setActiveConversationId('');
+                                  setMobileShowThread(false);
+                                  showToast({
+                                    title: 'Chat',
+                                    message: 'Conversation removed from list.',
+                                    type: 'success',
+                                    module: 'chat',
+                                  });
+                                } catch (err: any) {
+                                  showToast({
+                                    title: 'Chat',
+                                    message: err?.message || 'Could not delete conversation.',
+                                    type: 'error',
+                                    module: 'chat',
+                                  });
+                                }
+                              }}
+                              className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                            >
+                              Delete chat
+                            </button>
+                          )}
                         </>
                       )}
                     </div>

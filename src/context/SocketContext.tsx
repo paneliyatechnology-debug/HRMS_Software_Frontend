@@ -185,10 +185,18 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     setNoticesLoading(true);
     setNoticesError(null);
     try {
+      clearApiCache('/notices');
       const rows = await api.listNotices();
       setNotices((prev) => {
-        const ids = new Set(((rows as any[]) || []).map((row: any) => row.id));
-        return [...prev.filter((item) => !ids.has(item.id)), ...((rows as any[]) || [])].slice(0, 40);
+        const list = Array.isArray(rows) ? rows : [];
+        const ids = new Set(list.map((row: any) => row.id));
+        const merged = [...list, ...prev.filter((item) => !ids.has(item.id))];
+        merged.sort((a: any, b: any) => {
+          const ta = Date.parse(a?.createdAt || '') || 0;
+          const tb = Date.parse(b?.createdAt || '') || 0;
+          return tb - ta;
+        });
+        return merged.slice(0, 40);
       });
     } catch (err) {
       setNoticesError(err instanceof Error ? err.message : 'Could not load notifications.');
@@ -874,8 +882,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         typeof document !== 'undefined' &&
         document.hidden &&
         typeof Notification !== 'undefined' &&
-        Notification.permission === 'granted' &&
-        !fcmEnabled
+        Notification.permission === 'granted'
       ) {
         try {
           new Notification(notice.title, {

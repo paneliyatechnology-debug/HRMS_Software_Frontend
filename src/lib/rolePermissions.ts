@@ -309,26 +309,28 @@ export function isModuleAllowedForUser(moduleId: string, user?: User | null): bo
     return false;
   }
 
-  // If Admin configured customModules for this user, use that exact list (allows both granting & restricting)
-  // Self-service pages remain accessible whenever the user still has the matching personal permission.
+  // Dynamic role/user effective allowedModules from backend (single source of truth),
+  // with backward-compatible fallback to legacy customModules on the user object.
   const customModules = (user as User & { customModules?: string[] | null }).customModules;
-  if (Array.isArray(customModules)) {
-    const normalized = customModules.map((m) => String(m).toLowerCase().trim());
-    if (normalized.includes(moduleId.toLowerCase())) return true;
-    if (moduleId === 'meetings' && normalized.includes('chat')) return true;
-    if (moduleId === 'leaves' && userHasPermissionKey(user, 'leave.apply') === true) return true;
-    if (moduleId === 'attendance' && userHasPermissionKey(user, 'attendance.own') === true) return true;
-    if (moduleId === 'payslips' && userHasPermissionKey(user, 'payroll.own') === true) return true;
-    if (moduleId === 'tasks' && userHasPermissionKey(user, 'task.own') === true) return true;
-    return false;
-  }
-
-  // Dynamic role defaults from backend (Settings -> Role & Permissions) override static role module list!
   const roleAllowedModules = (user as User & { allowedModules?: string[] }).allowedModules;
-  if (Array.isArray(roleAllowedModules) && roleAllowedModules.length > 0) {
-    const normalized = roleAllowedModules.map((m) => String(m).toLowerCase().trim());
+  const hasCustomAccess = Boolean((user as User & { hasCustomAccess?: boolean }).hasCustomAccess);
+  const effectiveModulesSource = Array.isArray(customModules)
+    ? customModules
+    : Array.isArray(roleAllowedModules) && (roleAllowedModules.length > 0 || hasCustomAccess)
+      ? roleAllowedModules
+      : null;
+
+  if (effectiveModulesSource) {
+    const normalized = effectiveModulesSource.map((m) => String(m).toLowerCase().trim());
     if (normalized.includes(moduleId.toLowerCase())) return true;
     if (moduleId === 'meetings' && normalized.includes('chat')) return true;
+    if (Array.isArray(customModules) || hasCustomAccess) {
+      if (moduleId === 'leaves' && userHasPermissionKey(user, 'leave.apply') === true) return true;
+      if (moduleId === 'attendance' && userHasPermissionKey(user, 'attendance.own') === true) return true;
+      if (moduleId === 'payslips' && userHasPermissionKey(user, 'payroll.own') === true) return true;
+      if (moduleId === 'tasks' && userHasPermissionKey(user, 'task.own') === true) return true;
+      return false;
+    }
     if (moduleId === 'profile') return true;
     return false;
   }
@@ -347,15 +349,26 @@ export function isModuleAllowedForUser(moduleId: string, user?: User | null): bo
   }
 
   // 2. Dynamic check if the profile API provides dynamic module entitlements
-  const anyUser = user as any;
+  const extraUser = user as User & {
+    allowedModules?: unknown[];
+    modules?: unknown[];
+    accessibleModules?: unknown[];
+    modulePermissions?: unknown[];
+  };
   const dynamicModules =
-    anyUser.allowedModules ||
-    anyUser.modules ||
-    anyUser.accessibleModules ||
-    anyUser.modulePermissions;
+    extraUser.allowedModules ||
+    extraUser.modules ||
+    extraUser.accessibleModules ||
+    extraUser.modulePermissions;
 
   if (Array.isArray(dynamicModules) && dynamicModules.length > 0) {
-    const normDynamic = dynamicModules.map((m: any) => String(m?.key || m?.name || m).toLowerCase().trim());
+    const normDynamic = dynamicModules.map((m) => {
+      if (m && typeof m === 'object') {
+        const entry = m as { key?: unknown; name?: unknown };
+        return String(entry.key || entry.name || '').toLowerCase().trim();
+      }
+      return String(m).toLowerCase().trim();
+    });
     const matches = normDynamic.some((m: string) => {
       if (m === moduleId.toLowerCase()) return true;
       if (moduleId === 'employees' && (m === 'staff' || m === 'users' || m === 'directory')) return true;
@@ -393,7 +406,8 @@ function userHasPermissionKey(user: User | null | undefined, ...keys: string[]):
   if (Array.isArray(custom)) {
     return keys.some((k) => custom.includes(k));
   }
-  if (Array.isArray(user.permissions) && user.permissions.length > 0) {
+  const hasCustomAccess = Boolean((user as User & { hasCustomAccess?: boolean }).hasCustomAccess);
+  if (Array.isArray(user.permissions) && (user.permissions.length > 0 || hasCustomAccess)) {
     const set = new Set(user.permissions.map((p) => (typeof p === 'string' ? p : p.key)));
     return keys.some((k) => set.has(k));
   }
@@ -415,8 +429,7 @@ export function canUseFaceClock(user?: User | null): boolean {
   const role = normalizeRoleKey(user.role);
   if (role === 'SUPER_ADMIN') return false;
   if (role === 'ADMIN') return true;
-  const custom = (user as User & { customPermissions?: string[] | null }).customPermissions;
-  return Array.isArray(custom) && custom.includes('face.clock');
+  return userHasPermissionKey(user, 'face.clock') === true;
 }
 
 export function canUserPunch(user?: User | null): boolean {
@@ -504,6 +517,9 @@ export function canApproveRejectLeave(user?: User | null): boolean {
   if (Array.isArray(custom) && custom.length > 0) {
     return custom.includes('leave.manage');
   }
+  if (user.hasCustomAccess && Array.isArray(user.permissions)) {
+    return userHasPermissionKey(user, 'leave.manage') === true;
+  }
   if (role === 'HR') return true;
   const perm = userHasPermissionKey(user, 'leave.manage');
   if (perm !== null) return perm;
@@ -564,6 +580,9 @@ export function canManageTasks(user?: User | null): boolean {
   const custom = (user as User & { customPermissions?: string[] | null }).customPermissions;
   if (Array.isArray(custom) && custom.length > 0) {
     return custom.includes('task.manage');
+  }
+  if (user.hasCustomAccess && Array.isArray(user.permissions)) {
+    return userHasPermissionKey(user, 'task.manage') === true;
   }
   if (role === 'MANAGER') return true;
   const perm = userHasPermissionKey(user, 'task.manage');
@@ -635,8 +654,10 @@ export function getAllowedModulesForUser(user?: User | null): HrmsModuleId[] {
   const effectiveRoles = getEffectiveRoles(user);
   const customModules = (user as User & { customModules?: string[] | null }).customModules;
   const dynamicModules = (user as User & { allowedModules?: string[] }).allowedModules;
+  const hasCustomAccess = Boolean((user as User & { hasCustomAccess?: boolean }).hasCustomAccess);
   if (
-    (Array.isArray(customModules) || (Array.isArray(dynamicModules) && dynamicModules.length > 0)) &&
+    (Array.isArray(customModules) ||
+      (Array.isArray(dynamicModules) && (dynamicModules.length > 0 || hasCustomAccess))) &&
     !effectiveRoles.includes('ADMIN') &&
     !effectiveRoles.includes('SUPER_ADMIN')
   ) {

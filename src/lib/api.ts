@@ -587,7 +587,10 @@ function cookiePermissionState(key: string): boolean | null {
     if (Array.isArray(parsed?.customPermissions)) {
       return parsed.customPermissions.includes(key);
     }
-    if (Array.isArray(parsed?.permissions) && parsed.permissions.length > 0) {
+    if (
+      Array.isArray(parsed?.permissions) &&
+      (parsed.permissions.length > 0 || Boolean(parsed?.hasCustomAccess))
+    ) {
       return parsed.permissions.some((p: any) => (typeof p === 'string' ? p === key : p?.key === key));
     }
   } catch { }

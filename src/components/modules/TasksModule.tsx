@@ -832,16 +832,14 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                       const pBadge = PRIORITY_BADGES[String(task.priority || 'MEDIUM').toUpperCase()] || PRIORITY_BADGES.MEDIUM;
                       const matchedEmp = employees.find((e) => e.id === task.assigneeId);
                       const assigneeName =
+                        task.assigneeName ||
                         task.assignee?.fullName ||
                         (task.assignee?.firstName ? `${task.assignee.firstName} ${task.assignee.lastName || ''}`.trim() : null) ||
-                        task.assigneeName ||
                         (matchedEmp ? `${matchedEmp.firstName} ${matchedEmp.lastName}`.trim() : null) ||
                         'Unassigned';
-                      const shortDate = task.endDate || task.dueDate
-                        ? new Date(task.endDate || task.dueDate!).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
-                        : task.startDate
-                          ? new Date(task.startDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
-                          : null;
+                      const shortDate = task.dueDate || task.endDate
+                        ? new Date(task.dueDate || task.endDate!).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+                        : null;
 
                       return (
                         <div
@@ -850,8 +848,8 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                           onDragStart={(e) => {
                             e.dataTransfer.setData('text/plain', task.id);
                           }}
-                          style={pBadge.cardStyle}
-                          className={`group rounded-lg border px-2.5 py-2 shadow-2xs hover:shadow-xs transition-all cursor-grab active:cursor-grabbing ${pBadge.cardCls}`}
+                          style={{ backgroundColor: '#EFF6FF', borderColor: '#BFDBFE', borderLeftColor: '#2563EB' }}
+                          className="group rounded-lg border border-l-[3px] px-2.5 py-2 shadow-2xs hover:shadow-xs transition-all cursor-grab active:cursor-grabbing"
                         >
                           {/* Row 1: Title + Priority + Quick Icons */}
                           <div className="flex items-center justify-between gap-1.5">

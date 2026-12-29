@@ -2133,7 +2133,18 @@ async function deleteLeaveType(leaveTypeId: string | { id?: string; _id?: string
 
 function backendLeaveToFrontend(l: any): LeaveRequest {
   if (!l) return l;
-  const userName = l.userName || (l.user ? `${l.user.firstName || ''} ${l.user.lastName || ''}`.trim() : '') || l.employeeName || 'Staff Member';
+  const hasEmployeeObj = Boolean(l.employee && typeof l.employee === 'object');
+  const sessionFallback =
+    !hasEmployeeObj && !l.userId && !l.userName
+      ? readSessionProfileFallback()
+      : { id: '', companyId: '', name: '', avatarUrl: '' };
+  const userName =
+    l.employee?.name ||
+    l.userName ||
+    (l.user ? `${l.user.firstName || ''} ${l.user.lastName || ''}`.trim() : '') ||
+    l.employeeName ||
+    sessionFallback.name ||
+    'Staff Member';
   const daysList: Array<{ date: string; portion?: string }> = Array.isArray(l.days) ? l.days : [];
   let startDate = l.startDate || '';
   let endDate = l.endDate || '';
@@ -2189,11 +2200,25 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     l.remarks ||
     '';
 
+  const approversList = Array.isArray(l.approvers)
+    ? l.approvers.map((a: any) => ({
+        approverId: String(a.approverId || ''),
+        approverName: a.approverName || null,
+        approverRole: a.approverRole || null,
+        status: (a.status === 'Approved' || a.status === 'Rejected' ? a.status : 'Pending') as 'Pending' | 'Approved' | 'Rejected',
+        response: a.response || null,
+        reviewedAt: a.reviewedAt || null,
+      }))
+    : [];
+  const primaryApprover = l.assignedTo
+    ? approversList.find((a: any) => a.approverId === String(l.assignedTo))
+    : approversList[0];
+
   return {
     id: l.id || `leave-${Date.now()}`,
-    employeeId: l.userId || l.employeeId || '',
+    employeeId: l.employee?.id || l.userId || l.employeeId || sessionFallback.id || '',
     employeeName: userName,
-    employeeAvatar: l.avatarUrl || l.user?.avatarUrl || undefined,
+    employeeAvatar: l.employee?.avatarUrl || l.avatarUrl || l.user?.avatarUrl || sessionFallback.avatarUrl || undefined,
     departmentName: l.departmentName || (l.user?.departmentName) || 'General',
     leaveType: l.leaveType || 'Casual Leave',
     startDate: startDate || new Date().toISOString().split('T')[0],
@@ -2205,23 +2230,14 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     days: daysList,
     reason: l.reason || '',
     status: status,
-    appliedDate: l.createdAt ? new Date(l.createdAt).toISOString().split('T')[0] : (l.appliedDate || new Date().toISOString().split('T')[0]),
+    appliedDate: l.appliedDate || (l.createdAt ? new Date(l.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]),
     assignedTo: l.assignedTo || null,
-    assignedToName: l.assignedToName || null,
-    assignedToRole: l.assignedToRole || null,
-    approvers: Array.isArray(l.approvers)
-      ? l.approvers.map((a: any) => ({
-          approverId: String(a.approverId || ''),
-          approverName: a.approverName || null,
-          approverRole: a.approverRole || null,
-          status: (a.status === 'Approved' || a.status === 'Rejected' ? a.status : 'Pending') as 'Pending' | 'Approved' | 'Rejected',
-          response: a.response || null,
-          reviewedAt: a.reviewedAt || null,
-        }))
-      : [],
-    reviewedBy: l.reviewedBy || null,
-    reviewedByName: l.reviewedByName || null,
-    reviewedByRole: l.reviewedByRole || null,
+    assignedToName: l.assignedToName || primaryApprover?.approverName || null,
+    assignedToRole: l.assignedToRole || primaryApprover?.approverRole || null,
+    approvers: approversList,
+    reviewedBy: l.reviewer?.id || l.reviewedBy || null,
+    reviewedByName: l.reviewer?.name || l.reviewedByName || null,
+    reviewedByRole: l.reviewer?.role || l.reviewedByRole || null,
     comments: adminResponse,
     response: adminResponse,
   };

@@ -286,7 +286,9 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
       api.getBankDetails().then((data) => setBankDate(data?.salaryDate || data?.date || '')).catch(() => undefined);
     }
     if ((activeTab === 'salaries' || activeTab === 'advances') && staffOptions.length === 0) {
-      api.getEmployees().then((list) => {
+      api.getEmployees()
+        .then((list) => (Array.isArray(list) && list.length > 0 ? list : api.getPayrollStaff()))
+        .then((list) => {
         if (Array.isArray(list)) {
           setStaffOptions(
             list

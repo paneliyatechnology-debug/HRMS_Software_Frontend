@@ -67,6 +67,9 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   const [hasFaceSelfie, setHasFaceSelfie] = useState(false);
   const [hasGeofence, setHasGeofence] = useState(false);
   const [ipCheckEnabled, setIpCheckEnabled] = useState(false);
+  const [dynamicIpFallbackEnabled, setDynamicIpFallbackEnabled] = useState(false);
+  const [faceVerificationRequired, setFaceVerificationRequired] = useState(false);
+  const [verificationMode, setVerificationMode] = useState<string>('STANDARD');
   const [wfhApprovedToday, setWfhApprovedToday] = useState(false);
   useEffect(() => {
     if (!isOpen) return;
@@ -74,7 +77,8 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     Promise.all([
       api.getCompanyFeatures().catch(() => null),
       api.getMyWfhToday().catch(() => ({ isWfhToday: false })),
-    ]).then(async ([res, wfhRes]: any[]) => {
+      api.getGeofence().catch(() => null),
+    ]).then(([res, wfhRes, fenceRes]: any[]) => {
       if (!active) return;
       const data = res?.data || res;
       const feats = Array.isArray(data?.features) ? data.features : [];
@@ -83,12 +87,10 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       setHasFaceSelfie(isActivePlan && feats.includes('face_selfie'));
       setHasGeofence(geoAllowed);
       setWfhApprovedToday(Boolean(wfhRes?.isWfhToday));
-      if (geoAllowed) {
-        const fenceRes = await api.getGeofence().catch(() => null);
-        if (active) setIpCheckEnabled(Boolean(fenceRes?.ipCheckEnabled));
-      } else {
-        setIpCheckEnabled(false);
-      }
+      setIpCheckEnabled(Boolean(fenceRes?.ipCheckEnabled));
+      setDynamicIpFallbackEnabled(Boolean(fenceRes?.dynamicIpFallbackEnabled));
+      setFaceVerificationRequired(Boolean(fenceRes?.faceVerificationRequired));
+      setVerificationMode(String(fenceRes?.verificationMode || 'STANDARD'));
     });
     return () => {
       active = false;
@@ -140,7 +142,14 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   }, [currentEmpId]);
 
   const effectiveWfh = isWFH || wfhApprovedToday;
-  const needsFace = !effectiveWfh && canUseFaceSelfie(user) && hasFaceSelfie;
+  const needsFace =
+    !effectiveWfh &&
+    (verificationMode === 'FACE_ONLY' ||
+      faceVerificationRequired ||
+      (canUseFaceSelfie(user) && hasFaceSelfie));
+  const shouldCollectGps =
+    !effectiveWfh &&
+    (hasGeofence || ipCheckEnabled || dynamicIpFallbackEnabled || verificationMode === 'GPS_ONLY' || verificationMode === 'COMBINED');
 
   // Shift Timing Window & Buffer Verification state (Scoped strictly to employee's company)
   const userCompanyId = user.companyId || (user as any).companyId || 'comp-paneliya';
@@ -518,7 +527,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   // Step 1: Direct Check In (Selfie/Photo feature temporarily disabled per user request)
   const handleInitiateCheckIn = async () => {
     if (needsFace) requestCameraNow();
-    const locationRequest = hasGeofence && rawRole === 'EMPLOYEE' && !effectiveWfh ? getCurrentGPSLocation().catch(() => null) : null;
+    const locationRequest = shouldCollectGps ? getCurrentGPSLocation().catch(() => null) : null;
     if (punchBlockMessage) {
       notifyPunchError('Clock in blocked', punchBlockMessage);
       return;
@@ -536,18 +545,18 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         notifyPunchError('Clock in blocked', message);
         return;
       }
-      if (hasGeofence && locationRequest) {
+      if (locationRequest) {
         try {
           const coords = (await locationRequest) || undefined;
           const geo = await verifyCurrentGeofence(coords);
-          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled && verificationMode !== 'IP_ONLY') {
             const message = geo.errorMessage || 'You are outside the office area.';
             setPunchNotice(message);
             notifyPunchError('Clock in blocked', message);
             return;
           }
         } catch {
-          // Browser did not share a location. Punch still continues.
+          // Backend enforces GPS/IP/fallback authoritatively.
         }
       }
       setPunchNotice(null);
@@ -561,11 +570,11 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       let latitude: number | undefined;
       let longitude: number | undefined;
       let accuracy: number | undefined;
-      if (hasGeofence && locationRequest) {
+      if (locationRequest) {
         try {
           const coords = (await locationRequest) || undefined;
           const geo = await verifyCurrentGeofence(coords);
-          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled && verificationMode !== 'IP_ONLY') {
             const message = geo.errorMessage || 'You are outside the office area.';
             setPunchNotice(message);
             notifyPunchError('Clock in blocked', message);
@@ -614,7 +623,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   // Step 1: Direct Clock Out (Selfie/Photo feature temporarily disabled per user request)
   const handleInitiateCheckOut = async () => {
     if (needsFace) requestCameraNow();
-    const locationRequest = hasGeofence && rawRole === 'EMPLOYEE' && !effectiveWfh ? getCurrentGPSLocation().catch(() => null) : null;
+    const locationRequest = shouldCollectGps ? getCurrentGPSLocation().catch(() => null) : null;
     if (punchState.status === 'on_break') {
       notifyPunchError('Clock out blocked', 'Cannot clock out while on break. Please click Resume Work first.');
       return;
@@ -625,18 +634,18 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
         notifyPunchError('Clock out blocked', message);
         return;
       }
-      if (hasGeofence && locationRequest) {
+      if (locationRequest) {
         try {
           const coords = (await locationRequest) || undefined;
           const geo = await verifyCurrentGeofence(coords);
-          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled && verificationMode !== 'IP_ONLY') {
             const message = geo.errorMessage || 'You are outside the office area.';
             setPunchNotice(message);
             notifyPunchError('Clock out blocked', message);
             return;
           }
         } catch {
-          // Browser did not share a location. Punch still continues.
+          // Backend enforces GPS/IP/fallback authoritatively.
         }
       }
       setPunchNotice(null);
@@ -649,11 +658,11 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       let latitude: number | undefined;
       let longitude: number | undefined;
       let accuracy: number | undefined;
-      if (hasGeofence && locationRequest) {
+      if (locationRequest) {
         try {
           const coords = (await locationRequest) || undefined;
           const geo = await verifyCurrentGeofence(coords);
-          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled && verificationMode !== 'IP_ONLY') {
             const message = geo.errorMessage || 'You are outside the office area.';
             setPunchNotice(message);
             notifyPunchError('Clock out blocked', message);
@@ -826,7 +835,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   // Final Step: Confirm Punch with verified Selfie and GPS coordinates
   const handleConfirmPunch = async (photoArg?: string, faceArg?: number[]) => {
     const photo = typeof photoArg === 'string' ? photoArg : capturedPhoto;
-    const locationRequest = rawRole === 'EMPLOYEE' && !isWFH ? getCurrentGPSLocation().catch(() => null) : null;
+    const locationRequest = shouldCollectGps ? getCurrentGPSLocation().catch(() => null) : null;
     if (!photo) {
       const message = 'Selfie photo is required before punching attendance.';
       setFaceError(message);
@@ -856,28 +865,26 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       let punchLatitude: number | undefined;
       let punchLongitude: number | undefined;
       let punchAccuracy: number | undefined;
-      if (rawRole === 'EMPLOYEE') {
-        if (hasGeofence && locationRequest) {
-          try {
-            const coords = (await locationRequest) || undefined;
-            const geo = await verifyCurrentGeofence(coords);
-            if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled) {
-              const message = geo.errorMessage || 'You are outside the office area.';
-              setPunchNotice(message);
-              notifyPunchError('Punch blocked', message);
-              setCapturedPhoto(null);
-              captureLock.current = false;
-              setSelfieMode('idle');
-              return;
-            }
-            if (geo.userCoords) {
-              punchLatitude = geo.userCoords.latitude;
-              punchLongitude = geo.userCoords.longitude;
-              punchAccuracy = geo.userCoords.accuracy;
-            }
-          } catch {
-            // Browser did not share a location. Punch still continues.
+      if (locationRequest) {
+        try {
+          const coords = (await locationRequest) || undefined;
+          const geo = await verifyCurrentGeofence(coords);
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled && verificationMode !== 'IP_ONLY') {
+            const message = geo.errorMessage || 'You are outside the office area.';
+            setPunchNotice(message);
+            notifyPunchError('Punch blocked', message);
+            setCapturedPhoto(null);
+            captureLock.current = false;
+            setSelfieMode('idle');
+            return;
           }
+          if (geo.userCoords) {
+            punchLatitude = geo.userCoords.latitude;
+            punchLongitude = geo.userCoords.longitude;
+            punchAccuracy = geo.userCoords.accuracy;
+          }
+        } catch {
+          // Backend enforces GPS/IP/fallback authoritatively.
         }
       }
       const geoData = {
@@ -982,7 +989,11 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   const handleTakeBreak = async () => {
     setLoading(true);
     try {
-      await api.startBreak({});
+      const coords = shouldCollectGps ? await getCurrentGPSLocation().catch(() => null) : null;
+      await api.startBreak({
+        workMode: effectiveWfh ? 'Work From Home' : 'Office',
+        ...(coords ? { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy } : {}),
+      });
       const res = performTakeBreak(currentEmpId);
       if (!res.success) notifyPunchError('Break failed', res.message || 'Break could not be started.');
       onRefresh();
@@ -996,7 +1007,11 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   const handleResumeWork = async () => {
     setLoading(true);
     try {
-      await api.resumeBreak({});
+      const coords = shouldCollectGps ? await getCurrentGPSLocation().catch(() => null) : null;
+      await api.resumeBreak({
+        workMode: effectiveWfh ? 'Work From Home' : 'Office',
+        ...(coords ? { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy } : {}),
+      });
       const res = performResumeWork(currentEmpId);
       if (!res.success) notifyPunchError('Resume failed', res.message || 'Work could not be resumed.');
       onRefresh();

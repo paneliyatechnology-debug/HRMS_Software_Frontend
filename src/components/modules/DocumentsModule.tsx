@@ -139,6 +139,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
     try {
       const formData = new FormData();
       formData.append('title', (docTitle || selectedFile.name).trim());
+      formData.append('category', docCategory || 'Other');
       formData.append('userId', selectedEmployeeId || (portalMode === 'employee' ? myEmpId : '') || '');
       formData.append('companyId', user?.companyId || '');
       formData.append('file', selectedFile);
@@ -166,6 +167,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
 
       setIsUploadOpen(false);
       setDocTitle('');
+      setDocCategory('Identity');
       setSelectedFile(null);
     } catch (err: any) {
       showToast({
@@ -360,7 +362,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
         {/* Filters & Search */}
         <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-1 p-1 rounded-[14px] bg-[#F6F8F7] border border-[#E2EAE5] overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {['ALL', 'Identity', 'Tax', 'Offer Letter', 'Education', 'Other'].map((cat) => (
+            {['ALL', 'Identity', 'Tax', 'Offer Letter', 'Education', 'Medical', 'Other'].map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -452,7 +454,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 text-sm truncate">{doc.title}</p>
                       <p className="text-[11px] text-slate-400 truncate">
-                        {doc.userName || doc.employeeName || '-'} • {doc.uploadDate}
+                        {doc.category && <span>{doc.category} • </span>}{doc.userName || doc.employeeName || '-'} • {doc.uploadDate}
                       </p>
                     </div>
                   </div>
@@ -578,7 +580,14 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                           <FileText className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <span className="block font-bold text-slate-900 leading-tight truncate">{doc.title}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-slate-900 leading-tight truncate">{doc.title}</span>
+                            {doc.category && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-[#166534] border border-emerald-200/70 text-[10px] font-semibold shrink-0">
+                                {doc.category}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[11px] font-normal text-slate-400 font-mono truncate block" title={doc.fileName || doc.id}>
                             {doc.fileName || doc.id}
                           </span>

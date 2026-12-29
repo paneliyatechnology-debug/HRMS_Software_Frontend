@@ -392,13 +392,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const portal = portalFromPermissions(permissions) || 'employee';
           const companyProfile = profile.company || null;
           const customMods = profile.user?.customModules;
-          const dynamicModules = Array.isArray(customMods)
-            ? customMods
-            : profile.allowedModules ||
-            profile.user?.allowedModules ||
-            profile.modules ||
-            profile.user?.modules ||
-            undefined;
+          const dynamicModules = Array.isArray(profile.allowedModules)
+            ? profile.allowedModules
+            : Array.isArray(customMods)
+              ? customMods
+              : profile.user?.allowedModules ||
+                profile.modules ||
+                profile.user?.modules ||
+                undefined;
           const next = {
             ...(cachedUser || {}),
             ...profile.user,
@@ -409,7 +410,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             industryModules: industryModuleKeys(profile.industry),
             allowedModules: dynamicModules,
             modules: profile.modules || profile.user?.modules || undefined,
-            permissions: permissions.length ? permissions : [],
+            permissions: Array.isArray(permissions) ? permissions : [],
             companyProfile,
             companyName: companyProfile?.name || profile.user?.companyName || cachedUser?.companyName || '',
           };
@@ -474,9 +475,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const permissions = profile.permissions || [];
           const nextPortal = portalFromPermissions(permissions) || 'employee';
           const customMods = profile.user?.customModules;
-          const dynamicModules = Array.isArray(customMods)
-            ? customMods
-            : profile.allowedModules || profile.user?.allowedModules || undefined;
+          const dynamicModules = Array.isArray(profile.allowedModules)
+            ? profile.allowedModules
+            : Array.isArray(customMods)
+              ? customMods
+              : profile.user?.allowedModules || undefined;
           setPortalModeState(nextPortal);
           setCookie('hrms_portal_mode', nextPortal);
           setUser((prev) => {
@@ -489,7 +492,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               permissionMatrix: profile.permissionMatrix ?? profile.user?.permissionMatrix ?? null,
               industryModules: industryModuleKeys(profile.industry),
               allowedModules: dynamicModules,
-              permissions,
+              permissions: Array.isArray(permissions) ? permissions : [],
             };
             saveAuthUserCookie(next);
             return next;
@@ -542,17 +545,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const permissions = profile?.permissions || res.permissions || [];
     const targetPortal = portalFromPermissions(permissions) || 'employee';
     const companyProfile = profile?.company || res.company || null;
-    const dynamicModules =
-      profile?.allowedModules ||
-      profile?.user?.allowedModules ||
-      profile?.modules ||
-      profile?.user?.modules ||
-      res.allowedModules ||
-      res.modules;
+    const dynamicModules = Array.isArray(profile?.allowedModules)
+      ? profile.allowedModules
+      : Array.isArray(profile?.user?.customModules)
+        ? profile.user.customModules
+        : profile?.user?.allowedModules ||
+          profile?.modules ||
+          profile?.user?.modules ||
+          (Array.isArray(res?.allowedModules) ? res.allowedModules : undefined) ||
+          (Array.isArray(res?.user?.customModules) ? res.user.customModules : undefined) ||
+          res.modules;
     const enriched = await enrichUserData({
       ...res.user,
       ...profile?.user,
-      hasCustomAccess: Boolean(profile?.user?.hasCustomAccess),
+      customModules: profile?.user?.customModules ?? res?.user?.customModules ?? null,
+      customPermissions: profile?.user?.customPermissions ?? res?.user?.customPermissions ?? null,
+      hasCustomAccess: Boolean(profile?.user?.hasCustomAccess ?? res?.user?.hasCustomAccess),
       permissionMatrix: profile?.permissionMatrix ?? profile?.user?.permissionMatrix ?? res?.permissionMatrix ?? null,
       industryModules: industryModuleKeys(profile?.industry),
       allowedModules: dynamicModules,
@@ -866,10 +874,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const customPerms = Array.isArray((user as any).customPermissions)
       ? ((user as any).customPermissions as string[])
       : null;
+    const hasEffectivePerms =
+      Array.isArray(user.permissions) &&
+      (user.permissions.length > 0 || Boolean((user as any).hasCustomAccess));
     const permKeys = customPerms
       ? new Set(customPerms)
-      : Array.isArray(user.permissions) && user.permissions.length > 0
-        ? new Set(user.permissions.map((p: any) => (typeof p === 'string' ? p : p.key)))
+      : hasEffectivePerms
+        ? new Set(user.permissions!.map((p: any) => (typeof p === 'string' ? p : p.key)))
         : null;
 
     if (permKeys) {

@@ -89,6 +89,7 @@ import {
   getEmployeeWFHMap,
   setEmployeeWFHStatus,
   isEmployeeWFHEnabled,
+  getCurrentGPSLocation,
 } from '../../lib/geoService';
 import { api, clearApiCache } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
@@ -671,6 +672,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   }, [currentMonthIdx, currentYearNum]);
 
+  useEffect(() => {
+    if (sessionAttendanceLogic) {
+      setWorkStatusData(sessionAttendanceLogic);
+    }
+  }, [sessionAttendanceLogic]);
+
   const fetchWorkStatus = useCallback(async () => {
     if (isFetchingWorkStatusRef.current) return;
     isFetchingWorkStatusRef.current = true;
@@ -733,6 +740,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     return () => {
       window.removeEventListener('hrms_work_status_updated', handleUpdate);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -799,6 +807,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
     const todayStr = getTodayDateString();
     const monthStr = String(currentMonthIdx + 1).padStart(2, '0');
+    const rawEmpStart =
+      (emp as any)?.createdAt ||
+      (emp as any)?.joiningDate ||
+      (emp.id === user?.id || emp.id === user?.employeeId ? (user as any)?.createdAt || (user as any)?.joiningDate : '') ||
+      '';
+    const empJoinedDateStr = rawEmpStart && /^\d{4}-\d{2}-\d{2}/.test(String(rawEmpStart))
+      ? String(rawEmpStart).slice(0, 10)
+      : '';
     const scheduleCfg = getWorkScheduleConfig(user?.companyId);
     const holidayDatesSet = new Set<string>(
       Array.isArray(attendanceCalendarData?.days)
@@ -832,6 +848,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           totalWorkSeconds += secs;
         }
       } else {
+        if (empJoinedDateStr && dateStr < empJoinedDateStr) {
+          return;
+        }
         const isWeekend = isDateWeekend(dateStr, scheduleCfg);
         const isHoliday = holidayDatesSet.has(dateStr);
         if (!isWeekend && !isHoliday && dateStr < todayStr && allEmpRecs.length > 0) {
@@ -1289,13 +1308,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       ? formatSecondsToWords(session.totalBreakSeconds)
                       : '00h 00m 00s';
 
+      const attTotalHours = attendance?.totalHours ?? logic?.totalHours;
+      const attTotalMinutes = Number(attendance?.totalMinutes ?? logic?.totalMinutes ?? 0);
       const activeWorkedStr =
         sessionWorkedHMS && sessionWorkedHMS !== '00:00:00'
           ? sessionWorkedHMS
-          : logic?.totalHours && logic.totalHours !== '00:00:00'
-            ? logic.totalHours
-            : logic?.totalMinutes && logic.totalMinutes > 0
-              ? formatSecondsToHMS(logic.totalMinutes * 60)
+          : attTotalHours && attTotalHours !== '00:00:00'
+            ? attTotalHours
+            : attTotalMinutes > 0
+              ? formatSecondsToHMS(attTotalMinutes * 60)
               : summary?.totalDurationFormatted ||
               lastComp?.durationFormatted ||
               (summary?.totalSecondsWorked ? formatSecondsToHMS(summary.totalSecondsWorked) : undefined) ||
@@ -1328,12 +1349,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         isCompleted,
         isOnBreak,
         punches: rawPunchesList.length > 0 ? rawPunchesList : existingToday?.punches,
-        activeSeconds: (logic?.totalMinutes ? logic.totalMinutes * 60 : undefined) || summary?.totalSecondsWorked || session?.durationSeconds || existingToday?.activeSeconds || 0,
+        activeSeconds: (attTotalMinutes > 0 ? attTotalMinutes * 60 : undefined) || summary?.totalSecondsWorked || session?.durationSeconds || existingToday?.activeSeconds || 0,
         breakSeconds: (logic?.breakMinutes ? logic.breakMinutes * 60 : undefined) || summary?.totalBreakSecondsToday || session?.totalBreakSeconds || existingToday?.breakSeconds || 0,
         formattedTotalBreak: breakTimeStr,
         durationFormatted: activeWorkedStr,
         breakDurationMinutes: logic?.breakMinutes || Math.round((summary?.totalBreakSecondsToday || session?.totalBreakSeconds || 0) / 60),
-        workingHours: Number(((logic?.totalMinutes ? logic.totalMinutes * 60 : (summary?.totalSecondsWorked || session?.durationSeconds || 0)) / 3600).toFixed(2)),
+        workingHours: Number(((attTotalMinutes > 0 ? attTotalMinutes * 60 : (summary?.totalSecondsWorked || session?.durationSeconds || 0)) / 3600).toFixed(2)),
         overtimeHours: 0,
         createdAt: rawInTime || session?.startTime || existingToday?.createdAt || new Date().toISOString(),
         sessionStartTime: rawInTime || statusDataToUse.clock?.sessionStartTime || existingToday?.sessionStartTime,
@@ -2183,10 +2204,24 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     };
   }, [selfEmployee, records]);
 
+  const tryGpsCoords = async () => {
+    try {
+      const coords = await Promise.race([
+        getCurrentGPSLocation(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+      ]);
+      if (!coords) return {};
+      return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+    } catch {
+      return {};
+    }
+  };
+
   const handleCheckInAction = async () => {
     setActionLoading(true);
     try {
-      const res = await api.startWork({ workMode: 'Office', note: '' });
+      const gps = await tryGpsCoords();
+      const res = await api.startWork({ workMode: 'Office', note: '', ...gps });
       performCheckIn({
         id: selfEmployee.id || myEmpId,
         firstName: selfEmployee.firstName,
@@ -2197,6 +2232,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       showToast({ title: 'Shift Started', message: res?.message || 'Clocked in successfully! Work timer has started.', type: 'success' });
       onRefresh();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
+      }
       showToast({ title: 'Clock In Failed', message: err.message || 'Unable to clock in.', type: 'error' });
     } finally {
       setActionLoading(false);
@@ -2206,7 +2244,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const handleTakeBreakAction = async () => {
     setActionLoading(true);
     try {
-      const res = await api.startBreak({});
+      const gps = await tryGpsCoords();
+      const res = await api.startBreak({ workMode: 'Office', ...gps });
       const localRes = performTakeBreak(selfEmployee.id || myEmpId);
       showToast({ title: 'Break Started', message: res?.message || localRes?.message || 'Work timer paused! Enjoy your break.', type: 'info' });
       onRefresh();
@@ -2220,7 +2259,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const handleResumeWorkAction = async () => {
     setActionLoading(true);
     try {
-      const res = await api.resumeBreak({});
+      const gps = await tryGpsCoords();
+      const res = await api.resumeBreak({ workMode: 'Office', ...gps });
       const localRes = performResumeWork(selfEmployee.id || myEmpId);
       showToast({ title: 'Work Resumed', message: res?.message || localRes?.message || 'Work timer resumed and counting!', type: 'success' });
       onRefresh();
@@ -2234,7 +2274,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const handleCheckOutAction = async () => {
     setActionLoading(true);
     try {
-      const res = await api.stopWork({ workMode: 'Office', note: '' });
+      const gps = await tryGpsCoords();
+      const res = await api.stopWork({ workMode: 'Office', note: '', ...gps });
       const outRes = performCheckOut(selfEmployee.id || myEmpId, {
         remarks: 'Evening clock-out',
       });
@@ -2245,6 +2286,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       });
       onRefresh();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
+      }
       showToast({ title: 'Clock Out Failed', message: err.message || 'Unable to clock out.', type: 'error' });
     } finally {
       setActionLoading(false);
@@ -4819,6 +4863,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             const rec = m.allRecords.find((r) => r.date === dateStr);
 
                             const isWeekend = isDateWeekend(dateStr, getWorkScheduleConfig(user?.companyId));
+                            const rawDetailStart =
+                              (detailEmp as any)?.createdAt || (detailEmp as any)?.joiningDate || '';
+                            const detailJoinedStr =
+                              rawDetailStart && /^\d{4}-\d{2}-\d{2}/.test(String(rawDetailStart))
+                                ? String(rawDetailStart).slice(0, 10)
+                                : '';
+                            const isBeforeJoining = Boolean(detailJoinedStr && dateStr < detailJoinedStr);
                             const isPast = dateStr < todayStr;
                             const isToday = dateStr === todayStr;
 
@@ -4840,6 +4891,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 statusLabel = 'Present';
                                 statusClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
                               }
+                            } else if (isBeforeJoining) {
+                              statusLabel = 'Not Joined';
+                              statusClass = 'bg-slate-50 text-slate-400';
                             } else if (isWeekend) {
                               statusLabel = 'Weekend Off';
                               statusClass = 'bg-slate-100 text-slate-400';

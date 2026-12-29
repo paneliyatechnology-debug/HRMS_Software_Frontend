@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getApiBaseUrl, getHttpApiBaseUrl } from './config';
 import { getCookie, setCookie, removeCookie } from './cookies';
+import { getAttendanceDevicePayload } from './deviceDetector';
 import { LeaveRequest, AttendanceRecord, LeaveDayBreakdown, LeaveDaySession } from '../types/hrms';
 
 export const http = axios.create({
@@ -87,6 +88,12 @@ http.interceptors.request.use((config) => {
       (typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_auth_token') || localStorage.getItem('bearerToken') || localStorage.getItem('accessToken') : null);
     if (token && !config.headers.Authorization) {
       config.headers.set('Authorization', `Bearer ${token}`);
+    }
+    const dev = getAttendanceDevicePayload();
+    if (dev.deviceFingerprint) {
+      config.headers.set('X-Device-Fingerprint', dev.deviceFingerprint);
+      config.headers.set('X-Device-Name', dev.deviceName);
+      config.headers.set('X-Client-Platform', 'web');
     }
   }
 
@@ -581,13 +588,17 @@ async function refreshToken() {
 function cookiePermissionState(key: string): boolean | null {
   if (typeof window === 'undefined') return null;
   try {
-    const userCookie = getCookie('hrms_auth_user');
-    if (!userCookie) return null;
-    const parsed = JSON.parse(userCookie);
+    const rawUser =
+      sessionStorage.getItem('hrms_auth_user_full') || getCookie('hrms_auth_user');
+    if (!rawUser) return null;
+    const parsed = JSON.parse(rawUser);
     if (Array.isArray(parsed?.customPermissions)) {
       return parsed.customPermissions.includes(key);
     }
-    if (Array.isArray(parsed?.permissions) && parsed.permissions.length > 0) {
+    if (
+      Array.isArray(parsed?.permissions) &&
+      (parsed.permissions.length > 0 || Boolean(parsed?.hasCustomAccess))
+    ) {
       return parsed.permissions.some((p: any) => (typeof p === 'string' ? p === key : p?.key === key));
     }
   } catch { }
@@ -798,20 +809,36 @@ async function deleteCompany(companyId: string) {
 }
 
 async function getMyIp() {
-  return await deduplicatedGet<{ ip: string }>('/companies/my-ip', undefined, 15000);
+  return await deduplicatedGet('/companies/my-ip', undefined, 5000) as { ip: string; ipVersion?: 'IPv4' | 'IPv6' | 'unknown' };
+}
+
+export type AttendanceVerificationMode =
+  | 'STANDARD'
+  | 'IP_ONLY'
+  | 'GPS_ONLY'
+  | 'FACE_ONLY'
+  | 'DEVICE_ONLY'
+  | 'COMBINED';
+
+export interface OfficeGeofenceApiData {
+  officeName: string;
+  latitude: number | null;
+  longitude: number | null;
+  radiusMeters: number;
+  enabled: boolean;
+  ipCheckEnabled?: boolean;
+  autoSyncIp?: boolean;
+  dynamicIpFallbackEnabled?: boolean;
+  verificationMode?: AttendanceVerificationMode;
+  faceVerificationRequired?: boolean;
+  deviceVerificationRequired?: boolean;
+  allowedIpAddresses?: string[];
+  currentIp?: string;
+  currentIpVersion?: 'IPv4' | 'IPv6' | 'unknown';
 }
 
 async function getGeofence() {
-  return await deduplicatedGet('/companies/geofence', undefined, 20000) as {
-    officeName: string;
-    latitude: number;
-    longitude: number;
-    radiusMeters: number;
-    enabled: boolean;
-    ipCheckEnabled?: boolean;
-    autoSyncIp?: boolean;
-    allowedIpAddresses?: string[];
-  };
+  return await deduplicatedGet('/companies/geofence', undefined, 5000) as OfficeGeofenceApiData;
 }
 
 async function saveGeofence(data: {
@@ -821,40 +848,49 @@ async function saveGeofence(data: {
   enabled: boolean;
   ipCheckEnabled?: boolean;
   autoSyncIp?: boolean;
+  dynamicIpFallbackEnabled?: boolean;
+  verificationMode?: AttendanceVerificationMode;
+  faceVerificationRequired?: boolean;
+  deviceVerificationRequired?: boolean;
   allowedIpAddresses?: string[];
   companyId?: string;
 }) {
   const response = await http.put('/companies/geofence', data, { headers: { 'Content-Type': 'application/json' } });
-  return response.data as {
-    officeName: string;
-    latitude: number;
-    longitude: number;
-    radiusMeters: number;
-    enabled: boolean;
-    ipCheckEnabled?: boolean;
-    autoSyncIp?: boolean;
-    allowedIpAddresses?: string[];
-  };
+  clearApiCache('/companies/geofence');
+  clearApiCache('/attendance');
+  return response.data as OfficeGeofenceApiData;
+}
+
+async function addCurrentOfficeIp(companyId?: string) {
+  const response = await http.post(
+    '/companies/geofence/add-current-ip',
+    companyId ? { companyId } : {},
+    { headers: { 'Content-Type': 'application/json' } },
+  );
+  clearApiCache('/companies/geofence');
+  clearApiCache('/companies/my-ip');
+  clearApiCache('/attendance');
+  return response.data as { added: boolean; ip: string; ipVersion: string; geofence: OfficeGeofenceApiData };
+}
+
+async function listIpHistory(limit = 50) {
+  const data = await deduplicatedGet('/companies/geofence/ip-history', { params: { limit } }, 3000);
+  return Array.isArray(data?.data) ? data.data : [];
 }
 
 async function syncOfficeIp(data: { latitude?: number; longitude?: number; accuracy?: number; companyId?: string }) {
   const response = await http.post('/companies/geofence/sync-ip', data, {
     headers: { 'Content-Type': 'application/json' },
   });
+  clearApiCache('/companies/geofence');
+  clearApiCache('/companies/my-ip');
   return response.data as {
     synced: boolean;
+    autoWhitelistDisabled?: boolean;
     ip?: string;
+    ipVersion?: string;
     reason?: string;
-    geofence?: {
-      officeName: string;
-      latitude: number;
-      longitude: number;
-      radiusMeters: number;
-      enabled: boolean;
-      ipCheckEnabled?: boolean;
-      autoSyncIp?: boolean;
-      allowedIpAddresses?: string[];
-    };
+    geofence?: OfficeGeofenceApiData;
   };
 }
 
@@ -929,7 +965,7 @@ function backendDocToEmployeeDocument(d: any) {
 }
 
 // 12. POST /documents (Add document - multipart/form-data)
-async function createDocument(data: FormData | { title: string; file: File; userId?: string; companyId?: string }) {
+async function createDocument(data: FormData | { title: string; category?: string; file: File; userId?: string; companyId?: string }) {
   try {
     let form: FormData;
     if (data instanceof FormData) {
@@ -937,6 +973,7 @@ async function createDocument(data: FormData | { title: string; file: File; user
     } else {
       form = new FormData();
       form.append('title', data.title || '');
+      if (data.category) form.append('category', data.category);
       form.append('userId', data.userId || '');
       form.append('companyId', data.companyId || '');
       if (data.file) {
@@ -959,7 +996,7 @@ async function createDocument(data: FormData | { title: string; file: File; user
 }
 
 // 13. GET /documents (List documents)
-async function listDocuments(params?: { page?: number; limit?: number; userId?: string; scope?: string; companyId?: string }) {
+async function listDocuments(params?: { page?: number; limit?: number; userId?: string; scope?: string; category?: string; companyId?: string }) {
   try {
     return await deduplicatedGet('/documents', { params });
   } catch (error) {
@@ -987,12 +1024,13 @@ async function getDocument(id: string) {
 }
 
 // 15. PATCH /documents/:documentId (Update document)
-async function updateDocument(id: string, data: { title?: string; userId?: string; file?: File | null; status?: string }) {
+async function updateDocument(id: string, data: { title?: string; category?: string; userId?: string; file?: File | null; status?: string }) {
   try {
     let res: any;
     if (data.file) {
       const form = new FormData();
       if (data.title) form.append('title', data.title);
+      if (data.category !== undefined) form.append('category', data.category);
       if (data.userId !== undefined) form.append('userId', data.userId);
       form.append('file', data.file);
       if (data.status) form.append('status', data.status);
@@ -1036,7 +1074,8 @@ async function deleteDocument(id: string) {
 
 async function getKioskSession() {
   try {
-    return await deduplicatedGet<{ token: string; expiresAt: number }>('/attendance/kiosk-session', undefined, 5000);
+    const response = await http.get('/attendance/kiosk-session');
+    return response.data as { token: string; expiresAt: number };
   } catch (error) {
     const message = axios.isAxiosError(error) ? (error.response?.data?.message || error.response?.data?.error) : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to start kiosk session.');
@@ -1071,7 +1110,11 @@ async function analyzeFaceFrame(frameBlob: Blob, checkLiveness = true) {
 
 async function getFaceBiometricStatus() {
   try {
-    return await deduplicatedGet<{ enrolled: boolean; embeddingVersion: string | null; needsReenrollment: boolean }>('/users/face-status', undefined, 15000);
+    return await deduplicatedGet('/users/face-status', undefined, 5000) as {
+      enrolled: boolean;
+      embeddingVersion: string | null;
+      needsReenrollment: boolean;
+    };
   } catch {
     return { enrolled: false, embeddingVersion: null, needsReenrollment: false };
   }
@@ -1118,9 +1161,13 @@ async function faceKioskClock(data: {
   action?: 'clock-in' | 'clock-out' | 'break-in' | 'break-out';
   scanNonce?: string;
   kioskSessionToken?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
 }) {
   try {
     clearApiCache('/attendance');
+    const dev = getAttendanceDevicePayload();
     let response;
     if (data.photoBlob) {
       const form = new FormData();
@@ -1130,6 +1177,12 @@ async function faceKioskClock(data: {
       if (data.action) form.append('action', data.action);
       if (data.scanNonce) form.append('scanNonce', data.scanNonce);
       if (data.kioskSessionToken) form.append('kioskSessionToken', data.kioskSessionToken);
+      if (typeof data.latitude === 'number' && Number.isFinite(data.latitude)) form.append('latitude', String(data.latitude));
+      if (typeof data.longitude === 'number' && Number.isFinite(data.longitude)) form.append('longitude', String(data.longitude));
+      if (typeof data.accuracy === 'number' && Number.isFinite(data.accuracy)) form.append('accuracy', String(data.accuracy));
+      form.append('deviceFingerprint', dev.deviceFingerprint);
+      form.append('deviceName', dev.deviceName);
+      form.append('devicePlatform', 'kiosk');
       response = await http.post('/attendance/face-kiosk', form);
     } else {
       response = await http.post(
@@ -1140,6 +1193,11 @@ async function faceKioskClock(data: {
           action: data.action || undefined,
           scanNonce: data.scanNonce || undefined,
           kioskSessionToken: data.kioskSessionToken || undefined,
+          latitude: data.latitude,
+          longitude: data.longitude,
+          accuracy: data.accuracy,
+          ...dev,
+          devicePlatform: 'kiosk',
         },
         { headers: { 'Content-Type': 'application/json' } },
       );
@@ -1219,9 +1277,19 @@ async function verifyFace(faceDescriptor: number[]) {
 }
 
 // 17. POST /attendance/clock (Clock in, clock out, break in, break out)
-async function clock(data?: { flag: 'clock-in' | 'clock-out' | 'break-in' | 'break-out'; workMode?: string; note?: string; latitude?: number; longitude?: number; accuracy?: number; faceDescriptor?: number[]; photo?: string }) {
+async function clock(data?: {
+  flag: 'clock-in' | 'clock-out' | 'break-in' | 'break-out';
+  workMode?: string;
+  note?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+  faceDescriptor?: number[];
+  photo?: string;
+}) {
   try {
     clearApiCache('/attendance');
+    const dev = getAttendanceDevicePayload();
     const payload = {
       flag: data?.flag,
       workMode: data?.workMode || 'Office',
@@ -1231,6 +1299,7 @@ async function clock(data?: { flag: 'clock-in' | 'clock-out' | 'break-in' | 'bre
       accuracy: data?.accuracy,
       faceDescriptor: data?.faceDescriptor,
       photo: data?.photo,
+      ...dev,
     };
     const response = await http.post('/attendance/clock', payload, {
       headers: { 'Content-Type': 'application/json' },
@@ -1238,9 +1307,51 @@ async function clock(data?: { flag: 'clock-in' | 'clock-out' | 'break-in' | 'bre
     clearApiCache('/attendance');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? (error.response?.data?.message || error.response?.data?.error) : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance clock action failed.');
+    const respData = axios.isAxiosError(error) ? error.response?.data : undefined;
+    const message = respData?.message || respData?.error;
+    const err = new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance clock action failed.');
+    (err as Error & { code?: string; verification?: unknown }).code = respData?.code;
+    (err as Error & { code?: string; verification?: unknown }).verification = respData?.verification;
+    throw err;
   }
+}
+
+async function listRegisteredDevices(userId?: string) {
+  const data = await deduplicatedGet('/attendance/devices', { params: userId ? { userId } : undefined }, 3000);
+  return Array.isArray(data?.data) ? data.data : [];
+}
+
+async function registerAttendanceDevice(payload: {
+  userId?: string | null;
+  deviceFingerprint: string;
+  deviceName: string;
+  platform?: string;
+  deviceType?: string;
+  os?: string;
+  browser?: string;
+}) {
+  const res = await http.post('/attendance/devices', payload, { headers: { 'Content-Type': 'application/json' } });
+  clearApiCache('/attendance');
+  return res.data;
+}
+
+async function updateRegisteredDevice(id: string, patch: { isActive?: boolean; deviceName?: string }) {
+  const res = await http.patch(`/attendance/devices/${encodeURIComponent(id)}`, patch, {
+    headers: { 'Content-Type': 'application/json' },
+  });
+  clearApiCache('/attendance');
+  return res.data;
+}
+
+async function deleteRegisteredDevice(id: string) {
+  const res = await http.delete(`/attendance/devices/${encodeURIComponent(id)}`);
+  clearApiCache('/attendance');
+  return res.data;
+}
+
+async function listVerificationAudits(params?: { outcome?: string; userId?: string; limit?: number }) {
+  const data = await deduplicatedGet('/attendance/verification-audits', { params }, 3000);
+  return Array.isArray(data?.data) ? data.data : [];
 }
 
 // 19. GET /attendance/logic (Attendance logic)
@@ -1256,6 +1367,57 @@ async function getAttendanceLogic() {
         : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance status could not be loaded.');
   }
+}
+
+async function getMyAttendanceLogic() {
+  try {
+    return await deduplicatedGet('/attendance/my/logic', undefined, 0);
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance status could not be loaded.');
+  }
+}
+
+async function getMyAttendance(params?: {
+  page?: number;
+  limit?: number;
+  date?: string;
+  month?: number | string;
+  year?: number | string;
+}) {
+  return await deduplicatedGet('/attendance/my', { params });
+}
+
+async function getMyAttendanceCalendar(params?: { month?: number | string; year?: number | string }) {
+  return await deduplicatedGet('/attendance/my/calendar', { params });
+}
+
+async function getMyAttendanceSummary(params?: { month?: number | string; year?: number | string }) {
+  return await deduplicatedGet('/attendance/my/summary', { params });
+}
+
+async function getAdminAttendance(params?: {
+  page?: number;
+  limit?: number;
+  date?: string;
+  month?: number | string;
+  year?: number | string;
+  userId?: string;
+  departmentId?: string;
+}) {
+  return await deduplicatedGet('/attendance/admin', { params });
+}
+
+async function getAdminAttendanceCalendar(params?: { month?: number | string; year?: number | string; employeeId?: string }) {
+  return await deduplicatedGet('/attendance/admin/calendar', { params });
+}
+
+async function getAdminAttendanceSummary(params?: { month?: number | string; year?: number | string; employeeId?: string }) {
+  return await deduplicatedGet('/attendance/admin/summary', { params });
 }
 
 // 20. GET /attendance/calendar (Attendance calendar)
@@ -1499,9 +1661,41 @@ async function deleteCalendarEvent(eventId: string) {
 }
 
 // Helper to normalize attendance records
+function readSessionProfileFallback(): {
+  id: string;
+  companyId: string;
+  name: string;
+  avatarUrl: string;
+} {
+  if (typeof window === 'undefined') return { id: '', companyId: '', name: '', avatarUrl: '' };
+  try {
+    const raw = sessionStorage.getItem('hrms_auth_user_full') || getCookie('hrms_auth_user');
+    if (!raw) return { id: '', companyId: '', name: '', avatarUrl: '' };
+    const u = JSON.parse(raw);
+    const fullName = `${u?.firstName || ''} ${u?.lastName || ''}`.trim();
+    return {
+      id: String(u?.id || ''),
+      companyId: String(u?.companyId || ''),
+      name: fullName,
+      avatarUrl: String(u?.avatarUrl || ''),
+    };
+  } catch {
+    return { id: '', companyId: '', name: '', avatarUrl: '' };
+  }
+}
+
 function backendAttendanceToFrontend(a: any): AttendanceRecord {
   if (!a) return a;
-  const userName = a.userName || (a.user ? `${a.user.firstName || ''} ${a.user.lastName || ''}`.trim() : '') || a.employeeName || 'Staff Member';
+  const sessionUser =
+    !a.userName || !a.userId || !a.companyId
+      ? readSessionProfileFallback()
+      : { id: '', companyId: '', name: '', avatarUrl: '' };
+  const userName =
+    a.userName ||
+    (a.user ? `${a.user.firstName || ''} ${a.user.lastName || ''}`.trim() : '') ||
+    a.employeeName ||
+    sessionUser.name ||
+    'Staff Member';
   const punches = Array.isArray(a.punches) ? a.punches : [];
   let checkIn = a.checkIn || '';
   let checkOut = a.checkOut || '';
@@ -1537,9 +1731,9 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
   const punchPhoto = punches.find((p: any) => p?.photoUrl || p?.avatarUrl);
   return {
     id: a.id || `att-${Date.now()}`,
-    companyId: a.companyId || '',
-    employeeId: a.userId || a.employeeId || '',
-    userId: a.userId || a.employeeId || '',
+    companyId: a.companyId || sessionUser.companyId || '',
+    employeeId: a.userId || a.employeeId || sessionUser.id || '',
+    userId: a.userId || a.employeeId || sessionUser.id || '',
     employeeName: userName,
     avatarUrl:
       a.avatarUrl ||
@@ -1557,6 +1751,7 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
       a.employee?.avatar ||
       punchPhoto?.photoUrl ||
       punchPhoto?.avatarUrl ||
+      sessionUser.avatarUrl ||
       '',
     employeeCode: a.employeeCode || (a.user?.employeeCode) || 'EMP',
     departmentName: a.departmentName || (a.user?.departmentName) || 'General',
@@ -1953,7 +2148,18 @@ async function deleteLeaveType(leaveTypeId: string | { id?: string; _id?: string
 
 function backendLeaveToFrontend(l: any): LeaveRequest {
   if (!l) return l;
-  const userName = l.userName || (l.user ? `${l.user.firstName || ''} ${l.user.lastName || ''}`.trim() : '') || l.employeeName || 'Staff Member';
+  const hasEmployeeObj = Boolean(l.employee && typeof l.employee === 'object');
+  const sessionFallback =
+    !hasEmployeeObj && !l.userId && !l.userName
+      ? readSessionProfileFallback()
+      : { id: '', companyId: '', name: '', avatarUrl: '' };
+  const userName =
+    l.employee?.name ||
+    l.userName ||
+    (l.user ? `${l.user.firstName || ''} ${l.user.lastName || ''}`.trim() : '') ||
+    l.employeeName ||
+    sessionFallback.name ||
+    'Staff Member';
   const daysList: Array<{ date: string; portion?: string }> = Array.isArray(l.days) ? l.days : [];
   let startDate = l.startDate || '';
   let endDate = l.endDate || '';
@@ -2009,11 +2215,25 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     l.remarks ||
     '';
 
+  const approversList = Array.isArray(l.approvers)
+    ? l.approvers.map((a: any) => ({
+        approverId: String(a.approverId || ''),
+        approverName: a.approverName || null,
+        approverRole: a.approverRole || null,
+        status: (a.status === 'Approved' || a.status === 'Rejected' ? a.status : 'Pending') as 'Pending' | 'Approved' | 'Rejected',
+        response: a.response || null,
+        reviewedAt: a.reviewedAt || null,
+      }))
+    : [];
+  const primaryApprover = l.assignedTo
+    ? approversList.find((a: any) => a.approverId === String(l.assignedTo))
+    : approversList[0];
+
   return {
     id: l.id || `leave-${Date.now()}`,
-    employeeId: l.userId || l.employeeId || '',
+    employeeId: l.employee?.id || l.userId || l.employeeId || sessionFallback.id || '',
     employeeName: userName,
-    employeeAvatar: l.avatarUrl || l.user?.avatarUrl || undefined,
+    employeeAvatar: l.employee?.avatarUrl || l.avatarUrl || l.user?.avatarUrl || sessionFallback.avatarUrl || undefined,
     departmentName: l.departmentName || (l.user?.departmentName) || 'General',
     leaveType: l.leaveType || 'Casual Leave',
     startDate: startDate || new Date().toISOString().split('T')[0],
@@ -2025,23 +2245,14 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
     days: daysList,
     reason: l.reason || '',
     status: status,
-    appliedDate: l.createdAt ? new Date(l.createdAt).toISOString().split('T')[0] : (l.appliedDate || new Date().toISOString().split('T')[0]),
+    appliedDate: l.appliedDate || (l.createdAt ? new Date(l.createdAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]),
     assignedTo: l.assignedTo || null,
-    assignedToName: l.assignedToName || null,
-    assignedToRole: l.assignedToRole || null,
-    approvers: Array.isArray(l.approvers)
-      ? l.approvers.map((a: any) => ({
-          approverId: String(a.approverId || ''),
-          approverName: a.approverName || null,
-          approverRole: a.approverRole || null,
-          status: (a.status === 'Approved' || a.status === 'Rejected' ? a.status : 'Pending') as 'Pending' | 'Approved' | 'Rejected',
-          response: a.response || null,
-          reviewedAt: a.reviewedAt || null,
-        }))
-      : [],
-    reviewedBy: l.reviewedBy || null,
-    reviewedByName: l.reviewedByName || null,
-    reviewedByRole: l.reviewedByRole || null,
+    assignedToName: l.assignedToName || primaryApprover?.approverName || null,
+    assignedToRole: l.assignedToRole || primaryApprover?.approverRole || null,
+    approvers: approversList,
+    reviewedBy: l.reviewer?.id || l.reviewedBy || null,
+    reviewedByName: l.reviewer?.name || l.reviewedByName || null,
+    reviewedByRole: l.reviewer?.role || l.reviewedByRole || null,
     comments: adminResponse,
     response: adminResponse,
   };
@@ -2239,6 +2450,7 @@ async function acceptLeave(leaveId: string, responseText?: string, ...rest: any[
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/leaves');
+    clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
@@ -2258,6 +2470,7 @@ async function cancelLeave(leaveId: string, reason: string) {
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/leaves');
+    clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
@@ -2286,6 +2499,7 @@ async function rejectLeave(leaveId: string, responseText?: string, ...rest: any[
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/leaves');
+    clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
@@ -2466,6 +2680,7 @@ async function createChatGroup(payload: { name: string; memberIds: string[]; pho
       form.append('memberIds', JSON.stringify(payload.memberIds));
       form.append('photo', payload.photo);
       const res = await http.post('/chat/groups', form);
+      clearApiCache('/chat/groups');
       return res.data;
     }
     const res = await http.post(
@@ -2473,6 +2688,7 @@ async function createChatGroup(payload: { name: string; memberIds: string[]; pho
       { name: payload.name, memberIds: payload.memberIds },
       { headers: { 'Content-Type': 'application/json' } },
     );
+    clearApiCache('/chat/groups');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2491,6 +2707,7 @@ async function updateChatGroup(groupId: string, payload: { name?: string; photo?
       if (payload.name !== undefined) form.append('name', payload.name);
       form.append('photo', payload.photo);
       const res = await http.patch(`/chat/groups/${groupId}`, form);
+      clearApiCache('/chat/groups');
       return res.data;
     }
     const res = await http.patch(
@@ -2498,6 +2715,7 @@ async function updateChatGroup(groupId: string, payload: { name?: string; photo?
       { name: payload.name, avatarUrl: payload.avatarUrl },
       { headers: { 'Content-Type': 'application/json' } },
     );
+    clearApiCache('/chat/groups');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2512,6 +2730,7 @@ async function updateChatGroup(groupId: string, payload: { name?: string; photo?
 async function addChatGroupMember(groupId: string, userId: string) {
   try {
     const res = await http.post(`/chat/groups/${groupId}/members`, { userId }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/chat/groups');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2525,7 +2744,7 @@ async function addChatGroupMember(groupId: string, userId: string) {
 
 async function listChatGroupMembers(groupId: string) {
   try {
-    return await deduplicatedGet(`/chat/groups/${groupId}/members`, undefined, 10000);
+    return await deduplicatedGet(`/chat/groups/${groupId}/members`, undefined, 3000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -2539,6 +2758,7 @@ async function listChatGroupMembers(groupId: string) {
 async function removeChatGroupMember(groupId: string, userId: string) {
   try {
     const res = await http.delete(`/chat/groups/${groupId}/members/${userId}`);
+    clearApiCache('/chat/groups');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2553,6 +2773,7 @@ async function removeChatGroupMember(groupId: string, userId: string) {
 async function leaveChatGroup(groupId: string) {
   try {
     const res = await http.post(`/chat/groups/${groupId}/leave`, {}, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/chat/groups');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2567,6 +2788,7 @@ async function leaveChatGroup(groupId: string) {
 async function deleteChatGroup(groupId: string) {
   try {
     const res = await http.delete(`/chat/groups/${groupId}`);
+    clearApiCache('/chat/groups');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2592,7 +2814,7 @@ async function clearGroupChat(groupId: string) {
 
 async function listGroupChat(groupId: string) {
   try {
-    return await deduplicatedGet(`/chat/groups/${groupId}/messages`, undefined, 3000);
+    return await deduplicatedGet(`/chat/groups/${groupId}/messages`, undefined, 2000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -2606,6 +2828,7 @@ async function listGroupChat(groupId: string) {
 async function sendGroupChat(groupId: string, payload: { text?: string; attachment?: any }) {
   try {
     const res = await http.post(`/chat/groups/${groupId}/messages`, payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/chat/groups');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2711,15 +2934,28 @@ async function createAnnouncement(payload: {
   content: string;
   priority: string;
   targetAudience: string;
+  targetEmployeeId?: string;
+  targetUserId?: string;
+  departmentName?: string;
 }) {
   try {
-    const res = await http.post('/notices', {
+    const body: Record<string, string> = {
       title: payload.title,
       content: payload.content,
       priority: payload.priority,
       targetAudience: payload.targetAudience,
-    }, { headers: { 'Content-Type': 'application/json' } });
+    };
+    const targetId = payload.targetEmployeeId || payload.targetUserId;
+    if (targetId) {
+      body.targetEmployeeId = targetId;
+      body.targetUserId = targetId;
+    }
+    if (payload.departmentName) {
+      body.departmentName = payload.departmentName;
+    }
+    const res = await http.post('/notices', body, { headers: { 'Content-Type': 'application/json' } });
     clearApiCache('/notices');
+    clearApiCache('/dashboard');
     return res.data?.notice || res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2866,6 +3102,7 @@ async function sendDirectChat(userId: string, payload: { text?: string; attachme
     const res = await http.post(`/chat/direct/${userId}`, payload, {
       headers: { 'Content-Type': 'application/json' },
     });
+    clearApiCache('/chat/direct');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2967,6 +3204,18 @@ async function deleteAllDirectChats() {
   }
 }
 
+async function deleteEmptyDirectChats() {
+  const res = await http.delete('/chat/direct/empty');
+  clearApiCache('/chat/direct');
+  return res.data as { deletedCount: number; message: string };
+}
+
+async function deleteDirectConversation(userId: string) {
+  const res = await http.delete(`/chat/direct/${encodeURIComponent(userId)}/conversation`);
+  clearApiCache('/chat/direct');
+  return res.data as { deleted: boolean; userId: string; message: string };
+}
+
 async function listStaffThreads() {
   try {
     return await deduplicatedGet('/chat/staff');
@@ -2982,7 +3231,7 @@ async function listStaffThreads() {
 
 async function listStaffChat(employeeId: string) {
   try {
-    return await deduplicatedGet(`/chat/staff/${employeeId}`, undefined, 3000);
+    return await deduplicatedGet(`/chat/staff/${employeeId}`, undefined, 2000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -3024,8 +3273,19 @@ async function listMyTeams() {
   }
 }
 
+function canAccessTeamCandidates() {
+  const teamPerm = cookiePermissionState('team.manage');
+  const taskPerm = cookiePermissionState('task.manage');
+  if (teamPerm !== null || taskPerm !== null) {
+    return teamPerm === true || taskPerm === true;
+  }
+  const role = String(getCookie('hrms_current_role') || '').toUpperCase();
+  return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(role);
+}
+
 // 46b. GET /teams/candidates (Employees & Team Leaders list for Team management)
 async function getTeamCandidates() {
+  if (!canAccessTeamCandidates()) return [];
   try {
     const data = await deduplicatedGet('/teams/candidates');
     const rows = Array.isArray(data) ? data : (data?.data || []);
@@ -3226,6 +3486,16 @@ function fromApiTask(task: any) {
   const priority = String(task.priority || '');
   return {
     ...task,
+    assignee:
+      task.assignee ||
+      (task.assigneeName
+        ? { id: String(task.assigneeId || ''), fullName: String(task.assigneeName) }
+        : undefined),
+    team:
+      task.team ||
+      (task.teamName
+        ? { id: String(task.teamId || ''), name: String(task.teamName) }
+        : undefined),
     status: status === 'Pending' ? 'TODO' : status === 'In Progress' ? 'IN_PROGRESS' : status === 'In Review' ? 'IN_REVIEW' : status === 'Done' ? 'COMPLETED' : status,
     priority: priority === 'Low' ? 'LOW' : priority === 'Medium' ? 'MEDIUM' : priority === 'High' ? 'HIGH' : priority,
   };
@@ -4075,7 +4345,7 @@ async function getCompanyPremium() {
 
 async function getCompanyFeatures() {
   try {
-    return await deduplicatedGet('/premium/features', undefined, 20000);
+    return await deduplicatedGet('/premium/features', undefined, 8000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4297,7 +4567,7 @@ function canListUsers() {
   const perm = cookiePermissionState('users.manage');
   if (perm !== null) return perm;
   const role = String(getCookie('hrms_current_role') || '').toUpperCase();
-  return ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
+  return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
 }
 
 async function getDashboard() {
@@ -4325,11 +4595,19 @@ async function getDashboard() {
         : Array.isArray(data?.celebration)
           ? data.celebration
           : [],
+      holidays: Array.isArray(data?.holidays) ? data.holidays : [],
       events: Array.isArray(data?.events)
         ? data.events
         : Array.isArray(data?.calendarEvents)
           ? data.calendarEvents
           : [],
+      leaveBalance: data?.leaveBalance ?? data?.stats?.leaveBalance ?? null,
+      meetings: Array.isArray(data?.meetings) ? data.meetings : [],
+      payslips: Array.isArray(data?.payslips) ? data.payslips : [],
+      tasks: Array.isArray(data?.tasks) ? data.tasks : [],
+      shiftSettings: data?.shiftSettings ?? null,
+      designations: Array.isArray(data?.designations) ? data.designations : [],
+      photoRequests: Array.isArray(data?.photoRequests) ? data.photoRequests : [],
       companies: Array.isArray(data?.companies) ? data.companies : [],
       plans: Array.isArray(data?.plans) ? data.plans : [],
       orders: Array.isArray(data?.orders) ? data.orders : [],
@@ -4442,6 +4720,46 @@ async function listAttendancePaginated(params?: {
     return { records: mapped, ...meta };
   } catch {
     return { records: [], total: 0, page, totalPages: 1 };
+  }
+}
+
+async function getAttendanceStaff() {
+  const managePerm = cookiePermissionState('attendance.manage');
+  const companyPerm = cookiePermissionState('company.manage');
+  if (managePerm !== null || companyPerm !== null) {
+    if (managePerm !== true && companyPerm !== true) return [];
+  } else {
+    const role = String(getCookie('hrms_current_role') || '').toUpperCase();
+    if (!['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'HR', 'HR_ADMIN'].includes(role)) {
+      return [];
+    }
+  }
+  try {
+    const res = await deduplicatedGet('/attendance/staff');
+    const users = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+    return users.map(userToEmployee);
+  } catch {
+    return [];
+  }
+}
+
+async function getPayrollStaff() {
+  const managePerm = cookiePermissionState('payroll.manage');
+  const companyPerm = cookiePermissionState('company.manage');
+  if (managePerm !== null || companyPerm !== null) {
+    if (managePerm !== true && companyPerm !== true) return [];
+  } else {
+    const role = String(getCookie('hrms_current_role') || '').toUpperCase();
+    if (!['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'HR', 'HR_ADMIN'].includes(role)) {
+      return [];
+    }
+  }
+  try {
+    const res = await deduplicatedGet('/payroll/staff');
+    const users = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+    return users.map(userToEmployee);
+  } catch {
+    return [];
   }
 }
 
@@ -4600,7 +4918,7 @@ async function getGlobalEmployeeAccess(roleScope: 'ALL_NON_ADMIN' | 'EMPLOYEE' =
   try {
     return await deduplicatedGet('/users/access/global', {
       params: { roleScope },
-    }, 15000);
+    }, 5000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4661,7 +4979,7 @@ async function getRolePermissions(companyId?: string) {
   try {
     return await deduplicatedGet('/users/role-permissions', {
       params: companyId ? { companyId } : undefined,
-    }, 15000) as {
+    }, 5000) as {
       companyId: string;
       actions: RolePermissionAction[];
       catalog: RolePermissionCatalogItem[];
@@ -4721,7 +5039,7 @@ async function resetRolePermissions(
    ADVANCED LEAVE MANAGEMENT & POLICY ENGINE APIs
    ========================================================================== */
 async function listLeavePolicies(leaveTypeId?: string) {
-  const data = await deduplicatedGet('/leave-policies', { params: leaveTypeId ? { leaveTypeId } : undefined }, 15000);
+  const data = await deduplicatedGet('/leave-policies', { params: leaveTypeId ? { leaveTypeId } : undefined }, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function previewLeavePolicy(payload: Record<string, unknown>) {
@@ -4731,31 +5049,34 @@ async function previewLeavePolicy(payload: Record<string, unknown>) {
 async function createLeavePolicy(payload: Record<string, unknown>) {
   const res = await http.post('/leave-policies', payload);
   clearApiCache('/leave-policies');
+  clearApiCache('/leave-management');
   return res.data;
 }
 async function updateLeavePolicy(id: string, payload: Record<string, unknown>) {
   const res = await http.put(`/leave-policies/${id}`, payload);
   clearApiCache('/leave-policies');
+  clearApiCache('/leave-management');
   return res.data;
 }
 async function deleteLeavePolicy(id: string) {
   const res = await http.delete(`/leave-policies/${id}`);
   clearApiCache('/leave-policies');
+  clearApiCache('/leave-management');
   return res.data;
 }
 async function getLeavePolicyVersions(id: string) {
-  const data = await deduplicatedGet(`/leave-policies/${id}/versions`, undefined, 15000);
+  const data = await deduplicatedGet(`/leave-policies/${id}/versions`, undefined, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function getLeaveManagementDashboard(year?: number) {
-  return await deduplicatedGet('/leave-management/dashboard', { params: year ? { year } : undefined }, 10000);
+  return await deduplicatedGet('/leave-management/dashboard', { params: year ? { year } : undefined }, 4000);
 }
 async function getLeaveBalances(params?: { userId?: string; leaveTypeId?: string; year?: number; search?: string }) {
-  const data = await deduplicatedGet('/leave-management/balances', { params }, 10000);
+  const data = await deduplicatedGet('/leave-management/balances', { params }, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function getMyLeaveBalances(year?: number) {
-  const data = await deduplicatedGet('/leave-management/balances/me', { params: year ? { year } : undefined }, 10000);
+  const data = await deduplicatedGet('/leave-management/balances/me', { params: year ? { year } : undefined }, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function allocateLeavesBulk(payload: { userIds: string[]; leaveTypeId: string; days: number; year?: number; note?: string }) {
@@ -4769,14 +5090,14 @@ async function adjustLeaveBalance(payload: { userId: string; leaveTypeId: string
   return res.data;
 }
 async function getLeaveTransactions(params?: { userId?: string; leaveTypeId?: string; txType?: string; year?: number; page?: number; limit?: number }) {
-  return await deduplicatedGet('/leave-management/transactions', { params }, 8000);
+  return await deduplicatedGet('/leave-management/transactions', { params }, 4000);
 }
 async function calculateLeaveBreakdown(payload: { leaveType: string; startDate: string; endDate: string; days?: Array<{ date: string; portion: string }>; userId?: string }) {
   const res = await http.post('/leave-management/calculate-preview', payload);
   return res.data;
 }
 async function listCarryForwardRecords(year?: number) {
-  const data = await deduplicatedGet('/leave-management/carry-forward', { params: year ? { year } : undefined }, 10000);
+  const data = await deduplicatedGet('/leave-management/carry-forward', { params: year ? { year } : undefined }, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function processCarryForwardRun(fromYear: number) {
@@ -4785,7 +5106,7 @@ async function processCarryForwardRun(fromYear: number) {
   return res.data;
 }
 async function listLeaveEncashments(params?: { userId?: string; status?: string }) {
-  const data = await deduplicatedGet('/leave-management/encashments', { params }, 10000);
+  const data = await deduplicatedGet('/leave-management/encashments', { params }, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function requestLeaveEncashment(payload: { leaveTypeId: string; days: number; reason?: string; payrollMonth?: string }) {
@@ -4799,7 +5120,7 @@ async function decideLeaveEncashment(id: string, action: 'approve' | 'reject', r
   return res.data;
 }
 async function listLeaveCompOffs(params?: { userId?: string; status?: string }) {
-  const data = await deduplicatedGet('/leave-management/comp-off', { params }, 10000);
+  const data = await deduplicatedGet('/leave-management/comp-off', { params }, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function requestLeaveCompOff(payload: { workedDate: string; days?: number; reason?: string }) {
@@ -4813,10 +5134,10 @@ async function decideLeaveCompOff(id: string, action: 'approve' | 'reject', resp
   return res.data;
 }
 async function getLeaveCalendar(year: number, month: number) {
-  return await deduplicatedGet('/leave-management/calendar', { params: { year, month } }, 10000);
+  return await deduplicatedGet('/leave-management/calendar', { params: { year, month } }, 4000);
 }
 async function getLeavePayrollSettings() {
-  return await deduplicatedGet('/leave-management/payroll-settings', undefined, 20000);
+  return await deduplicatedGet('/leave-management/payroll-settings', undefined, 4000);
 }
 async function saveLeavePayrollSettings(payload: Record<string, unknown>) {
   const res = await http.put('/leave-management/payroll-settings', payload);
@@ -4824,7 +5145,7 @@ async function saveLeavePayrollSettings(payload: Record<string, unknown>) {
   return res.data;
 }
 async function getLeaveSchedulerHistory() {
-  const data = await deduplicatedGet('/leave-management/scheduler-history', undefined, 10000);
+  const data = await deduplicatedGet('/leave-management/scheduler-history', undefined, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function runLeaveSchedulerNow() {
@@ -4833,11 +5154,11 @@ async function runLeaveSchedulerNow() {
   return res.data;
 }
 async function getLeaveAuditLogs() {
-  const data = await deduplicatedGet('/leave-management/audit-logs', undefined, 10000);
+  const data = await deduplicatedGet('/leave-management/audit-logs', undefined, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function getLeaveReport(year: number, month?: number) {
-  const data = await deduplicatedGet('/leave-management/reports', { params: { year, ...(month ? { month } : {}) } }, 10000);
+  const data = await deduplicatedGet('/leave-management/reports', { params: { year, ...(month ? { month } : {}) } }, 4000);
   return Array.isArray(data) ? data : [];
 }
 export function getLeaveReportExportUrl(year: number, month?: number) {
@@ -4926,7 +5247,11 @@ async function uploadEmployeePhoto(userId: string, file: File) {
 
 async function getPhotoAccess() {
   try {
-    return await deduplicatedGet('/users/profile/photo-access', undefined, 15000) as { canUpload: boolean; locked: boolean; requestStatus: string | null };
+    return await deduplicatedGet('/users/profile/photo-access', undefined, 5000) as {
+      canUpload: boolean;
+      locked: boolean;
+      requestStatus: string | null;
+    };
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4940,6 +5265,8 @@ async function getPhotoAccess() {
 async function requestPhotoChange() {
   try {
     const response = await http.post('/users/profile/photo-request', {}, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/users/profile/photo-access');
+    clearApiCache('/users/photo-requests');
     return response.data as { message: string; status: string };
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -4953,7 +5280,7 @@ async function requestPhotoChange() {
 
 async function listPhotoRequests() {
   try {
-    const data = await deduplicatedGet('/users/photo-requests', undefined, 10000);
+    const data = await deduplicatedGet('/users/photo-requests', undefined, 5000);
     return (Array.isArray(data) ? data : []) as Array<{ id: string; userId: string; userName: string; role: string; email: string }>;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -5005,8 +5332,8 @@ const clockOut = (data?: { workMode?: string; note?: string; latitude?: number; 
 const checkOut = clockOut;
 const startWork = clockIn;
 const stopWork = clockOut;
-const startBreak = (data?: { note?: string }) => clock({ flag: 'break-in', note: data?.note });
-const endBreak = (data?: { note?: string }) => clock({ flag: 'break-out', note: data?.note });
+const startBreak = (data?: { workMode?: string; note?: string; latitude?: number; longitude?: number; accuracy?: number; faceDescriptor?: number[]; photo?: string }) => clock({ flag: 'break-in', ...data });
+const endBreak = (data?: { workMode?: string; note?: string; latitude?: number; longitude?: number; accuracy?: number; faceDescriptor?: number[]; photo?: string }) => clock({ flag: 'break-out', ...data });
 const resumeBreak = endBreak;
 const toggleBreak = startBreak;
 const getWorkStatus = getAttendanceLogic;
@@ -5081,7 +5408,7 @@ async function regularizeAttendance(payload: {
 // WFH Requests (Day-wise Work From Home)
 async function listFaceKioskUsers() {
   try {
-    const data = await deduplicatedGet('/users/face-kiosk-users', undefined, 10000);
+    const data = await deduplicatedGet('/users/face-kiosk-users', undefined, 5000);
     return Array.isArray(data) ? data : (data?.data || []);
   } catch {
     return [];
@@ -5110,7 +5437,7 @@ async function getAppClockSetting(userId?: string) {
   try {
     return await deduplicatedGet('/attendance/app-clock', {
       params: userId ? { userId } : undefined,
-    }, 10000) as { userId?: string; companyId: string; appClockEnabled: boolean; updatedAt?: string | null };
+    }, 5000) as { userId?: string; companyId: string; appClockEnabled: boolean; updatedAt?: string | null };
   } catch {
     return { userId: userId || '', companyId: '', appClockEnabled: false, updatedAt: null };
   }
@@ -5134,7 +5461,7 @@ async function saveAppClockSetting(enabled: boolean, userId?: string) {
 
 async function getTodayCelebrations() {
   try {
-    const data = await deduplicatedGet('/attendance/celebrations', undefined, 30000);
+    const data = await deduplicatedGet('/attendance/celebrations', undefined, 5000);
     return Array.isArray(data) ? data : (data?.data || []);
   } catch {
     return [];
@@ -5143,7 +5470,11 @@ async function getTodayCelebrations() {
 
 async function getMyWfhToday() {
   try {
-    return await deduplicatedGet('/attendance/wfh-requests/today', undefined, 15000) as { isWfhToday: boolean; date: string; request?: any };
+    return await deduplicatedGet('/attendance/wfh-requests/today', undefined, 5000) as {
+      isWfhToday: boolean;
+      date: string;
+      request?: any;
+    };
   } catch {
     return { isWfhToday: false, date: '' };
   }
@@ -5297,6 +5628,7 @@ async function getMyCompany() {
 
 async function createMeeting(payload: Record<string, unknown>) {
   const res = await http.post('/meetings', payload);
+  clearApiCache('/meetings');
   return res.data;
 }
 
@@ -5305,35 +5637,40 @@ async function getMeetings(status?: string) {
 }
 
 async function getMeetingDetails(codeOrId: string) {
-  return await deduplicatedGet(`/meetings/${encodeURIComponent(codeOrId)}`, undefined, 5000);
+  return await deduplicatedGet(`/meetings/${encodeURIComponent(codeOrId)}`, undefined, 3000);
 }
 
 async function validateMeetingLink(code: string) {
-  return await deduplicatedGet(`/meetings/validate/${encodeURIComponent(code)}`, undefined, 10000);
+  return await deduplicatedGet(`/meetings/validate/${encodeURIComponent(code)}`, undefined, 3000);
 }
 
 async function updateMeeting(id: string, payload: Record<string, unknown>) {
   const res = await http.patch(`/meetings/${encodeURIComponent(id)}`, payload);
+  clearApiCache('/meetings');
   return res.data;
 }
 
 async function joinMeeting(idOrCode: string) {
   const res = await http.post(`/meetings/${encodeURIComponent(idOrCode)}/join`);
+  clearApiCache('/meetings');
   return res.data;
 }
 
 async function startMeeting(id: string) {
   const res = await http.post(`/meetings/${encodeURIComponent(id)}/start`);
+  clearApiCache('/meetings');
   return res.data;
 }
 
 async function endMeeting(id: string) {
   const res = await http.post(`/meetings/${encodeURIComponent(id)}/end`);
+  clearApiCache('/meetings');
   return res.data;
 }
 
 async function cancelMeeting(id: string) {
   const res = await http.post(`/meetings/${encodeURIComponent(id)}/cancel`);
+  clearApiCache('/meetings');
   return res.data;
 }
 
@@ -5375,6 +5712,8 @@ export const api = new Proxy({
   refreshToken,
   listUsers,
   listUsersPaginated,
+  getAttendanceStaff,
+  getPayrollStaff,
   getProfile,
   getUser,
   getMe,
@@ -5441,6 +5780,8 @@ export const api = new Proxy({
   getMyIp,
   getGeofence,
   saveGeofence,
+  addCurrentOfficeIp,
+  listIpHistory,
   syncOfficeIp,
 
   // Documents (5)
@@ -5474,6 +5815,13 @@ export const api = new Proxy({
   endBreak,
   resumeBreak,
   getAttendanceLogic,
+  getMyAttendanceLogic,
+  getMyAttendance,
+  getMyAttendanceCalendar,
+  getMyAttendanceSummary,
+  getAdminAttendance,
+  getAdminAttendanceCalendar,
+  getAdminAttendanceSummary,
   getWorkStatus,
   getAttendanceCalendar,
   getAttendanceSummary,
@@ -5513,6 +5861,11 @@ export const api = new Proxy({
   acceptWfhRequest,
   rejectWfhRequest,
   cancelWfhRequest,
+  listRegisteredDevices,
+  registerAttendanceDevice,
+  updateRegisteredDevice,
+  deleteRegisteredDevice,
+  listVerificationAudits,
 
   // Leave Types (4)
   createLeaveType,
@@ -5569,6 +5922,8 @@ export const api = new Proxy({
   listDirectChats,
   clearDirectChat: deleteDirectChat,
   clearAllDirectChats: deleteAllDirectChats,
+  deleteEmptyDirectChats,
+  deleteDirectConversation,
   getResignations,
   submitResignation,
   assignResignationNotice,

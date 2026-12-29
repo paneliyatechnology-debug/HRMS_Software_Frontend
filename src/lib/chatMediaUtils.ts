@@ -4,7 +4,7 @@ import { getApiBaseUrl } from './config';
 export const MAX_CHAT_FILE_BYTES = 8 * 1024 * 1024; // 8 MB safe limit for JSON/Socket transfer
 export const MAX_CHAT_IMAGE_INPUT_BYTES = 15 * 1024 * 1024; // 15 MB before compression
 
-export type ChatAttachmentKind = 'image' | 'pdf' | 'audio' | 'document';
+export type ChatAttachmentKind = 'image' | 'video' | 'pdf' | 'audio' | 'document';
 
 export function formatFileSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB';
@@ -45,6 +45,15 @@ export function detectAttachmentKind(att: Pick<ChatAttachment, 'type' | 'name' |
   }
 
   if (
+    att.type === 'video' ||
+    mime.startsWith('video/') ||
+    url.startsWith('data:video/') ||
+    ['mp4', 'mov', 'avi', 'mkv', 'm4v', '3gp'].includes(ext)
+  ) {
+    return 'video';
+  }
+
+  if (
     att.type === 'audio' ||
     mime.startsWith('audio/') ||
     url.startsWith('data:audio/') ||
@@ -82,6 +91,7 @@ export function getAttachmentFormatLabel(att: Pick<ChatAttachment, 'type' | 'nam
   if (ext) return ext.toUpperCase();
   const kind = detectAttachmentKind(att);
   if (kind === 'image') return 'IMG';
+  if (kind === 'video') return 'VIDEO';
   if (kind === 'audio') return 'AUDIO';
   if (kind === 'pdf') return 'PDF';
   return 'FILE';
@@ -92,6 +102,7 @@ export function getAttachmentPreviewText(attachments?: ChatAttachment[]): string
   const first = attachments[0];
   const kind = detectAttachmentKind(first);
   if (kind === 'image') return first.name ? `Photo: ${first.name}` : 'Photo';
+  if (kind === 'video') return first.name ? `Video: ${first.name}` : 'Video';
   if (kind === 'audio') return 'Voice note';
   if (kind === 'pdf') return first.name ? `PDF: ${first.name}` : 'PDF document';
   return first.name ? `File: ${first.name}` : 'Sent an attachment';
@@ -255,14 +266,16 @@ export async function prepareChatAttachmentFromFile(
   file: File,
   overrideDuration?: number
 ): Promise<ChatAttachment> {
-  const isImage = file.type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(getFileExtension(file.name));
+  const ext = getFileExtension(file.name);
+  const isImage = file.type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'].includes(ext);
+  const isVideo =
+    file.type.startsWith('video/') ||
+    ['mp4', 'mov', 'avi', 'mkv', 'm4v', '3gp'].includes(ext);
   const isAudio =
-    file.type.startsWith('audio/') ||
-    ['mp3', 'wav', 'ogg', 'webm', 'm4a', 'aac', 'flac', 'opus'].includes(getFileExtension(file.name));
-
-  if (!isImage && !isAudio) {
-    throw new Error('Only image and voice attachments are allowed in chat.');
-  }
+    !isVideo &&
+    (file.type.startsWith('audio/') ||
+      ['mp3', 'wav', 'ogg', 'webm', 'm4a', 'aac', 'flac', 'opus'].includes(ext));
+  const isPdf = file.type === 'application/pdf' || ext === 'pdf';
 
   if (isImage) {
     if (file.size > MAX_CHAT_IMAGE_INPUT_BYTES) {
@@ -285,14 +298,21 @@ export async function prepareChatAttachmentFromFile(
 
   const dataUrl = await readFileAsDataUrl(file);
   const duration = isAudio ? (overrideDuration ?? (await probeAudioDuration(file))) : undefined;
+  const resolvedType: ChatAttachment['type'] = isVideo
+    ? 'video'
+    : isAudio
+      ? 'audio'
+      : isPdf
+        ? 'pdf'
+        : 'document';
 
   return {
     id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name: file.name,
     size: formatFileSize(file.size),
-    type: 'audio',
+    type: resolvedType,
     url: dataUrl,
-    mimeType: file.type || 'audio/webm',
+    mimeType: file.type || (isVideo ? 'video/mp4' : isAudio ? 'audio/webm' : isPdf ? 'application/pdf' : 'application/octet-stream'),
     ...(duration !== undefined ? { duration } : {}),
   };
 }

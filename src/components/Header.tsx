@@ -228,10 +228,16 @@ export const Header: React.FC<HeaderProps> = ({
   useEffect(() => {
     let isMounted = true;
 
-    if (company && company.name) {
+    const cachedProfileCompany = (user as { companyProfile?: { name?: string; logoUrl?: string; adminAvatarUrl?: string; avatarUrl?: string; logo?: string } } | null)?.companyProfile;
+    const resolvedCompany = company?.name ? company : cachedProfileCompany?.name ? cachedProfileCompany : null;
+    if (resolvedCompany && resolvedCompany.name) {
       setCompanyInfo({
-        name: company.name.replace(/\s+Inc\.?$/i, '').trim(),
-        logoUrl: company.logoUrl,
+        name: resolvedCompany.name.replace(/\s+Inc\.?$/i, '').trim(),
+        logoUrl:
+          resolvedCompany.logoUrl ||
+          (resolvedCompany as any).adminAvatarUrl ||
+          (resolvedCompany as any).avatarUrl ||
+          (resolvedCompany as any).logo,
       });
       return;
     }

@@ -94,10 +94,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   useEffect(() => {
     let isMounted = true;
 
-    if (company && company.name) {
+    const cachedProfileCompany = (user as { companyProfile?: { name?: string; logoUrl?: string; adminAvatarUrl?: string; avatarUrl?: string; logo?: string } } | null)?.companyProfile;
+    const resolvedCompany = company?.name ? company : cachedProfileCompany?.name ? cachedProfileCompany : null;
+    if (resolvedCompany && resolvedCompany.name) {
       setCompanyInfo({
-        name: company.name.replace(/\s+Inc\.?$/i, '').trim(),
-        logoUrl: company.logoUrl,
+        name: resolvedCompany.name.replace(/\s+Inc\.?$/i, '').trim(),
+        logoUrl:
+          resolvedCompany.logoUrl ||
+          (resolvedCompany as any).adminAvatarUrl ||
+          (resolvedCompany as any).avatarUrl ||
+          (resolvedCompany as any).logo,
       });
       return;
     }
@@ -367,7 +373,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <aside
         id="sidebar"
-        className={`fixed md:relative top-0 left-0 bottom-0 z-50 md:z-30 h-screen md:h-full w-[260px] max-w-[85vw] ${effectiveCollapsed ? 'md:w-[68px]' : 'md:w-[214px]'
+        className={`fixed md:relative top-0 left-0 bottom-0 z-50 md:z-30 h-[100dvh] md:h-full w-[260px] max-w-[85vw] ${effectiveCollapsed ? 'md:w-[68px]' : 'md:w-[214px]'
           } bg-white text-[#212529] flex flex-col shrink-0 select-none transition-all duration-200 ease-in-out border-r border-[#e9ecef] shadow-xs ${isOpen ? 'translate-x-0 shadow-2xl md:shadow-none' : '-translate-x-full md:translate-x-0'
           }`}
       >

@@ -626,19 +626,6 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         })
         .catch(() => { });
     }
-    if (roleUpper === 'ADMIN' && typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          void api.syncOfficeIp({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-          }).catch(() => { });
-        },
-        () => { },
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
-      );
-    }
     return () => {
       isMounted = false;
     };
@@ -840,8 +827,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       chat: ['employees', 'all'],
     };
     let timer = 0;
-    const onCompanyData = (event: Event) => {
-      const scope = String((event as CustomEvent).detail?.scope || 'all');
+    const scheduleModuleRefresh = (scope: string) => {
       const active = activeModuleRef.current;
       const scopes = watched[active];
       if (!scopes || (scope !== 'all' && !scopes.includes(scope))) return;
@@ -850,21 +836,22 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         void loadDataForModuleRef.current(active);
       }, 300);
     };
+    const onCompanyData = (event: Event) => {
+      const scope = String((event as CustomEvent).detail?.scope || 'all');
+      scheduleModuleRefresh(scope);
+    };
+    const onEmployeesUpdated = () => {
+      scheduleModuleRefresh('employees');
+    };
     window.addEventListener('hrms_company_data', onCompanyData);
+    window.addEventListener('hrms_employees_updated', onEmployeesUpdated);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('hrms_attendance_live', reloadLiveAttendance);
       window.removeEventListener('hrms_company_data', onCompanyData);
+      window.removeEventListener('hrms_employees_updated', onEmployeesUpdated);
     };
   }, []);
-
-  useEffect(() => {
-    const refreshEmployees = () => {
-      loadDataForModuleRef.current(activeModule);
-    };
-    window.addEventListener('hrms_employees_updated', refreshEmployees);
-    return () => window.removeEventListener('hrms_employees_updated', refreshEmployees);
-  }, [activeModule]);
 
   // Page-wise data loading: runs after auth/role hydration when activeModule or portalMode changes (live updates come from Socket.IO)
   useEffect(() => {

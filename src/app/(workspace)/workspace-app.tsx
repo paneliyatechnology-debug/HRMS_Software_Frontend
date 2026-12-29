@@ -86,6 +86,10 @@ export function WorkspaceApp() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname, urlTab]);
+
+  useEffect(() => {
     if (activeModule === 'organization') {
       setSubTab(urlTab || 'about');
     } else {
@@ -195,6 +199,27 @@ useEffect(() => {
   }
 }, [isAuthenticated, portalMode, user]);
 
+// Auto-sync office Wi-Fi IP when Admin opens the workspace from office geofence
+useEffect(() => {
+  if (!isAuthenticated || isLoading || !user?.id) return;
+  if (String(user.role || '').toUpperCase() !== 'ADMIN') return;
+  if (!planGate.checked || !planGate.premium) return;
+  if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      void api
+        .syncOfficeIp({
+          latitude: pos.coords.latitude,
+          longitude: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        })
+        .catch(() => {});
+    },
+    () => {},
+    { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
+  );
+}, [isAuthenticated, isLoading, user?.id, user?.role, planGate.checked, planGate.premium]);
+
 // Global keyboard shortcut for Global Search (Ctrl+K or Cmd+K)
 useEffect(() => {
   const handleGlobalKeyDown = (e: KeyboardEvent) => {
@@ -248,15 +273,19 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
       canReadCompanyLists && hasRecruitment && targetModule === 'recruitment';
     const needAssets = canReadCompanyLists && targetModule === 'assets';
 
-    const canManageTeamOrTasks = [
-      'ADMIN',
-      'COMPANY_ADMIN',
-      'ORG_ADMIN',
-      'HR',
-      'MANAGER',
-      'TEAM_LEADER',
-      'SUPERVISOR',
-    ].includes(role);
+    const userPermKeys = new Set(
+      (Array.isArray(user?.customPermissions)
+        ? user.customPermissions
+        : Array.isArray((user as any)?.permissions)
+          ? (user as any).permissions.map((p: any) => (typeof p === 'string' ? p : p?.key))
+          : []
+      ).filter(Boolean),
+    );
+    const hasTeamOrTaskPerm =
+      userPermKeys.size > 0
+        ? userPermKeys.has('team.manage') || userPermKeys.has('task.manage')
+        : ['ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(role);
+    const canManageTeamOrTasks = hasTeamOrTaskPerm;
     const [
       statsData,
       employeesData,
@@ -271,7 +300,20 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
     ] = await Promise.all([
       needStats ? api.getDashboardStats().catch(() => null) : Promise.resolve(null),
       needEmployees
-        ? api.getEmployees().catch(() => (canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : []))
+        ? api.getEmployees()
+            .then((list) => {
+              if (Array.isArray(list) && list.length > 0) return list;
+              if (targetModule === 'attendance' && (userPermKeys.has('attendance.manage') || userPermKeys.has('company.manage'))) {
+                return api.getAttendanceStaff().catch(() => []);
+              }
+              return canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : [];
+            })
+            .catch(() => {
+              if (targetModule === 'attendance' && (userPermKeys.has('attendance.manage') || userPermKeys.has('company.manage'))) {
+                return api.getAttendanceStaff().catch(() => []);
+              }
+              return canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : [];
+            })
         : (targetModule === 'organization' || targetModule === 'tasks') && canManageTeamOrTasks && employeesRef.current.length === 0
           ? api.getTeamCandidates().catch(() => [])
           : Promise.resolve(null),
@@ -543,7 +585,7 @@ if (user && currentRole !== 'SUPER_ADMIN') {
   };
 
 return (
-  <div className="h-screen w-full bg-[#f2f9f5] text-[#0d271d] flex font-sans antialiased overflow-hidden relative">
+  <div className="h-[100dvh] w-full bg-[#f2f9f5] text-[#0d271d] flex font-sans antialiased overflow-hidden relative">
     {/* Random Wavy Line Luxury Background Layer */}
     <WavyBackground />
 
@@ -627,10 +669,10 @@ return (
 
       <main
         className={`flex-1 overflow-x-hidden w-full min-w-0 [scrollbar-width:thin] bg-transparent relative ${activeModule === 'chat'
-          ? 'overflow-hidden p-0 pb-[64px] sm:pb-0'
+          ? 'overflow-hidden p-0 pb-[68px] lg:pb-0'
           : activeModule === 'dashboard'
-            ? 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 sm:pb-6'
-            : 'overflow-y-auto p-0 pb-[68px] sm:pb-0'
+            ? 'overflow-y-auto px-3 sm:px-5 lg:px-6 pt-2 sm:pt-2.5 pb-28 lg:pb-6'
+            : 'overflow-y-auto p-0 pb-[72px] lg:pb-0'
           }`}
       >
         <div

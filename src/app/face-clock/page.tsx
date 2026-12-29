@@ -157,6 +157,39 @@ export default function FaceClockPage() {
     connectedRef.current = isConnected;
   }, [socket, isConnected]);
 
+  const kioskGeoRef = useRef<{ latitude: number; longitude: number; accuracy: number; at: number } | null>(null);
+
+  const readKioskGeo = async () => {
+    const cached = kioskGeoRef.current;
+    if (cached && Date.now() - cached.at < 120_000) {
+      return { latitude: cached.latitude, longitude: cached.longitude, accuracy: cached.accuracy };
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return {};
+    try {
+      const pos = await Promise.race([
+        new Promise<GeolocationPosition | null>((resolve) =>
+          navigator.geolocation.getCurrentPosition(
+            (p) => resolve(p),
+            () => resolve(null),
+            { enableHighAccuracy: true, timeout: 2500, maximumAge: 60_000 },
+          ),
+        ),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2600)),
+      ]);
+      if (!pos) return {};
+      const next = {
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: Math.round(pos.coords.accuracy || 0),
+        at: Date.now(),
+      };
+      kioskGeoRef.current = next;
+      return { latitude: next.latitude, longitude: next.longitude, accuracy: next.accuracy };
+    } catch {
+      return {};
+    }
+  };
+
   const runFaceKiosk = async (payload: {
     photoBlob: Blob;
     challengeBlobs?: Blob[];
@@ -170,14 +203,15 @@ export default function FaceClockPage() {
       kioskSessionRef.current = fresh;
       token = fresh.token;
     }
+    const geo = await readKioskGeo();
     try {
-      return await api.faceKioskClock({ ...payload, kioskSessionToken: token });
+      return await api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: token });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '';
       if (/kiosk session/i.test(msg)) {
         const fresh = await api.getKioskSession();
         kioskSessionRef.current = fresh;
-        return api.faceKioskClock({ ...payload, kioskSessionToken: fresh.token });
+        return api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: fresh.token });
       }
       throw err;
     }

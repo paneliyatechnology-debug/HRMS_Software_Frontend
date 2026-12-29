@@ -149,3 +149,56 @@ export function formatDeviceSummary(info?: DevicePunchInfo | null): string {
     info.deviceType === 'Mobile' ? '📱' : info.deviceType === 'Tablet' ? '📟' : '💻';
   return `${icon} ${info.deviceModel || info.os} (${info.browser})`;
 }
+
+const DEVICE_STORAGE_KEY = 'hrms_device_fingerprint';
+
+function fallbackDeviceHash(): string {
+  if (typeof navigator === 'undefined') return 'server';
+  const raw = [
+    navigator.userAgent || '',
+    navigator.platform || '',
+    navigator.language || '',
+    typeof screen !== 'undefined' ? `${screen.width}x${screen.height}` : '',
+  ].join('|');
+  let hash = 2166136261;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `web-${(hash >>> 0).toString(16)}`;
+}
+
+export function getOrCreateDeviceFingerprint(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const existing = window.localStorage?.getItem(DEVICE_STORAGE_KEY);
+    if (existing && existing.trim()) return existing.trim().slice(0, 128);
+    const id =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `web-${crypto.randomUUID()}`
+        : `${fallbackDeviceHash()}-${Date.now().toString(36)}`;
+    window.localStorage?.setItem(DEVICE_STORAGE_KEY, id);
+    return id.slice(0, 128);
+  } catch {
+    return fallbackDeviceHash();
+  }
+}
+
+export function getAttendanceDevicePayload(): {
+  deviceFingerprint: string;
+  deviceName: string;
+  devicePlatform: 'web';
+  deviceType: string;
+  deviceOs: string;
+  deviceBrowser: string;
+} {
+  const info = detectUserDevice();
+  return {
+    deviceFingerprint: getOrCreateDeviceFingerprint(),
+    deviceName: `${info.deviceModel || info.os} · ${info.browser}`.slice(0, 160),
+    devicePlatform: 'web',
+    deviceType: info.deviceType,
+    deviceOs: info.os,
+    deviceBrowser: info.browser,
+  };
+}

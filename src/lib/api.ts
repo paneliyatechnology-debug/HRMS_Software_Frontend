@@ -1024,12 +1024,13 @@ async function getDocument(id: string) {
 }
 
 // 15. PATCH /documents/:documentId (Update document)
-async function updateDocument(id: string, data: { title?: string; userId?: string; file?: File | null; status?: string }) {
+async function updateDocument(id: string, data: { title?: string; category?: string; userId?: string; file?: File | null; status?: string }) {
   try {
     let res: any;
     if (data.file) {
       const form = new FormData();
       if (data.title) form.append('title', data.title);
+      if (data.category !== undefined) form.append('category', data.category);
       if (data.userId !== undefined) form.append('userId', data.userId);
       form.append('file', data.file);
       if (data.status) form.append('status', data.status);

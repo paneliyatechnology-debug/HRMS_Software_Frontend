@@ -52,6 +52,38 @@ importScripts('https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging-comp
   }
 })();
 
+// Fallback push handler when SW was registered without Firebase query config
+// (prevents Chrome's generic "This site has been updated in the background" banner)
+self.addEventListener('push', (event) => {
+  if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0) {
+    return;
+  }
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = {};
+  }
+  const notif = (payload && payload.notification) || {};
+  const data = (payload && payload.data) || {};
+  const title = notif.title || data.title || 'MyOwn HRMS Notification';
+  const body = notif.body || data.body || data.message || 'You have a new update.';
+  const tag = data.id || data.tag || 'hrms-fcm';
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: notif.icon || '/icon.png',
+      badge: '/icon.png',
+      tag,
+      data: {
+        url: data.url || '',
+        module: data.module || 'notifications',
+      },
+    }),
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const data = (event.notification && event.notification.data) || {};

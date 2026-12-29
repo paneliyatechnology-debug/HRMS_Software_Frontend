@@ -228,6 +228,34 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       setReadNoticeIds([]);
       return;
     }
+    const isLocalhostOrigin =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    if (isLocalhostOrigin) {
+      // Prevent localhost dev from registering/receiving push notifications meant for live/dev domain
+      void (async () => {
+        try {
+          const existingRes = await requestFcmToken().catch(() => null);
+          if (existingRes?.token) {
+            await api.removeFcmToken(existingRes.token).catch(() => { });
+          }
+          await clearFcmToken();
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            for (const reg of regs) {
+              if (reg.active?.scriptURL?.includes('firebase-messaging-sw.js')) {
+                await reg.unregister();
+              }
+            }
+          }
+          sessionStorage.removeItem('hrms_fcm_saved_token');
+        } catch {
+          // ignore
+        }
+      })();
+      return;
+    }
+
     const key = `hrms_fcm_enabled_${user.id}`;
     const disabledByUser = typeof window !== 'undefined' && localStorage.getItem(key) === 'false';
     const perm = getNotificationPermissionState();

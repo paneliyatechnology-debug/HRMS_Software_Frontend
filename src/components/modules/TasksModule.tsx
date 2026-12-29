@@ -212,19 +212,21 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   const lastLocalTaskMutationAtRef = useRef<number>(0);
 
   useEffect(() => {
-    const onTargetedTaskUpdate = (event: Event) => {
-      const detail = (event as CustomEvent).detail;
-      // Only refetch on targeted user notification (app_notification with module === 'tasks'),
-      // ignoring company-wide company_data broadcasts so unrelated users don't call GET /tasks.
-      if (!detail || detail.module !== 'tasks') return;
+    const onTaskUpdate = (event: Event) => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       if (Date.now() - lastLocalTaskMutationAtRef.current < 3000) return;
+      const detail = (event as CustomEvent).detail;
+      const isTargetedNotification = Boolean(detail && detail.module === 'tasks');
+      // Team Leaders / Managers / Admins see live updates for their team;
+      // regular Employees only refetch when they receive a targeted task notification.
+      if (!isTargetedNotification && !canManageTasks(user)) return;
       void fetchTasks(false);
     };
-    window.addEventListener('hrms_tasks_updated', onTargetedTaskUpdate);
+    window.addEventListener('hrms_tasks_updated', onTaskUpdate);
     return () => {
-      window.removeEventListener('hrms_tasks_updated', onTargetedTaskUpdate);
+      window.removeEventListener('hrms_tasks_updated', onTaskUpdate);
     };
-  }, [fetchTasks]);
+  }, [fetchTasks, user]);
 
   const getTodayLocalDate = () => {
     const d = new Date();

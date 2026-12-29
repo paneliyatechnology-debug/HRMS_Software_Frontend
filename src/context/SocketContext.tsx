@@ -250,9 +250,13 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
               sessionStorage.getItem('hrms_fcm_saved_token') === savedPair);
           if (!alreadySaved) {
             fcmSavedInSession = savedPair;
-            await api.saveFcmToken(res.token).catch(() => { });
-            if (typeof window !== 'undefined') {
-              sessionStorage.setItem('hrms_fcm_saved_token', savedPair);
+            try {
+              await api.saveFcmToken(res.token);
+              if (typeof window !== 'undefined') {
+                sessionStorage.setItem('hrms_fcm_saved_token', savedPair);
+              }
+            } catch {
+              if (fcmSavedInSession === savedPair) fcmSavedInSession = '';
             }
           }
           if (cancelled) return;

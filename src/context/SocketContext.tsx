@@ -209,9 +209,6 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   useEffect(() => {
     const handleLogoutResetFcm = () => {
       fcmSavedInSession = '';
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('hrms_fcm_saved_token');
-      }
       void clearFcmToken();
     };
     window.addEventListener('hrms_auth_logout', handleLogoutResetFcm);
@@ -273,17 +270,10 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         setFcmPermission(res.permission);
         if (res.token) {
           const savedPair = `${user.id}:${res.token}`;
-          const alreadySaved =
-            fcmSavedInSession === savedPair ||
-            (typeof window !== 'undefined' &&
-              sessionStorage.getItem('hrms_fcm_saved_token') === savedPair);
-          if (!alreadySaved) {
+          if (fcmSavedInSession !== savedPair) {
             fcmSavedInSession = savedPair;
             try {
               await api.saveFcmToken(res.token);
-              if (typeof window !== 'undefined') {
-                sessionStorage.setItem('hrms_fcm_saved_token', savedPair);
-              }
             } catch {
               if (fcmSavedInSession === savedPair) fcmSavedInSession = '';
             }

@@ -177,8 +177,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   };
 
   const refreshNotices = async () => {
-    const roleUpper = String(user?.role || '').toUpperCase();
-    if (!isAuthenticated || !user?.id || (roleUpper !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium))) {
+    if (!isAuthenticated || !user?.id) {
       setNotices([]);
       setNoticesError(null);
       return;
@@ -202,7 +201,9 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     if (!isAuthenticated || !user?.id) {
       setNotices([]);
       setNoticesError(null);
+      return;
     }
+    void refreshNotices();
   }, [isAuthenticated, user?.id]);
 
   useEffect(() => {
@@ -596,6 +597,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       // Gateway drops direct messages until this identity is stored on the socket.
       s.emit('register', registerPayload);
       s.emit('authenticate', registerPayload);
+      void refreshNotices();
 
       // Join rooms for targeted updates
       if (currentUserId) {

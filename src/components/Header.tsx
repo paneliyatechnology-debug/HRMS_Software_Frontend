@@ -879,7 +879,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </button>
           {notificationsOpen && (
-            <div className="absolute right-0 top-11 z-50 w-[320px] max-w-[80vw] rounded-2xl border border-[#dee2e6] bg-white shadow-xl overflow-hidden">
+            <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[62px] sm:top-11 z-50 sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-[#dee2e6] bg-white shadow-xl overflow-hidden">
               <div className="px-3 py-2 border-b border-[#e9ecef] flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-[#212529]">Notifications</p>
                 {notices.length > 0 && (
@@ -969,7 +969,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {profileMenuOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-[13px] bg-white border border-[#e9ecef] shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-24px)] rounded-[13px] bg-white border border-[#e9ecef] shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-3.5 py-2.5 border-b border-[#f8f9fa] flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-full bg-[#f8f9fa] text-[#343a40] font-bold text-xs flex items-center justify-center shrink-0 border border-[#dee2e6] overflow-hidden">
                   {user.avatarUrl ? (

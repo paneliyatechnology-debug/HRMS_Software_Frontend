@@ -7,7 +7,7 @@ import { AIRobotMascot, RobotMood } from './AIRobotMascot';
 const IDLE_SLEEP_MS = 10000;
 
 export const AIFloatingButton: React.FC = () => {
-  const { isOpen, isMinimized, setIsOpen, setIsMinimized, health, refreshHealth } = useAIChat();
+  const { isOpen, isMinimized, setIsOpen, setIsMinimized, health } = useAIChat();
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [eyeOffset, setEyeOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -184,7 +184,6 @@ export const AIFloatingButton: React.FC = () => {
     if (!drag.moved && !cancelled) {
       setIsOpen(true);
       setIsMinimized(false);
-      void refreshHealth();
     } else if (drag.moved) {
       const size = 44;
       const margin = 16;

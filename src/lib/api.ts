@@ -29,12 +29,20 @@ export function clearApiCache(endpointPrefix?: string) {
   }
 }
 
+function stableSerializeParams(params: unknown): string {
+  if (!params || typeof params !== 'object') return '';
+  const entries = Object.entries(params as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return entries.length ? JSON.stringify(Object.fromEntries(entries)) : '';
+}
+
 export async function deduplicatedGet<T = any>(
   url: string,
   config?: any,
   ttlMs: number = 8000
 ): Promise<T> {
-  const paramsKey = config?.params ? JSON.stringify(config.params) : '';
+  const paramsKey = stableSerializeParams(config?.params);
   const cacheKey = `GET:${url}:${paramsKey}`;
   const now = Date.now();
 

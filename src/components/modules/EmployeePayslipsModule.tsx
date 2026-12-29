@@ -561,7 +561,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                     <span>{rec.status || 'Paid'}</span>
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-center">
+                <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-center">
                   <div>
                     <span className="text-[10px] text-slate-400 block">Gross</span>
                     <span className="text-xs font-bold text-slate-800">₹{amount(rec.grossSalary).toLocaleString('en-IN')}</span>

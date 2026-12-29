@@ -449,7 +449,10 @@ export function hasModuleAction(
   const matrix = user.permissionMatrix;
   if (matrix && typeof matrix === 'object') {
     const modEntry = matrix[moduleId];
-    if (modEntry && action in modEntry) {
+    if (Array.isArray(modEntry)) {
+      return modEntry.includes(action) || modEntry.includes('manage');
+    }
+    if (modEntry && typeof modEntry === 'object' && action in modEntry) {
       return Boolean(modEntry[action] || modEntry.manage);
     }
   }

@@ -92,7 +92,10 @@ export interface User {
   customModules?: string[] | null;
   customPermissions?: string[] | null;
   hasCustomAccess?: boolean;
-  permissionMatrix?: Record<string, Partial<Record<'view' | 'create' | 'edit' | 'delete' | 'approve' | 'manage', boolean>>> | null;
+  permissionMatrix?: Record<
+    string,
+    string[] | Partial<Record<'view' | 'create' | 'edit' | 'delete' | 'approve' | 'manage', boolean>>
+  > | null;
   industryModules?: string[];
   companyProfile?: {
     id: string;

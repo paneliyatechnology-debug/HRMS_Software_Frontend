@@ -2328,10 +2328,10 @@ async function applyLeave(data: ApplyLeaveInput) {
       days: daysArray,
     };
 
-    const response = await http.post('/leaves', payload, {
+    const response = await http.post('/leave-type', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leaves');
+    clearApiCache('/leave-type');
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
@@ -2357,7 +2357,7 @@ type LeaveApproverOption = {
 
 async function listLeaveApprovers(): Promise<LeaveApproverOption[]> {
   try {
-    const data = await deduplicatedGet('/leaves/approvers');
+    const data = await deduplicatedGet('/leave-type/approvers');
     if (Array.isArray(data)) return data;
     return Array.isArray(data?.data) ? data.data : [];
   } catch {
@@ -2379,7 +2379,7 @@ async function listLeaveApproversPaginated(params?: {
   const page = Math.max(1, params?.page || 1);
   const limit = Math.max(1, params?.limit || 10);
   try {
-    const res = await deduplicatedGet('/leaves/approvers', {
+    const res = await deduplicatedGet('/leave-type/approvers', {
       params: {
         page,
         limit,
@@ -2401,7 +2401,7 @@ async function listLeaveApproversPaginated(params?: {
 // 36. GET /leaves (List leave)
 async function listLeaves(params?: { page?: number; limit?: number; userId?: string; status?: string; year?: number | string; month?: number | string }) {
   try {
-    const data = await deduplicatedGet('/leaves', { params });
+    const data = await deduplicatedGet('/leave-type', { params });
     const rawList = Array.isArray(data)
       ? data
       : Array.isArray(data?.leaves)
@@ -2422,7 +2422,7 @@ async function listLeaves(params?: { page?: number; limit?: number; userId?: str
 // 37. GET /leaves/:leaveId (Get leave)
 async function getLeave(leaveId: string) {
   try {
-    const res = await deduplicatedGet(`/leaves/${leaveId}`);
+    const res = await deduplicatedGet(`/leave-type/${leaveId}`);
     return backendLeaveToFrontend(res);
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2444,12 +2444,12 @@ async function acceptLeave(leaveId: string, responseText?: string, ...rest: any[
           ? responseText.trim()
           : 'Accepted. Take care.';
 
-    const response = await http.post(`/leaves/${leaveId}/accept`, {
+    const response = await http.post(`/leave-type/${leaveId}/accept`, {
       response: finalResponse,
     }, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leaves');
+    clearApiCache('/leave-type');
     clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
@@ -2466,10 +2466,10 @@ async function acceptLeave(leaveId: string, responseText?: string, ...rest: any[
 // 39b. POST /leaves/:leaveId/cancel (Cancel own leave)
 async function cancelLeave(leaveId: string, reason: string) {
   try {
-    const response = await http.post(`/leaves/${leaveId}/cancel`, { reason }, {
+    const response = await http.post(`/leave-type/${leaveId}/cancel`, { reason }, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leaves');
+    clearApiCache('/leave-type');
     clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
@@ -2493,12 +2493,12 @@ async function rejectLeave(leaveId: string, responseText?: string, ...rest: any[
           ? responseText.trim()
           : 'Rejected.';
 
-    const response = await http.post(`/leaves/${leaveId}/reject`, {
+    const response = await http.post(`/leave-type/${leaveId}/reject`, {
       response: finalResponse,
     }, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leaves');
+    clearApiCache('/leave-type');
     clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
@@ -4678,7 +4678,7 @@ async function listLeavesPaginated(params?: {
   const page = params?.page || 1;
   const limit = params?.limit || 10;
   try {
-    const res = await deduplicatedGet('/leaves', { params: { ...params, page, limit } });
+    const res = await deduplicatedGet('/leave-type', { params: { ...params, page, limit } });
     const rawList = Array.isArray(res)
       ? res
       : Array.isArray(res?.leaves)

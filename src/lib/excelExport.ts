@@ -1,14 +1,15 @@
-import * as XLSX from 'xlsx';
+import type * as XLSXType from 'xlsx';
 
 /**
  * Exports a 2D array of rows to an .xlsx workbook with auto-fitted column widths
  * and row heights based on the cell contents.
  */
-export function exportAutoFitExcel(
+export async function exportAutoFitExcel(
   rows: Array<Array<string | number | boolean | null | undefined>>,
   fileName: string,
   sheetName = 'Sheet1'
-): void {
+): Promise<void> {
+  const XLSX = await import('xlsx');
   const normalizedRows = rows.map((row) =>
     row.map((cell) => (cell === null || cell === undefined ? '' : cell))
   );
@@ -17,7 +18,7 @@ export function exportAutoFitExcel(
 
   // Auto-calculate column widths from header & data lengths
   const colCount = normalizedRows.reduce((max, r) => Math.max(max, r.length), 0);
-  const colWidths: XLSX.ColInfo[] = [];
+  const colWidths: XLSXType.ColInfo[] = [];
   for (let c = 0; c < colCount; c++) {
     let maxLen = 8;
     for (let r = 0; r < normalizedRows.length; r++) {
@@ -34,7 +35,7 @@ export function exportAutoFitExcel(
   ws['!cols'] = colWidths;
 
   // Auto-calculate row heights based on line breaks & wrapped text
-  const rowHeights: XLSX.RowInfo[] = normalizedRows.map((row, rowIdx) => {
+  const rowHeights: XLSXType.RowInfo[] = normalizedRows.map((row, rowIdx) => {
     let maxLines = 1;
     row.forEach((cell, colIdx) => {
       const str = String(cell ?? '');

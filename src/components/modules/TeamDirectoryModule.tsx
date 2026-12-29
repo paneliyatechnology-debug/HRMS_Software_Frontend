@@ -108,14 +108,11 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [myTeamsRes, allTeamsRes, deptsRes, desigsRes, directRes, staffRes, dashRes, companyRes, directoryUsersRes] = await Promise.all([
+      const [myTeamsRes, allTeamsRes, deptsRes, desigsRes, companyRes, directoryUsersRes] = await Promise.all([
         api.listMyTeams().catch(() => null),
         api.listTeams().catch(() => null),
         api.getDepartments().catch(() => []),
         api.getDesignations().catch(() => []),
-        api.listDirectChats().catch(() => null),
-        api.listStaffThreads().catch(() => null),
-        api.getDashboard().catch(() => null),
         api.getMyCompany().catch(() => null),
         api.listCompanyDirectory().catch(() => []),
       ]);
@@ -219,9 +216,9 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         .filter(Boolean);
       setDesignationsMeta(Array.from(new Set(rawDesigs)));
 
-      const directList = extractList(directRes);
-      const staffList = extractList(staffRes, 'staff');
-      const dashStaff = Array.isArray((dashRes as any)?.employees) ? (dashRes as any).employees : [];
+      const directList: any[] = [];
+      const staffList: any[] = [];
+      const dashStaff: any[] = [];
       const userCompId = String((user as any)?.companyId || '').trim();
       const directoryUsers = (Array.isArray(directoryUsersRes) ? directoryUsersRes : []).filter((u: any) =>
         !userCompId || !u?.companyId || String(u.companyId) === userCompId

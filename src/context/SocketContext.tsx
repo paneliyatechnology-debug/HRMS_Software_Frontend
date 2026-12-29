@@ -199,8 +199,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   };
 
   useEffect(() => {
-    void refreshNotices();
-  }, [isAuthenticated, user?.id, user?.role, planStatus.checked, planStatus.premium]);
+    if (!isAuthenticated || !user?.id) {
+      setNotices([]);
+      setNoticesError(null);
+    }
+  }, [isAuthenticated, user?.id]);
 
   useEffect(() => {
     const handleLogoutResetFcm = () => {
@@ -346,7 +349,6 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         return [{ id, kind: 'message' as const, title, message, module: mod, createdAt: new Date().toISOString() }, ...prev].slice(0, 40);
       });
       showToast({ title, message, type: 'info', module: mod });
-      void refreshNotices();
     }).then((fn) => {
       if (!active) {
         fn?.();
@@ -590,7 +592,6 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     s.on('connect', () => {
       setIsConnected(true);
       console.log('⚡ Connected to Paneliya Enterprise WebSocket Gateway');
-      void refreshNotices();
 
       // Gateway drops direct messages until this identity is stored on the socket.
       s.emit('register', registerPayload);

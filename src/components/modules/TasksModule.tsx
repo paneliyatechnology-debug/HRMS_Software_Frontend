@@ -53,7 +53,12 @@ export interface TaskItem {
   dueDate?: string;
   endDate?: string;
   teamId?: string;
+  teamName?: string | null;
+  departmentId?: string | null;
+  departmentName?: string | null;
   assigneeId?: string;
+  assigneeName?: string | null;
+  createdByName?: string | null;
   assignee?: {
     id: string;
     fullName?: string;
@@ -829,6 +834,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                       const assigneeName =
                         task.assignee?.fullName ||
                         (task.assignee?.firstName ? `${task.assignee.firstName} ${task.assignee.lastName || ''}`.trim() : null) ||
+                        task.assigneeName ||
                         (matchedEmp ? `${matchedEmp.firstName} ${matchedEmp.lastName}`.trim() : null) ||
                         'Unassigned';
                       const shortDate = task.endDate || task.dueDate
@@ -1218,6 +1224,27 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Priority</span>
                       <p className="font-bold text-slate-800 mt-0.5">{viewTaskData?.priority}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Department</span>
+                      <p className="font-medium text-slate-700 mt-0.5">{viewTaskData?.departmentName || '—'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Team</span>
+                      <p className="font-medium text-slate-700 mt-0.5">{viewTaskData?.team?.name || viewTaskData?.teamName || '—'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Assigned To</span>
+                      <p className="font-medium text-slate-700 mt-0.5">
+                        {viewTaskData?.assignee?.fullName || viewTaskData?.assigneeName || '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Assigned / Created By</span>
+                      <p className="font-medium text-slate-700 mt-0.5">{viewTaskData?.createdByName || '—'}</p>
                     </div>
                   </div>
 

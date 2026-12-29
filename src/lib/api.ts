@@ -3471,6 +3471,16 @@ function fromApiTask(task: any) {
   const priority = String(task.priority || '');
   return {
     ...task,
+    assignee:
+      task.assignee ||
+      (task.assigneeName
+        ? { id: String(task.assigneeId || ''), fullName: String(task.assigneeName) }
+        : undefined),
+    team:
+      task.team ||
+      (task.teamName
+        ? { id: String(task.teamId || ''), name: String(task.teamName) }
+        : undefined),
     status: status === 'Pending' ? 'TODO' : status === 'In Progress' ? 'IN_PROGRESS' : status === 'In Review' ? 'IN_REVIEW' : status === 'Done' ? 'COMPLETED' : status,
     priority: priority === 'Low' ? 'LOW' : priority === 'Medium' ? 'MEDIUM' : priority === 'High' ? 'HIGH' : priority,
   };

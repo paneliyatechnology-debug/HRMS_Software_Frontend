@@ -217,6 +217,13 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   useEffect(() => {
     const handleLogoutResetFcm = () => {
       fcmSavedInSession = '';
+      setFcmToken(null);
+      setFcmEnabled(false);
+      setNotices([]);
+      setReadNoticeIds([]);
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('hrms_fcm_saved_token');
+      }
       void clearFcmToken();
     };
     window.addEventListener('hrms_auth_logout', handleLogoutResetFcm);

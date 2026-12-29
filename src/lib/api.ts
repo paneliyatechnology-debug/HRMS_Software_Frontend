@@ -542,13 +542,16 @@ async function resetPassword(data: { token?: string; password: string; confirmPa
 }
 
 // 6. POST /users/logout
-async function logout() {
+async function logout(fcmToken?: string) {
   clearProactiveRefreshTimer();
   const storedRefresh =
     typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_refresh_token') || undefined : undefined;
   try {
     clearApiCache();
-    const response = await http.post('/users/logout', storedRefresh ? { refreshToken: storedRefresh } : {});
+    const payload: Record<string, string> = {};
+    if (storedRefresh) payload.refreshToken = storedRefresh;
+    if (fcmToken) payload.fcmToken = fcmToken;
+    const response = await http.post('/users/logout', payload);
     return response.data;
   } catch {
     clearApiCache();

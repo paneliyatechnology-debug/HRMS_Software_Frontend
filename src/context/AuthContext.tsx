@@ -844,7 +844,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-    // Clear client session state & cookies immediately so any refresh or route guard sees logged-out state
+    let activeFcmToken: string | undefined;
+    try {
+      const savedPair = sessionStorage.getItem('hrms_fcm_saved_token') || '';
+      const idx = savedPair.indexOf(':');
+      if (idx > 0) activeFcmToken = savedPair.slice(idx + 1).trim() || undefined;
+    } catch { }
+
+    // Remove FCM token and revoke backend session BEFORE clearing auth cookies/storage
+    try {
+      await api.removeFcmToken(activeFcmToken);
+    } catch { }
+    try {
+      await api.logout(activeFcmToken);
+    } catch { }
+
+    // Clear client session state & cookies so any refresh or route guard sees logged-out state
     setIsAuthenticated(false);
     setUser(emptyUser);
     removeCookie('hrms_is_authenticated');
@@ -858,12 +873,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     removeCookie('token');
     try {
       sessionStorage.removeItem('hrms_auth_user_full');
+      sessionStorage.removeItem('hrms_fcm_saved_token');
     } catch { }
     purgeAuthLocalStorage();
     window.dispatchEvent(new Event('hrms_auth_logout'));
-    try {
-      await api.logout();
-    } catch { }
   };
 
   const hasPermission = (action: string): boolean => {

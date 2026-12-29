@@ -965,7 +965,7 @@ function backendDocToEmployeeDocument(d: any) {
 }
 
 // 12. POST /documents (Add document - multipart/form-data)
-async function createDocument(data: FormData | { title: string; file: File; userId?: string; companyId?: string }) {
+async function createDocument(data: FormData | { title: string; category?: string; file: File; userId?: string; companyId?: string }) {
   try {
     let form: FormData;
     if (data instanceof FormData) {
@@ -973,6 +973,7 @@ async function createDocument(data: FormData | { title: string; file: File; user
     } else {
       form = new FormData();
       form.append('title', data.title || '');
+      if (data.category) form.append('category', data.category);
       form.append('userId', data.userId || '');
       form.append('companyId', data.companyId || '');
       if (data.file) {
@@ -995,7 +996,7 @@ async function createDocument(data: FormData | { title: string; file: File; user
 }
 
 // 13. GET /documents (List documents)
-async function listDocuments(params?: { page?: number; limit?: number; userId?: string; scope?: string; companyId?: string }) {
+async function listDocuments(params?: { page?: number; limit?: number; userId?: string; scope?: string; category?: string; companyId?: string }) {
   try {
     return await deduplicatedGet('/documents', { params });
   } catch (error) {

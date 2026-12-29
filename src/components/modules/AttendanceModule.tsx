@@ -241,6 +241,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     if (isMatchEmployee(r, selfEmployee.id) || isMatchEmployee(r, user?.id) || isMatchEmployee(r, user?.employeeId) || isMatchEmployee(r, myEmpId)) return true;
     if (r.employeeName && myFullName && r.employeeName.toLowerCase().trim() === myFullName) return true;
     if (matchedEmployee && r.employeeName && `${matchedEmployee.firstName} ${matchedEmployee.lastName}`.toLowerCase().trim() === r.employeeName.toLowerCase().trim()) return true;
+    if (isEmployeeView && !recEmpId && !(r as any).userId && (!r.employeeName || r.employeeName === 'Staff Member')) return true;
     return false;
   };
 
@@ -337,16 +338,39 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
     setDateLoading(true);
     try {
+      const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+      const monthNum = Number(from.slice(5, 7));
+      const yearNum = Number(from.slice(0, 4));
       const collected: AttendanceRecord[] = [];
       let pageNum = 1;
       while (pageNum <= 20) {
-        const res: any = await api.getAttendance({ startDate: from, endDate: to, page: pageNum, limit: 50 });
+        const queryParams: Record<string, any> = sameMonth
+          ? { date: 'all', month: monthNum, year: yearNum, page: pageNum, limit: 100 }
+          : { date: 'all', page: pageNum, limit: 100 };
+        const res: any = await api.getAttendance(queryParams);
         const list: AttendanceRecord[] = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
         collected.push(...list);
-        if (list.length < 50) break;
+        if (list.length < 100) break;
         pageNum += 1;
       }
-      setDateRecords(collected);
+      const normalizeDate = (r: any): string => {
+        const raw = r?.date || r?.todayDate || r?.attendanceDate || r?.startTime || r?.createdAt || '';
+        if (!raw) return '';
+        if (typeof raw === 'string' && raw.includes('T')) {
+          const parsed = new Date(raw);
+          if (!isNaN(parsed.getTime())) {
+            return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+          }
+          return raw.split('T')[0];
+        }
+        return String(raw).slice(0, 10);
+      };
+      const inRange = collected.filter((r) => {
+        const d = normalizeDate(r);
+        if (!d) return false;
+        return d >= from && d <= to;
+      });
+      setDateRecords(inRange);
     } catch {
       setDateRecords([]);
     } finally {
@@ -355,8 +379,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   }, []);
 
   useEffect(() => {
+    if (isEmployeeView) return;
     void fetchDateRangeRecords(startDate, endDate);
-  }, [startDate, endDate, fetchDateRangeRecords]);
+  }, [isEmployeeView, startDate, endDate, fetchDateRangeRecords]);
 
   useEffect(() => {
     if (!isEmployeeView) return;
@@ -631,6 +656,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   }, [detailEmp?.id, fetchEmpWorkStatus]);
 
   const fetchAttendanceSummaryAndCalendar = useCallback(async () => {
+    if ((resolvedTab as string) !== 'summary') return;
     try {
       const month = currentMonthIdx + 1;
       const year = currentYearNum;
@@ -649,7 +675,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     if (isFetchingWorkStatusRef.current) return;
     isFetchingWorkStatusRef.current = true;
     try {
-      clearApiCache('/attendance/logic');
       const data: any = await api.getAttendanceLogic();
       if (!data || typeof data !== 'object') return;
       setWorkStatusData(data);
@@ -665,8 +690,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     setHistoryLoading(true);
     setHistoryError('');
     try {
-      const res = await api.getWorkHistory(1, 100);
-      setHistorySessions(Array.isArray(res.sessions) ? res.sessions : []);
+      const res: any = await api.getWorkHistory(1, 100);
+      setHistorySessions(Array.isArray(res?.sessions) ? res.sessions : []);
     } catch (err: any) {
       setHistorySessions([]);
       setHistoryError(err?.message || 'Could not load attendance log history.');
@@ -676,15 +701,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   }, [isEmployeeView]);
 
   useEffect(() => {
+    if (isEmployeeView && (empStartDate || empEndDate)) return;
     void loadWorkHistory();
-  }, [loadWorkHistory]);
+  }, [isEmployeeView, empStartDate, empEndDate, loadWorkHistory]);
 
   useCompanyLive(['all', 'attendance', 'leaves', 'employees', 'settings'], () => {
     void fetchAttendanceSummaryAndCalendar();
     void fetchWorkStatus();
-    void loadWorkHistory();
-    void refreshWorkSession();
-    onRefresh?.();
+    if (!isEmployeeView || (!empStartDate && !empEndDate)) {
+      void loadWorkHistory();
+    }
   });
 
   const fetchWorkStatusRef = useRef(fetchWorkStatus);
@@ -694,14 +720,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const fetchSummaryCalRef = useRef(fetchAttendanceSummaryAndCalendar);
   fetchSummaryCalRef.current = fetchAttendanceSummaryAndCalendar;
 
-  // Sync logged in employee's work status from backend on mount, and on real punch updates
+  // Sync logged in employee's work status from backend on mount (only if not yet loaded by WorkSessionContext), and on real punch updates
   useEffect(() => {
-    fetchWorkStatusRef.current();
+    if (!sessionAttendanceLogic) {
+      fetchWorkStatusRef.current();
+    }
 
     const handleUpdate = () => {
       fetchWorkStatusRef.current();
-      loadWorkHistoryRef.current();
-      fetchSummaryCalRef.current();
     };
     window.addEventListener('hrms_work_status_updated', handleUpdate);
     return () => {

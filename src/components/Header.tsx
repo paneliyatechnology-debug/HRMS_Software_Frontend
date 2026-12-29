@@ -476,13 +476,13 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="flex items-center gap-1.5 sm:gap-4 shrink-0 min-w-0">
         <button
           onClick={onOpenSidebar}
-          className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-[10px] text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] lg:hidden transition-colors cursor-pointer shrink-0 active:scale-95"
+          className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-[10px] text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] md:hidden transition-colors cursor-pointer shrink-0 active:scale-95"
           title="Toggle navigation drawer"
           aria-label="Toggle navigation drawer"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div className={`flex items-center gap-2 lg:hidden min-w-0 transition-all duration-300 ${isScrolled ? 'max-w-[32px]' : 'max-w-[140px] min-[400px]:max-w-[190px] sm:max-w-none'}`}>
+        <div className={`flex items-center gap-2 md:hidden min-w-0 transition-all duration-300 ${isScrolled ? 'max-w-[32px]' : 'max-w-[140px] min-[400px]:max-w-[190px] sm:max-w-none'}`}>
           <div className={`w-7 h-7 rounded-[8px] bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800 text-xs shadow-xs shrink-0 overflow-hidden ${companyLogo ? '' : 'p-0.5'}`}>
             {companyLogo ? (
               <img

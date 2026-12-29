@@ -242,7 +242,7 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
       ['team', 'organization'].includes(targetModule) &&
       designations.length === 0;
     const needLeaves = false;
-    const needAttendance = !isSuperAdmin && targetModule === 'attendance';
+    const needAttendance = !isSuperAdmin && canReadCompanyLists && targetModule === 'attendance';
     const needPayroll = false;
     const needJobsAndCandidates =
       canReadCompanyLists && hasRecruitment && targetModule === 'recruitment';

@@ -1516,8 +1516,10 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
       checkOut = new Date(outPunch.punchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     }
   } else {
-    if (a.checkInAt) checkIn = new Date(a.checkInAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    if (a.checkOutAt) checkOut = new Date(a.checkOutAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    const rawIn = a.checkInAt || a.startTime;
+    const rawOut = a.checkOutAt || a.endTime;
+    if (rawIn) checkIn = new Date(rawIn).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    if (rawOut) checkOut = new Date(rawOut).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   }
 
   let status: 'Present' | 'Absent' | 'Late' | 'Half Day' | 'On Leave' = 'Present';
@@ -1558,7 +1560,18 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
       '',
     employeeCode: a.employeeCode || (a.user?.employeeCode) || 'EMP',
     departmentName: a.departmentName || (a.user?.departmentName) || 'General',
-    date: String(a.workDate || a.date || '').slice(0, 10) || new Date().toISOString().split('T')[0],
+    date: (() => {
+      const raw = a.workDate || a.date || a.attendanceDate || a.startTime || a.createdAt || '';
+      if (!raw) return new Date().toISOString().split('T')[0];
+      if (typeof raw === 'string' && raw.includes('T')) {
+        const parsed = new Date(raw);
+        if (!isNaN(parsed.getTime())) {
+          return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+        }
+        return raw.split('T')[0];
+      }
+      return String(raw).slice(0, 10);
+    })(),
     checkIn: checkIn && checkIn !== '--:--' ? checkIn : undefined,
     checkOut: checkOut && checkOut !== '--:--' ? checkOut : undefined,
     isOnBreak,
@@ -5009,7 +5022,17 @@ async function getWorkHistory(page = 1, limit = 100) {
 async function getAttendance(params?: any) {
   try {
     const res = await listAttendance(params);
-    const rawList = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : Array.isArray(res?.attendance) ? res.attendance : [];
+    const rawList = Array.isArray(res)
+      ? res
+      : Array.isArray(res?.data)
+        ? res.data
+        : Array.isArray(res?.attendance)
+          ? res.attendance
+          : Array.isArray(res?.sessions)
+            ? res.sessions
+            : Array.isArray(res?.records)
+              ? res.records
+              : [];
     return rawList.map(backendAttendanceToFrontend);
   } catch {
     return [];

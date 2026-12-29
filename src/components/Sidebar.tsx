@@ -198,15 +198,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isCollapsed = propIsCollapsed !== undefined ? propIsCollapsed : internalCollapsed;
   const [isDesktop, setIsDesktop] = useState(true);
+  const [isTabletRail, setIsTabletRail] = useState(false);
 
   useEffect(() => {
-    const check = () => setIsDesktop(window.innerWidth >= 1024);
+    const check = () => {
+      const w = window.innerWidth;
+      setIsDesktop(w >= 768);
+      setIsTabletRail(w >= 768 && w < 1024);
+    };
     check();
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  const effectiveCollapsed = isCollapsed && isDesktop;
+  const effectiveCollapsed = (isCollapsed || isTabletRail) && isDesktop;
 
   const [hoverFlyout, setHoverFlyout] = useState<{
     key: string;
@@ -269,7 +274,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (onSelectSubTab && (moduleId === 'organization' || subTab)) {
       onSelectSubTab(subTab || '');
     }
-    if (window.innerWidth < 1024) {
+    if (window.innerWidth < 768) {
       setIsOpen(false);
     }
   };
@@ -354,15 +359,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {isOpen && (
         <div
           data-no-stack="true"
-          className="fixed inset-0 bg-slate-900/15 z-40 lg:hidden"
+          style={{ backgroundColor: 'rgba(15, 23, 42, 0.35)' }}
+          className="fixed inset-0 z-[45] md:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}
 
       <aside
         id="sidebar"
-        className={`fixed lg:relative top-0 left-0 bottom-0 z-50 lg:z-30 h-screen lg:h-full w-[260px] max-w-[85vw] ${isCollapsed ? 'lg:w-[68px]' : 'lg:w-[214px]'
-          } bg-white text-[#212529] flex flex-col shrink-0 select-none transition-all duration-200 ease-in-out border-r border-[#e9ecef] shadow-xs ${isOpen ? 'translate-x-0 shadow-2xl lg:shadow-none' : '-translate-x-full lg:translate-x-0'
+        className={`fixed md:relative top-0 left-0 bottom-0 z-50 md:z-30 h-screen md:h-full w-[260px] max-w-[85vw] ${effectiveCollapsed ? 'md:w-[68px]' : 'md:w-[214px]'
+          } bg-white text-[#212529] flex flex-col shrink-0 select-none transition-all duration-200 ease-in-out border-r border-[#e9ecef] shadow-xs ${isOpen ? 'translate-x-0 shadow-2xl md:shadow-none' : '-translate-x-full md:translate-x-0'
           }`}
       >
         {/* Brand Header */}
@@ -418,7 +424,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {/* Close button for mobile */}
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 rounded-lg text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] lg:hidden cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] md:hidden cursor-pointer"
                   title="Close navigation"
                 >
                   <X className="w-5 h-5" />

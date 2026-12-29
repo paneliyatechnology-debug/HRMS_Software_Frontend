@@ -62,8 +62,9 @@ export const AIFloatingButton: React.FC = () => {
       setPos((prev) => {
         if (!prev) return prev;
         const size = 44;
+        const bottomReserve = window.innerWidth < 768 ? 88 : 12;
         const maxX = Math.max(12, window.innerWidth - size - 12);
-        const maxY = Math.max(12, window.innerHeight - size - 12);
+        const maxY = Math.max(12, window.innerHeight - size - bottomReserve);
         return {
           x: Math.min(Math.max(12, prev.x), maxX),
           y: Math.min(Math.max(12, prev.y), maxY),
@@ -233,7 +234,7 @@ export const AIFloatingButton: React.FC = () => {
             ? { left: `${pos.x}px`, top: `${pos.y}px`, right: 'auto', bottom: 'auto' }
             : undefined
         }
-        className={`fixed bottom-20 sm:bottom-6 right-5 z-[9989] w-11 h-11 rounded-full bg-gradient-to-br from-[#0d9444] via-[#087C35] to-[#044728] text-white shadow-[0_10px_22px_-6px_rgba(6,93,53,0.6),inset_0_2px_4px_rgba(255,255,255,0.35)] hover:shadow-[0_14px_28px_-6px_rgba(6,93,53,0.75),inset_0_2px_4px_rgba(255,255,255,0.45)] flex items-center justify-center touch-none select-none print:hidden ${
+        className={`fixed bottom-24 md:bottom-6 right-5 z-[9989] w-11 h-11 rounded-full bg-gradient-to-br from-[#0d9444] via-[#087C35] to-[#044728] text-white shadow-[0_10px_22px_-6px_rgba(6,93,53,0.6),inset_0_2px_4px_rgba(255,255,255,0.35)] hover:shadow-[0_14px_28px_-6px_rgba(6,93,53,0.75),inset_0_2px_4px_rgba(255,255,255,0.45)] flex items-center justify-center touch-none select-none print:hidden ${
           isDragging
             ? 'cursor-grabbing scale-105'
             : 'cursor-grab hover:scale-105 transition-[left,top,transform,box-shadow] duration-300 ease-out'

@@ -1283,13 +1283,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       ? formatSecondsToWords(session.totalBreakSeconds)
                       : '00h 00m 00s';
 
+      const attTotalHours = attendance?.totalHours ?? logic?.totalHours;
+      const attTotalMinutes = Number(attendance?.totalMinutes ?? logic?.totalMinutes ?? 0);
       const activeWorkedStr =
         sessionWorkedHMS && sessionWorkedHMS !== '00:00:00'
           ? sessionWorkedHMS
-          : logic?.totalHours && logic.totalHours !== '00:00:00'
-            ? logic.totalHours
-            : logic?.totalMinutes && logic.totalMinutes > 0
-              ? formatSecondsToHMS(logic.totalMinutes * 60)
+          : attTotalHours && attTotalHours !== '00:00:00'
+            ? attTotalHours
+            : attTotalMinutes > 0
+              ? formatSecondsToHMS(attTotalMinutes * 60)
               : summary?.totalDurationFormatted ||
               lastComp?.durationFormatted ||
               (summary?.totalSecondsWorked ? formatSecondsToHMS(summary.totalSecondsWorked) : undefined) ||
@@ -1322,12 +1324,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         isCompleted,
         isOnBreak,
         punches: rawPunchesList.length > 0 ? rawPunchesList : existingToday?.punches,
-        activeSeconds: (logic?.totalMinutes ? logic.totalMinutes * 60 : undefined) || summary?.totalSecondsWorked || session?.durationSeconds || existingToday?.activeSeconds || 0,
+        activeSeconds: (attTotalMinutes > 0 ? attTotalMinutes * 60 : undefined) || summary?.totalSecondsWorked || session?.durationSeconds || existingToday?.activeSeconds || 0,
         breakSeconds: (logic?.breakMinutes ? logic.breakMinutes * 60 : undefined) || summary?.totalBreakSecondsToday || session?.totalBreakSeconds || existingToday?.breakSeconds || 0,
         formattedTotalBreak: breakTimeStr,
         durationFormatted: activeWorkedStr,
         breakDurationMinutes: logic?.breakMinutes || Math.round((summary?.totalBreakSecondsToday || session?.totalBreakSeconds || 0) / 60),
-        workingHours: Number(((logic?.totalMinutes ? logic.totalMinutes * 60 : (summary?.totalSecondsWorked || session?.durationSeconds || 0)) / 3600).toFixed(2)),
+        workingHours: Number(((attTotalMinutes > 0 ? attTotalMinutes * 60 : (summary?.totalSecondsWorked || session?.durationSeconds || 0)) / 3600).toFixed(2)),
         overtimeHours: 0,
         createdAt: rawInTime || session?.startTime || existingToday?.createdAt || new Date().toISOString(),
         sessionStartTime: rawInTime || statusDataToUse.clock?.sessionStartTime || existingToday?.sessionStartTime,

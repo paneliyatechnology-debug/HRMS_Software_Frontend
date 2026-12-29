@@ -1535,7 +1535,7 @@ export function extractRecordsFromWorkStatus(response: any, empList: Employee[] 
     const outP = punchesList.slice().reverse().find((p: any) => p.type === 'OUT' || p.type === 'CLOCK_OUT' || p.type === 'clock-out');
     const rawIn = inP?.punchedAt || inP?.time || inP?.timestamp || att?.checkInAt || att?.checkIn;
     const rawOut = outP?.punchedAt || outP?.time || outP?.timestamp || att?.checkOutAt || att?.checkOut;
-    const totalMins = Number(logic?.totalMinutes || att?.totalWorkMinutes || 0);
+    const totalMins = Number(att?.totalMinutes ?? logic?.totalMinutes ?? att?.totalWorkMinutes ?? 0);
     const breakMins = Number(logic?.breakMinutes || att?.totalBreakMinutes || 0);
     const brkSec = breakMins * 60;
     let activeSec = totalMins * 60;

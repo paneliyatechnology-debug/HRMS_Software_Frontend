@@ -1359,6 +1359,57 @@ async function getAttendanceLogic() {
   }
 }
 
+async function getMyAttendanceLogic() {
+  try {
+    return await deduplicatedGet('/attendance/my/logic', undefined, 0);
+  } catch (error) {
+    const message = axios.isAxiosError(error)
+      ? error.response?.data?.message
+      : error instanceof Error
+        ? error.message
+        : undefined;
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance status could not be loaded.');
+  }
+}
+
+async function getMyAttendance(params?: {
+  page?: number;
+  limit?: number;
+  date?: string;
+  month?: number | string;
+  year?: number | string;
+}) {
+  return await deduplicatedGet('/attendance/my', { params });
+}
+
+async function getMyAttendanceCalendar(params?: { month?: number | string; year?: number | string }) {
+  return await deduplicatedGet('/attendance/my/calendar', { params });
+}
+
+async function getMyAttendanceSummary(params?: { month?: number | string; year?: number | string }) {
+  return await deduplicatedGet('/attendance/my/summary', { params });
+}
+
+async function getAdminAttendance(params?: {
+  page?: number;
+  limit?: number;
+  date?: string;
+  month?: number | string;
+  year?: number | string;
+  userId?: string;
+  departmentId?: string;
+}) {
+  return await deduplicatedGet('/attendance/admin', { params });
+}
+
+async function getAdminAttendanceCalendar(params?: { month?: number | string; year?: number | string; employeeId?: string }) {
+  return await deduplicatedGet('/attendance/admin/calendar', { params });
+}
+
+async function getAdminAttendanceSummary(params?: { month?: number | string; year?: number | string; employeeId?: string }) {
+  return await deduplicatedGet('/attendance/admin/summary', { params });
+}
+
 // 20. GET /attendance/calendar (Attendance calendar)
 async function getAttendanceCalendar(params?: { month?: number | string; year?: number | string }) {
   try {
@@ -1600,9 +1651,41 @@ async function deleteCalendarEvent(eventId: string) {
 }
 
 // Helper to normalize attendance records
+function readSessionProfileFallback(): {
+  id: string;
+  companyId: string;
+  name: string;
+  avatarUrl: string;
+} {
+  if (typeof window === 'undefined') return { id: '', companyId: '', name: '', avatarUrl: '' };
+  try {
+    const raw = sessionStorage.getItem('hrms_auth_user_full') || getCookie('hrms_auth_user');
+    if (!raw) return { id: '', companyId: '', name: '', avatarUrl: '' };
+    const u = JSON.parse(raw);
+    const fullName = `${u?.firstName || ''} ${u?.lastName || ''}`.trim();
+    return {
+      id: String(u?.id || ''),
+      companyId: String(u?.companyId || ''),
+      name: fullName,
+      avatarUrl: String(u?.avatarUrl || ''),
+    };
+  } catch {
+    return { id: '', companyId: '', name: '', avatarUrl: '' };
+  }
+}
+
 function backendAttendanceToFrontend(a: any): AttendanceRecord {
   if (!a) return a;
-  const userName = a.userName || (a.user ? `${a.user.firstName || ''} ${a.user.lastName || ''}`.trim() : '') || a.employeeName || 'Staff Member';
+  const sessionUser =
+    !a.userName || !a.userId || !a.companyId
+      ? readSessionProfileFallback()
+      : { id: '', companyId: '', name: '', avatarUrl: '' };
+  const userName =
+    a.userName ||
+    (a.user ? `${a.user.firstName || ''} ${a.user.lastName || ''}`.trim() : '') ||
+    a.employeeName ||
+    sessionUser.name ||
+    'Staff Member';
   const punches = Array.isArray(a.punches) ? a.punches : [];
   let checkIn = a.checkIn || '';
   let checkOut = a.checkOut || '';
@@ -1636,9 +1719,9 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
   const punchPhoto = punches.find((p: any) => p?.photoUrl || p?.avatarUrl);
   return {
     id: a.id || `att-${Date.now()}`,
-    companyId: a.companyId || '',
-    employeeId: a.userId || a.employeeId || '',
-    userId: a.userId || a.employeeId || '',
+    companyId: a.companyId || sessionUser.companyId || '',
+    employeeId: a.userId || a.employeeId || sessionUser.id || '',
+    userId: a.userId || a.employeeId || sessionUser.id || '',
     employeeName: userName,
     avatarUrl:
       a.avatarUrl ||
@@ -1656,6 +1739,7 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
       a.employee?.avatar ||
       punchPhoto?.photoUrl ||
       punchPhoto?.avatarUrl ||
+      sessionUser.avatarUrl ||
       '',
     employeeCode: a.employeeCode || (a.user?.employeeCode) || 'EMP',
     departmentName: a.departmentName || (a.user?.departmentName) || 'General',
@@ -5672,6 +5756,13 @@ export const api = new Proxy({
   endBreak,
   resumeBreak,
   getAttendanceLogic,
+  getMyAttendanceLogic,
+  getMyAttendance,
+  getMyAttendanceCalendar,
+  getMyAttendanceSummary,
+  getAdminAttendance,
+  getAdminAttendanceCalendar,
+  getAdminAttendanceSummary,
   getWorkStatus,
   getAttendanceCalendar,
   getAttendanceSummary,

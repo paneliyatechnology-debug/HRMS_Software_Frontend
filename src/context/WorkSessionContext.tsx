@@ -392,7 +392,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setStatus(resolved);
     statusRef.current = resolved;
 
-    const backendTotalWorkedSecs = Number(logic.totalMinutes || 0) * 60;
+    const backendTotalWorkedSecs = Number(data?.attendance?.totalMinutes ?? logic.totalMinutes ?? 0) * 60;
     const backendTotalBreakSecs = Number(logic.breakMinutes || 0) * 60;
     const priorWorkedSecs = segmented.priorWorkedSeconds;
     const priorBreakSecs = segmented.priorBreakSeconds;

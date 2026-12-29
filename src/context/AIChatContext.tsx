@@ -55,6 +55,7 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const abortRef = useRef<AbortController | null>(null);
   const lastPromptRef = useRef<string>('');
+  const conversationsLoadedRef = useRef<boolean>(false);
 
   const roleUpper = String(user?.role || '').toUpperCase();
   const isPlanAllowed =
@@ -62,44 +63,18 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (planStatus.checked && planStatus.premium && (planStatus.features.length === 0 || planStatus.features.includes('ai_assistant')));
 
   const refreshHealth = useCallback(async () => {
-    if (!isAuthenticated) return;
-    try {
-      const h = await aiService.getHealth();
-      setHealth(h);
-    } catch {
-      setHealth({
-        enabled: true,
-        online: false,
-        provider: 'gemini',
-        model: 'gemini-3.5-flash-lite',
-        modelAvailable: false,
-        planAllowed: true,
-        error: 'Unable to reach AI service.',
-      });
-    }
-  }, [isAuthenticated]);
-
-  const loadSidebarData = useCallback(async () => {
-    if (!isAuthenticated || !isPlanAllowed) return;
-    try {
-      const [sug, convs] = await Promise.all([
-        aiService.getSuggestions().catch(() => []),
-        aiService.listConversations().catch(() => []),
-      ]);
-      setSuggestions(sug);
-      setConversations(convs);
-    } catch {
-      // ignore
-    }
-  }, [isAuthenticated, isPlanAllowed]);
+    // Health API call disabled to avoid unnecessary network requests
+  }, []);
 
   useEffect(() => {
     // Always clear previous user's active conversation when user changes or logs out
     setActiveConversationId(null);
     setMessages([]);
     setConversations([]);
+    setSuggestions([]);
     setError(null);
     setIsStreaming(false);
+    conversationsLoadedRef.current = false;
 
     if (!isAuthenticated || !user?.id) {
       setIsOpen(false);
@@ -107,10 +82,26 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
     if (isPlanAllowed) {
-      void refreshHealth();
-      void loadSidebarData();
+      setHealth({
+        enabled: true,
+        online: true,
+        provider: 'gemini',
+        model: 'gemini',
+        modelAvailable: true,
+        planAllowed: true,
+      });
     }
-  }, [isAuthenticated, user?.id, isPlanAllowed, refreshHealth, loadSidebarData]);
+  }, [isAuthenticated, user?.id, isPlanAllowed]);
+
+  useEffect(() => {
+    if (!isOpen || !isAuthenticated || !isPlanAllowed) return;
+    if (conversationsLoadedRef.current) return;
+    conversationsLoadedRef.current = true;
+    aiService
+      .listConversations()
+      .then((convs) => setConversations(convs))
+      .catch(() => undefined);
+  }, [isOpen, isAuthenticated, isPlanAllowed]);
 
   const startNewChat = useCallback(() => {
     if (abortRef.current) {
@@ -280,7 +271,6 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   : m,
               ),
             );
-            void loadSidebarData();
             cleanup();
           };
           const onErr = (ev: any) => {
@@ -378,7 +368,6 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             },
           },
         );
-        void loadSidebarData();
       } catch (err: any) {
         if (err?.name !== 'AbortError') {
           const msg = err?.message || 'Failed to get AI response.';
@@ -394,7 +383,7 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setIsStreaming(false);
       }
     },
-    [activeConversationId, isStreaming, loadSidebarData, socket],
+    [activeConversationId, isStreaming, socket],
   );
 
   const retryLast = useCallback(async () => {

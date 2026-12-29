@@ -282,21 +282,25 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
   useEffect(() => {
     if (!canManage) return;
-    api.getBankDetails().then((data) => setBankDate(data?.salaryDate || data?.date || '')).catch(() => undefined);
-    api.getEmployees().then((list) => {
-      if (Array.isArray(list)) {
-        setStaffOptions(
-          list
-            .filter((e: any) => String(e.role || '').toUpperCase() !== 'ADMIN')
-            .map((e: any) => ({
-              id: e.id,
-              name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email,
-              avatarUrl: e.avatarUrl || '',
-            })),
-        );
-      }
-    }).catch(() => undefined);
-  }, [canManage]);
+    if (activeTab === 'runs') {
+      api.getBankDetails().then((data) => setBankDate(data?.salaryDate || data?.date || '')).catch(() => undefined);
+    }
+    if ((activeTab === 'salaries' || activeTab === 'advances') && staffOptions.length === 0) {
+      api.getEmployees().then((list) => {
+        if (Array.isArray(list)) {
+          setStaffOptions(
+            list
+              .filter((e: any) => String(e.role || '').toUpperCase() !== 'ADMIN')
+              .map((e: any) => ({
+                id: e.id,
+                name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email,
+                avatarUrl: e.avatarUrl || '',
+              })),
+          );
+        }
+      }).catch(() => undefined);
+    }
+  }, [canManage, activeTab, staffOptions.length]);
 
   useEffect(() => {
     if (activeTab === 'salaries') fetchSalaries();
@@ -633,7 +637,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
     <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-6">
       {/* Dashboard KPIs */}
       {canManage && dashboard && activeTab !== 'my-payslips' && (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <div className="bg-white border border-slate-200 rounded-2xl p-4">
             <p className="text-[11px] font-semibold text-slate-500">Total Net Payroll</p>
             <p className="text-lg font-black text-slate-900 mt-1">{inr(dashboard.totalNetSalary)}</p>
@@ -1089,7 +1093,8 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <table className="w-full text-left border-collapse text-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left border-collapse text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px]">
                 <tr>
                   <th className="py-3 px-4">Employee</th>
@@ -1151,6 +1156,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 )}
               </tbody>
             </table>
+            </div>
           </div>
 
           {recoveries.length > 0 && (
@@ -1413,9 +1419,9 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
               <h3 className="text-base font-bold text-slate-900">Configure Salary Structure &amp; PF</h3>
               <button onClick={() => setEditingSalaryEmp(null)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
-            <form onSubmit={handleSaveSalary} className="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <form onSubmit={handleSaveSalary} className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
               {editingSalaryEmp.isNew && (
-                <div className="col-span-2 sm:col-span-3">
+                <div className="col-span-1 sm:col-span-2 md:col-span-3">
                   <label className="block font-semibold text-slate-700 mb-1">Employee</label>
                   <ThemedSelect value={salaryForm.userId} onChange={(e) => setSalaryForm((f) => ({ ...f, userId: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
                     {staffOptions.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}

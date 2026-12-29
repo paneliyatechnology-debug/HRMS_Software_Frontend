@@ -893,7 +893,7 @@ export const MeetingsModule: React.FC = () => {
             </div>
 
             {!editingMeeting && (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2">
                 {(['INSTANT', 'SCHEDULED', 'RECURRING'] as const).map((t) => (
                   <button
                     key={t}

@@ -248,8 +248,13 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
+  const loadedTabsRef = useRef<{ empId: string; bank?: boolean; photo?: boolean; attendance?: boolean; leave?: boolean }>({ empId: '' });
+
   React.useEffect(() => {
     setCurrentEmp(employee);
+    if (employee?.id !== loadedTabsRef.current.empId) {
+      loadedTabsRef.current = { empId: employee?.id || '' };
+    }
   }, [employee]);
 
   const isOwnProfile = Boolean(
@@ -265,12 +270,15 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
 
   useEffect(() => {
     if ((!isPageMode && !isOpen) || !canManageOwnBank) return;
+    if (activeTab !== 'bank' && activeTab !== 'personal') return;
+    if (loadedTabsRef.current.bank) return;
     let active = true;
     setBankLoading(true);
     setBankError(null);
     api.getBankDetails()
       .then((data) => {
         if (!active) return;
+        loadedTabsRef.current.bank = true;
         setBankDetails(data?.bank || null);
       })
       .catch((err: any) => {
@@ -283,25 +291,35 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isOpen, isPageMode, canManageOwnBank]);
+  }, [isOpen, isPageMode, canManageOwnBank, activeTab]);
 
   useEffect(() => {
     if ((!isOpen && !isPageMode) || !isOwnProfile) return;
+    if (activeTab !== 'personal') return;
+    if (loadedTabsRef.current.photo) return;
     let active = true;
     api.getPhotoAccess()
-      .then((access) => { if (active) setPhotoAccess(access); })
+      .then((access) => {
+        if (active) {
+          loadedTabsRef.current.photo = true;
+          setPhotoAccess(access);
+        }
+      })
       .catch(() => { if (active) setPhotoAccess(null); });
     return () => { active = false; };
-  }, [isOpen, isOwnProfile, currentEmp?.avatarUrl]);
+  }, [isOpen, isPageMode, isOwnProfile, currentEmp?.avatarUrl, activeTab]);
 
   React.useEffect(() => {
     if ((!isOpen && !isPageMode) || !currentEmp) return;
+    if (activeTab !== 'attendance') return;
+    if (loadedTabsRef.current.attendance && loadedTabsRef.current.empId === currentEmp.id) return;
     let active = true;
     const loadEmployeeAttendance = async () => {
       setEmpAttendanceLoading(true);
       try {
         const allRecords = await api.getAttendance().catch(() => [] as AttendanceRecord[]);
         if (!active) return;
+        loadedTabsRef.current.attendance = true;
 
         const candIds = [
           currentEmp.id,
@@ -343,10 +361,12 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isOpen, isPageMode, currentEmp]);
+  }, [isOpen, isPageMode, currentEmp, activeTab]);
 
   React.useEffect(() => {
     if ((!isOpen && !isPageMode) || !currentEmp) return;
+    if (activeTab !== 'leave') return;
+    if (loadedTabsRef.current.leave && loadedTabsRef.current.empId === currentEmp.id) return;
     const profileRole = String(currentEmp.role || '').toUpperCase();
     if (['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(profileRole)) {
       setEmpLeaveSummary(null);
@@ -378,6 +398,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
           api.listLeaveTypes(compId ? { companyId: compId } : undefined).catch(() => []),
         ]);
         if (!active) return;
+        loadedTabsRef.current.leave = true;
 
         const allLeaves = Array.isArray(rawLeaves) ? rawLeaves : [];
         const empLeaves = allLeaves.filter((l) => {
@@ -421,7 +442,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
     return () => {
       active = false;
     };
-  }, [isOpen, isPageMode, currentEmp, user]);
+  }, [isOpen, isPageMode, currentEmp, user, activeTab]);
 
   const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [pendingAdminCropTarget, setPendingAdminCropTarget] = useState<{ employeeId: string; file: File } | null>(null);
@@ -1247,7 +1268,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                 }
                 return (
                   <div className="space-y-3">
-                    <div className="grid grid-cols-3 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
                         <span className="text-[10px] font-bold uppercase text-slate-400 block">Clock In</span>
                         <span className="font-mono font-bold text-slate-900 text-sm">{todayRec.checkIn || '-'}</span>
@@ -1300,7 +1321,7 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
                     ))}
                   </div>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-100 text-center">
                       <span className="text-[10px] font-bold uppercase text-slate-500 block">Casual</span>
                       <span className="text-base font-extrabold text-blue-700 block mt-0.5">{empLeaveSummary ? empLeaveSummary.casual.available : 0} Left</span>

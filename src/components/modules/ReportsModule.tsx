@@ -640,7 +640,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
       </div>
 
       {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-white">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 border-b border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-white">
         <div className="px-4 sm:px-6 py-4">
           <span className="text-xs font-medium text-slate-500 block">Active Headcount</span>
           <div className="mt-1 flex items-baseline justify-between gap-2">

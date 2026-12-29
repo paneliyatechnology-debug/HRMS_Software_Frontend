@@ -202,6 +202,11 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   const [duration, setDuration] = useState('');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'>('All');
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
   const statusDropdownRef = React.useRef<HTMLDivElement>(null);
@@ -258,7 +263,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const loadLeavesFromApi = React.useCallback(async () => {
     setLeavesListLoading(true);
     try {
-      if (search.trim()) {
+      if (debouncedSearch.trim()) {
         const list = await api.listLeaves({
           year: selectedYear || undefined,
           month: selectedMonth || undefined,
@@ -286,7 +291,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     } finally {
       setLeavesListLoading(false);
     }
-  }, [currentPage, statusFilter, search, selectedYear, selectedMonth]);
+  }, [currentPage, statusFilter, debouncedSearch, selectedYear, selectedMonth]);
 
   useEffect(() => {
     void loadLeavesFromApi();

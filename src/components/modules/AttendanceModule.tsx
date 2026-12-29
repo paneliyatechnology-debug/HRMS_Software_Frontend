@@ -699,8 +699,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   // Sync logged in employee's work status from backend on mount, and on real punch updates
   useEffect(() => {
     fetchWorkStatusRef.current();
-    loadWorkHistoryRef.current();
-    fetchSummaryCalRef.current();
 
     const handleUpdate = () => {
       fetchWorkStatusRef.current();
@@ -4779,8 +4777,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                   {/* TAB 2: Dynamic Monthly Calendar Matrix */}
                   {detailModalTab === 'matrix' && (
-                    <div className="flex-1 overflow-y-auto border border-slate-100 rounded-2xl [scrollbar-width:thin] min-h-[220px]">
-                      <table className="w-full text-left text-xs border-collapse">
+                    <div className="flex-1 overflow-x-auto overflow-y-auto border border-slate-100 rounded-2xl [scrollbar-width:thin] min-h-[220px]">
+                      <table className="w-full min-w-[540px] text-left text-xs border-collapse">
                         <thead className="bg-slate-50 sticky top-0 z-10 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                           <tr>
                             <th className="py-2.5 px-3">Date</th>

@@ -353,6 +353,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile backdrop */}
       {isOpen && (
         <div
+          data-no-stack="true"
           className="fixed inset-0 bg-slate-900/15 z-40 lg:hidden"
           onClick={() => setIsOpen(false)}
         />

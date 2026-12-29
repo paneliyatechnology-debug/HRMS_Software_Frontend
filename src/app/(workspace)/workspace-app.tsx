@@ -207,7 +207,7 @@ useEffect(() => {
   return () => window.removeEventListener('keydown', handleGlobalKeyDown);
 }, []);
 
-const isFetchingDataRef = useRef(false);
+const loadSeqRef = useRef(0);
 const activeModuleRef = useRef(activeModule);
 activeModuleRef.current = activeModule;
 const employeesRef = useRef<Employee[]>([]);
@@ -216,8 +216,7 @@ const leavesRef = useRef<LeaveRequest[]>([]);
 leavesRef.current = leaves;
 
 const loadData = async (targetModule: string = activeModuleRef.current) => {
-  if (isFetchingDataRef.current) return;
-  isFetchingDataRef.current = true;
+  const reqSeq = ++loadSeqRef.current;
   try {
     const role = String(user?.role || '').toUpperCase();
     const isSuperAdmin = role === 'SUPER_ADMIN';
@@ -374,11 +373,9 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
     if (designationsData !== null) setDesignations(Array.isArray(designationsData) ? designationsData : []);
     if (jobsData !== null) setJobs(Array.isArray(jobsData) ? jobsData : []);
     if (candidatesData !== null) setCandidates(Array.isArray(candidatesData) ? candidatesData : []);
-    if (assetsData !== null) setAssets(Array.isArray(assetsData) ? assetsData : []);
+    if (assetsData !== null && reqSeq === loadSeqRef.current) setAssets(Array.isArray(assetsData) ? assetsData : []);
   } catch (err) {
     console.warn('API sync warning (using real data fallback):', err);
-  } finally {
-    isFetchingDataRef.current = false;
   }
 };
 
@@ -386,32 +383,14 @@ useEffect(() => {
   const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
   if (isAuthenticated && (isSuperAdmin || (planGate.checked && planGate.premium))) {
     void loadData(activeModule);
-    const pollInterval = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void loadData(activeModuleRef.current);
-      }
-    }, 60000);
     const handleUpdate = () => void loadData(activeModuleRef.current);
-    let lastResumeAt = 0;
-    const handleResumeSync = () => {
-      if (document.visibilityState && document.visibilityState !== 'visible') return;
-      const now = Date.now();
-      if (now - lastResumeAt < 30000) return;
-      lastResumeAt = now;
-      void loadData(activeModuleRef.current);
-    };
     window.addEventListener('hrms_employees_updated', handleUpdate);
     window.addEventListener('hrms_announcements_updated', handleUpdate);
     window.addEventListener('hrms_leaves_updated', handleUpdate);
-    document.addEventListener('visibilitychange', handleResumeSync);
-    window.addEventListener('focus', handleResumeSync);
     return () => {
-      clearInterval(pollInterval);
       window.removeEventListener('hrms_employees_updated', handleUpdate);
       window.removeEventListener('hrms_announcements_updated', handleUpdate);
       window.removeEventListener('hrms_leaves_updated', handleUpdate);
-      document.removeEventListener('visibilitychange', handleResumeSync);
-      window.removeEventListener('focus', handleResumeSync);
     };
   } else if (!isAuthenticated) {
     setEmployees([]);

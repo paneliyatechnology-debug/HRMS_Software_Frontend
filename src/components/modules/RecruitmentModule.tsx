@@ -1706,7 +1706,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
                 <div>
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     Basic Salary (₹)

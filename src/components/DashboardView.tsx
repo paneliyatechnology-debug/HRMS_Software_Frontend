@@ -382,25 +382,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setLiveTick((t) => t + 1);
   });
 
-  // Current system clock
-  const [currentTime, setCurrentTime] = useState<string>('');
-  const [currentDateString, setCurrentDateString] = useState<string>('');
-
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })
-      );
-      setCurrentDateString(
-        now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
-      );
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
   // Determine current active employee for self-service punch (memoized to prevent re-creation loops)
   const currentEmpId = user.employeeId || user.id || '';
   const currentEmp: Employee = useMemo(() => {

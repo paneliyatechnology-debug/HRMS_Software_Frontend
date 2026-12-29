@@ -634,16 +634,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     try {
       const month = currentMonthIdx + 1;
       const year = currentYearNum;
-      const [sumRes, calRes, monthAttRes] = await Promise.all([
-        api.getAttendanceSummary({ month, year }).catch(() => null),
+      const [calRes, monthAttRes] = await Promise.all([
         api.getAttendanceCalendar({ month, year }).catch(() => null),
         api.getAttendance({ month, year, limit: 1000 }).catch(() => []),
       ]);
-      if (sumRes) setAttendanceSummaryData(sumRes);
       if (calRes) setAttendanceCalendarData(calRes);
       setMonthlyRecords(Array.isArray(monthAttRes) ? monthAttRes : []);
     } catch (err) {
-      console.warn('[AttendanceModule] Could not load attendance summary/calendar:', err);
+      console.warn('[AttendanceModule] Could not load attendance calendar:', err);
     }
   }, [currentMonthIdx, currentYearNum]);
 

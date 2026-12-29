@@ -644,8 +644,9 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
   }, [isAuthenticated, user?.id, user?.role, planStatus.checked, planStatus.premium, refresh, applyAttendanceLogic, tick]);
 
-  // Master 1-second live chronometer tick
+  // Master 1-second live chronometer tick (only active while working or on break)
   useEffect(() => {
+    if (status !== 'working' && status !== 'on_break') return;
     const interval = setInterval(() => {
       tick();
     }, 1000);
@@ -653,7 +654,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return () => {
       clearInterval(interval);
     };
-  }, [tick]);
+  }, [status, tick]);
 
   /**
    * Action 1: Check In (Start Work / Clock In Again)

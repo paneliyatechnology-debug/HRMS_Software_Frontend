@@ -117,6 +117,7 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
     markNoticeRead,
     markAllNoticesRead,
     clearNotices,
+    refreshNotices,
     fcmPermission,
     fcmConfigured,
     fcmEnabled,
@@ -134,6 +135,10 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
     const dt = new Date();
     dt.setDate(dt.getDate() - 1);
     return toLocalDateKey(dt.toISOString());
+  }, []);
+
+  useEffect(() => {
+    void refreshNotices();
   }, []);
 
   useEffect(() => {

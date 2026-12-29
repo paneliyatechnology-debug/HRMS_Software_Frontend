@@ -120,12 +120,6 @@ export async function requestFcmToken(): Promise<{
       error: 'Firebase Web configuration is missing in .env.local.',
     };
   }
-  const { isSupported, getToken } = await import('firebase/messaging');
-  const supported = await isSupported().catch(() => false);
-  if (!supported) {
-    return { token: null, permission: 'unsupported', error: 'Firebase Cloud Messaging is not supported in this browser.' };
-  }
-
   let permission = Notification.permission;
   if (permission === 'default') {
     permission = await Notification.requestPermission();
@@ -136,6 +130,12 @@ export async function requestFcmToken(): Promise<{
       permission,
       error: permission === 'denied' ? 'Notification permission was denied in browser settings.' : 'Notification permission was not granted.',
     };
+  }
+
+  const { isSupported, getToken } = await import('firebase/messaging');
+  const supported = await isSupported().catch(() => false);
+  if (!supported) {
+    return { token: null, permission: 'unsupported', error: 'Firebase Cloud Messaging is not supported in this browser.' };
   }
 
   try {

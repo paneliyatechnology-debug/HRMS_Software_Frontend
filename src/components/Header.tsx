@@ -477,7 +477,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, [activeModule, activeSubTab, portalMode, user?.firstName, pageTitle]);
 
   return (
-    <header className="min-h-[56px] sm:min-h-[66px] pt-[env(safe-area-inset-top)] bg-white border-b border-[#e9ecef] px-2 sm:px-6 flex items-center justify-between sticky top-0 z-30 select-none shadow-2xs">
+    <header className="min-h-[56px] sm:min-h-[66px] pt-[env(safe-area-inset-top)] bg-white border-b border-[#e9ecef] px-2 sm:px-6 flex items-center justify-between sticky top-0 z-40 select-none shadow-2xs">
       {/* Left: Mobile Toggle, Back Button (nested pages), Brand Logo & Page Heading */}
       <div className="flex items-center gap-1.5 sm:gap-4 shrink-0 min-w-0">
         <button

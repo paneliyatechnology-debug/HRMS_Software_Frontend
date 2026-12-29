@@ -1,17 +1,7 @@
 'use client';
 
-import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import {
-  getMessaging,
-  getToken,
-  isSupported,
-  onMessage,
-  deleteToken,
-  type Messaging,
-  type MessagePayload,
-  type Unsubscribe,
-} from 'firebase/messaging';
+import type { FirebaseApp } from 'firebase/app';
+import type { Messaging, MessagePayload, Unsubscribe } from 'firebase/messaging';
 
 export interface FirebaseWebConfig {
   apiKey: string;
@@ -56,12 +46,13 @@ export function getNotificationPermissionState(): NotificationPermission | 'unsu
   return Notification.permission;
 }
 
-export function getFirebaseApp(): FirebaseApp | null {
+export async function getFirebaseApp(): Promise<FirebaseApp | null> {
   if (typeof window === 'undefined') return null;
   const cfg = getFirebaseWebConfig();
   if (!cfg.apiKey || !cfg.projectId || !cfg.messagingSenderId || !cfg.appId) {
     return null;
   }
+  const { initializeApp, getApps, getApp } = await import('firebase/app');
   if (getApps().length > 0) {
     return getApp();
   }
@@ -71,9 +62,10 @@ export function getFirebaseApp(): FirebaseApp | null {
 export async function getFirebaseMessaging(): Promise<Messaging | null> {
   if (typeof window === 'undefined') return null;
   try {
+    const { isSupported, getMessaging } = await import('firebase/messaging');
     const supported = await isSupported();
     if (!supported) return null;
-    const app = getFirebaseApp();
+    const app = await getFirebaseApp();
     if (!app) return null;
     return getMessaging(app);
   } catch {
@@ -128,6 +120,7 @@ export async function requestFcmToken(): Promise<{
       error: 'Firebase Web configuration is missing in .env.local.',
     };
   }
+  const { isSupported, getToken } = await import('firebase/messaging');
   const supported = await isSupported().catch(() => false);
   if (!supported) {
     return { token: null, permission: 'unsupported', error: 'Firebase Cloud Messaging is not supported in this browser.' };
@@ -188,6 +181,7 @@ export async function clearFcmToken(): Promise<void> {
   try {
     const messaging = await getFirebaseMessaging();
     if (messaging) {
+      const { deleteToken } = await import('firebase/messaging');
       await deleteToken(messaging);
     }
   } catch {
@@ -196,10 +190,11 @@ export async function clearFcmToken(): Promise<void> {
 }
 
 export async function signInWithGooglePopup(): Promise<{ idToken: string }> {
-  const app = getFirebaseApp();
+  const app = await getFirebaseApp();
   if (!app) {
     throw new Error('Firebase Web configuration is missing. Check NEXT_PUBLIC_FIREBASE_* environment variables.');
   }
+  const { getAuth, GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
   const auth = getAuth(app);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
@@ -216,5 +211,6 @@ export async function subscribeForegroundMessages(
 ): Promise<Unsubscribe | null> {
   const messaging = await getFirebaseMessaging();
   if (!messaging) return null;
+  const { onMessage } = await import('firebase/messaging');
   return onMessage(messaging, callback);
 }

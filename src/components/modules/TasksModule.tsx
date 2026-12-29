@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
-import { useCompanyLive } from '../../lib/useCompanyLive';
 import {
   CheckSquare,
   Plus,
@@ -209,9 +208,23 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     fetchTeams();
     fetchTasks();
   }, [fetchTasks, user]);
-  useCompanyLive(['tasks', 'organization', 'employees'], () => {
-    void fetchTasks(false);
-  });
+
+  const lastLocalTaskMutationAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    const onTargetedTaskUpdate = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      // Only refetch on targeted user notification (app_notification with module === 'tasks'),
+      // ignoring company-wide company_data broadcasts so unrelated users don't call GET /tasks.
+      if (!detail || detail.module !== 'tasks') return;
+      if (Date.now() - lastLocalTaskMutationAtRef.current < 3000) return;
+      void fetchTasks(false);
+    };
+    window.addEventListener('hrms_tasks_updated', onTargetedTaskUpdate);
+    return () => {
+      window.removeEventListener('hrms_tasks_updated', onTargetedTaskUpdate);
+    };
+  }, [fetchTasks]);
 
   const getTodayLocalDate = () => {
     const d = new Date();
@@ -491,6 +504,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     );
 
     setStatusSubmitting(true);
+    lastLocalTaskMutationAtRef.current = Date.now();
     try {
       await api.editTask(task.id, {
         title: task.title,

@@ -123,6 +123,8 @@ const SocketContext = createContext<SocketContextType>({
   disablePushNotifications: async () => { },
 });
 
+let fcmSavedInSession = '';
+
 export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { isAuthenticated, user, role, planStatus } = useAuth();
   const [mounted, setMounted] = useState(false);
@@ -201,6 +203,20 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   }, [isAuthenticated, user?.id, user?.role, planStatus.checked, planStatus.premium]);
 
   useEffect(() => {
+    const handleLogoutResetFcm = () => {
+      fcmSavedInSession = '';
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('hrms_fcm_saved_token');
+      }
+      void clearFcmToken();
+    };
+    window.addEventListener('hrms_auth_logout', handleLogoutResetFcm);
+    return () => {
+      window.removeEventListener('hrms_auth_logout', handleLogoutResetFcm);
+    };
+  }, []);
+
+  useEffect(() => {
     setFcmPermission(getNotificationPermissionState());
     if (!isAuthenticated || !user?.id) {
       setFcmToken(null);
@@ -224,7 +240,18 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         if (cancelled) return;
         setFcmPermission(res.permission);
         if (res.token) {
-          await api.saveFcmToken(res.token).catch(() => { });
+          const savedPair = `${user.id}:${res.token}`;
+          const alreadySaved =
+            fcmSavedInSession === savedPair ||
+            (typeof window !== 'undefined' &&
+              sessionStorage.getItem('hrms_fcm_saved_token') === savedPair);
+          if (!alreadySaved) {
+            fcmSavedInSession = savedPair;
+            await api.saveFcmToken(res.token).catch(() => { });
+            if (typeof window !== 'undefined') {
+              sessionStorage.setItem('hrms_fcm_saved_token', savedPair);
+            }
+          }
           if (cancelled) return;
           if (typeof window !== 'undefined') localStorage.setItem(key, 'true');
           setFcmToken(res.token);

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -252,11 +252,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [selectedEmp, setSelectedEmp] = useState('All');
   const [selectedDept, setSelectedDept] = useState('All');
   const [selectedDesig, setSelectedDesig] = useState('All');
+  const getWeekStartDateString = () => {
+    const todayStr = getTodayDateString();
+    const baseDate = new Date(`${todayStr}T00:00:00`);
+    const weekStartDate = new Date(baseDate);
+    weekStartDate.setDate(baseDate.getDate() - ((baseDate.getDay() + 6) % 7));
+    return `${weekStartDate.getFullYear()}-${String(weekStartDate.getMonth() + 1).padStart(2, '0')}-${String(weekStartDate.getDate()).padStart(2, '0')}`;
+  };
+
   const [selectedDate, setSelectedDate] = useState(() => getTodayDateString());
-  const [startDate, setStartDate] = useState(() => getTodayDateString());
+  const [startDate, setStartDate] = useState(() => getWeekStartDateString());
   const [endDate, setEndDate] = useState(() => getTodayDateString());
   const [endDateOpenSignal, setEndDateOpenSignal] = useState(0);
-  const [empStartDate, setEmpStartDate] = useState(() => `${getTodayDateString().slice(0, 7)}-01`);
+  const [empStartDate, setEmpStartDate] = useState(() => getWeekStartDateString());
   const [empEndDate, setEmpEndDate] = useState(() => getTodayDateString());
   const [empEndDateOpenSignal, setEmpEndDateOpenSignal] = useState(0);
   const [showCustomDateFilter, setShowCustomDateFilter] = useState(false);
@@ -907,7 +915,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     };
   };
 
-  const attQ = attendanceSearch.trim().toLowerCase();
+  const deferredAttendanceSearch = useDeferredValue(attendanceSearch);
+  const attQ = deferredAttendanceSearch.trim().toLowerCase();
 
   const effectiveEmployees = React.useMemo(() => {
     if (employees.length > 0) return employees;

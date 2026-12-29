@@ -449,7 +449,7 @@ useEffect(() => {
   }
 }, [isAuthenticated, activeModule, user?.employeeId, user?.id, user?.role, planGate.checked, planGate.premium]);
 
-useCompanyLive(['all'], () => {
+useCompanyLive(['employees', 'recruitment', 'assets', 'organization', 'attendance'], () => {
   const isSuperAdmin = String(user?.role || '').toUpperCase() === 'SUPER_ADMIN';
   if (isAuthenticated && (isSuperAdmin || (planGate.checked && planGate.premium))) {
     void loadData();

@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getApiBaseUrl, getHttpApiBaseUrl } from './config';
 import { getCookie, setCookie, removeCookie } from './cookies';
+import { getAttendanceDevicePayload } from './deviceDetector';
 import { LeaveRequest, AttendanceRecord, LeaveDayBreakdown, LeaveDaySession } from '../types/hrms';
 
 export const http = axios.create({
@@ -79,6 +80,12 @@ http.interceptors.request.use((config) => {
       (typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_auth_token') || localStorage.getItem('bearerToken') || localStorage.getItem('accessToken') : null);
     if (token && !config.headers.Authorization) {
       config.headers.set('Authorization', `Bearer ${token}`);
+    }
+    const dev = getAttendanceDevicePayload();
+    if (dev.deviceFingerprint) {
+      config.headers.set('X-Device-Fingerprint', dev.deviceFingerprint);
+      config.headers.set('X-Device-Name', dev.deviceName);
+      config.headers.set('X-Client-Platform', 'web');
     }
   }
 
@@ -791,20 +798,36 @@ async function deleteCompany(companyId: string) {
 }
 
 async function getMyIp() {
-  return await deduplicatedGet('/companies/my-ip', undefined, 5000) as { ip: string };
+  return await deduplicatedGet('/companies/my-ip', undefined, 5000) as { ip: string; ipVersion?: 'IPv4' | 'IPv6' | 'unknown' };
+}
+
+export type AttendanceVerificationMode =
+  | 'STANDARD'
+  | 'IP_ONLY'
+  | 'GPS_ONLY'
+  | 'FACE_ONLY'
+  | 'DEVICE_ONLY'
+  | 'COMBINED';
+
+export interface OfficeGeofenceApiData {
+  officeName: string;
+  latitude: number | null;
+  longitude: number | null;
+  radiusMeters: number;
+  enabled: boolean;
+  ipCheckEnabled?: boolean;
+  autoSyncIp?: boolean;
+  dynamicIpFallbackEnabled?: boolean;
+  verificationMode?: AttendanceVerificationMode;
+  faceVerificationRequired?: boolean;
+  deviceVerificationRequired?: boolean;
+  allowedIpAddresses?: string[];
+  currentIp?: string;
+  currentIpVersion?: 'IPv4' | 'IPv6' | 'unknown';
 }
 
 async function getGeofence() {
-  return await deduplicatedGet('/companies/geofence', undefined, 5000) as {
-    officeName: string;
-    latitude: number;
-    longitude: number;
-    radiusMeters: number;
-    enabled: boolean;
-    ipCheckEnabled?: boolean;
-    autoSyncIp?: boolean;
-    allowedIpAddresses?: string[];
-  };
+  return await deduplicatedGet('/companies/geofence', undefined, 5000) as OfficeGeofenceApiData;
 }
 
 async function saveGeofence(data: {
@@ -814,21 +837,34 @@ async function saveGeofence(data: {
   enabled: boolean;
   ipCheckEnabled?: boolean;
   autoSyncIp?: boolean;
+  dynamicIpFallbackEnabled?: boolean;
+  verificationMode?: AttendanceVerificationMode;
+  faceVerificationRequired?: boolean;
+  deviceVerificationRequired?: boolean;
   allowedIpAddresses?: string[];
   companyId?: string;
 }) {
   const response = await http.put('/companies/geofence', data, { headers: { 'Content-Type': 'application/json' } });
   clearApiCache('/companies/geofence');
-  return response.data as {
-    officeName: string;
-    latitude: number;
-    longitude: number;
-    radiusMeters: number;
-    enabled: boolean;
-    ipCheckEnabled?: boolean;
-    autoSyncIp?: boolean;
-    allowedIpAddresses?: string[];
-  };
+  clearApiCache('/attendance');
+  return response.data as OfficeGeofenceApiData;
+}
+
+async function addCurrentOfficeIp(companyId?: string) {
+  const response = await http.post(
+    '/companies/geofence/add-current-ip',
+    companyId ? { companyId } : {},
+    { headers: { 'Content-Type': 'application/json' } },
+  );
+  clearApiCache('/companies/geofence');
+  clearApiCache('/companies/my-ip');
+  clearApiCache('/attendance');
+  return response.data as { added: boolean; ip: string; ipVersion: string; geofence: OfficeGeofenceApiData };
+}
+
+async function listIpHistory(limit = 50) {
+  const data = await deduplicatedGet('/companies/geofence/ip-history', { params: { limit } }, 3000);
+  return Array.isArray(data?.data) ? data.data : [];
 }
 
 async function syncOfficeIp(data: { latitude?: number; longitude?: number; accuracy?: number; companyId?: string }) {
@@ -839,18 +875,11 @@ async function syncOfficeIp(data: { latitude?: number; longitude?: number; accur
   clearApiCache('/companies/my-ip');
   return response.data as {
     synced: boolean;
+    autoWhitelistDisabled?: boolean;
     ip?: string;
+    ipVersion?: string;
     reason?: string;
-    geofence?: {
-      officeName: string;
-      latitude: number;
-      longitude: number;
-      radiusMeters: number;
-      enabled: boolean;
-      ipCheckEnabled?: boolean;
-      autoSyncIp?: boolean;
-      allowedIpAddresses?: string[];
-    };
+    geofence?: OfficeGeofenceApiData;
   };
 }
 
@@ -1119,9 +1148,13 @@ async function faceKioskClock(data: {
   action?: 'clock-in' | 'clock-out' | 'break-in' | 'break-out';
   scanNonce?: string;
   kioskSessionToken?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
 }) {
   try {
     clearApiCache('/attendance');
+    const dev = getAttendanceDevicePayload();
     let response;
     if (data.photoBlob) {
       const form = new FormData();
@@ -1131,6 +1164,12 @@ async function faceKioskClock(data: {
       if (data.action) form.append('action', data.action);
       if (data.scanNonce) form.append('scanNonce', data.scanNonce);
       if (data.kioskSessionToken) form.append('kioskSessionToken', data.kioskSessionToken);
+      if (typeof data.latitude === 'number' && Number.isFinite(data.latitude)) form.append('latitude', String(data.latitude));
+      if (typeof data.longitude === 'number' && Number.isFinite(data.longitude)) form.append('longitude', String(data.longitude));
+      if (typeof data.accuracy === 'number' && Number.isFinite(data.accuracy)) form.append('accuracy', String(data.accuracy));
+      form.append('deviceFingerprint', dev.deviceFingerprint);
+      form.append('deviceName', dev.deviceName);
+      form.append('devicePlatform', 'kiosk');
       response = await http.post('/attendance/face-kiosk', form);
     } else {
       response = await http.post(
@@ -1141,6 +1180,11 @@ async function faceKioskClock(data: {
           action: data.action || undefined,
           scanNonce: data.scanNonce || undefined,
           kioskSessionToken: data.kioskSessionToken || undefined,
+          latitude: data.latitude,
+          longitude: data.longitude,
+          accuracy: data.accuracy,
+          ...dev,
+          devicePlatform: 'kiosk',
         },
         { headers: { 'Content-Type': 'application/json' } },
       );
@@ -1220,9 +1264,19 @@ async function verifyFace(faceDescriptor: number[]) {
 }
 
 // 17. POST /attendance/clock (Clock in, clock out, break in, break out)
-async function clock(data?: { flag: 'clock-in' | 'clock-out' | 'break-in' | 'break-out'; workMode?: string; note?: string; latitude?: number; longitude?: number; accuracy?: number; faceDescriptor?: number[]; photo?: string }) {
+async function clock(data?: {
+  flag: 'clock-in' | 'clock-out' | 'break-in' | 'break-out';
+  workMode?: string;
+  note?: string;
+  latitude?: number;
+  longitude?: number;
+  accuracy?: number;
+  faceDescriptor?: number[];
+  photo?: string;
+}) {
   try {
     clearApiCache('/attendance');
+    const dev = getAttendanceDevicePayload();
     const payload = {
       flag: data?.flag,
       workMode: data?.workMode || 'Office',
@@ -1232,6 +1286,7 @@ async function clock(data?: { flag: 'clock-in' | 'clock-out' | 'break-in' | 'bre
       accuracy: data?.accuracy,
       faceDescriptor: data?.faceDescriptor,
       photo: data?.photo,
+      ...dev,
     };
     const response = await http.post('/attendance/clock', payload, {
       headers: { 'Content-Type': 'application/json' },
@@ -1239,9 +1294,51 @@ async function clock(data?: { flag: 'clock-in' | 'clock-out' | 'break-in' | 'bre
     clearApiCache('/attendance');
     return response.data;
   } catch (error) {
-    const message = axios.isAxiosError(error) ? (error.response?.data?.message || error.response?.data?.error) : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance clock action failed.');
+    const respData = axios.isAxiosError(error) ? error.response?.data : undefined;
+    const message = respData?.message || respData?.error;
+    const err = new Error(Array.isArray(message) ? message.join(' ') : message || 'Attendance clock action failed.');
+    (err as Error & { code?: string; verification?: unknown }).code = respData?.code;
+    (err as Error & { code?: string; verification?: unknown }).verification = respData?.verification;
+    throw err;
   }
+}
+
+async function listRegisteredDevices(userId?: string) {
+  const data = await deduplicatedGet('/attendance/devices', { params: userId ? { userId } : undefined }, 3000);
+  return Array.isArray(data?.data) ? data.data : [];
+}
+
+async function registerAttendanceDevice(payload: {
+  userId?: string | null;
+  deviceFingerprint: string;
+  deviceName: string;
+  platform?: string;
+  deviceType?: string;
+  os?: string;
+  browser?: string;
+}) {
+  const res = await http.post('/attendance/devices', payload, { headers: { 'Content-Type': 'application/json' } });
+  clearApiCache('/attendance');
+  return res.data;
+}
+
+async function updateRegisteredDevice(id: string, patch: { isActive?: boolean; deviceName?: string }) {
+  const res = await http.patch(`/attendance/devices/${encodeURIComponent(id)}`, patch, {
+    headers: { 'Content-Type': 'application/json' },
+  });
+  clearApiCache('/attendance');
+  return res.data;
+}
+
+async function deleteRegisteredDevice(id: string) {
+  const res = await http.delete(`/attendance/devices/${encodeURIComponent(id)}`);
+  clearApiCache('/attendance');
+  return res.data;
+}
+
+async function listVerificationAudits(params?: { outcome?: string; userId?: string; limit?: number }) {
+  const data = await deduplicatedGet('/attendance/verification-audits', { params }, 3000);
+  return Array.isArray(data?.data) ? data.data : [];
 }
 
 // 19. GET /attendance/logic (Attendance logic)
@@ -5099,8 +5196,8 @@ const clockOut = (data?: { workMode?: string; note?: string; latitude?: number; 
 const checkOut = clockOut;
 const startWork = clockIn;
 const stopWork = clockOut;
-const startBreak = (data?: { note?: string }) => clock({ flag: 'break-in', note: data?.note });
-const endBreak = (data?: { note?: string }) => clock({ flag: 'break-out', note: data?.note });
+const startBreak = (data?: { workMode?: string; note?: string; latitude?: number; longitude?: number; accuracy?: number; faceDescriptor?: number[]; photo?: string }) => clock({ flag: 'break-in', ...data });
+const endBreak = (data?: { workMode?: string; note?: string; latitude?: number; longitude?: number; accuracy?: number; faceDescriptor?: number[]; photo?: string }) => clock({ flag: 'break-out', ...data });
 const resumeBreak = endBreak;
 const toggleBreak = startBreak;
 const getWorkStatus = getAttendanceLogic;
@@ -5537,6 +5634,8 @@ export const api = new Proxy({
   getMyIp,
   getGeofence,
   saveGeofence,
+  addCurrentOfficeIp,
+  listIpHistory,
   syncOfficeIp,
 
   // Documents (5)
@@ -5609,6 +5708,11 @@ export const api = new Proxy({
   acceptWfhRequest,
   rejectWfhRequest,
   cancelWfhRequest,
+  listRegisteredDevices,
+  registerAttendanceDevice,
+  updateRegisteredDevice,
+  deleteRegisteredDevice,
+  listVerificationAudits,
 
   // Leave Types (4)
   createLeaveType,

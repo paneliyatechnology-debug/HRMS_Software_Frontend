@@ -89,6 +89,7 @@ import {
   getEmployeeWFHMap,
   setEmployeeWFHStatus,
   isEmployeeWFHEnabled,
+  getCurrentGPSLocation,
 } from '../../lib/geoService';
 import { api, clearApiCache } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
@@ -2176,10 +2177,24 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     };
   }, [selfEmployee, records]);
 
+  const tryGpsCoords = async () => {
+    try {
+      const coords = await Promise.race([
+        getCurrentGPSLocation(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+      ]);
+      if (!coords) return {};
+      return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+    } catch {
+      return {};
+    }
+  };
+
   const handleCheckInAction = async () => {
     setActionLoading(true);
     try {
-      const res = await api.startWork({ workMode: 'Office', note: '' });
+      const gps = await tryGpsCoords();
+      const res = await api.startWork({ workMode: 'Office', note: '', ...gps });
       performCheckIn({
         id: selfEmployee.id || myEmpId,
         firstName: selfEmployee.firstName,
@@ -2190,6 +2205,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       showToast({ title: 'Shift Started', message: res?.message || 'Clocked in successfully! Work timer has started.', type: 'success' });
       onRefresh();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
+      }
       showToast({ title: 'Clock In Failed', message: err.message || 'Unable to clock in.', type: 'error' });
     } finally {
       setActionLoading(false);
@@ -2199,7 +2217,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const handleTakeBreakAction = async () => {
     setActionLoading(true);
     try {
-      const res = await api.startBreak({});
+      const gps = await tryGpsCoords();
+      const res = await api.startBreak({ workMode: 'Office', ...gps });
       const localRes = performTakeBreak(selfEmployee.id || myEmpId);
       showToast({ title: 'Break Started', message: res?.message || localRes?.message || 'Work timer paused! Enjoy your break.', type: 'info' });
       onRefresh();
@@ -2213,7 +2232,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const handleResumeWorkAction = async () => {
     setActionLoading(true);
     try {
-      const res = await api.resumeBreak({});
+      const gps = await tryGpsCoords();
+      const res = await api.resumeBreak({ workMode: 'Office', ...gps });
       const localRes = performResumeWork(selfEmployee.id || myEmpId);
       showToast({ title: 'Work Resumed', message: res?.message || localRes?.message || 'Work timer resumed and counting!', type: 'success' });
       onRefresh();
@@ -2227,7 +2247,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const handleCheckOutAction = async () => {
     setActionLoading(true);
     try {
-      const res = await api.stopWork({ workMode: 'Office', note: '' });
+      const gps = await tryGpsCoords();
+      const res = await api.stopWork({ workMode: 'Office', note: '', ...gps });
       const outRes = performCheckOut(selfEmployee.id || myEmpId, {
         remarks: 'Evening clock-out',
       });
@@ -2238,6 +2259,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       });
       onRefresh();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
+      }
       showToast({ title: 'Clock Out Failed', message: err.message || 'Unable to clock out.', type: 'error' });
     } finally {
       setActionLoading(false);

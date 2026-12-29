@@ -12,6 +12,7 @@ import { useAuth } from './AuthContext';
 import { canUseFaceSelfie } from '../lib/rolePermissions';
 import { useSocket } from './SocketContext';
 import { api, clearApiCache } from '../lib/api';
+import { getCurrentGPSLocation } from '../lib/geoService';
 import {
   formatSecondsToHMS,
   formatSecondsToWords,
@@ -658,6 +659,20 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
   /**
    * Action 1: Check In (Start Work / Clock In Again)
    */
+  const tryQuickGpsCoords = async (): Promise<{ latitude: number; longitude: number; accuracy: number } | null> => {
+    if (wfhApprovedTodayRef.current) return null;
+    try {
+      const coords = await Promise.race([
+        getCurrentGPSLocation(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+      ]);
+      if (!coords) return null;
+      return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+    } catch {
+      return null;
+    }
+  };
+
   const checkIn = useCallback(
     async (options?: { workMode?: 'Office' | 'Work From Home' | string; note?: string }): Promise<boolean> => {
       if (statusRef.current === 'completed') {
@@ -736,9 +751,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setLiveBreakWords('0s');
         tick();
 
+        const gps = await tryQuickGpsCoords();
         const res = await api.clockIn({
           workMode: options?.workMode || (wfhApprovedTodayRef.current ? 'Work From Home' : 'Office'),
           note: options?.note ?? 'Work shift start',
+          ...(gps || {}),
         });
 
         clearApiCache('/attendance');
@@ -778,6 +795,10 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
             type: 'info',
           });
           return true;
+        }
+        await refresh();
+        if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('hrms_open_clock_modal'));
         }
         const isLeaveBlocked = /leave/i.test(message);
         console.warn('[WorkSessionContext] Check-in notice:', message);
@@ -832,7 +853,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setLiveBreakWords('0s');
       tick();
 
-      const res = await api.startBreak({});
+      const gps = await tryQuickGpsCoords();
+      const res = await api.startBreak({
+        workMode: wfhApprovedTodayRef.current ? 'Work From Home' : 'Office',
+        ...(gps || {}),
+      });
       clearApiCache('/attendance');
 
       await refresh();
@@ -853,6 +878,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return true;
     } catch (err: any) {
       recentBreakAnchorMs.current = null;
+      await refresh();
       const message = String(err?.message || '');
       console.warn('[WorkSessionContext] Take break notice:', message);
       showToast({
@@ -898,7 +924,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       statusRef.current = 'working';
       tick();
 
-      const res = await api.resumeBreak({});
+      const gps = await tryQuickGpsCoords();
+      const res = await api.resumeBreak({
+        workMode: wfhApprovedTodayRef.current ? 'Work From Home' : 'Office',
+        ...(gps || {}),
+      });
       clearApiCache('/attendance');
 
       await refresh();
@@ -919,6 +949,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return true;
     } catch (err: any) {
       recentResumeAnchorMs.current = null;
+      await refresh();
       const message = String(err?.message || '');
       console.warn('[WorkSessionContext] Resume work notice:', message);
       showToast({
@@ -1002,9 +1033,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setTotalBreakHMS(formatSecondsToHMS(finalDayBreak));
         tick();
 
+        const gps = await tryQuickGpsCoords();
         const res = await api.clockOut({
           workMode: options?.workMode || (wfhApprovedTodayRef.current ? 'Work From Home' : 'Office'),
           note: options?.note ?? '',
+          ...(gps || {}),
         });
 
         clearApiCache('/attendance');
@@ -1027,6 +1060,10 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return true;
       } catch (err: any) {
         recentClockInAnchorMs.current = null;
+        await refresh();
+        if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('hrms_open_clock_modal'));
+        }
         const message = String(err?.message || '');
         console.warn('[WorkSessionContext] Check out notice:', message);
         showToast({

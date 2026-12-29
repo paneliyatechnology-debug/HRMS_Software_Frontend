@@ -626,19 +626,6 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         })
         .catch(() => { });
     }
-    if (roleUpper === 'ADMIN' && typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          void api.syncOfficeIp({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-          }).catch(() => { });
-        },
-        () => { },
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
-      );
-    }
     return () => {
       isMounted = false;
     };

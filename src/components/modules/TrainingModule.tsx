@@ -57,7 +57,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
 
   useEffect(() => {
     const isAnyOpen = isCreateOpen || isEnrollOpen || !!progressModalEnrollment;
-    if (!isAnyOpen) return;
+    if (!isAnyOpen) return; 
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -4749,10 +4749,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   </td>
                                   <td className="py-2.5 px-3 text-slate-700 font-mono align-top">
                                     {(() => {
+                                      const canonical = computeRowDurationsFromSnapshot(rec as any, liveNowMs);
                                       const punches = Array.isArray((rec as any)?.punches)
                                         ? [...(rec as any).punches].sort((a: any, b: any) => new Date(a.punchedAt).getTime() - new Date(b.punchedAt).getTime())
                                         : [];
-                                      const sessions: Array<{ start: string; end: string | null; minutes: number; active: boolean }> = [];
+                                      const sessions: Array<{ start: string; end: string | null; seconds: number; active: boolean }> = [];
                                       let openStart: Date | null = null;
                                       const fmtTime = (d: Date) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
                                       for (const p of punches) {
@@ -4762,27 +4763,25 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         if (t === 'BREAK_START' || t === 'BREAK') {
                                           openStart = at;
                                         } else if ((t === 'BREAK_END' || t === 'OUT') && openStart) {
-                                          const mins = Math.max(0, Math.round((at.getTime() - openStart.getTime()) / 60000));
+                                          const secs = Math.max(0, Math.floor((at.getTime() - openStart.getTime()) / 1000));
                                           sessions.push({
                                             start: fmtTime(openStart),
                                             end: t === 'BREAK_END' ? fmtTime(at) : null,
-                                            minutes: mins,
+                                            seconds: secs,
                                             active: false,
                                           });
                                           openStart = null;
                                         }
                                       }
                                       if (openStart) {
-                                        const mins = Math.max(0, Math.round((Date.now() - openStart.getTime()) / 60000));
-                                        sessions.push({ start: fmtTime(openStart), end: null, minutes: mins, active: true });
+                                        const secs = Math.max(0, Math.floor((liveNowMs - openStart.getTime()) / 1000));
+                                        sessions.push({ start: fmtTime(openStart), end: null, seconds: secs, active: true });
                                       }
-                                      const totalMins = Math.max(
-                                        Number(rec.breakDurationMinutes || 0),
-                                        sessions.reduce((acc, s) => acc + s.minutes, 0),
-                                      );
-                                      const totalLabel = totalMins >= 60
-                                        ? `${Math.floor(totalMins / 60)}h ${String(totalMins % 60).padStart(2, '0')}m`
-                                        : `${totalMins}m`;
+                                      const punchTotalSecs = sessions.reduce((acc, s) => acc + s.seconds, 0);
+                                      const totalSecs = canonical
+                                        ? canonical.breakSeconds
+                                        : Math.max(Number(rec.breakDurationMinutes || 0) * 60, punchTotalSecs);
+                                      const totalLabel = totalSecs > 0 ? formatSecondsToWords(totalSecs) : '0s';
 
                                       if (sessions.length === 0) {
                                         return <span>{(rec as any).formattedTotalBreak || totalLabel}</span>;
@@ -4799,9 +4798,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                                 <span>{s.start}</span>
                                                 <span className="mx-1 text-slate-400">→</span>
                                                 {s.active ? (
-                                                  <span className="text-amber-700 font-semibold">Active ({s.minutes}m)</span>
+                                                  <span className="text-amber-700 font-semibold">Active ({formatSecondsToWords(s.seconds)})</span>
                                                 ) : (
-                                                  <span>{s.end || '-'} ({s.minutes}m)</span>
+                                                  <span>{s.end || '-'} ({formatSecondsToWords(s.seconds)})</span>
                                                 )}
                                               </div>
                                             ))}
@@ -4812,6 +4811,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   </td>
                                   <td className="py-2.5 px-3 font-mono font-normal text-slate-900">
                                     {(() => {
+                                      const canonical = computeRowDurationsFromSnapshot(rec as any, liveNowMs);
+                                      if (canonical) return formatSecondsToHMS(canonical.workedSeconds);
+                                      const fromPunches = secondsFromPunches(rec).work;
+                                      if (fromPunches > 0) return formatSecondsToHMS(fromPunches);
                                       const liveSecs = getLiveActiveSeconds(rec);
                                       if (liveSecs > 0) return formatSecondsToHMS(liveSecs);
                                       const df = String((rec as any).durationFormatted || '');

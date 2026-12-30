@@ -441,6 +441,56 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsLoading(false);
   }, []);
 
+  // Live permission synchronization when Admin updates role or employee permissions
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const syncPermissions = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          api.clearApiCache?.('/users/profile');
+          const profile = await api.getProfile();
+          if (!profile?.user) return;
+          const permissions = profile.permissions || [];
+          const portal = portalFromPermissions(permissions) || 'employee';
+          const customMods = profile.user?.customModules;
+          const dynamicModules = Array.isArray(profile.allowedModules)
+            ? profile.allowedModules
+            : Array.isArray(customMods)
+              ? customMods
+              : profile.user?.allowedModules || profile.modules || undefined;
+          setUser((prev) => {
+            const next = {
+              ...prev,
+              ...profile.user,
+              customModules: customMods ?? null,
+              customPermissions: profile.user?.customPermissions ?? null,
+              hasCustomAccess: Boolean(profile.user?.hasCustomAccess),
+              permissionMatrix: profile.permissionMatrix ?? profile.user?.permissionMatrix ?? null,
+              industryModules: industryModuleKeys(profile.industry),
+              allowedModules: dynamicModules,
+              modules: profile.modules || profile.user?.modules || undefined,
+              permissions: Array.isArray(permissions) ? permissions : [],
+            };
+            saveAuthUserCookie(next);
+            setCookie('hrms_current_role', next.role || 'EMPLOYEE');
+            setCookie('hrms_portal_mode', portal);
+            return next;
+          });
+          setPortalModeState(portal);
+        } catch {
+          // Ignore transient refresh errors
+        }
+      }, 400);
+    };
+    window.addEventListener('hrms_employees_updated', syncPermissions);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('hrms_employees_updated', syncPermissions);
+    };
+  }, [isAuthenticated, user?.id]);
+
   useEffect(() => {
     const onSessionExpired = () => {
       setIsAuthenticated(false);

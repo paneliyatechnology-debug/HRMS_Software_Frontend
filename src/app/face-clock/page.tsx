@@ -197,20 +197,14 @@ export default function FaceClockPage() {
     action?: 'clock-in' | 'clock-out' | 'break-in' | 'break-out';
     scanNonce?: string;
   }): Promise<Awaited<ReturnType<typeof api.faceKioskClock>>> => {
-    let token = kioskSessionRef.current.token;
-    if (!token || Date.now() >= kioskSessionRef.current.expiresAt - 30000) {
-      const fresh = await api.getKioskSession();
-      kioskSessionRef.current = fresh;
-      token = fresh.token;
-    }
+    const session = await ensureKioskSession(false);
     const geo = await readKioskGeo();
     try {
-      return await api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: token });
+      return await api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: session.token });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '';
       if (/kiosk session/i.test(msg)) {
-        const fresh = await api.getKioskSession();
-        kioskSessionRef.current = fresh;
+        const fresh = await ensureKioskSession(true);
         return api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: fresh.token });
       }
       throw err;
@@ -223,6 +217,28 @@ export default function FaceClockPage() {
   const missedRef = useRef(0);
   const avgScanMsRef = useRef(120);
   const kioskSessionRef = useRef<{ token: string; expiresAt: number }>({ token: '', expiresAt: 0 });
+  const kioskSessionPromiseRef = useRef<Promise<{ token: string; expiresAt: number }> | null>(null);
+
+  const ensureKioskSession = async (forceRefresh = false): Promise<{ token: string; expiresAt: number }> => {
+    const current = kioskSessionRef.current;
+    if (!forceRefresh && current.token && Date.now() < current.expiresAt - 30000) {
+      return current;
+    }
+    if (kioskSessionPromiseRef.current) {
+      return kioskSessionPromiseRef.current;
+    }
+    const p = api
+      .getKioskSession()
+      .then((fresh) => {
+        kioskSessionRef.current = fresh;
+        return fresh;
+      })
+      .finally(() => {
+        kioskSessionPromiseRef.current = null;
+      });
+    kioskSessionPromiseRef.current = p;
+    return p;
+  };
   const holdRef = useRef(false);
   const holdUntilRef = useRef(0);
   const checkingRef = useRef(false);
@@ -415,29 +431,6 @@ export default function FaceClockPage() {
   useEffect(() => {
     voiceGenderRef.current = voiceGender;
   }, [voiceGender]);
-
-  useEffect(() => {
-    if (!isAuthenticated || !canOpenKiosk(user?.role, user) || (user as any)?.faceKioskOnly) return;
-    let cancelled = false;
-    api.getEmployees()
-      .then((list: any[]) => {
-        if (cancelled || !Array.isArray(list)) return;
-        const next = new Map<string, { designation?: string; employeeCode?: string }>();
-        for (const emp of list) {
-          const info = {
-            designation: emp.designationTitle || emp.designation || emp.role || undefined,
-            employeeCode: emp.employeeCode || undefined,
-          };
-          if (emp.id) next.set(String(emp.id), info);
-          if (emp.userId) next.set(String(emp.userId), info);
-        }
-        employeesMapRef.current = next;
-      })
-      .catch(() => { });
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated, user?.role]);
 
   useEffect(() => {
     if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
@@ -638,6 +631,23 @@ export default function FaceClockPage() {
       let captured: { blob: Blob; scale: number } | null = null;
       let analysis: Awaited<ReturnType<typeof api.analyzeFaceFrame>> | null = null;
       try {
+        // Local browser FaceDetector pre-check avoids sending empty frames to the backend
+        if (!pendingChoiceRef.current && typeof window !== 'undefined' && 'FaceDetector' in window) {
+          try {
+            const DetectorCtor = (window as unknown as { FaceDetector: new (opts?: { fastMode?: boolean; maxDetectedFaces?: number }) => { detect: (src: HTMLVideoElement) => Promise<unknown[]> } }).FaceDetector;
+            const localFaces = await new DetectorCtor({ fastMode: true, maxDetectedFaces: 2 }).detect(video);
+            if (Array.isArray(localFaces) && localFaces.length === 0) {
+              inFlight = false;
+              if (stopped) return;
+              missedRef.current += 1;
+              paintScan(overlayRef.current, video, null, 'ok');
+              updateStatus('Position your face inside the frame.');
+              return;
+            }
+          } catch {
+            // Fall back to server analysis when local FaceDetector is unsupported on this stream
+          }
+        }
         captured = await captureKioskFrame(video);
         if (!captured) {
           inFlight = false;
@@ -889,7 +899,7 @@ export default function FaceClockPage() {
     };
     const nextDelay = () => {
       if (errorBackoffMs > 0) return errorBackoffMs;
-      if (missedRef.current >= 2) return 500;
+      if (missedRef.current >= 2) return 1000;
       return 320;
     };
     const loop = async () => {

@@ -6,6 +6,7 @@ import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
+import { computeRowDurationsFromSnapshot } from '../../lib/attendanceTimer';
 import { exportAutoFitExcel } from '../../lib/excelExport';
 import {
   Calendar as CalendarIcon,
@@ -871,7 +872,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           presentDays++;
         }
 
-        const secs = getLiveActiveSeconds(rec);
+        const canonical = computeRowDurationsFromSnapshot(rec as any, Date.now());
+        const secs = canonical
+          ? canonical.workedSeconds
+          : Number((rec as any).totalMinutes || 0) * 60 || Number(rec.activeSeconds || 0);
         if (secs > 0) {
           totalWorkSeconds += secs;
         }
@@ -890,7 +894,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     const todaySummary = detailEmp && detailEmp.id === emp.id ? detailEmpStatusData?.todaySummary : null;
     if (todaySummary?.totalSecondsWorked && todaySummary.totalSecondsWorked > 0) {
       const todayRec = empRecordsMap.get(todayStr);
-      const todayRecSecs = todayRec ? getLiveActiveSeconds(todayRec) : 0;
+      const todayCanonical = todayRec ? computeRowDurationsFromSnapshot(todayRec as any, Date.now()) : null;
+      const todayRecSecs = todayCanonical
+        ? todayCanonical.workedSeconds
+        : todayRec
+          ? (Number((todayRec as any).totalMinutes || 0) * 60 || Number(todayRec.activeSeconds || 0))
+          : 0;
       if (todaySummary.totalSecondsWorked > todayRecSecs) {
         totalWorkSeconds += todaySummary.totalSecondsWorked - todayRecSecs;
       }
@@ -928,9 +937,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       totalHours: Number((totalWorkSeconds / 3600).toFixed(2)),
       avgDailyHours,
       allRecords: distinctLogs.sort((a, b) => {
-        const timeA = a.punches?.[0]?.timestamp || a.lastActiveTimestamp || a.createdAt || a.date || '';
-        const timeB = b.punches?.[0]?.timestamp || b.lastActiveTimestamp || b.createdAt || b.date || '';
-        return String(timeB).localeCompare(String(timeA));
+        const dateA = String((a as any).workDate || a.date || '').slice(0, 10);
+        const dateB = String((b as any).workDate || b.date || '').slice(0, 10);
+        if (dateA !== dateB) return dateB.localeCompare(dateA);
+        return String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
       }),
     };
   };
@@ -1377,8 +1387,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         isCompleted,
         isOnBreak,
         punches: rawPunchesList.length > 0 ? rawPunchesList : existingToday?.punches,
-        activeSeconds: (attTotalMinutes > 0 ? attTotalMinutes * 60 : undefined) || summary?.totalSecondsWorked || session?.durationSeconds || existingToday?.activeSeconds || 0,
-        breakSeconds: (logic?.breakMinutes ? logic.breakMinutes * 60 : undefined) || summary?.totalBreakSecondsToday || session?.totalBreakSeconds || existingToday?.breakSeconds || 0,
+        activeSeconds: (typeof logic?.accumulatedWorkSeconds === 'number' ? logic.accumulatedWorkSeconds : undefined) ?? ((attTotalMinutes > 0 ? attTotalMinutes * 60 : undefined) || summary?.totalSecondsWorked || session?.durationSeconds || existingToday?.activeSeconds || 0),
+        breakSeconds: (typeof logic?.accumulatedBreakSeconds === 'number' ? logic.accumulatedBreakSeconds : undefined) ?? ((logic?.breakMinutes ? logic.breakMinutes * 60 : undefined) || summary?.totalBreakSecondsToday || session?.totalBreakSeconds || existingToday?.breakSeconds || 0),
         formattedTotalBreak: breakTimeStr,
         durationFormatted: activeWorkedStr,
         breakDurationMinutes: logic?.breakMinutes || Math.round((summary?.totalBreakSecondsToday || session?.totalBreakSeconds || 0) / 60),
@@ -1386,10 +1396,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         overtimeHours: 0,
         createdAt: rawInTime || session?.startTime || existingToday?.createdAt || new Date().toISOString(),
         sessionStartTime: rawInTime || statusDataToUse.clock?.sessionStartTime || existingToday?.sessionStartTime,
-        openBreakStartTime: statusDataToUse.clock?.openBreakStartTime || null,
-        completedBreakSeconds: statusDataToUse.clock?.completedBreakSeconds,
-        sessionClosedBreakSeconds: statusDataToUse.clock?.sessionClosedBreakSeconds,
-        completedWorkSeconds: statusDataToUse.clock?.completedWorkSeconds,
+        openBreakStartTime: logic?.activeBreakStartedAt || statusDataToUse.clock?.openBreakStartTime || null,
+        completedBreakSeconds: typeof logic?.accumulatedBreakSeconds === 'number' ? logic.accumulatedBreakSeconds : statusDataToUse.clock?.completedBreakSeconds,
+        sessionClosedBreakSeconds: typeof logic?.accumulatedBreakSeconds === 'number' ? logic.accumulatedBreakSeconds : statusDataToUse.clock?.sessionClosedBreakSeconds,
+        completedWorkSeconds: typeof logic?.accumulatedWorkSeconds === 'number' ? logic.accumulatedWorkSeconds : statusDataToUse.clock?.completedWorkSeconds,
         isLive: hasActive,
       } as any;
 
@@ -1405,11 +1415,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
     }
 
-    // Sort descending by date (newest first)
+    // Sort descending by workDate (newest first)
     return Array.from(map.values()).sort((a, b) => {
-      const aTime = (a as any).createdAt || a.date || '';
-      const bTime = (b as any).createdAt || b.date || '';
-      return String(bTime).localeCompare(String(aTime));
+      const aDate = String((a as any).workDate || a.date || '').slice(0, 10);
+      const bDate = String((b as any).workDate || b.date || '').slice(0, 10);
+      return bDate.localeCompare(aDate);
     });
   }, [records, liveRecords, historySessions, dateRecords, startDate, endDate, selfEmployee, isMyAttendanceRecord, myEmpId, todaySummary, workStatusData, activeSession, lastCompletedSession, sessionPunches, sessionAttendanceLogic]);
 
@@ -1521,12 +1531,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     if (rec.breakDurationMinutes && rec.breakDurationMinutes > 0) {
       return rec.breakDurationMinutes * 60;
     }
+    const canonical = computeRowDurationsFromSnapshot(rec as any, Date.now());
+    if (canonical) return canonical.breakSeconds;
     if (rec.formattedTotalBreak) {
       const parsed = parseBreakTimeToSeconds(rec.formattedTotalBreak);
       if (parsed > 0) return parsed;
     }
-    const fromPunches = secondsFromPunches(rec).breakSeconds;
-    if (fromPunches > 0) return fromPunches;
     return 0;
   };
 
@@ -1556,17 +1566,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     if (rec.workingHours && rec.workingHours > 0) {
       return Math.round(rec.workingHours * 3600);
     }
-    if (rec.checkIn && rec.checkOut && rec.checkIn !== '-' && rec.checkOut !== '-') {
-      const inTs = parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt);
-      const outTs = parseTimeStringToTimestamp(rec.checkOut, rec.date);
-      const breakSecs = getRecordBreakSeconds(rec);
-      if (inTs > 0 && outTs > inTs) {
-        const gross = Math.max(0, Math.floor((outTs - inTs) / 1000));
-        return Math.max(0, gross - breakSecs);
-      }
-    }
-    const fromPunches = secondsFromPunches(rec).work;
-    if (fromPunches > 0) return fromPunches;
+    const canonical = computeRowDurationsFromSnapshot(rec as any, Date.now());
+    if (canonical) return canonical.workedSeconds;
+    const totalMins = Number((rec as any).totalMinutes || 0);
+    if (totalMins > 0) return totalMins * 60;
     return 0;
   };
 
@@ -4547,10 +4550,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   </td>
                                   <td className="py-1.5 px-2.5 text-slate-700 font-mono align-top">
                                     {(() => {
+                                      const canonical = computeRowDurationsFromSnapshot(rec as any, Date.now());
                                       const punches = Array.isArray((rec as any)?.punches)
                                         ? [...(rec as any).punches].sort((a: any, b: any) => new Date(a.punchedAt).getTime() - new Date(b.punchedAt).getTime())
                                         : [];
-                                      const sessions: Array<{ start: string; end: string | null; minutes: number; active: boolean }> = [];
+                                      const sessions: Array<{ start: string; end: string | null; seconds: number; active: boolean }> = [];
                                       let openStart: Date | null = null;
                                       const fmtTime = (d: Date) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
                                       for (const p of punches) {
@@ -4560,27 +4564,25 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                         if (t === 'BREAK_START' || t === 'BREAK') {
                                           openStart = at;
                                         } else if ((t === 'BREAK_END' || t === 'OUT') && openStart) {
-                                          const mins = Math.max(0, Math.round((at.getTime() - openStart.getTime()) / 60000));
+                                          const secs = Math.max(0, Math.floor((at.getTime() - openStart.getTime()) / 1000));
                                           sessions.push({
                                             start: fmtTime(openStart),
                                             end: t === 'BREAK_END' ? fmtTime(at) : null,
-                                            minutes: mins,
+                                            seconds: secs,
                                             active: false,
                                           });
                                           openStart = null;
                                         }
                                       }
                                       if (openStart) {
-                                        const mins = Math.max(0, Math.round((Date.now() - openStart.getTime()) / 60000));
-                                        sessions.push({ start: fmtTime(openStart), end: null, minutes: mins, active: true });
+                                        const secs = Math.max(0, Math.floor((Date.now() - openStart.getTime()) / 1000));
+                                        sessions.push({ start: fmtTime(openStart), end: null, seconds: secs, active: true });
                                       }
-                                      const totalMins = Math.max(
-                                        Number(rec.breakDurationMinutes || 0),
-                                        sessions.reduce((acc, s) => acc + s.minutes, 0),
-                                      );
-                                      const totalLabel = totalMins >= 60
-                                        ? `${Math.floor(totalMins / 60)}h ${String(totalMins % 60).padStart(2, '0')}m`
-                                        : `${totalMins}m`;
+                                      const punchTotalSecs = sessions.reduce((acc, s) => acc + s.seconds, 0);
+                                      const totalSecs = canonical
+                                        ? canonical.breakSeconds
+                                        : Math.max(Number(rec.breakDurationMinutes || 0) * 60, punchTotalSecs);
+                                      const totalLabel = totalSecs > 0 ? formatSecondsToWords(totalSecs) : '0s';
 
                                       if (sessions.length === 0) {
                                         return <span>{(rec as any).formattedTotalBreak || totalLabel}</span>;
@@ -4597,9 +4599,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                                 <span>{s.start}</span>
                                                 <span className="mx-1 text-slate-400">→</span>
                                                 {s.active ? (
-                                                  <span className="text-amber-700 font-semibold">Active ({s.minutes}m)</span>
+                                                  <span className="text-amber-700 font-semibold">Active ({formatSecondsToWords(s.seconds)})</span>
                                                 ) : (
-                                                  <span>{s.end || '-'} ({s.minutes}m)</span>
+                                                  <span>{s.end || '-'} ({formatSecondsToWords(s.seconds)})</span>
                                                 )}
                                               </div>
                                             ))}

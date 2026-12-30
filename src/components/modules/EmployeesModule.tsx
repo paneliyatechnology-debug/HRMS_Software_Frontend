@@ -30,7 +30,7 @@ import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { getRoleDefinition } from '../../lib/roleConfig';
-import { canDeleteUser, pickPrimaryRole } from '../../lib/rolePermissions';
+import { canDeleteUser, isModuleAllowedForUser, pickPrimaryRole } from '../../lib/rolePermissions';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 import { CustomAccessModal } from '../modals/CustomAccessModal';
 import { GlobalAccessModal } from '../modals/GlobalAccessModal';
@@ -330,8 +330,13 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     setCurrentPage(1);
   }, [search, selectedStatus, selectedRole, selectedJoining]);
 
+  const canFetchEmployeesDirectory =
+    portalMode === 'admin' ||
+    isModuleAllowedForUser('employees', user) ||
+    isModuleAllowedForUser('team-directory', user);
+
   useEffect(() => {
-    if (portalMode !== 'admin') return;
+    if (!canFetchEmployeesDirectory) return;
     let active = true;
     const statusParam = selectedStatus !== 'All' ? selectedStatus : undefined;
     const searchParam = search.trim() || undefined;
@@ -362,10 +367,10 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     return () => {
       active = false;
     };
-  }, [currentPage, search, selectedStatus, portalMode, user?.companyId, serverRefreshTick]);
+  }, [currentPage, search, selectedStatus, canFetchEmployeesDirectory, user?.companyId, serverRefreshTick]);
 
   const isBackendPaginated =
-    portalMode === 'admin' &&
+    canFetchEmployeesDirectory &&
     selectedRole === 'All' &&
     serverPageEmployees !== null &&
     serverTotal !== null;

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import { io, Socket } from 'socket.io-client';
 import { Bell, CheckCircle2, AlertCircle, Info, X, MessageSquare } from 'lucide-react';
@@ -25,8 +26,14 @@ import {
   receiveIncomingSocketDelete,
   applyReadReceipt,
 } from '../lib/chatService';
-import { ChatCallOverlay } from '../components/chat/ChatCallOverlay';
-import { MeetingOverlay } from '../components/chat/MeetingOverlay';
+const ChatCallOverlay = dynamic(
+  () => import('../components/chat/ChatCallOverlay').then((m) => m.ChatCallOverlay),
+  { ssr: false },
+);
+const MeetingOverlay = dynamic(
+  () => import('../components/chat/MeetingOverlay').then((m) => m.MeetingOverlay),
+  { ssr: false },
+);
 import { ModalStackManager } from '../components/common/ModalStackManager';
 
 export interface AppNotice {
@@ -179,33 +186,52 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     api.markAllNoticesRead().catch(() => { });
   };
 
-  const refreshNotices = async () => {
+  const lastNoticesFetchRef = useRef<{ userId: string; at: number }>({ userId: '', at: 0 });
+  const noticesPromiseRef = useRef<Promise<void> | null>(null);
+
+  const refreshNotices = async (force = false) => {
     if (!isAuthenticated || !user?.id || (user as any)?.faceKioskOnly) {
       setNotices([]);
       setNoticesError(null);
       return;
     }
+    if (
+      !force &&
+      lastNoticesFetchRef.current.userId === user.id &&
+      Date.now() - lastNoticesFetchRef.current.at < 15_000
+    ) {
+      return;
+    }
+    if (noticesPromiseRef.current) {
+      return noticesPromiseRef.current;
+    }
     setNoticesLoading(true);
     setNoticesError(null);
-    try {
-      clearApiCache('/notifications');
-      const rows = await api.listNotices();
-      setNotices((prev) => {
-        const list = Array.isArray(rows) ? rows : [];
-        const ids = new Set(list.map((row: any) => row.id));
-        const merged = [...list, ...prev.filter((item) => !ids.has(item.id))];
-        merged.sort((a: any, b: any) => {
-          const ta = Date.parse(a?.createdAt || '') || 0;
-          const tb = Date.parse(b?.createdAt || '') || 0;
-          return tb - ta;
+    const run = (async () => {
+      try {
+        clearApiCache('/notifications');
+        const rows = await api.listNotices();
+        lastNoticesFetchRef.current = { userId: user.id, at: Date.now() };
+        setNotices((prev) => {
+          const list = Array.isArray(rows) ? rows : [];
+          const ids = new Set(list.map((row: any) => row.id));
+          const merged = [...list, ...prev.filter((item) => !ids.has(item.id))];
+          merged.sort((a: any, b: any) => {
+            const ta = Date.parse(a?.createdAt || '') || 0;
+            const tb = Date.parse(b?.createdAt || '') || 0;
+            return tb - ta;
+          });
+          return merged.slice(0, 40);
         });
-        return merged.slice(0, 40);
-      });
-    } catch (err) {
-      setNoticesError(err instanceof Error ? err.message : 'Could not load notifications.');
-    } finally {
-      setNoticesLoading(false);
-    }
+      } catch (err) {
+        setNoticesError(err instanceof Error ? err.message : 'Could not load notifications.');
+      } finally {
+        setNoticesLoading(false);
+        noticesPromiseRef.current = null;
+      }
+    })();
+    noticesPromiseRef.current = run;
+    return run;
   };
 
   useEffect(() => {
@@ -660,12 +686,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     s.on('connect', () => {
       setIsConnected(true);
-      console.log('⚡ Connected to Paneliya Enterprise WebSocket Gateway');
 
       // Gateway drops direct messages until this identity is stored on the socket.
       s.emit('register', registerPayload);
       s.emit('authenticate', registerPayload);
-      void refreshNotices();
+      void refreshNotices(false);
 
       // Join rooms for targeted updates
       if (currentUserId) {
@@ -831,10 +856,24 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     s.on('leave_status_updated', handleIncomingLeaveStatus);
 
+    const stateVersionsByRecord = new Map<string, { version: number; serverTimeMs: number }>();
     const handleAttendanceLive = (payload?: any) => {
       const targetId = String(payload?.employeeId || payload?.userId || '').trim();
       const myIds = new Set([currentUserId, user?.employeeId].filter(Boolean).map(String));
       const isForMe = !targetId || myIds.has(targetId);
+      const version = Number(payload?.stateVersion || payload?.logic?.stateVersion || 0);
+      const serverTimeStr = payload?.serverNow || payload?.logic?.serverTime || '';
+      const serverTimeMs = serverTimeStr ? Date.parse(serverTimeStr) : Date.now();
+      const workDate = String(payload?.date || payload?.attendance?.workDate || '');
+      const attId = String(payload?.attendance?.id || '');
+      const stateKey = `${targetId || currentUserId}:${workDate}:${attId}`;
+      if (isForMe && version > 0) {
+        const prev = stateVersionsByRecord.get(stateKey);
+        if (prev && (version < prev.version || (version === prev.version && serverTimeMs <= prev.serverTimeMs))) {
+          return;
+        }
+        stateVersionsByRecord.set(stateKey, { version, serverTimeMs: Number.isFinite(serverTimeMs) ? serverTimeMs : Date.now() });
+      }
       if (isForMe) {
         window.dispatchEvent(new CustomEvent('hrms_attendance_live', { detail: payload || null }));
       }
@@ -847,12 +886,6 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       }
     };
     s.on('attendance_live', handleAttendanceLive);
-    s.on('attendance_updated', handleAttendanceLive);
-    s.on('attendance_punched', handleAttendanceLive);
-    s.on('attendance_tick', (payload: { serverNow?: string }) => {
-      if (!payload?.serverNow) return;
-      window.dispatchEvent(new CustomEvent('hrms_attendance_tick', { detail: payload }));
-    });
     s.on('leave_updated', handleIncomingLeaveStatus);
     s.on('leave_approved', handleIncomingLeaveStatus);
     s.on('leave_rejected', handleIncomingLeaveStatus);
@@ -1078,6 +1111,22 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       clearApiCache('/dashboard');
       window.dispatchEvent(new CustomEvent('hrms_company_data', { detail: { scope: 'all' } }));
       window.dispatchEvent(new CustomEvent('hrms_support_updated', { detail: payload }));
+    });
+
+    s.on('audit:created', (payload: any) => {
+      clearApiCache('/v1/admin/audit-logs');
+      window.dispatchEvent(new CustomEvent('hrms_audit_created', { detail: payload }));
+    });
+
+    s.on('audit:security-alert', (payload: any) => {
+      clearApiCache('/v1/admin/audit-logs');
+      window.dispatchEvent(new CustomEvent('hrms_audit_created', { detail: payload }));
+      showToast({
+        title: `Security Alert: ${payload?.action || 'Warning'}`,
+        message: payload?.description || 'Suspicious activity detected.',
+        type: 'warning',
+        module: 'audit-logs',
+      });
     });
 
     s.on('group_chat_message', (incomingMessage: any) => {

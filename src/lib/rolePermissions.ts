@@ -29,6 +29,7 @@ export type HrmsModuleId =
   | 'calendar'
   | 'notifications'
   | 'reports'
+  | 'audit-logs'
   | 'settings'
   | 'profile';
 
@@ -49,6 +50,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'plans',
     'orders',
     'support',
+    'audit-logs',
     'profile',
   ],
   ADMIN: [
@@ -68,6 +70,7 @@ export const ROLE_MODULE_PERMISSIONS: Record<string, HrmsModuleId[]> = {
     'meetings',
     'calendar',
     'reports',
+    'audit-logs',
     'settings',
     'profile',
   ],
@@ -292,6 +295,7 @@ export function pickPrimaryRole(roles: string[]): Role {
 export function isModuleAllowedForUser(moduleId: string, user?: User | null): boolean {
   if (!user) return false;
   if (moduleId === 'notifications') return true;
+  if (moduleId === 'audit-logs' && userHasPermissionKey(user, 'audit_logs.view') === true) return true;
 
   const effectiveRoles = getEffectiveRoles(user);
   const normalizedRole = normalizeRoleKey(user.role);

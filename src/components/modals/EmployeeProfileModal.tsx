@@ -73,6 +73,23 @@ export const EmployeeProfileModal: React.FC<EmployeeProfileModalProps> = ({
   const { portalMode, user, updateUserProfile } = useAuth();
   const [activeTab, setActiveTab] = useState('personal');
   const [currentEmp, setCurrentEmp] = useState<Employee | null>(employee);
+
+  useEffect(() => {
+    setCurrentEmp(employee);
+    if (!isOpen || !employee?.id) return;
+    if (employee.address !== undefined || employee.dateOfBirth !== undefined) return;
+    let active = true;
+    api
+      .getUser(employee.id)
+      .then((full) => {
+        if (!active || !full) return;
+        setCurrentEmp((prev) => (prev && prev.id === employee.id ? { ...prev, ...full } : full));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, employee]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoAccess, setPhotoAccess] = useState<{ canUpload: boolean; locked: boolean; requestStatus: string | null } | null>(null);
   const [requestingPhoto, setRequestingPhoto] = useState(false);

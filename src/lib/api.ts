@@ -299,24 +299,96 @@ function endExpiredSession() {
   window.dispatchEvent(new CustomEvent('hrms_session_expired'));
 }
 
+function invalidateCacheForUrl(reqUrl: string) {
+  const url = String(reqUrl || '').split('?')[0].toLowerCase();
+  if (
+    url.includes('/fcm-token') ||
+    url.includes('/attendance/sync-ip') ||
+    url.includes('/chat/typing') ||
+    url.startsWith('/ai/')
+  ) {
+    return;
+  }
+  if (url.includes('/notifications')) {
+    clearApiCache('/notifications');
+    return;
+  }
+  if (url.includes('/notices')) {
+    clearApiCache('/notices');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/chat')) {
+    clearApiCache('/chat');
+    return;
+  }
+  if (url.includes('/documents')) {
+    clearApiCache('/documents');
+    return;
+  }
+  if (url.includes('/tasks')) {
+    clearApiCache('/tasks');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/teams') || url.includes('/departments')) {
+    clearApiCache('/teams');
+    clearApiCache('/departments');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/leave')) {
+    clearApiCache('/leave');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/attendance')) {
+    clearApiCache('/attendance');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/payroll')) {
+    clearApiCache('/payroll');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/openings') || url.includes('/applications')) {
+    clearApiCache('/openings');
+    clearApiCache('/applications');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/resignations')) {
+    clearApiCache('/resignations');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/meetings')) {
+    clearApiCache('/meetings');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/users')) {
+    clearApiCache('/users');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/companies') || url.includes('/plans') || url.includes('/premium')) {
+    clearApiCache('/companies');
+    clearApiCache('/plans');
+    clearApiCache('/premium');
+    clearApiCache('/dashboard');
+    return;
+  }
+  clearApiCache();
+}
+
 // Interceptor: handle transient backend restart errors (GET auto-retry) & 401 token refresh
 http.interceptors.response.use(
   (response) => {
     const method = String(response?.config?.method || 'get').toLowerCase();
     if (method === 'post' || method === 'put' || method === 'patch' || method === 'delete') {
-      const reqUrl = String(response?.config?.url || '');
-      if (
-        reqUrl.includes('/users/fcm-token') ||
-        reqUrl.includes('/attendance/sync-ip') ||
-        reqUrl.includes('/chat/typing') ||
-        reqUrl.startsWith('/ai/')
-      ) {
-        // Non-entity telemetry/ack mutations do not invalidate the whole GET cache
-      } else if (reqUrl.includes('/notices')) {
-        clearApiCache('/notices');
-      } else {
-        clearApiCache();
-      }
+      invalidateCacheForUrl(String(response?.config?.url || ''));
     }
     return response;
   },
@@ -554,13 +626,16 @@ async function resetPassword(data: { token?: string; password: string; confirmPa
 }
 
 // 6. POST /users/logout
-async function logout() {
+async function logout(fcmToken?: string) {
   clearProactiveRefreshTimer();
   const storedRefresh =
     typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_refresh_token') || undefined : undefined;
   try {
     clearApiCache();
-    const response = await http.post('/users/logout', storedRefresh ? { refreshToken: storedRefresh } : {});
+    const payload: Record<string, string> = {};
+    if (storedRefresh) payload.refreshToken = storedRefresh;
+    if (fcmToken) payload.fcmToken = fcmToken;
+    const response = await http.post('/users/logout', payload);
     return response.data;
   } catch {
     clearApiCache();
@@ -666,7 +741,7 @@ async function listUsers(params?: { page?: number; limit?: number; search?: stri
 // 9. GET /users/profile (My profile)
 async function getProfile() {
   try {
-    return await deduplicatedGet('/users/profile');
+    return await deduplicatedGet('/users/profile', undefined, 30000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -1366,11 +1441,11 @@ async function listVerificationAudits(params?: { outcome?: string; userId?: stri
   return Array.isArray(data?.data) ? data.data : [];
 }
 
-// 19. GET /attendance/logic (Attendance logic)
+// 19. GET /attendance/today-status (Today live attendance status & clock rules)
 async function getAttendanceLogic() {
   try {
-    // Attendance logic represents live shifts and punch timing — never serve stale TTL cache
-    return await deduplicatedGet('/attendance/logic', undefined, 0);
+    // Short 3s TTL prevents burst duplicate calls from simultaneous socket events
+    return await deduplicatedGet('/attendance/today-status', undefined, 3000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -1383,7 +1458,7 @@ async function getAttendanceLogic() {
 
 async function getMyAttendanceLogic() {
   try {
-    return await deduplicatedGet('/attendance/my/logic', undefined, 0);
+    return await deduplicatedGet('/attendance/my/today-status', undefined, 3000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -1843,7 +1918,7 @@ async function getAttendanceRecord(attendanceId: string) {
 // 29. PUT /attendance/:attendanceId (Update attendance)
 async function updateAttendance(attendanceId: string, data: { status?: string; workMode?: string; note?: string }) {
   try {
-    const response = await http.put(`/attendance/${attendanceId}`, data, {
+    const response = await http.patch(`/attendance/${attendanceId}`, data, {
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/attendance');
@@ -1858,7 +1933,7 @@ async function updateAttendance(attendanceId: string, data: { status?: string; w
   }
 }
 
-// 30. POST /attendance/:attendanceId/correction (Correct attendance)
+// 30. PATCH /attendance/:attendanceId/correction (Correct attendance)
 async function correctAttendance(attendanceId: string, data: {
   reason: string;
   status?: string;
@@ -1867,7 +1942,7 @@ async function correctAttendance(attendanceId: string, data: {
   punches?: Array<{ type: string; punchedAt: string }>;
 }) {
   try {
-    const response = await http.post(`/attendance/${attendanceId}/correction`, data, {
+    const response = await http.patch(`/attendance/${attendanceId}/correction`, data, {
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/attendance');
@@ -2344,10 +2419,10 @@ async function applyLeave(data: ApplyLeaveInput) {
       days: daysArray,
     };
 
-    const response = await http.post('/leave-type', payload, {
+    const response = await http.post('/apply-leave', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leave-type');
+    clearApiCache('/apply-leave');
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
@@ -2373,7 +2448,7 @@ type LeaveApproverOption = {
 
 async function listLeaveApprovers(): Promise<LeaveApproverOption[]> {
   try {
-    const data = await deduplicatedGet('/leave-type/approvers');
+    const data = await deduplicatedGet('/apply-leave/approvers');
     if (Array.isArray(data)) return data;
     return Array.isArray(data?.data) ? data.data : [];
   } catch {
@@ -2395,7 +2470,7 @@ async function listLeaveApproversPaginated(params?: {
   const page = Math.max(1, params?.page || 1);
   const limit = Math.max(1, params?.limit || 10);
   try {
-    const res = await deduplicatedGet('/leave-type/approvers', {
+    const res = await deduplicatedGet('/apply-leave/approvers', {
       params: {
         page,
         limit,
@@ -2417,7 +2492,7 @@ async function listLeaveApproversPaginated(params?: {
 // 36. GET /leaves (List leave)
 async function listLeaves(params?: { page?: number; limit?: number; userId?: string; status?: string; year?: number | string; month?: number | string; search?: string }) {
   try {
-    const data = await deduplicatedGet('/leave-type', { params });
+    const data = await deduplicatedGet('/apply-leave', { params });
     const rawList = Array.isArray(data)
       ? data
       : Array.isArray(data?.leaves)
@@ -2438,7 +2513,7 @@ async function listLeaves(params?: { page?: number; limit?: number; userId?: str
 // 37. GET /leaves/:leaveId (Get leave)
 async function getLeave(leaveId: string) {
   try {
-    const res = await deduplicatedGet(`/leave-type/${leaveId}`);
+    const res = await deduplicatedGet(`/apply-leave/${leaveId}`);
     return backendLeaveToFrontend(res);
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2460,12 +2535,12 @@ async function acceptLeave(leaveId: string, responseText?: string, ...rest: any[
           ? responseText.trim()
           : 'Accepted. Take care.';
 
-    const response = await http.post(`/leave-type/${leaveId}/accept`, {
+    const response = await http.post(`/apply-leave/${leaveId}/accept`, {
       response: finalResponse,
     }, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leave-type');
+    clearApiCache('/apply-leave');
     clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
@@ -2482,10 +2557,10 @@ async function acceptLeave(leaveId: string, responseText?: string, ...rest: any[
 // 39b. POST /leaves/:leaveId/cancel (Cancel own leave)
 async function cancelLeave(leaveId: string, reason: string) {
   try {
-    const response = await http.post(`/leave-type/${leaveId}/cancel`, { reason }, {
+    const response = await http.post(`/apply-leave/${leaveId}/cancel`, { reason }, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leave-type');
+    clearApiCache('/apply-leave');
     clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
@@ -2509,12 +2584,12 @@ async function rejectLeave(leaveId: string, responseText?: string, ...rest: any[
           ? responseText.trim()
           : 'Rejected.';
 
-    const response = await http.post(`/leave-type/${leaveId}/reject`, {
+    const response = await http.post(`/apply-leave/${leaveId}/reject`, {
       response: finalResponse,
     }, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leave-type');
+    clearApiCache('/apply-leave');
     clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
@@ -2589,7 +2664,7 @@ async function createDepartment(payload: { name: string;[key: string]: any }) {
 // 43. GET /departments (List departments)
 async function listDepartments() {
   try {
-    const res = await deduplicatedGet('/departments');
+    const res = await deduplicatedGet('/departments', undefined, 30000);
     const raw = Array.isArray(res)
       ? res
       : Array.isArray(res?.data)
@@ -3017,7 +3092,7 @@ async function deleteAnnouncement(id: string) {
 async function listNotices(params?: { search?: string }) {
   try {
     const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
-    const data = await deduplicatedGet('/notices', query ? { params: query } : undefined);
+    const data = await deduplicatedGet('/notifications', query ? { params: query } : undefined);
     const rows = Array.isArray(data?.data) ? data.data : [];
     return rows.map((row: any) => ({
       id: String(row.id || ''),
@@ -3033,27 +3108,28 @@ async function listNotices(params?: { search?: string }) {
       : error instanceof Error
         ? error.message
         : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load notices.');
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load notifications.');
   }
 }
 
+
 async function markNoticeRead(id: string) {
-  const res = await http.patch(`/notices/${encodeURIComponent(id)}/read`);
+  const res = await http.patch(`/notifications/${encodeURIComponent(id)}/read`);
   return res.data;
 }
 
 async function markAllNoticesRead() {
-  const res = await http.patch('/notices/read-all');
+  const res = await http.patch('/notifications/read-all');
   return res.data;
 }
 
 async function saveFcmToken(token: string) {
-  const res = await http.post('/notices/fcm-token', { token }, { headers: { 'Content-Type': 'application/json' } });
+  const res = await http.post('/notifications/fcm-token', { token }, { headers: { 'Content-Type': 'application/json' } });
   return res.data;
 }
 
 async function removeFcmToken(token?: string) {
-  const res = await http.delete('/notices/fcm-token', {
+  const res = await http.delete('/notifications/fcm-token', {
     data: token ? { token } : {},
     headers: { 'Content-Type': 'application/json' },
   });
@@ -4321,10 +4397,10 @@ async function deletePlan(planId: string) {
    MODULE 16: PREMIUM (7 ENDPOINTS)
    ========================================================================== */
 
-// 86. GET /premium (Company premium)
+// 86. GET /plans/current (Company premium)
 async function getCompanyPremium() {
   try {
-    return await deduplicatedGet('/premium');
+    return await deduplicatedGet('/plans/current');
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4337,7 +4413,7 @@ async function getCompanyPremium() {
 
 async function getCompanyFeatures() {
   try {
-    return await deduplicatedGet('/premium/features', undefined, 8000);
+    return await deduplicatedGet('/plans/features', undefined, 30000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4348,10 +4424,10 @@ async function getCompanyFeatures() {
   }
 }
 
-// 87. GET /premium/plans (Plans for purchase)
+// 87. GET /plans/available (Plans for purchase)
 async function getPremiumPlans() {
   try {
-    return await deduplicatedGet('/premium/plans');
+    return await deduplicatedGet('/plans/available');
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4362,10 +4438,10 @@ async function getPremiumPlans() {
   }
 }
 
-// 88. POST /premium/checkout (Start plan purchase)
+// 88. POST /plans/checkout (Start plan purchase)
 async function startPlanCheckout(payload: { planId: string }) {
   try {
-    const res = await http.post('/premium/checkout', payload, {
+    const res = await http.post('/plans/checkout', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
     return res.data;
@@ -4386,9 +4462,10 @@ async function verifyPlanPayment(payload: {
   razorpaySignature: string;
 }) {
   try {
-    const res = await http.post('/premium/verify', payload, {
+    const res = await http.post('/plans/verify', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
+    clearApiCache('/plans');
     clearApiCache('/premium');
     return res.data;
   } catch (error) {
@@ -4401,11 +4478,11 @@ async function verifyPlanPayment(payload: {
   }
 }
 
-// 90. GET /premium/orders (List premium orders)
+// 90. GET /plans/orders (List plan orders)
 async function listPremiumOrders(params?: { search?: string }) {
   try {
     const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
-    return await deduplicatedGet('/premium/orders', query ? { params: query } : undefined);
+    return await deduplicatedGet('/plans/orders', query ? { params: query } : undefined);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4419,9 +4496,10 @@ async function listPremiumOrders(params?: { search?: string }) {
 // 91. POST /premium/orders (Place premium order)
 async function placePremiumOrder(payload: { planId: string }) {
   try {
-    const res = await http.post('/premium/orders', payload, {
+    const res = await http.post('/plans/orders', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
+    clearApiCache('/plans');
     clearApiCache('/premium');
     return res.data;
   } catch (error) {
@@ -4437,9 +4515,10 @@ async function placePremiumOrder(payload: { planId: string }) {
 // 92. PATCH /premium/orders/:premiumOrderId (Update premium order)
 async function updatePremiumOrder(premiumOrderId: string, payload: { status: string }) {
   try {
-    const res = await http.patch(`/premium/orders/${premiumOrderId}`, payload, {
+    const res = await http.patch(`/plans/orders/${premiumOrderId}`, payload, {
       headers: { 'Content-Type': 'application/json' },
     });
+    clearApiCache('/plans');
     clearApiCache('/premium');
     return res.data;
   } catch (error) {
@@ -4531,15 +4610,16 @@ async function updateSupportRequest(supportId: string, payload: { status: string
    INTEGRATION ALIASES & HELPERS
    ========================================================================== */
 
-function userToEmployee(u: any): any {
+function userToEmployee(u: any, rootCompany?: { id?: string; name?: string }): any {
   if (!u) return u;
+  const roles = Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role || 'EMPLOYEE'];
   return {
     ...u,
     employeeCode: u.employeeCode || `EMP-${(u.id || '').slice(0, 6).toUpperCase()}`,
-    companyId: u.companyId || '',
-    companyName: u.companyName || '',
-    role: u.role || 'EMPLOYEE',
-    roles: Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role || 'EMPLOYEE'],
+    companyId: u.companyId || rootCompany?.id || '',
+    companyName: u.companyName || rootCompany?.name || '',
+    role: u.role || roles[0] || 'EMPLOYEE',
+    roles,
     firstName: u.firstName || '',
     lastName: u.lastName || '',
     email: u.email || '',
@@ -4551,33 +4631,68 @@ function userToEmployee(u: any): any {
     departmentName: u.departmentName || 'General',
     designationId: u.designationId || '',
     designationTitle: u.designationTitle || u.role || 'Staff',
-    customModules: Array.isArray(u.customModules) ? u.customModules : null,
-    customPermissions: Array.isArray(u.customPermissions) ? u.customPermissions : null,
+    customModules: Array.isArray(u.customModules) ? u.customModules : undefined,
+    customPermissions: Array.isArray(u.customPermissions) ? u.customPermissions : undefined,
   };
 }
 
 function canListUsers() {
   const perm = cookiePermissionState('users.manage');
+  if (perm === true) return true;
+  if (typeof window !== 'undefined') {
+    try {
+      const rawUser = sessionStorage.getItem('hrms_auth_user_full') || getCookie('hrms_auth_user');
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser);
+        const mods = Array.isArray(parsed?.allowedModules) ? parsed.allowedModules : [];
+        if (mods.includes('employees') || mods.includes('team-directory')) return true;
+        const empMatrix = parsed?.permissionMatrix?.employees;
+        if (Array.isArray(empMatrix) && empMatrix.length > 0) return true;
+        if (empMatrix && typeof empMatrix === 'object' && Object.values(empMatrix).some(Boolean)) return true;
+      }
+    } catch { }
+  }
   if (perm !== null) return perm;
   const role = String(getCookie('hrms_current_role') || '').toUpperCase();
-  return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
+  return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'HR', 'HR_ADMIN'].includes(role);
 }
 
 async function getDashboard() {
   try {
-    const data = await deduplicatedGet('/dashboard');
+    const data = await deduplicatedGet('/dashboard', undefined, 15000);
     const staff = Array.isArray(data?.staff) ? data.staff.map(userToEmployee) : [];
+    const staffNameById = new Map<string, string>(
+      staff.map((emp: any) => [String(emp.id), `${emp.firstName || ''} ${emp.lastName || ''}`.trim()]),
+    );
+    const rootDate = typeof data?.date === 'string' ? data.date : undefined;
     const leaves = (Array.isArray(data?.leaves) ? data.leaves : []).map(backendLeaveToFrontend);
     const attendance = (Array.isArray(data?.attendance) ? data.attendance : []).map((row: any) => {
-      const record = backendAttendanceToFrontend(row);
+      const enrichedRow = {
+        ...row,
+        userName: row.userName || staffNameById.get(String(row.userId || '')) || undefined,
+        workDate: row.workDate || rootDate,
+      };
+      const record = backendAttendanceToFrontend(enrichedRow);
       return {
         ...record,
         isOnBreak: row.state === 'break',
         isCompleted: row.state === 'done',
       };
     });
+    const rawShift = data?.shiftSettings ?? null;
+    const shiftSettings = rawShift
+      ? {
+          ...rawShift,
+          targetHours:
+            rawShift.targetHours ??
+            (rawShift.targetMinutes !== undefined
+              ? Math.round((Number(rawShift.targetMinutes || 0) / 60) * 10) / 10
+              : undefined),
+        }
+      : null;
     return {
       role: data?.role,
+      date: rootDate,
       stats: data?.stats || {},
       employees: staff,
       leaves,
@@ -4598,7 +4713,7 @@ async function getDashboard() {
       meetings: Array.isArray(data?.meetings) ? data.meetings : [],
       payslips: Array.isArray(data?.payslips) ? data.payslips : [],
       tasks: Array.isArray(data?.tasks) ? data.tasks : [],
-      shiftSettings: data?.shiftSettings ?? null,
+      shiftSettings,
       designations: Array.isArray(data?.designations) ? data.designations : [],
       photoRequests: Array.isArray(data?.photoRequests) ? data.photoRequests : [],
       companies: Array.isArray(data?.companies) ? data.companies : [],
@@ -4652,7 +4767,7 @@ async function listUsersPaginated(params?: {
     }
     const res = await listUsers({ ...params, page, limit });
     const users = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : Array.isArray(res) ? res : [];
-    const mapped = users.map(userToEmployee);
+    const mapped = users.map((u: any) => userToEmployee(u, res?.company));
     const meta = extractPaginationMeta(res, mapped.length, page, limit);
     return { employees: mapped, ...meta };
   } catch {
@@ -4672,7 +4787,7 @@ async function listLeavesPaginated(params?: {
   const page = params?.page || 1;
   const limit = params?.limit || 10;
   try {
-    const res = await deduplicatedGet('/leave-type', { params: { ...params, page, limit } });
+    const res = await deduplicatedGet('/apply-leave', { params: { ...params, page, limit } });
     const rawList = Array.isArray(res)
       ? res
       : Array.isArray(res?.leaves)
@@ -4763,7 +4878,7 @@ async function getEmployees() {
   try {
     const res = await listUsers({ limit: 100 });
     const users = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : Array.isArray(res) ? res : [];
-    return users.map(userToEmployee);
+    return users.map((u: any) => userToEmployee(u, res?.company));
   } catch {
     return [];
   }
@@ -5151,6 +5266,40 @@ async function runLeaveSchedulerNow() {
 async function getLeaveAuditLogs() {
   const data = await deduplicatedGet('/leave-management/audit-logs', undefined, 4000);
   return Array.isArray(data) ? data : [];
+}
+
+export interface AuditLogListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  userId?: string;
+  role?: string;
+  module?: string;
+  action?: string;
+  status?: string;
+  severity?: string;
+  ipAddress?: string;
+  startDate?: string;
+  endDate?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+async function getAuditLogs(params: AuditLogListParams = {}, signal?: AbortSignal) {
+  const response = await http.get('/v1/admin/audit-logs', { params, signal });
+  return response.data;
+}
+
+async function getAuditLogDetails(id: string, signal?: AbortSignal) {
+  const response = await http.get(`/v1/admin/audit-logs/${encodeURIComponent(id)}`, { signal });
+  return response.data;
+}
+
+async function exportAuditLogs(params: AuditLogListParams = {}, format: 'xlsx' | 'csv' = 'xlsx') {
+  const response = await http.get('/v1/admin/audit-logs/export', {
+    params: { ...params, format },
+    responseType: 'blob',
+  });
+  return response.data as Blob;
 }
 async function getLeaveReport(year: number, month?: number) {
   const data = await deduplicatedGet('/leave-management/reports', { params: { year, ...(month ? { month } : {}) } }, 4000);
@@ -5864,6 +6013,9 @@ export const api = new Proxy({
   updateRegisteredDevice,
   deleteRegisteredDevice,
   listVerificationAudits,
+  getAuditLogs,
+  getAuditLogDetails,
+  exportAuditLogs,
 
   // Leave Types (4)
   createLeaveType,

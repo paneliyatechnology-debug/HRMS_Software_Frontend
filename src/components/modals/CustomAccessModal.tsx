@@ -58,6 +58,21 @@ export const CustomAccessModal: React.FC<CustomAccessModalProps> = ({
     setSelectedPermissions(
       Array.isArray(employee.customPermissions) ? [...employee.customPermissions] : defaultPerms,
     );
+
+    if (employee.customModules === undefined && employee.customPermissions === undefined) {
+      let active = true;
+      api
+        .getUser(employee.id)
+        .then((full) => {
+          if (!active || !full) return;
+          if (Array.isArray(full.customModules)) setSelectedModules([...full.customModules]);
+          if (Array.isArray(full.customPermissions)) setSelectedPermissions([...full.customPermissions]);
+        })
+        .catch(() => {});
+      return () => {
+        active = false;
+      };
+    }
   }, [employee, isOpen]);
 
   if (!isOpen || !employee) return null;

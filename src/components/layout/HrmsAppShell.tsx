@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Sidebar } from '../Sidebar';
 import { Header } from '../Header';
-import { DashboardView } from '../DashboardView';
+const DashboardView = dynamic(() => import('../DashboardView').then((m) => m.DashboardView), { loading: () => <ModuleLoadingSkeleton /> });
 import dynamic from 'next/dynamic';
 
 const ModuleLoadingSkeleton = () => (
@@ -110,7 +110,7 @@ import { addChatUnread, subscribeChatUnread } from '../../lib/chatUnread';
 
 const AttendanceModal = dynamic(() => import('../modals/AttendanceModal').then((m) => m.AttendanceModal), { ssr: false });
 const LeaveModal = dynamic(() => import('../modals/LeaveModal').then((m) => m.LeaveModal), { ssr: false });
-import { EmployeeDrawer } from '../modals/EmployeeDrawer';
+const EmployeeDrawer = dynamic(() => import('../modals/EmployeeDrawer').then((m) => m.EmployeeDrawer), { ssr: false });
 const EmployeeProfileModal = dynamic(() => import('../modals/EmployeeProfileModal').then((m) => m.EmployeeProfileModal), { ssr: false });
 const GlobalSearchModal = dynamic(() => import('../modals/GlobalSearchModal').then((m) => m.GlobalSearchModal), { ssr: false });
 import { MobileBottomNav } from '../common/MobileBottomNav';

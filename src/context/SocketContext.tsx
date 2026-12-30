@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
 import { io, Socket } from 'socket.io-client';
 import { Bell, CheckCircle2, AlertCircle, Info, X, MessageSquare } from 'lucide-react';
@@ -25,8 +26,14 @@ import {
   receiveIncomingSocketDelete,
   applyReadReceipt,
 } from '../lib/chatService';
-import { ChatCallOverlay } from '../components/chat/ChatCallOverlay';
-import { MeetingOverlay } from '../components/chat/MeetingOverlay';
+const ChatCallOverlay = dynamic(
+  () => import('../components/chat/ChatCallOverlay').then((m) => m.ChatCallOverlay),
+  { ssr: false },
+);
+const MeetingOverlay = dynamic(
+  () => import('../components/chat/MeetingOverlay').then((m) => m.MeetingOverlay),
+  { ssr: false },
+);
 import { ModalStackManager } from '../components/common/ModalStackManager';
 
 export interface AppNotice {
@@ -195,33 +202,52 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     api.clearNotices().catch(() => { });
   };
 
-  const refreshNotices = async () => {
+  const lastNoticesFetchRef = useRef<{ userId: string; at: number }>({ userId: '', at: 0 });
+  const noticesPromiseRef = useRef<Promise<void> | null>(null);
+
+  const refreshNotices = async (force = false) => {
     if (!isAuthenticated || !user?.id || (user as any)?.faceKioskOnly) {
       setNotices([]);
       setNoticesError(null);
       return;
     }
+    if (
+      !force &&
+      lastNoticesFetchRef.current.userId === user.id &&
+      Date.now() - lastNoticesFetchRef.current.at < 15_000
+    ) {
+      return;
+    }
+    if (noticesPromiseRef.current) {
+      return noticesPromiseRef.current;
+    }
     setNoticesLoading(true);
     setNoticesError(null);
-    try {
-      clearApiCache('/notifications');
-      const rows = await api.listNotices();
-      setNotices((prev) => {
-        const list = Array.isArray(rows) ? rows : [];
-        const ids = new Set(list.map((row: any) => row.id));
-        const merged = [...list, ...prev.filter((item) => !ids.has(item.id))];
-        merged.sort((a: any, b: any) => {
-          const ta = Date.parse(a?.createdAt || '') || 0;
-          const tb = Date.parse(b?.createdAt || '') || 0;
-          return tb - ta;
+    const run = (async () => {
+      try {
+        clearApiCache('/notifications');
+        const rows = await api.listNotices();
+        lastNoticesFetchRef.current = { userId: user.id, at: Date.now() };
+        setNotices((prev) => {
+          const list = Array.isArray(rows) ? rows : [];
+          const ids = new Set(list.map((row: any) => row.id));
+          const merged = [...list, ...prev.filter((item) => !ids.has(item.id))];
+          merged.sort((a: any, b: any) => {
+            const ta = Date.parse(a?.createdAt || '') || 0;
+            const tb = Date.parse(b?.createdAt || '') || 0;
+            return tb - ta;
+          });
+          return merged.slice(0, 40);
         });
-        return merged.slice(0, 40);
-      });
-    } catch (err) {
-      setNoticesError(err instanceof Error ? err.message : 'Could not load notifications.');
-    } finally {
-      setNoticesLoading(false);
-    }
+      } catch (err) {
+        setNoticesError(err instanceof Error ? err.message : 'Could not load notifications.');
+      } finally {
+        setNoticesLoading(false);
+        noticesPromiseRef.current = null;
+      }
+    })();
+    noticesPromiseRef.current = run;
+    return run;
   };
 
   useEffect(() => {
@@ -676,12 +702,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     s.on('connect', () => {
       setIsConnected(true);
-      console.log('⚡ Connected to Paneliya Enterprise WebSocket Gateway');
 
       // Gateway drops direct messages until this identity is stored on the socket.
       s.emit('register', registerPayload);
       s.emit('authenticate', registerPayload);
-      void refreshNotices();
+      void refreshNotices(false);
 
       // Join rooms for targeted updates
       if (currentUserId) {

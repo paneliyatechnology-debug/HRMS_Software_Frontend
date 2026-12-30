@@ -121,7 +121,6 @@ export const Header: React.FC<HeaderProps> = ({
     unreadNoticesCount,
     markNoticeRead,
     markAllNoticesRead,
-    clearNotices,
     showToast,
   } = useSocket();
   const {
@@ -137,6 +136,16 @@ export const Header: React.FC<HeaderProps> = ({
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [logoutLoading, setLogoutLoading] = useState(false);
   const [subRoute, setSubRoute] = useState<{ title: string; onBack?: () => void } | null>(null);
+  const [wfhPendingCount, setWfhPendingCount] = useState(0);
+
+  useEffect(() => {
+    const onWfhCount = (e: Event) => {
+      const count = Number((e as CustomEvent).detail || 0);
+      setWfhPendingCount(Number.isFinite(count) ? count : 0);
+    };
+    window.addEventListener('hrms_wfh_pending_count', onWfhCount);
+    return () => window.removeEventListener('hrms_wfh_pending_count', onWfhCount);
+  }, []);
 
   useEffect(() => {
     setSubRoute(null);
@@ -551,6 +560,25 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Actions, Notifications, Profile */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {activeModule === 'attendance' && (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('hrms_open_wfh_modal'))}
+            className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-[10px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+          >
+            <Home className="w-3.5 h-3.5 text-[#166534]" />
+            <span className="hidden sm:inline">
+              {portalMode === 'employee' && !['ADMIN', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase())
+                ? 'Request WFH'
+                : 'WFH Requests'}
+            </span>
+            {wfhPendingCount > 0 && portalMode === 'admin' && (
+              <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold inline-flex items-center justify-center">
+                {wfhPendingCount}
+              </span>
+            )}
+          </button>
+        )}
         {activeModule === 'tasks' && canManageTasks(user) && (
           <button
             type="button"
@@ -889,9 +917,6 @@ export const Header: React.FC<HeaderProps> = ({
                         Mark all read
                       </button>
                     )}
-                    <button type="button" onClick={clearNotices} className="text-[11px] font-semibold text-[#2d6a4f] cursor-pointer">
-                      Clear
-                    </button>
                   </div>
                 )}
               </div>

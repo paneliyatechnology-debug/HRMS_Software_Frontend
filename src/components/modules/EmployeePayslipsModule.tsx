@@ -33,6 +33,7 @@ import { useSocket } from '../../context/SocketContext';
 import {
   numberToWords,
 } from '../../lib/payrollService';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import {
   BankValidationErrors,
   sanitizeAccountNumber,
@@ -260,7 +261,8 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
       try {
         let apiRecords: any[] = [];
         try {
-          const res = await api.listPayslips(true);
+          const searchVal = searchQuery.trim();
+          const res = await api.listPayslips(true, searchVal ? { search: searchVal } : undefined);
           apiRecords = Array.isArray(res) ? res : (res as any)?.data || [];
           const releaseDate = (res as any)?.date ? String((res as any).date).slice(0, 10) : null;
           const released = (res as any)?.released;
@@ -306,7 +308,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
       window.removeEventListener('hrms_payroll_updated', load);
       window.removeEventListener('hrms_employees_updated', load);
     };
-  }, [currentEmpId, currentEmpEmail, currentEmpCode, currentEmpName, reloadTick]);
+  }, [currentEmpId, currentEmpEmail, currentEmpCode, currentEmpName, reloadTick, searchQuery]);
 
   // Available years from payslips
   const availableYears = useMemo(() => {
@@ -319,23 +321,16 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
     return Array.from(years).sort().reverse();
   }, [payslips]);
 
-  // Filtered payslips
+  // Filtered payslips (search handled via backend payload)
   const filteredPayslips = useMemo(() => {
     return payslips.filter((p) => {
       const matchesYear =
         selectedYear === 'All' || (p.payrollMonth && p.payrollMonth.startsWith(selectedYear));
       const matchesStatus =
         selectedStatus === 'All' || String(p.status || '').toLowerCase() === selectedStatus.toLowerCase();
-      const q = searchQuery.toLowerCase().trim();
-      const matchesQuery =
-        !q ||
-        (p.payrollMonth || '').toLowerCase().includes(q) ||
-        formatShortMonth(p.payrollMonth).toLowerCase().includes(q) ||
-        (p.status || '').toLowerCase().includes(q) ||
-        (p.paymentMethod || '').toLowerCase().includes(q);
-      return matchesYear && matchesStatus && matchesQuery;
+      return matchesYear && matchesStatus;
     });
-  }, [payslips, selectedYear, selectedStatus, searchQuery]);
+  }, [payslips, selectedYear, selectedStatus]);
 
   const paginatedPayslips = filteredPayslips;
 
@@ -407,7 +402,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
   return (
     <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col animate-in fade-in select-none">
       {loadError && (
-        <div className="mx-4 sm:mx-6 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">
+        <div className="mx-4 sm:mx-6 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">
           <span>{loadError}</span>
           <button
             type="button"
@@ -424,7 +419,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
 
       {/* Flat Overview KPI Strip */}
       {loading ? (
-        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 lg:grid-cols-4 gap-3 animate-pulse">
+        <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 lg:grid-cols-4 gap-3 animate-pulse">
           {[0, 1, 2, 3].map((idx) => (
             <div key={idx} className="h-20 rounded-xl bg-white border border-[#E2EAE5] p-3 space-y-2">
               <div className="h-3.5 w-24 bg-slate-200 rounded" />
@@ -433,7 +428,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
           ))}
         </div>
       ) : (
-      <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Card 1: Latest In-Hand Salary */}
         <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex flex-col justify-between min-w-0">
           <div className="flex items-center justify-between gap-1.5">
@@ -496,27 +491,23 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
       {/* Flat Payslips List / History */}
       <div className="flex-1 bg-white">
         {/* Header, Search, Status Filter & Download All */}
-        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-[#111827]">
             Salary Slips ({filteredPayslips.length})
           </h2>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
-            <div className="flex items-center gap-2 w-full sm:w-56 px-3 py-2 rounded-xl border border-slate-200 bg-white focus-within:border-emerald-600">
-              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              <input
-                type="text"
-                placeholder="Search by month or status..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden"
-              />
-            </div>
+            <ExpandableSearchButton
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search by month or status..."
+              buttonLabel="Search"
+            />
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <ThemedSelect
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="flex-1 sm:flex-initial sm:w-auto px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-hidden cursor-pointer"
+                className="flex-1 sm:flex-initial sm:w-auto px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-hidden cursor-pointer"
               >
                 <option value="All">All Statuses</option>
                 <option value="Paid">Paid</option>
@@ -528,7 +519,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                 type="button"
                 onClick={handleDownloadAll}
                 disabled={!filteredPayslips.length || downloadingAll}
-                className="flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-[#15803d] hover:bg-[#166534] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+                className="flex-1 sm:flex-initial px-2.5 py-1 rounded-xl bg-[#15803d] hover:bg-[#166534] disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{downloadingAll ? 'Downloading...' : 'Download All'}</span>
@@ -548,7 +539,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
               <div key={`mob-${rec.id}`} className="p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-[#e8f5ec] border border-emerald-200 flex items-center justify-center text-[#15803d] shrink-0">
+                    <div className="w-9 h-8 rounded-xl bg-[#e8f5ec] border border-emerald-200 flex items-center justify-center text-[#15803d] shrink-0">
                       <Calendar className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
@@ -579,7 +570,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                   <button
                     type="button"
                     onClick={() => handleViewSlip(rec.id)}
-                    className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#15803d] hover:bg-[#166534] text-white font-bold text-xs shadow-2xs transition-all cursor-pointer"
+                    className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#15803d] hover:bg-[#166534] text-white font-bold text-xs shadow-2xs transition-all cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>View Slip</span>
@@ -603,20 +594,20 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold text-slate-600">
-                <th className="py-3 px-4">Pay Period</th>
-                <th className="py-3 px-4">Disbursement Date</th>
-                <th className="py-3 px-4">Gross Earnings</th>
-                <th className="py-3 px-4">Deductions</th>
-                <th className="py-3 px-4">Net Take-Home</th>
-                <th className="py-3 px-4">Payment Status</th>
-                <th className="py-3 px-4 text-right">Action</th>
+                <th className="py-1.5 px-2.5">Pay Period</th>
+                <th className="py-1.5 px-2.5">Disbursement Date</th>
+                <th className="py-1.5 px-2.5">Gross Earnings</th>
+                <th className="py-1.5 px-2.5">Deductions</th>
+                <th className="py-1.5 px-2.5">Net Take-Home</th>
+                <th className="py-1.5 px-2.5">Payment Status</th>
+                <th className="py-1.5 px-2.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 Array.from({ length: 3 }, (_, idx) => (
                   <tr key={`sk-${idx}`} className="animate-pulse">
-                    <td colSpan={7} className="py-4 px-4">
+                    <td colSpan={7} className="py-1.5 px-2.5">
                       <div className="h-4 bg-slate-100 rounded w-full" />
                     </td>
                   </tr>
@@ -631,7 +622,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                 paginatedPayslips.map((rec) => (
                   <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors group">
                     {/* Pay Period */}
-                    <td className="py-3.5 px-4">
+                    <td className="py-1.5 px-2.5">
                       <div className="flex items-center gap-2.5">
                         <div className="w-7 h-7 rounded-lg bg-[#e8f5ec] text-[#15803d] flex items-center justify-center shrink-0">
                           <Calendar className="w-3.5 h-3.5" />
@@ -655,12 +646,12 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                     </td>
 
                     {/* Disbursement Date */}
-                    <td className="py-3.5 px-4 text-slate-600 font-medium">
+                    <td className="py-1.5 px-2.5 text-slate-600 font-medium">
                       {formatDisplayDate(rec.paymentDate)}
                     </td>
 
                     {/* Gross Earnings */}
-                    <td className="py-3.5 px-4 font-semibold text-slate-800">
+                    <td className="py-1.5 px-2.5 font-semibold text-slate-800">
                       <div>₹{amount(rec.grossSalary).toLocaleString('en-IN')}</div>
                       {(Number(rec.overtimeHours || 0) > 0 || Number(rec.overtimePay || 0) > 0) && (
                         <div className="text-[11px] font-medium text-emerald-700">
@@ -670,7 +661,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                     </td>
 
                     {/* Deductions */}
-                    <td className="py-3.5 px-4 font-semibold text-slate-700">
+                    <td className="py-1.5 px-2.5 font-semibold text-slate-700">
                       <div>₹{amount(rec.totalDeductions).toLocaleString('en-IN')}</div>
                       <div className="text-[11px] font-medium text-rose-600">
                         PF: ₹{amount(rec.pfDeduction).toLocaleString('en-IN')}
@@ -678,12 +669,12 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                     </td>
 
                     {/* Net Take-Home */}
-                    <td className="py-3.5 px-4 font-extrabold text-emerald-700">
+                    <td className="py-1.5 px-2.5 font-extrabold text-emerald-700">
                       ₹{amount(rec.netSalary).toLocaleString('en-IN')}
                     </td>
 
                     {/* Payment Status */}
-                    <td className="py-3.5 px-4">
+                    <td className="py-1.5 px-2.5">
                       <span
                         className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                           String(rec.status) === 'Paid'
@@ -711,7 +702,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                     </td>
 
                     {/* Action Buttons */}
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-1.5 px-2.5 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
@@ -754,7 +745,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                                   setOpenActionId(null);
                                   handleViewSlip(rec.id);
                                 }}
-                                className="w-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                                className="w-full px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5 text-emerald-700" />
                                 <span>View Payslip</span>
@@ -765,7 +756,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                                   setOpenActionId(null);
                                   handlePrint(rec.id);
                                 }}
-                                className="w-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                                className="w-full px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
                               >
                                 <Download className="w-3.5 h-3.5 text-slate-600" />
                                 <span>Download PDF</span>
@@ -816,7 +807,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   onClick={() => handlePrint()}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
                 >
                   <Printer className="w-4 h-4 stroke-[2.2]" />
                   <span>Print / Download PDF</span>
@@ -913,7 +904,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                   value={bankForm.bankName}
                   onChange={(e) => setBankForm((f) => ({ ...f, bankName: e.target.value }))}
                   placeholder="e.g. HDFC Bank"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200"
                 />
               </div>
               <div>
@@ -924,7 +915,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                   value={bankForm.accountHolderName}
                   onChange={(e) => setBankForm((f) => ({ ...f, accountHolderName: e.target.value }))}
                   placeholder="Full name as per bank"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200"
                 />
               </div>
               <div>
@@ -941,7 +932,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                     if (bankFormErrors.accountNumber) setBankFormErrors((prev) => ({ ...prev, accountNumber: undefined }));
                   }}
                   placeholder="Enter 9-18 digit account number"
-                  className={`w-full px-3 py-2 rounded-xl border font-mono ${bankFormErrors.accountNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
+                  className={`w-full px-2.5 py-1 rounded-xl border font-mono ${bankFormErrors.accountNumber ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                 />
                 {bankFormErrors.accountNumber && (
                   <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFormErrors.accountNumber}</p>
@@ -960,17 +951,17 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
                     if (bankFormErrors.ifsc) setBankFormErrors((prev) => ({ ...prev, ifsc: undefined }));
                   }}
                   placeholder="e.g. HDFC0001234"
-                  className={`w-full px-3 py-2 rounded-xl border font-mono uppercase ${bankFormErrors.ifsc ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
+                  className={`w-full px-2.5 py-1 rounded-xl border font-mono uppercase ${bankFormErrors.ifsc ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200'}`}
                 />
                 {bankFormErrors.ifsc && (
                   <p className="text-[11px] text-rose-600 font-medium mt-1">{bankFormErrors.ifsc}</p>
                 )}
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setIsBankModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">
+                <button type="button" onClick={() => setIsBankModalOpen(false)} className="px-3 py-1 rounded-xl border border-slate-200 font-semibold cursor-pointer">
                   Cancel
                 </button>
-                <button type="submit" disabled={bankSaving} className="px-4 py-2 rounded-xl bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50">
+                <button type="submit" disabled={bankSaving} className="px-3 py-1 rounded-xl bg-emerald-700 text-white font-semibold cursor-pointer disabled:opacity-50">
                   {bankSaving ? 'Saving...' : 'Save Bank Details'}
                 </button>
               </div>

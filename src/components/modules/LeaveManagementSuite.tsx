@@ -24,6 +24,7 @@ import {
 import { api, getLeaveReportExportUrl } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { LeavePolicyModal } from '../modals/LeavePolicyModal';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 
 type SuiteTab =
   | 'overview'
@@ -206,7 +207,7 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`px-3 py-2 text-xs font-semibold rounded-t-xl border-b-2 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition ${
+                className={`px-2.5 py-1 text-xs font-semibold rounded-t-xl border-b-2 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer transition ${
                   active
                     ? 'border-[#086B43] text-[#065C32] bg-white'
                     : 'border-transparent text-slate-500 hover:text-slate-900'
@@ -288,29 +289,29 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                 <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-[#E5F5EB] text-[#0F2A1D] font-bold">
                     <tr>
-                      <th className="py-2.5 px-3">Policy</th>
-                      <th className="py-2.5 px-3">Leave Type</th>
-                      <th className="py-2.5 px-3">Credit</th>
-                      <th className="py-2.5 px-3">Carry Forward</th>
-                      <th className="py-2.5 px-3">Version</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3 text-right">Actions</th>
+                      <th className="py-1.5 px-2.5">Policy</th>
+                      <th className="py-1.5 px-2.5">Leave Type</th>
+                      <th className="py-1.5 px-2.5">Credit</th>
+                      <th className="py-1.5 px-2.5">Carry Forward</th>
+                      <th className="py-1.5 px-2.5">Version</th>
+                      <th className="py-1.5 px-2.5">Status</th>
+                      <th className="py-1.5 px-2.5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {policies.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-3 font-bold text-slate-900">{p.name}</td>
-                        <td className="py-2.5 px-3">{p.leaveTypeName || '-'}</td>
-                        <td className="py-2.5 px-3">{p.creditAmount}d / {String(p.creditFrequency).toLowerCase()}</td>
-                        <td className="py-2.5 px-3">{p.carryForward?.enabled ? `Yes (cap: ${p.carryForward?.maxDays ?? '∞'})` : 'No'}</td>
-                        <td className="py-2.5 px-3">v{p.version}</td>
-                        <td className="py-2.5 px-3">
+                        <td className="py-1.5 px-2.5 font-bold text-slate-900">{p.name}</td>
+                        <td className="py-1.5 px-2.5">{p.leaveTypeName || '-'}</td>
+                        <td className="py-1.5 px-2.5">{p.creditAmount}d / {String(p.creditFrequency).toLowerCase()}</td>
+                        <td className="py-1.5 px-2.5">{p.carryForward?.enabled ? `Yes (cap: ${p.carryForward?.maxDays ?? '∞'})` : 'No'}</td>
+                        <td className="py-1.5 px-2.5">v{p.version}</td>
+                        <td className="py-1.5 px-2.5">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${p.isActive ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}`}>
                             {p.isActive ? 'Active' : 'Inactive'}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
+                        <td className="py-1.5 px-2.5 text-right space-x-1.5 whitespace-nowrap">
                           <button type="button" onClick={() => { setEditingPolicy(p); setPolicyModalOpen(true); }} className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold cursor-pointer">Edit</button>
                           <button type="button" onClick={async () => setPolicyVersions(await api.getLeavePolicyVersions(p.id))} className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-semibold cursor-pointer">History</button>
                         </td>
@@ -343,7 +344,7 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               <div className="p-4 rounded-2xl bg-[#F5FAF7] border border-[#DCE5E1] grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end text-xs">
                 <div className="sm:col-span-2">
                   <label className="font-semibold text-slate-700 block mb-1">Employee ID(s) comma-separated</label>
-                  <input value={allocUserIds} onChange={(e) => setAllocUserIds(e.target.value)} placeholder="user-id-1, user-id-2" className="w-full h-9 px-3 rounded-xl border border-[#DCE5E1] bg-white" />
+                  <input value={allocUserIds} onChange={(e) => setAllocUserIds(e.target.value)} placeholder="user-id-1, user-id-2" className="w-full h-8 px-2.5 rounded-xl border border-[#DCE5E1] bg-white" />
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Leave Type</label>
@@ -354,7 +355,7 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">Days</label>
-                  <input type="number" step="0.5" value={allocDays} onChange={(e) => setAllocDays(Number(e.target.value))} className="w-full h-9 px-3 rounded-xl border border-[#DCE5E1] bg-white" />
+                  <input type="number" step="0.5" value={allocDays} onChange={(e) => setAllocDays(Number(e.target.value))} className="w-full h-8 px-2.5 rounded-xl border border-[#DCE5E1] bg-white" />
                 </div>
                 <button
                   type="button"
@@ -381,20 +382,27 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               </div>
             )}
             {isAdmin && (
-              <input value={balanceSearch} onChange={(e) => setBalanceSearch(e.target.value)} placeholder="Search employee or leave type..." className="w-full sm:w-72 h-9 px-3 rounded-xl border border-[#DCE5E1] text-xs" />
+              <ExpandableSearchButton
+                value={balanceSearch}
+                onChange={setBalanceSearch}
+                placeholder="Search employee or leave type..."
+                buttonLabel="Search"
+                buttonClassName="h-9 border-[#DCE5E1]"
+                inputClassName="h-9 border-[#DCE5E1]"
+              />
             )}
             <div className="overflow-x-auto rounded-2xl border border-[#E2EAE5]">
               <table className="w-full text-left text-xs min-w-[700px]">
                 <thead className="bg-[#E5F5EB] text-[#0F2A1D] font-bold">
                   <tr>
-                    <th className="py-2.5 px-3">Employee</th>
-                    <th className="py-2.5 px-3">Leave Type</th>
-                    <th className="py-2.5 px-3">Credited</th>
-                    <th className="py-2.5 px-3">Carry Fwd</th>
-                    <th className="py-2.5 px-3">Used</th>
-                    <th className="py-2.5 px-3">Reserved</th>
-                    <th className="py-2.5 px-3">Encashed</th>
-                    <th className="py-2.5 px-3 text-right">Available</th>
+                    <th className="py-1.5 px-2.5">Employee</th>
+                    <th className="py-1.5 px-2.5">Leave Type</th>
+                    <th className="py-1.5 px-2.5">Credited</th>
+                    <th className="py-1.5 px-2.5">Carry Fwd</th>
+                    <th className="py-1.5 px-2.5">Used</th>
+                    <th className="py-1.5 px-2.5">Reserved</th>
+                    <th className="py-1.5 px-2.5">Encashed</th>
+                    <th className="py-1.5 px-2.5 text-right">Available</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -402,14 +410,14 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                     <tr><td colSpan={8} className="py-6 text-center text-slate-500">No balance records yet for {year}.</td></tr>
                   ) : balances.map((b) => (
                     <tr key={b.id}>
-                      <td className="py-2.5 px-3 font-semibold">{b.userName}</td>
-                      <td className="py-2.5 px-3">{b.leaveTypeName}</td>
-                      <td className="py-2.5 px-3">{b.creditedDays}</td>
-                      <td className="py-2.5 px-3">{b.carryForwardDays}</td>
-                      <td className="py-2.5 px-3">{b.usedDays}</td>
-                      <td className="py-2.5 px-3">{b.reservedDays}</td>
-                      <td className="py-2.5 px-3">{b.encashedDays}</td>
-                      <td className="py-2.5 px-3 text-right font-black text-[#086B43]">{b.closingBalance}</td>
+                      <td className="py-1.5 px-2.5 font-semibold">{b.userName}</td>
+                      <td className="py-1.5 px-2.5">{b.leaveTypeName}</td>
+                      <td className="py-1.5 px-2.5">{b.creditedDays}</td>
+                      <td className="py-1.5 px-2.5">{b.carryForwardDays}</td>
+                      <td className="py-1.5 px-2.5">{b.usedDays}</td>
+                      <td className="py-1.5 px-2.5">{b.reservedDays}</td>
+                      <td className="py-1.5 px-2.5">{b.encashedDays}</td>
+                      <td className="py-1.5 px-2.5 text-right font-black text-[#086B43]">{b.closingBalance}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -420,7 +428,7 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
 
         {!loading && tab === 'transactions' && (
           <div className="space-y-3">
-            <select value={txType} onChange={(e) => setTxType(e.target.value)} className="h-9 px-3 rounded-xl border border-[#DCE5E1] text-xs bg-white">
+            <select value={txType} onChange={(e) => setTxType(e.target.value)} className="h-8 px-2.5 rounded-xl border border-[#DCE5E1] text-xs bg-white">
               <option value="">All Transaction Types</option>
               {['CREDIT', 'DEBIT', 'RESERVE', 'RELEASE', 'CARRY_FORWARD', 'EXPIRE', 'ENCASHMENT', 'ADJUSTMENT', 'REVERSAL'].map((t) => (
                 <option key={t} value={t}>{t}</option>
@@ -430,13 +438,13 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               <table className="w-full text-left text-xs min-w-[700px]">
                 <thead className="bg-[#E5F5EB] text-[#0F2A1D] font-bold">
                   <tr>
-                    <th className="py-2.5 px-3">Date</th>
-                    <th className="py-2.5 px-3">Employee</th>
-                    <th className="py-2.5 px-3">Leave Type</th>
-                    <th className="py-2.5 px-3">Type</th>
-                    <th className="py-2.5 px-3">Days</th>
-                    <th className="py-2.5 px-3">Open → Close</th>
-                    <th className="py-2.5 px-3">Note</th>
+                    <th className="py-1.5 px-2.5">Date</th>
+                    <th className="py-1.5 px-2.5">Employee</th>
+                    <th className="py-1.5 px-2.5">Leave Type</th>
+                    <th className="py-1.5 px-2.5">Type</th>
+                    <th className="py-1.5 px-2.5">Days</th>
+                    <th className="py-1.5 px-2.5">Open → Close</th>
+                    <th className="py-1.5 px-2.5">Note</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -444,13 +452,13 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                     <tr><td colSpan={7} className="py-6 text-center text-slate-500">No ledger transactions found.</td></tr>
                   ) : transactions.map((t) => (
                     <tr key={t.id}>
-                      <td className="py-2.5 px-3 whitespace-nowrap">{new Date(t.createdAt).toLocaleDateString()}</td>
-                      <td className="py-2.5 px-3 font-semibold">{t.userName || '-'}</td>
-                      <td className="py-2.5 px-3">{t.leaveTypeName}</td>
-                      <td className="py-2.5 px-3"><span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold">{t.txType}</span></td>
-                      <td className={`py-2.5 px-3 font-bold ${t.days >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{t.days >= 0 ? `+${t.days}` : t.days}</td>
-                      <td className="py-2.5 px-3 font-mono">{t.openingBalance} → {t.closingBalance}</td>
-                      <td className="py-2.5 px-3 text-slate-500">{t.note || '-'}</td>
+                      <td className="py-1.5 px-2.5 whitespace-nowrap">{new Date(t.createdAt).toLocaleDateString()}</td>
+                      <td className="py-1.5 px-2.5 font-semibold">{t.userName || '-'}</td>
+                      <td className="py-1.5 px-2.5">{t.leaveTypeName}</td>
+                      <td className="py-1.5 px-2.5"><span className="px-2 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold">{t.txType}</span></td>
+                      <td className={`py-1.5 px-2.5 font-bold ${t.days >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{t.days >= 0 ? `+${t.days}` : t.days}</td>
+                      <td className="py-1.5 px-2.5 font-mono">{t.openingBalance} → {t.closingBalance}</td>
+                      <td className="py-1.5 px-2.5 text-slate-500">{t.note || '-'}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -486,13 +494,13 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               <table className="w-full text-left text-xs min-w-[650px]">
                 <thead className="bg-[#E5F5EB] text-[#0F2A1D] font-bold">
                   <tr>
-                    <th className="py-2.5 px-3">Employee</th>
-                    <th className="py-2.5 px-3">Leave Type</th>
-                    <th className="py-2.5 px-3">Cycle</th>
-                    <th className="py-2.5 px-3">Unused</th>
-                    <th className="py-2.5 px-3">Carried</th>
-                    <th className="py-2.5 px-3">Expired</th>
-                    <th className="py-2.5 px-3">Encashable</th>
+                    <th className="py-1.5 px-2.5">Employee</th>
+                    <th className="py-1.5 px-2.5">Leave Type</th>
+                    <th className="py-1.5 px-2.5">Cycle</th>
+                    <th className="py-1.5 px-2.5">Unused</th>
+                    <th className="py-1.5 px-2.5">Carried</th>
+                    <th className="py-1.5 px-2.5">Expired</th>
+                    <th className="py-1.5 px-2.5">Encashable</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -500,13 +508,13 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                     <tr><td colSpan={7} className="py-6 text-center text-slate-500">No carry-forward records processed yet.</td></tr>
                   ) : carryForwards.map((cf) => (
                     <tr key={cf.id}>
-                      <td className="py-2.5 px-3 font-semibold">{cf.userName}</td>
-                      <td className="py-2.5 px-3">{cf.leaveTypeName}</td>
-                      <td className="py-2.5 px-3">{cf.fromCycleKey} → {cf.toCycleKey}</td>
-                      <td className="py-2.5 px-3">{cf.unusedDays}</td>
-                      <td className="py-2.5 px-3 text-emerald-700 font-bold">{cf.carriedDays}</td>
-                      <td className="py-2.5 px-3 text-rose-700">{cf.expiredDays}</td>
-                      <td className="py-2.5 px-3">{cf.encashableDays}</td>
+                      <td className="py-1.5 px-2.5 font-semibold">{cf.userName}</td>
+                      <td className="py-1.5 px-2.5">{cf.leaveTypeName}</td>
+                      <td className="py-1.5 px-2.5">{cf.fromCycleKey} → {cf.toCycleKey}</td>
+                      <td className="py-1.5 px-2.5">{cf.unusedDays}</td>
+                      <td className="py-1.5 px-2.5 text-emerald-700 font-bold">{cf.carriedDays}</td>
+                      <td className="py-1.5 px-2.5 text-rose-700">{cf.expiredDays}</td>
+                      <td className="py-1.5 px-2.5">{cf.encashableDays}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -527,11 +535,11 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               </div>
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Days</label>
-                <input type="number" step="0.5" min="0.5" value={encForm.days} onChange={(e) => setEncForm({ ...encForm, days: Number(e.target.value) })} className="w-full h-9 px-3 rounded-xl border border-[#DCE5E1] bg-white" />
+                <input type="number" step="0.5" min="0.5" value={encForm.days} onChange={(e) => setEncForm({ ...encForm, days: Number(e.target.value) })} className="w-full h-8 px-2.5 rounded-xl border border-[#DCE5E1] bg-white" />
               </div>
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Reason</label>
-                <input value={encForm.reason} onChange={(e) => setEncForm({ ...encForm, reason: e.target.value })} placeholder="Optional" className="w-full h-9 px-3 rounded-xl border border-[#DCE5E1] bg-white" />
+                <input value={encForm.reason} onChange={(e) => setEncForm({ ...encForm, reason: e.target.value })} placeholder="Optional" className="w-full h-8 px-2.5 rounded-xl border border-[#DCE5E1] bg-white" />
               </div>
               <button
                 type="button"
@@ -554,13 +562,13 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               <table className="w-full text-left text-xs min-w-[680px]">
                 <thead className="bg-[#E5F5EB] text-[#0F2A1D] font-bold">
                   <tr>
-                    <th className="py-2.5 px-3">Employee</th>
-                    <th className="py-2.5 px-3">Leave Type</th>
-                    <th className="py-2.5 px-3">Days</th>
-                    <th className="py-2.5 px-3">Per Day</th>
-                    <th className="py-2.5 px-3">Total</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    {isAdmin && <th className="py-2.5 px-3 text-right">Action</th>}
+                    <th className="py-1.5 px-2.5">Employee</th>
+                    <th className="py-1.5 px-2.5">Leave Type</th>
+                    <th className="py-1.5 px-2.5">Days</th>
+                    <th className="py-1.5 px-2.5">Per Day</th>
+                    <th className="py-1.5 px-2.5">Total</th>
+                    <th className="py-1.5 px-2.5">Status</th>
+                    {isAdmin && <th className="py-1.5 px-2.5 text-right">Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -568,14 +576,14 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                     <tr><td colSpan={7} className="py-6 text-center text-slate-500">No encashment requests yet.</td></tr>
                   ) : encashments.map((enc) => (
                     <tr key={enc.id}>
-                      <td className="py-2.5 px-3 font-semibold">{enc.userName}</td>
-                      <td className="py-2.5 px-3">{enc.leaveTypeName}</td>
-                      <td className="py-2.5 px-3">{enc.days}</td>
-                      <td className="py-2.5 px-3">₹{enc.perDayAmount}</td>
-                      <td className="py-2.5 px-3 font-bold">₹{enc.totalAmount}</td>
-                      <td className="py-2.5 px-3">{enc.status}</td>
+                      <td className="py-1.5 px-2.5 font-semibold">{enc.userName}</td>
+                      <td className="py-1.5 px-2.5">{enc.leaveTypeName}</td>
+                      <td className="py-1.5 px-2.5">{enc.days}</td>
+                      <td className="py-1.5 px-2.5">₹{enc.perDayAmount}</td>
+                      <td className="py-1.5 px-2.5 font-bold">₹{enc.totalAmount}</td>
+                      <td className="py-1.5 px-2.5">{enc.status}</td>
                       {isAdmin && (
-                        <td className="py-2.5 px-3 text-right space-x-1.5">
+                        <td className="py-1.5 px-2.5 text-right space-x-1.5">
                           {enc.status === 'Pending' && (
                             <>
                               <button
@@ -625,7 +633,7 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
             <div className="p-4 rounded-2xl bg-[#F5FAF7] border border-[#DCE5E1] grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end text-xs">
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Worked Date</label>
-                <input type="date" value={coForm.workedDate} onChange={(e) => setCoForm({ ...coForm, workedDate: e.target.value })} className="w-full h-9 px-3 rounded-xl border border-[#DCE5E1] bg-white" />
+                <input type="date" value={coForm.workedDate} onChange={(e) => setCoForm({ ...coForm, workedDate: e.target.value })} className="w-full h-8 px-2.5 rounded-xl border border-[#DCE5E1] bg-white" />
               </div>
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Days</label>
@@ -636,7 +644,7 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               </div>
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">Reason</label>
-                <input value={coForm.reason} onChange={(e) => setCoForm({ ...coForm, reason: e.target.value })} placeholder="Holiday/weekend shift" className="w-full h-9 px-3 rounded-xl border border-[#DCE5E1] bg-white" />
+                <input value={coForm.reason} onChange={(e) => setCoForm({ ...coForm, reason: e.target.value })} placeholder="Holiday/weekend shift" className="w-full h-8 px-2.5 rounded-xl border border-[#DCE5E1] bg-white" />
               </div>
               <button
                 type="button"
@@ -659,12 +667,12 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               <table className="w-full text-left text-xs min-w-[600px]">
                 <thead className="bg-[#E5F5EB] text-[#0F2A1D] font-bold">
                   <tr>
-                    <th className="py-2.5 px-3">Employee</th>
-                    <th className="py-2.5 px-3">Worked Date</th>
-                    <th className="py-2.5 px-3">Days</th>
-                    <th className="py-2.5 px-3">Expires</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    {isAdmin && <th className="py-2.5 px-3 text-right">Action</th>}
+                    <th className="py-1.5 px-2.5">Employee</th>
+                    <th className="py-1.5 px-2.5">Worked Date</th>
+                    <th className="py-1.5 px-2.5">Days</th>
+                    <th className="py-1.5 px-2.5">Expires</th>
+                    <th className="py-1.5 px-2.5">Status</th>
+                    {isAdmin && <th className="py-1.5 px-2.5 text-right">Action</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -672,13 +680,13 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                     <tr><td colSpan={6} className="py-6 text-center text-slate-500">No Comp-Off requests yet.</td></tr>
                   ) : compOffs.map((co) => (
                     <tr key={co.id}>
-                      <td className="py-2.5 px-3 font-semibold">{co.userName}</td>
-                      <td className="py-2.5 px-3">{co.workedDate}</td>
-                      <td className="py-2.5 px-3">{co.days}</td>
-                      <td className="py-2.5 px-3">{co.expiresOn || '-'}</td>
-                      <td className="py-2.5 px-3">{co.status}</td>
+                      <td className="py-1.5 px-2.5 font-semibold">{co.userName}</td>
+                      <td className="py-1.5 px-2.5">{co.workedDate}</td>
+                      <td className="py-1.5 px-2.5">{co.days}</td>
+                      <td className="py-1.5 px-2.5">{co.expiresOn || '-'}</td>
+                      <td className="py-1.5 px-2.5">{co.status}</td>
                       {isAdmin && (
-                        <td className="py-2.5 px-3 text-right space-x-1.5">
+                        <td className="py-1.5 px-2.5 text-right space-x-1.5">
                           {co.status === 'Pending' && (
                             <>
                               <button
@@ -725,7 +733,7 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
 
         {!loading && tab === 'calendar' && (
           <div className="space-y-3">
-            <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-9 px-3 rounded-xl border border-[#DCE5E1] text-xs bg-white">
+            <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-8 px-2.5 rounded-xl border border-[#DCE5E1] text-xs bg-white">
               {Array.from({ length: 12 }, (_, i) => (
                 <option key={i + 1} value={i + 1}>{new Date(2026, i, 1).toLocaleString('en-US', { month: 'long' })}</option>
               ))}
@@ -756,7 +764,7 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
         {!loading && tab === 'reports' && isAdmin && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-9 px-3 rounded-xl border border-[#DCE5E1] text-xs bg-white">
+              <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-8 px-2.5 rounded-xl border border-[#DCE5E1] text-xs bg-white">
                 {Array.from({ length: 12 }, (_, i) => (
                   <option key={i + 1} value={i + 1}>{new Date(2026, i, 1).toLocaleString('en-US', { month: 'long' })}</option>
                 ))}
@@ -775,13 +783,13 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               <table className="w-full text-left text-xs min-w-[700px]">
                 <thead className="bg-[#E5F5EB] text-[#0F2A1D] font-bold">
                   <tr>
-                    <th className="py-2.5 px-3">Employee</th>
-                    <th className="py-2.5 px-3">Type</th>
-                    <th className="py-2.5 px-3">Dates</th>
-                    <th className="py-2.5 px-3">Total</th>
-                    <th className="py-2.5 px-3">Paid</th>
-                    <th className="py-2.5 px-3">Unpaid</th>
-                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-1.5 px-2.5">Employee</th>
+                    <th className="py-1.5 px-2.5">Type</th>
+                    <th className="py-1.5 px-2.5">Dates</th>
+                    <th className="py-1.5 px-2.5">Total</th>
+                    <th className="py-1.5 px-2.5">Paid</th>
+                    <th className="py-1.5 px-2.5">Unpaid</th>
+                    <th className="py-1.5 px-2.5">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -789,13 +797,13 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                     <tr><td colSpan={7} className="py-6 text-center text-slate-500">No leave records for this period.</td></tr>
                   ) : reports.map((r) => (
                     <tr key={r.id}>
-                      <td className="py-2.5 px-3 font-semibold">{r.employeeName}</td>
-                      <td className="py-2.5 px-3">{r.leaveType}</td>
-                      <td className="py-2.5 px-3">{r.startDate} → {r.endDate}</td>
-                      <td className="py-2.5 px-3">{r.totalDays}</td>
-                      <td className="py-2.5 px-3 text-emerald-700">{r.paidDays}</td>
-                      <td className="py-2.5 px-3 text-rose-700">{r.unpaidDays}</td>
-                      <td className="py-2.5 px-3">{r.status}</td>
+                      <td className="py-1.5 px-2.5 font-semibold">{r.employeeName}</td>
+                      <td className="py-1.5 px-2.5">{r.leaveType}</td>
+                      <td className="py-1.5 px-2.5">{r.startDate} → {r.endDate}</td>
+                      <td className="py-1.5 px-2.5">{r.totalDays}</td>
+                      <td className="py-1.5 px-2.5 text-emerald-700">{r.paidDays}</td>
+                      <td className="py-1.5 px-2.5 text-rose-700">{r.unpaidDays}</td>
+                      <td className="py-1.5 px-2.5">{r.status}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -831,11 +839,11 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
               <table className="w-full text-left text-xs min-w-[650px]">
                 <thead className="bg-[#E5F5EB] text-[#0F2A1D] font-bold">
                   <tr>
-                    <th className="py-2.5 px-3">Job Type</th>
-                    <th className="py-2.5 px-3">Period</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Processed</th>
-                    <th className="py-2.5 px-3">Executed At</th>
+                    <th className="py-1.5 px-2.5">Job Type</th>
+                    <th className="py-1.5 px-2.5">Period</th>
+                    <th className="py-1.5 px-2.5">Status</th>
+                    <th className="py-1.5 px-2.5">Processed</th>
+                    <th className="py-1.5 px-2.5">Executed At</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -843,11 +851,11 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                     <tr><td colSpan={5} className="py-6 text-center text-slate-500">No scheduler executions recorded yet.</td></tr>
                   ) : schedulerHistory.map((h) => (
                     <tr key={h.id}>
-                      <td className="py-2.5 px-3 font-mono">{h.jobType}</td>
-                      <td className="py-2.5 px-3">{h.periodKey}</td>
-                      <td className="py-2.5 px-3 font-bold">{h.status}</td>
-                      <td className="py-2.5 px-3">{h.processedCount}</td>
-                      <td className="py-2.5 px-3">{new Date(h.startedAt).toLocaleString()}</td>
+                      <td className="py-1.5 px-2.5 font-mono">{h.jobType}</td>
+                      <td className="py-1.5 px-2.5">{h.periodKey}</td>
+                      <td className="py-1.5 px-2.5 font-bold">{h.status}</td>
+                      <td className="py-1.5 px-2.5">{h.processedCount}</td>
+                      <td className="py-1.5 px-2.5">{new Date(h.startedAt).toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -908,11 +916,11 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
             <table className="w-full text-left text-xs min-w-[650px]">
               <thead className="bg-[#E5F5EB] text-[#0F2A1D] font-bold">
                 <tr>
-                  <th className="py-2.5 px-3">Time</th>
-                  <th className="py-2.5 px-3">Actor</th>
-                  <th className="py-2.5 px-3">Entity</th>
-                  <th className="py-2.5 px-3">Action</th>
-                  <th className="py-2.5 px-3">Details</th>
+                  <th className="py-1.5 px-2.5">Time</th>
+                  <th className="py-1.5 px-2.5">Actor</th>
+                  <th className="py-1.5 px-2.5">Entity</th>
+                  <th className="py-1.5 px-2.5">Action</th>
+                  <th className="py-1.5 px-2.5">Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -920,11 +928,11 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                   <tr><td colSpan={5} className="py-6 text-center text-slate-500">No audit entries yet.</td></tr>
                 ) : auditLogs.map((a) => (
                   <tr key={a.id}>
-                    <td className="py-2.5 px-3 whitespace-nowrap">{new Date(a.createdAt).toLocaleString()}</td>
-                    <td className="py-2.5 px-3 font-semibold">{a.actorName}</td>
-                    <td className="py-2.5 px-3">{a.entityType}</td>
-                    <td className="py-2.5 px-3 font-bold">{a.action}</td>
-                    <td className="py-2.5 px-3 font-mono text-[10px] text-slate-500">{JSON.stringify(a.details || {})}</td>
+                    <td className="py-1.5 px-2.5 whitespace-nowrap">{new Date(a.createdAt).toLocaleString()}</td>
+                    <td className="py-1.5 px-2.5 font-semibold">{a.actorName}</td>
+                    <td className="py-1.5 px-2.5">{a.entityType}</td>
+                    <td className="py-1.5 px-2.5 font-bold">{a.action}</td>
+                    <td className="py-1.5 px-2.5 font-mono text-[10px] text-slate-500">{JSON.stringify(a.details || {})}</td>
                   </tr>
                 ))}
               </tbody>

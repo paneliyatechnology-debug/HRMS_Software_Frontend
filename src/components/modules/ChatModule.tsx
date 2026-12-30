@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { Employee, ChatConversation, ChatMessage, ChatAttachment } from '../../types/hrms';
 import {
   getAllConversations,
@@ -1432,7 +1433,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
           className={`w-full md:w-[37%] md:min-w-[300px] md:max-w-[420px] border-r border-[#E2EAE5] flex flex-col min-h-0 bg-white shrink-0 ${mobileShowThread ? 'hidden md:flex' : 'flex'
             }`}
         >
-          <div className="px-4 py-3.5 bg-white border-b border-[#E2EAE5] space-y-3">
+          <div className="px-2.5 py-1 bg-white border-b border-[#E2EAE5] space-y-3">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-[16px] font-bold tracking-tight text-[#111827]">Chats</h2>
@@ -1469,7 +1470,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                               setGroupAdding(false);
                               setGroupOpen(true);
                             }}
-                            className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
+                            className="w-full px-2.5 py-1 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
                           >
                             New group
                           </button>
@@ -1509,7 +1510,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                               });
                             }
                           }}
-                          className="w-full px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer"
+                          className="w-full px-2.5 py-1 text-left text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer"
                         >
                           Delete empty chats
                         </button>
@@ -1521,7 +1522,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                               setHeaderMenu(null);
                               handleClearAllChats();
                             }}
-                            className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                            className="w-full px-2.5 py-1 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
                           >
                             Clear all chats
                           </button>
@@ -1534,25 +1535,14 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
             </div>
 
             {/* Search bar */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                id="input-search-conversations"
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search staff, code, or messages..."
-                className="w-full h-[40px] pl-10 pr-8 text-[13px] rounded-[12px] border border-[#E2EAE5] bg-[#F6F8F7] text-[#111827] placeholder:text-[#64748B] focus:bg-white focus:border-[#166534] focus:outline-none transition-all"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827] cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <ExpandableSearchButton
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search staff, code, or messages..."
+              buttonLabel="Search"
+              buttonClassName="h-[40px] rounded-[12px] border-[#E2EAE5] text-[#111827]"
+              inputClassName="h-[40px] rounded-[12px] border-[#E2EAE5]"
+            />
 
             {/* Filter Pills */}
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -1564,7 +1554,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 <button
                   key={id}
                   onClick={() => setFilterTab(id)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer ${filterTab === id
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${filterTab === id
                     ? 'bg-[#166534] text-white shadow-xs'
                     : 'bg-[#F6F8F7] text-[#111827] border border-[#E2EAE5] hover:bg-[#E5F5EB] hover:text-[#166534]'
                     }`}
@@ -1598,7 +1588,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       clearChatUnread(conv.id);
                       markConversationAsRead(conv.id, currentUserId);
                     }}
-                    className={`w-full min-h-[76px] text-left px-4 py-3 transition-colors flex items-center gap-3 cursor-pointer border-l-[3px] border-b border-[#E2EAE5]/70 ${isActive
+                    className={`w-full min-h-[76px] text-left px-2.5 py-1 transition-colors flex items-center gap-3 cursor-pointer border-l-[3px] border-b border-[#E2EAE5]/70 ${isActive
                       ? 'bg-[#E8F7ED] border-l-[#166534]'
                       : 'bg-white border-l-transparent hover:bg-[#F6F8F7]'
                       }`}
@@ -1779,7 +1769,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                             })
                             .catch(() => undefined);
                         }}
-                        className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
+                        className="w-9 h-8 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
                         title="Group Voice Call"
                         aria-label="Group Voice Call"
                       >
@@ -1848,7 +1838,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                             })
                             .catch(() => undefined);
                         }}
-                        className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
+                        className="w-9 h-8 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
                         title="Group Video Call"
                         aria-label="Group Video Call"
                       >
@@ -1875,7 +1865,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                             }),
                           );
                         }}
-                        className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
+                        className="w-9 h-8 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
                         title="Voice Call"
                       >
                         <Phone className="w-4 h-4" />
@@ -1897,7 +1887,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                             }),
                           );
                         }}
-                        className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
+                        className="w-9 h-8 rounded-xl border border-[#E2EAE5] bg-white text-[#166534] hover:bg-[#E5F5EB] flex items-center justify-center cursor-pointer transition"
                         title="Video Call"
                       >
                         <Video className="w-4 h-4" />
@@ -1910,7 +1900,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       event.stopPropagation();
                       setHeaderMenu((open) => (open === 'thread' ? null : 'thread'));
                     }}
-                    className="w-9 h-9 rounded-xl border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#F6F8F7] flex items-center justify-center cursor-pointer transition"
+                    className="w-9 h-8 rounded-xl border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#F6F8F7] flex items-center justify-center cursor-pointer transition"
                     title="More"
                   >
                     <MoreVertical className="w-4 h-4" />
@@ -1934,7 +1924,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                 showToast({ title: 'Group', message: err?.message || 'Could not load members.', type: 'error', module: 'chat' });
                               }
                             }}
-                            className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
+                            className="w-full px-2.5 py-1 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
                           >
                             Group info
                           </button>
@@ -1947,7 +1937,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                 setGroupAdding(true);
                                 setGroupOpen(true);
                               }}
-                              className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
+                              className="w-full px-2.5 py-1 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
                             >
                               Add member
                             </button>
@@ -1968,7 +1958,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                 showToast({ title: 'Group', message: err?.message || 'Could not leave the group.', type: 'error', module: 'chat' });
                               }
                             }}
-                            className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
+                            className="w-full px-2.5 py-1 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
                           >
                             Leave group
                           </button>
@@ -1989,7 +1979,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                   showToast({ title: 'Group', message: err?.message || 'Could not delete the group.', type: 'error', module: 'chat' });
                                 }
                               }}
-                              className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                              className="w-full px-2.5 py-1 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
                             >
                               Delete group
                             </button>
@@ -2001,7 +1991,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                               setHeaderMenu(null);
                               handleClearActiveConversation();
                             }}
-                            className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                            className="w-full px-2.5 py-1 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
                           >
                             Clear chat
                           </button>
@@ -2032,7 +2022,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                     showToast({ title: 'Chat', message: err?.message || 'Could not update block status.', type: 'error', module: 'chat' });
                                   }
                                 }}
-                                className="w-full px-3 py-2 text-left text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-2"
+                                className="w-full px-2.5 py-1 text-left text-[13px] text-slate-700 hover:bg-slate-50 cursor-pointer flex items-center gap-2"
                               >
                                 <Ban className="w-3.5 h-3.5 text-rose-600" />
                                 <span>{isBlocked ? 'Unblock user' : 'Block user'}</span>
@@ -2046,7 +2036,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                               setHeaderMenu(null);
                               handleClearActiveConversation();
                             }}
-                            className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                            className="w-full px-2.5 py-1 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
                           >
                             Clear chat
                           </button>
@@ -2078,7 +2068,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                   });
                                 }
                               }}
-                              className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                              className="w-full px-2.5 py-1 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
                             >
                               Delete chat
                             </button>
@@ -2139,7 +2129,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       <p className="text-[11px] text-[#6c757d]">{groupMemberRows.length} members</p>
                     </div>
                   </div>
-                  <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                  <div className="flex-1 overflow-y-auto px-2.5 py-1 space-y-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                     {groupMemberRows.map((member) => {
                       const groupBoss = String(user?.role || '').toUpperCase() === 'ADMIN' || activeConversation.createdBy === user?.id;
                       return (
@@ -2173,7 +2163,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       );
                     })}
                   </div>
-                  <div className="flex flex-wrap gap-2 px-4 py-3 border-t border-[#dee2e6]">
+                  <div className="flex flex-wrap gap-2 px-2.5 py-1 border-t border-[#dee2e6]">
                     {canMakeGroup && (
                       <button
                         type="button"
@@ -2182,7 +2172,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                           setGroupAdding(true);
                           setGroupOpen(true);
                         }}
-                        className="px-3 py-1.5 rounded-full border border-[#95d5b2] text-[#1b4332] text-[11px] font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-full border border-[#95d5b2] text-[#1b4332] text-[11px] font-semibold cursor-pointer"
                       >
                         Add member
                       </button>
@@ -2202,7 +2192,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                           showToast({ title: 'Group', message: err?.message || 'Could not leave the group.', type: 'error', module: 'chat' });
                         }
                       }}
-                      className="px-3 py-1.5 rounded-full border border-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer"
+                      className="px-2.5 py-1 rounded-full border border-slate-300 text-slate-700 text-[11px] font-semibold cursor-pointer"
                     >
                       Leave group
                     </button>
@@ -2222,7 +2212,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                             showToast({ title: 'Group', message: err?.message || 'Could not delete the group.', type: 'error', module: 'chat' });
                           }
                         }}
-                        className="px-3 py-1.5 rounded-full bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[11px] font-semibold cursor-pointer"
                       >
                         Delete group
                       </button>
@@ -2382,7 +2372,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                       setMessageMenuId(null);
                                       handleStartEdit(msg);
                                     }}
-                                    className="w-full px-3 py-2 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
+                                    className="w-full px-2.5 py-1 text-left text-[13px] text-[#212529] hover:bg-[#f8f9fa] cursor-pointer"
                                   >
                                     Edit
                                   </button>
@@ -2394,7 +2384,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                       setMessageMenuId(null);
                                       setDeletingMessageId(msg.id);
                                     }}
-                                    className="w-full px-3 py-2 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                                    className="w-full px-2.5 py-1 text-left text-[13px] text-rose-700 hover:bg-rose-50 cursor-pointer"
                                   >
                                     Delete
                                   </button>
@@ -2506,7 +2496,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                     const isAudio = msg.content.includes('Group Voice Call');
                                     if (hasLaterCallOrEnd || isStaleCall || isEndedByEvent) {
                                       return (
-                                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">
+                                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 text-slate-500 text-xs font-semibold">
                                           {isAudio ? <Phone className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
                                           <span>Call ended</span>
                                         </span>
@@ -2531,7 +2521,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                                             }),
                                           );
                                         }}
-                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer transition shadow-2xs"
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer transition shadow-2xs"
                                       >
                                         {isAudio ? (
                                           <Phone className="w-3.5 h-3.5" />
@@ -2593,14 +2583,14 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 
               {/* Attachment preparation / error status */}
               {isPreparingAttachment && (
-                <div className="px-4 py-2 bg-[#f8f9fa] border-t border-[#dee2e6] flex items-center gap-2 text-xs text-[#495057]">
+                <div className="px-3 py-1 bg-[#f8f9fa] border-t border-[#dee2e6] flex items-center gap-2 text-xs text-[#495057]">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2d6a4f]" />
                   <span>Preparing attachment...</span>
                 </div>
               )}
 
               {attachmentError && (
-                <div className="px-4 py-2 bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-2 text-xs text-rose-700">
+                <div className="px-3 py-1 bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-2 text-xs text-rose-700">
                   <div className="flex items-center gap-2 min-w-0">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{attachmentError}</span>
@@ -2617,7 +2607,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
 
               {/* Attachment preview if pending */}
               {pendingAttachment && (
-                <div className="px-4 py-2.5 bg-[#f8f9fa] border-t border-[#dee2e6] flex items-center justify-between gap-3">
+                <div className="px-2.5 py-1 bg-[#f8f9fa] border-t border-[#dee2e6] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     {detectAttachmentKind(pendingAttachment) === 'image' && pendingAttachment.url ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -2631,17 +2621,17 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       <button
                         type="button"
                         onClick={() => setPreviewAttachment(pendingAttachment)}
-                        className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0 cursor-pointer"
+                        className="w-9 h-8 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0 cursor-pointer"
                         title="Preview video"
                       >
                         <Video className="w-4 h-4" />
                       </button>
                     ) : detectAttachmentKind(pendingAttachment) === 'audio' ? (
-                      <div className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
                         <Mic className="w-4 h-4" />
                       </div>
                     ) : (
-                      <div className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-full bg-[#d8f3dc] text-[#1b4332] flex items-center justify-center shrink-0">
                         <FileText className="w-4 h-4" />
                       </div>
                     )}
@@ -2694,7 +2684,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 const person = chatPeople.find((p) => p.userId === targetUserId);
                 if (!person?.blockedByMe && !person?.blockedMe) return null;
                 return (
-                  <div className="px-4 py-3 bg-[#F6F8F7] border-t border-[#E2EAE5] flex items-center justify-between gap-3 shrink-0">
+                  <div className="px-2.5 py-1 bg-[#F6F8F7] border-t border-[#E2EAE5] flex items-center justify-between gap-3 shrink-0">
                     <div className="flex items-center gap-2 text-xs font-medium text-[#64748B]">
                       <Ban className="w-4 h-4 text-rose-600 shrink-0" />
                       <span>
@@ -2715,7 +2705,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                             showToast({ title: 'Chat', message: err?.message || 'Could not unblock user.', type: 'error', module: 'chat' });
                           }
                         }}
-                        className="px-3.5 py-1.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer shrink-0"
+                        className="px-2.5 py-1 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold cursor-pointer shrink-0"
                       >
                         Unblock
                       </button>
@@ -2731,7 +2721,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
               <form
                 onSubmit={handleSendMessage}
                 autoComplete="off"
-                className="px-4 py-3 bg-white border-t border-[#E2EAE5] flex items-center gap-2.5 shrink-0"
+                className="px-2.5 py-1 bg-white border-t border-[#E2EAE5] flex items-center gap-2.5 shrink-0"
               >
                 {/* Hidden File Input for Real Attachments */}
                 <input
@@ -2743,7 +2733,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 />
 
                 {isRecordingVoice ? (
-                  <div className="flex-1 flex items-center justify-between gap-2 px-3.5 py-2 rounded-full bg-[#f8f9fa] border border-[#95d5b2]">
+                  <div className="flex-1 flex items-center justify-between gap-2 px-2.5 py-1 rounded-full bg-[#f8f9fa] border border-[#95d5b2]">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="w-2.5 h-2.5 rounded-full bg-rose-600 animate-pulse shrink-0" />
                       <span className="text-xs font-semibold text-[#1b4332] truncate">
@@ -2775,7 +2765,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       <button
                         type="button"
                         onClick={() => handleStopVoiceRecording('send')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-[11px] font-semibold bg-[#2d6a4f] hover:bg-[#1b4332] text-white transition-colors cursor-pointer shadow-xs"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#2d6a4f] hover:bg-[#1b4332] text-white transition-colors cursor-pointer shadow-xs"
                         title="Send voice note now"
                       >
                         <Send className="w-3 h-3" />
@@ -2949,7 +2939,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                   id="btn-cancel-delete-msg"
                   type="button"
                   onClick={() => setDeletingMessageId(null)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -2957,7 +2947,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                   id="btn-confirm-delete-msg"
                   type="button"
                   onClick={handleConfirmDelete}
-                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
                 >
                   Delete Message
                 </button>
@@ -3005,14 +2995,14 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setCustomConfirmAction(null)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={customConfirmAction.onConfirm}
-                  className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
                 >
                   Confirm
                 </button>
@@ -3052,7 +3042,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       value={groupName}
                       onChange={(event) => setGroupName(event.target.value)}
                       placeholder="Group name"
-                      className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm"
+                      className="flex-1 px-2.5 py-1 rounded-xl border border-slate-200 text-sm"
                     />
                   </div>
                 )}
@@ -3097,7 +3087,7 @@ export const ChatModule: React.FC<ChatModuleProps> = ({
                       showToast({ title: 'Group', message: err?.message || 'Could not save the group.', type: 'error', module: 'chat' });
                     }
                   }}
-                  className="px-4 py-2 rounded-xl bg-[#2d6a4f] text-white text-sm font-semibold cursor-pointer"
+                  className="px-3 py-1 rounded-xl bg-[#2d6a4f] text-white text-sm font-semibold cursor-pointer"
                 >
                   Save
                 </button>

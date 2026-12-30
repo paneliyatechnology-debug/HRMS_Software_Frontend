@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { OfficeGeofenceCard } from './OfficeGeofenceCard';
 import { RolePermissionsCard } from './RolePermissionsCard';
 import {
@@ -56,6 +57,10 @@ import {
   Package,
   X,
   Camera,
+  ScanFace,
+  UserPlus,
+  Loader2,
+  Store,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
@@ -881,7 +886,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
           <div className="pt-2 flex justify-end">
             <button
               onClick={handleEmpPrefSave}
-              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer"
             >
               <Check className="w-4 h-4" />
               <span>Save & Apply Preferences</span>
@@ -907,7 +912,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         {/* Header */}
         {savedMessage && (
           <div className="flex justify-end pb-2">
-            <span className="px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center gap-1.5 border border-emerald-200 shadow-2xs">
+            <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center gap-1.5 border border-emerald-200 shadow-2xs">
               <Check className="w-3.5 h-3.5" /> Saved Successfully
             </span>
           </div>
@@ -917,7 +922,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           {/* Left Navigation Sidebar */}
           <div className="w-full lg:w-72 shrink-0 bg-white rounded-3xl p-3 border border-slate-200/90 shadow-xs space-y-1">
-            <div className="px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-400">
+            <div className="px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-slate-400">
               Account Menu
             </div>
             {employeeNavItems.map((item) => {
@@ -933,7 +938,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                     }`}
                 >
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isActive ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-500'
+                    className={`w-9 h-8 rounded-xl flex items-center justify-center shrink-0 ${isActive ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-500'
                       }`}
                   >
                     <Icon className="w-4 h-4" />
@@ -1029,7 +1034,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                   <button
                     onClick={handleEmpProfileSave}
                     disabled={loading}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <Check className="w-4 h-4" />
                     <span>{loading ? 'Saving...' : 'Save Profile Changes'}</span>
@@ -1096,7 +1101,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
 
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition cursor-pointer"
                   >
                     Update Password
                   </button>
@@ -1105,7 +1110,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 {/* Active Session Card */}
                 <div className="pt-4 border-t border-slate-100 flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center">
+                    <div className="w-9 h-8 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center">
                       <Laptop className="w-4 h-4" />
                     </div>
                     <div>
@@ -1191,7 +1196,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <div className="pt-2 flex justify-end">
                   <button
                     onClick={handleEmpNotifSave}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition cursor-pointer"
                   >
                     Save Notifications
                   </button>
@@ -1226,7 +1231,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
         {/* Left Navigation Sidebar */}
         {!canManagePlans && (
           <div className="w-full lg:w-72 lg:sticky lg:top-0 shrink-0 bg-white rounded-3xl p-3 border border-slate-200/90 shadow-xs space-y-1">
-            <div className="px-3 py-2 text-[11px] font-black uppercase tracking-wider text-slate-400">
+            <div className="px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-slate-400">
               Configuration Sections
             </div>
             {adminNavItems.map((item) => {
@@ -1242,7 +1247,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                     }`}
                 >
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${isActive ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-500'
+                    className={`w-9 h-8 rounded-xl flex items-center justify-center shrink-0 ${isActive ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-500'
                       }`}
                   >
                     <Icon className="w-4 h-4" />
@@ -1310,7 +1315,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                     </p>
                   </div>
                 </div>
-                <label className="self-start sm:self-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1b4332] hover:bg-[#2d6a4f] text-white font-bold text-xs shadow-xs cursor-pointer transition active:scale-95 shrink-0">
+                <label className="self-start sm:self-center inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#1b4332] hover:bg-[#2d6a4f] text-white font-bold text-xs shadow-xs cursor-pointer transition active:scale-95 shrink-0">
                   <Camera className="w-3.5 h-3.5" />
                   <span>{uploadingAdminPhoto ? 'Uploading...' : user?.avatarUrl ? 'Change Photo' : 'Upload Photo'}</span>
                   <input
@@ -1406,7 +1411,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <button
                   onClick={handleAdminSave}
                   disabled={loading}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Check className="w-4 h-4" />
                   <span>{loading ? 'Saving...' : 'Save Company Details'}</span>
@@ -1624,6 +1629,12 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 );
               })()}
 
+              {/* Face Scan Kiosk Users */}
+              <KioskUsersCard
+                onSuccess={(title, message) => showToast({ type: 'success', title, message })}
+                onError={(title, message) => showToast({ type: 'error', title, message })}
+              />
+
               {/* Weekly Weekend / Off Days Configuration */}
               <KioskVoiceCard
                 onSaved={(msg) => showToast({ type: 'success', title: 'Voice Saved', message: msg })}
@@ -1634,7 +1645,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <button
                   onClick={handleAdminSave}
                   disabled={loading}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Check className="w-4 h-4" />
                   <span>{loading ? 'Saving...' : 'Save Shift Rules'}</span>
@@ -1703,7 +1714,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                         setPlanForm({ name: '', price: 999, durationMonths: 1, description: '', status: 'Active' });
                         setIsCreatePlanOpen(true);
                       }}
-                      className="inline-flex items-center gap-1.5 self-start rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                      className="inline-flex items-center gap-1.5 self-start rounded-xl bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-700"
                     >
                       <Plus className="h-4 w-4" />
                       Create plan
@@ -1731,7 +1742,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                           setPlanForm({ name: '', price: 999, durationMonths: 1, description: '', status: 'Active' });
                           setIsCreatePlanOpen(true);
                         }}
-                        className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+                        className="mt-4 rounded-xl bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-700"
                       >
                         Create plan
                       </button>
@@ -1801,7 +1812,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                                     });
                                     setIsCreatePlanOpen(true);
                                   }}
-                                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50"
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                   Edit
@@ -1809,7 +1820,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                                 <button
                                   type="button"
                                   onClick={() => setDeletingPlan(plan)}
-                                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50"
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 px-2.5 py-1 text-xs font-bold text-rose-600 hover:bg-rose-50"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                   Delete
@@ -1897,31 +1908,31 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                       <table className="w-full text-left text-xs">
                         <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
                           <tr>
-                            <th className="px-4 py-3">Order ID</th>
-                            <th className="px-4 py-3">Plan</th>
-                            <th className="px-4 py-3">Status</th>
-                            <th className="px-4 py-3">Date</th>
-                            <th className="px-4 py-3 text-right">Actions</th>
+                            <th className="px-3 py-2">Order ID</th>
+                            <th className="px-3 py-2">Plan</th>
+                            <th className="px-3 py-2">Status</th>
+                            <th className="px-3 py-2">Date</th>
+                            <th className="px-2.5 py-1 text-right">Actions</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                           {premiumOrders.map((ord: any) => (
                             <tr key={ord.id} className="hover:bg-slate-50/50">
-                              <td className="px-4 py-3 font-mono text-[11px] text-slate-600">
+                              <td className="px-2.5 py-1 font-mono text-[11px] text-slate-600">
                                 {ord.id?.slice(0, 12)}...
                               </td>
-                              <td className="px-4 py-3 font-bold text-slate-800">
+                              <td className="px-2.5 py-1 font-bold text-slate-800">
                                 {ord.planName || ord.planId || 'Plan Tier'}
                               </td>
-                              <td className="px-4 py-3">
+                              <td className="px-3 py-2">
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800">
                                   {ord.status || 'Completed'}
                                 </span>
                               </td>
-                              <td className="px-4 py-3 text-slate-500">
+                              <td className="px-2.5 py-1 text-slate-500">
                                 {ord.createdAt ? new Date(ord.createdAt).toLocaleDateString() : 'Recent'}
                               </td>
-                              <td className="px-4 py-3 text-right">
+                              <td className="px-2.5 py-1 text-right">
                                 {canManagePlans && (
                                   <button
                                     type="button"
@@ -1962,7 +1973,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <button
                   type="button"
                   onClick={loadSupportData}
-                  className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+                  className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition flex items-center gap-2 cursor-pointer self-start sm:self-auto"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${supportLoading ? 'animate-spin' : ''}`} />
                   <span>Refresh</span>
@@ -2036,33 +2047,33 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                     <table className="w-full text-left text-xs">
                       <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-100">
                         <tr>
-                          <th className="px-4 py-3">Type</th>
-                          <th className="px-4 py-3">Contact</th>
-                          <th className="px-4 py-3">Company</th>
-                          <th className="px-4 py-3">Message</th>
-                          <th className="px-4 py-3">Status</th>
-                          <th className="px-4 py-3 text-right">Actions</th>
+                          <th className="px-3 py-2">Type</th>
+                          <th className="px-3 py-2">Contact</th>
+                          <th className="px-3 py-2">Company</th>
+                          <th className="px-3 py-2">Message</th>
+                          <th className="px-3 py-2">Status</th>
+                          <th className="px-2.5 py-1 text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {supportList.map((item: any) => (
                           <tr key={item.id} className="hover:bg-slate-50/50">
-                            <td className="px-4 py-3">
+                            <td className="px-3 py-2">
                               <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700">
                                 {item.kind || 'Demo'}
                               </span>
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-3 py-2">
                               <p className="font-bold text-slate-900">{item.name}</p>
                               <p className="text-[10px] text-slate-400">{item.email} &bull; {item.phone || 'No phone'}</p>
                             </td>
-                            <td className="px-4 py-3 text-slate-700 font-medium">
+                            <td className="px-2.5 py-1 text-slate-700 font-medium">
                               {item.companyName || '-'}
                             </td>
-                            <td className="px-4 py-3 text-slate-500 max-w-xs truncate">
+                            <td className="px-2.5 py-1 text-slate-500 max-w-xs truncate">
                               {item.message || '-'}
                             </td>
-                            <td className="px-4 py-3">
+                            <td className="px-3 py-2">
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${item.status === 'Resolved'
                                   ? 'bg-emerald-100 text-emerald-800'
@@ -2074,7 +2085,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                                 {item.status || 'New'}
                               </span>
                             </td>
-                            <td className="px-4 py-3 text-right">
+                            <td className="px-2.5 py-1 text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
@@ -2194,7 +2205,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                   value={planForm.description}
                   onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })}
                   placeholder="Plan features and coverage description..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600 resize-none font-semibold"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-emerald-600 resize-none font-semibold"
                 />
               </div>
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
@@ -2204,13 +2215,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                     setIsCreatePlanOpen(false);
                     setEditingPlan(null);
                   }}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold transition cursor-pointer shadow-xs"
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold transition cursor-pointer shadow-xs"
                 >
                   {editingPlan ? 'Update Plan' : 'Save Plan'}
                 </button>
@@ -2245,14 +2256,14 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
               <button
                 type="button"
                 onClick={() => setDeletingPlan(null)}
-                className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
+                className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleDeletePlanConfirm}
-                className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition cursor-pointer shadow-xs"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold transition cursor-pointer shadow-xs"
               >
                 Delete Plan
               </button>
@@ -2304,13 +2315,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <button
                   type="button"
                   onClick={() => setSellingPlan(null)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold transition cursor-pointer shadow-xs"
+                  className="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold transition cursor-pointer shadow-xs"
                 >
                   Assign Plan
                 </button>
@@ -2360,13 +2371,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                 <button
                   type="button"
                   onClick={() => setEditingOrder(null)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold transition cursor-pointer shadow-xs"
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold transition cursor-pointer shadow-xs"
                 >
                   Save Status
                 </button>
@@ -2437,7 +2448,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                     <button
                       type="button"
                       onClick={() => handleUpdateSupportReqStatus(viewingSupport.id, 'Read')}
-                      className="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold transition cursor-pointer"
+                      className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold transition cursor-pointer"
                     >
                       Mark as Read
                     </button>
@@ -2446,7 +2457,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                     <button
                       type="button"
                       onClick={() => handleUpdateSupportReqStatus(viewingSupport.id, 'Resolved')}
-                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition cursor-pointer shadow-xs"
+                      className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition cursor-pointer shadow-xs"
                     >
                       Mark Resolved
                     </button>
@@ -2454,7 +2465,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
                   <button
                     type="button"
                     onClick={() => setViewingSupport(null)}
-                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
+                    className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition cursor-pointer"
                   >
                     Close
                   </button>
@@ -2467,6 +2478,303 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({ portalMode: prop
     </div>
   );
 };
+
+function KioskUsersCard({
+  onSuccess,
+  onError,
+}: {
+  onSuccess: (title: string, message: string) => void;
+  onError: (title: string, message: string) => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [kioskUsers, setKioskUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [firstName, setFirstName] = useState('Face');
+  const [lastName, setLastName] = useState('Kiosk');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const loadKioskUsers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const rows = await api.listFaceKioskUsers();
+      setKioskUsers(Array.isArray(rows) ? rows : []);
+    } catch {
+      setKioskUsers([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const handleCreateKioskUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || password.length < 6) return;
+    setSubmitting(true);
+    try {
+      await api.createFaceKioskUser({
+        firstName: firstName.trim() || 'Face',
+        lastName: lastName.trim() || 'Kiosk',
+        email: email.trim(),
+        password,
+      });
+      onSuccess(
+        'Face Kiosk User Created',
+        'This user can log in to the mobile app and will only see the Face Scan screen.'
+      );
+      setEmail('');
+      setPassword('');
+      await loadKioskUsers();
+    } catch (err: any) {
+      onError('Creation Failed', err?.message || 'Could not create Face Kiosk user.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+            <ScanFace className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <h4 className="text-xs sm:text-sm font-bold text-slate-900">Face Scan Kiosk Users</h4>
+            <p className="text-[11px] text-slate-500">
+              Manage dedicated company kiosk accounts for Face Scan attendance
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            void loadKioskUsers();
+            setIsOpen(true);
+          }}
+          className="h-10 inline-flex items-center gap-2 px-4 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-800 text-xs font-semibold shadow-2xs transition cursor-pointer shrink-0"
+        >
+          <Users className="w-4 h-4 text-emerald-700" />
+          <span>Kiosk Users</span>
+        </button>
+      </div>
+
+      {isOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/30 animate-in fade-in duration-150"
+          onClick={() => setIsOpen(false)}
+        >
+          <div
+            className="w-full max-w-[850px] bg-white rounded-[24px] shadow-2xl border border-[#DCE5E1] max-h-[90dvh] flex flex-col overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative px-6 py-4 border-b border-[#DCE5E1]/80 bg-gradient-to-r from-[#EEF8F2] via-[#F4FBF7] to-[#E2F3E9] flex items-center justify-between gap-4 shrink-0 overflow-hidden">
+              <div className="relative z-10 flex items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#D8F3DC] border border-[#B7E4C7] text-[#086B43] flex items-center justify-center shrink-0">
+                  <ScanFace className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-[#0F2A1D] leading-tight">
+                    Face Scan Kiosk Users
+                  </h3>
+                  <p className="text-xs text-[#526D5F] mt-0.5">
+                    Dedicated company accounts that open only the Face Scan screen in the app
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                aria-label="Close modal"
+                className="relative z-10 w-9 h-8 rounded-full bg-white/90 border border-[#DCE5E1] text-slate-500 hover:text-slate-800 hover:bg-white flex items-center justify-center transition cursor-pointer shrink-0 shadow-2xs"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 sm:p-6 space-y-6 overflow-y-auto">
+              {kioskUsers.length >= 1 ? (
+                <div className="p-4 rounded-2xl border border-[#CBEAD8] bg-[#F4FBF7] flex items-start gap-3">
+                  <div className="w-8 h-8 rounded-xl bg-[#D8F3DC] text-[#086B43] flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-4 h-4" />
+                  </div>
+                  <div className="text-xs text-[#1F2937] leading-relaxed">
+                    <p className="font-bold text-[#0F2A1D]">Face Kiosk User Limit Reached (1 / 1)</p>
+                    <p className="text-[#526D5F] mt-0.5">
+                      Only one Face Scan Kiosk account is allowed per company. Remove the existing user below if you want to create a different one.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <form
+                  onSubmit={handleCreateKioskUser}
+                  className="p-5 rounded-2xl border border-[#DCE5E1] bg-gradient-to-br from-[#F6FCF8] to-[#ECF8F0] space-y-4"
+                >
+                  <div>
+                    <h4 className="text-xs font-extrabold text-[#111827] uppercase tracking-wider">
+                      Create Kiosk User
+                    </h4>
+                    <div className="w-16 h-0.5 bg-[#086B43] rounded-full mt-1.5" />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">First Name</label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={firstName}
+                          onChange={(e) => setFirstName(e.target.value)}
+                          placeholder="e.g., Face"
+                          className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">Last Name</label>
+                      <div className="relative">
+                        <Store className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={lastName}
+                          onChange={(e) => setLastName(e.target.value)}
+                          placeholder="e.g., Kiosk"
+                          className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
+                        Email Address <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Mail className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="kiosk@company.com"
+                          className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
+                        Password <span className="text-rose-500">*</span>
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type={showPassword ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="Minimum 6 characters"
+                          className="w-full h-11 pl-10 pr-10 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        >
+                          {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="submit"
+                      disabled={submitting || !email.trim() || password.length < 6}
+                      className="h-11 px-5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition disabled:opacity-50 cursor-pointer"
+                    >
+                      {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />}
+                      <span>Create Face Kiosk User</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <h4 className="text-xs font-extrabold text-[#111827] uppercase tracking-wider">
+                    Active Kiosk Users ({kioskUsers.length})
+                  </h4>
+                  <div className="w-12 h-0.5 bg-[#086B43] rounded-full" />
+                </div>
+
+                {loading ? (
+                  <div className="py-10 text-center text-xs text-slate-500 rounded-2xl border border-dashed border-[#CBEAD8] bg-[#F8FCFA]">
+                    Loading kiosk users...
+                  </div>
+                ) : kioskUsers.length === 0 ? (
+                  <div className="py-9 px-4 text-center rounded-2xl border border-dashed border-[#CBEAD8] bg-[#F8FCFA] space-y-2.5">
+                    <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E2F5E9] text-[#086B43] flex items-center justify-center">
+                      <ScanFace className="w-7 h-7" />
+                    </div>
+                    <p className="text-sm font-medium text-slate-700">No Face Kiosk users created yet.</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100 rounded-2xl border border-[#DCE5E1] bg-white overflow-hidden">
+                    {kioskUsers.map((ku) => (
+                      <div key={ku.id} className="px-2.5 py-1 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F8FCFA] transition">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-full bg-[#E5F5EB] text-[#086B43] font-bold text-xs flex items-center justify-center shrink-0">
+                            {(ku.firstName?.[0] || 'F').toUpperCase()}
+                            {(ku.lastName?.[0] || 'K').toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-bold text-slate-900 truncate">
+                                {ku.firstName} {ku.lastName}
+                              </p>
+                              <span className="px-2.5 py-0.5 rounded-full bg-[#E5F5EB] text-[#086B43] text-[10px] font-bold">
+                                Face Scan Only
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 truncate mt-0.5">{ku.email}</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.deleteUser(ku.id);
+                              onSuccess('Removed', 'Face Kiosk user removed.');
+                              await loadKioskUsers();
+                            } catch (err: any) {
+                              onError('Delete Failed', err?.message || 'Could not remove user.');
+                            }
+                          }}
+                          className="h-8 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
 
 function KioskVoiceCard({
   onSaved,
@@ -2530,7 +2838,7 @@ function KioskVoiceCard({
               gender,
             });
           }}
-          className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+          className="self-start sm:self-auto px-2.5 py-1 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
         >
           Test Voice
         </button>
@@ -2542,7 +2850,7 @@ function KioskVoiceCard({
             key={item.code}
             type="button"
             onClick={() => setLang(item.code)}
-            className={`px-3 py-2 rounded-xl border text-left text-xs font-semibold transition cursor-pointer ${lang === item.code
+            className={`px-2.5 py-1 rounded-xl border text-left text-xs font-semibold transition cursor-pointer ${lang === item.code
               ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
               : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
               }`}
@@ -2560,7 +2868,7 @@ function KioskVoiceCard({
               key={g}
               type="button"
               onClick={() => setGender(g)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize transition cursor-pointer ${gender === g ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold capitalize transition cursor-pointer ${gender === g ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
               {g}
@@ -2572,7 +2880,7 @@ function KioskVoiceCard({
           type="button"
           disabled={saving}
           onClick={() => void handleSave()}
-          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           <Check className="w-3.5 h-3.5" />
           <span>{saving ? 'Saving...' : 'Save Voice'}</span>

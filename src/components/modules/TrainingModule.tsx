@@ -195,7 +195,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
               if (employees.length > 0) setSelectedEmployeeId(employees[0].id);
               setIsEnrollOpen(true);
             }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition"
           >
             <UserCheck className="w-3.5 h-3.5" />
             <span>Enroll Employee</span>
@@ -203,7 +203,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
 
           <button
             onClick={() => setIsCreateOpen(true)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 active:scale-95 transition"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-500/20 active:scale-95 transition"
           >
             <Plus className="w-4 h-4" />
             <span>Add Training Course</span>
@@ -215,7 +215,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
       <div className="flex items-center gap-2 border-b border-slate-100 pb-2 text-xs font-bold">
         <button
           onClick={() => setActiveTab('programs')}
-          className={`px-4 py-2 rounded-xl transition ${
+          className={`px-3 py-1 rounded-xl transition ${
             activeTab === 'programs'
               ? 'bg-blue-600 text-white shadow-xs'
               : 'text-slate-600 bg-white border border-slate-100 hover:bg-slate-50'
@@ -225,7 +225,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
         </button>
         <button
           onClick={() => setActiveTab('enrollments')}
-          className={`px-4 py-2 rounded-xl transition ${
+          className={`px-3 py-1 rounded-xl transition ${
             activeTab === 'enrollments'
               ? 'bg-blue-600 text-white shadow-xs'
               : 'text-slate-600 bg-white border border-slate-100 hover:bg-slate-50'
@@ -359,7 +359,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                         setProgressModalEnrollment(en);
                         setProgressVal(en.progressPercent);
                       }}
-                      className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
+                      className="min-h-[38px] px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
                     >
                       Update Progress
                     </button>
@@ -373,11 +373,11 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-400 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
                 <tr>
-                  <th className="py-3 px-4">Employee</th>
-                  <th className="py-3 px-4">Course Title</th>
-                  <th className="py-3 px-4">Progress</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-1.5 px-2.5">Employee</th>
+                  <th className="py-1.5 px-2.5">Course Title</th>
+                  <th className="py-1.5 px-2.5">Progress</th>
+                  <th className="py-1.5 px-2.5">Status</th>
+                  <th className="py-1.5 px-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -390,12 +390,12 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                 ) : (
                   enrollments.map((en) => (
                     <tr key={en.id} className="hover:bg-slate-50/70 transition">
-                      <td className="py-3.5 px-4 font-bold text-slate-900">
+                      <td className="py-1.5 px-2.5 font-bold text-slate-900">
                         {en.employeeName}
                         <span className="block text-[10px] text-slate-400 font-normal font-mono">{en.employeeId}</span>
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-700">{en.trainingTitle}</td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-1.5 px-2.5 font-semibold text-slate-700">{en.trainingTitle}</td>
+                      <td className="py-1.5 px-2.5">
                         <div className="w-40 space-y-1">
                           <div className="flex justify-between text-[11px] font-bold">
                             <span>{en.progressPercent}%</span>
@@ -413,7 +413,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-1.5 px-2.5">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             en.status === 'Completed'
@@ -424,7 +424,7 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                           {en.status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-1.5 px-2.5 text-right">
                         <button
                           onClick={() => {
                             setProgressModalEnrollment(en);
@@ -558,13 +558,13 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                 <button
                   type="button"
                   onClick={() => setIsCreateOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
                 >
                   Publish Course
                 </button>
@@ -641,13 +641,13 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                 <button
                   type="button"
                   onClick={() => setIsEnrollOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
                 >
                   Confirm Enrollment
                 </button>
@@ -720,13 +720,13 @@ export const TrainingModule: React.FC<TrainingModuleProps> = ({ programs: initia
                 <button
                   type="button"
                   onClick={() => setProgressModalEnrollment(null)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
                 >
                   Save Progress
                 </button>

@@ -277,37 +277,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const enrichUserData = async (baseUser: any) => {
     if (!baseUser) return baseUser;
-    let enriched = { ...baseUser };
-    if (enriched.id && (enriched.companyId || enriched.role === 'ADMIN')) {
-      return enriched;
-    }
-    try {
-      const backendEmps = await api.getEmployees().catch(() => []);
-      const matched = backendEmps.find((e: any) =>
-        (baseUser.email && e.email?.toLowerCase() === baseUser.email.toLowerCase()) ||
-        (baseUser.id && (e.userId === baseUser.id || e.id === baseUser.id || (e as any)._id === baseUser.id)) ||
-        (baseUser.employeeId && (e.id === baseUser.employeeId || (e as any)._id === baseUser.employeeId)) ||
-        (baseUser.employeeCode && e.employeeCode?.toLowerCase() === baseUser.employeeCode.toLowerCase())
-      );
-      if (matched) {
-        enriched.employeeId = matched.id;
-        enriched.employeeCode = matched.employeeCode;
-        enriched.departmentName = matched.departmentName;
-        enriched.designationTitle = matched.designationTitle;
-        enriched.avatarUrl = matched.avatarUrl || enriched.avatarUrl || '';
-        enriched.phone = matched.phone || enriched.phone || '';
-        enriched.companyId = matched.companyId || enriched.companyId;
-        enriched.companyName = matched.companyName || enriched.companyName;
+    const enriched = { ...baseUser };
+    if (!enriched.companyId && enriched.email) {
+      const org = findOrganizationByEmail(enriched.email);
+      if (org.isMember && org.companyId) {
+        enriched.companyId = org.companyId;
+        enriched.companyName = org.companyName;
       }
-      if (!enriched.companyId && enriched.email) {
-        const org = findOrganizationByEmail(enriched.email);
-        if (org.isMember && org.companyId) {
-          enriched.companyId = org.companyId;
-          enriched.companyName = org.companyName;
-        }
-      }
-    } catch (err) {
-      console.warn('Could not enrich employee profile:', err);
     }
     return enriched;
   };
@@ -440,6 +416,56 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     setIsLoading(false);
   }, []);
+
+  // Live permission synchronization when Admin updates role or employee permissions
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const syncPermissions = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          api.clearApiCache?.('/users/profile');
+          const profile = await api.getProfile();
+          if (!profile?.user) return;
+          const permissions = profile.permissions || [];
+          const portal = portalFromPermissions(permissions) || 'employee';
+          const customMods = profile.user?.customModules;
+          const dynamicModules = Array.isArray(profile.allowedModules)
+            ? profile.allowedModules
+            : Array.isArray(customMods)
+              ? customMods
+              : profile.user?.allowedModules || profile.modules || undefined;
+          setUser((prev) => {
+            const next = {
+              ...prev,
+              ...profile.user,
+              customModules: customMods ?? null,
+              customPermissions: profile.user?.customPermissions ?? null,
+              hasCustomAccess: Boolean(profile.user?.hasCustomAccess),
+              permissionMatrix: profile.permissionMatrix ?? profile.user?.permissionMatrix ?? null,
+              industryModules: industryModuleKeys(profile.industry),
+              allowedModules: dynamicModules,
+              modules: profile.modules || profile.user?.modules || undefined,
+              permissions: Array.isArray(permissions) ? permissions : [],
+            };
+            saveAuthUserCookie(next);
+            setCookie('hrms_current_role', next.role || 'EMPLOYEE');
+            setCookie('hrms_portal_mode', portal);
+            return next;
+          });
+          setPortalModeState(portal);
+        } catch {
+          // Ignore transient refresh errors
+        }
+      }, 400);
+    };
+    window.addEventListener('hrms_employees_updated', syncPermissions);
+    return () => {
+      if (timer) clearTimeout(timer);
+      window.removeEventListener('hrms_employees_updated', syncPermissions);
+    };
+  }, [isAuthenticated, user?.id]);
 
   useEffect(() => {
     const onSessionExpired = () => {
@@ -844,7 +870,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-    // Clear client session state & cookies immediately so any refresh or route guard sees logged-out state
+    let activeFcmToken: string | undefined;
+    try {
+      const savedPair = sessionStorage.getItem('hrms_fcm_saved_token') || '';
+      const idx = savedPair.indexOf(':');
+      if (idx > 0) activeFcmToken = savedPair.slice(idx + 1).trim() || undefined;
+    } catch { }
+
+    // Remove FCM token and revoke backend session BEFORE clearing auth cookies/storage
+    try {
+      await api.removeFcmToken(activeFcmToken);
+    } catch { }
+    try {
+      await api.logout(activeFcmToken);
+    } catch { }
+
+    // Clear client session state & cookies so any refresh or route guard sees logged-out state
     setIsAuthenticated(false);
     setUser(emptyUser);
     removeCookie('hrms_is_authenticated');
@@ -861,9 +902,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch { }
     purgeAuthLocalStorage();
     window.dispatchEvent(new Event('hrms_auth_logout'));
-    try {
-      await api.logout();
-    } catch { }
   };
 
   const hasPermission = (action: string): boolean => {

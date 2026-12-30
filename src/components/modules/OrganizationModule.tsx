@@ -923,7 +923,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                     <button
                       type="button"
                       onClick={handleOpenEditCompany}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#166534] hover:bg-[#14532D] text-white transition-colors cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#166534] hover:bg-[#14532D] text-white transition-colors cursor-pointer shrink-0"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                       <span>Edit Company</span>
@@ -943,7 +943,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       key={label}
                       className="px-4 sm:px-6 py-4 flex items-center gap-3"
                     >
-                      <div className="w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 text-[#166534] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-lg border border-slate-200 bg-slate-50 text-[#166534] flex items-center justify-center shrink-0">
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -958,7 +958,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 border-b border-slate-200">
                   {/* Company Details (Left) */}
                   <div className="bg-white flex flex-col">
-                    <div className="px-4 sm:px-6 py-3 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
+                    <div className="px-3 sm:px-3 py-1 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
                       <Building2 className="w-4 h-4 text-[#166534]" />
                       <h3 className="text-sm font-bold text-slate-900">Company Details</h3>
                     </div>
@@ -1008,7 +1008,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
 
                   {/* Leadership & Overview (Right) */}
                   <div className="bg-white flex flex-col">
-                    <div className="px-4 sm:px-6 py-3 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
+                    <div className="px-3 sm:px-3 py-1 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
                       <Crown className="w-4 h-4 text-[#166534]" />
                       <h3 className="text-sm font-bold text-slate-900">Leadership &amp; Overview</h3>
                     </div>
@@ -1136,7 +1136,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   id="btn-add-dept-modal"
                   onClick={() => setAddDeptModalOpen(true)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition-all active:scale-95 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition-all active:scale-95 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1243,7 +1243,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddTeamOpen(true)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition-all active:scale-95 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition-all active:scale-95 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1491,11 +1491,11 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               </div>
               <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
                 <button type="button" onClick={() => setAddDeptModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer">
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer">
                   Cancel
                 </button>
                 <button id="btn-submit-add-dept" type="submit" disabled={deptSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50">
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50">
                   {deptSubmitting ? 'Creating...' : 'Create Department'}
                 </button>
               </div>
@@ -1665,14 +1665,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   type="button"
                   onClick={() => setIsAssignEmpModalOpen(false)}
                   disabled={assignSubmitting}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={assignSubmitting || !assignEmployeeId || !assignDeptId}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
                   <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>{assignSubmitting ? 'Adding...' : 'Add Employee'}</span>
@@ -1836,14 +1836,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsEditCompanyOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingCompany}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
                 >
                   {savingCompany ? 'Saving...' : 'Save Organization Profile'}
                 </button>
@@ -1888,21 +1888,21 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   required
                   value={editDeptName}
                   onChange={(e) => setEditDeptName(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setEditingDept(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingDeptEdit}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {savingDeptEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -1937,7 +1937,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setDeletingDept(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -1945,7 +1945,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 type="button"
                 disabled={deletingDeptSubmitting}
                 onClick={handleDeleteDept}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
               >
                 {deletingDeptSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Delete</span>
@@ -1991,7 +1991,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
                   placeholder="e.g. Core Platform Engineers"
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
 
@@ -2002,7 +2002,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <ThemedSelect
                   value={teamDeptId}
                   onChange={(e) => setTeamDeptId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">General / Inter-departmental</option>
                   {departments.map((d) => (
@@ -2020,7 +2020,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <ThemedSelect
                   value={teamLeaderUserId}
                   onChange={(e) => setTeamLeaderUserId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">Select Team Leader</option>
                   {employees.map((emp) => {
@@ -2055,7 +2055,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       return (
                         <label
                           key={emp.id}
-                          className="flex items-center gap-2.5 px-3 py-2 hover:bg-white cursor-pointer transition-colors"
+                          className="flex items-center gap-2.5 px-2.5 py-1 hover:bg-white cursor-pointer transition-colors"
                         >
                           <input
                             type="checkbox"
@@ -2086,14 +2086,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddTeamOpen(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingTeam}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {submittingTeam && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -2140,7 +2140,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   required
                   value={editTeamName}
                   onChange={(e) => setEditTeamName(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
 
@@ -2151,7 +2151,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <ThemedSelect
                   value={editTeamDeptId}
                   onChange={(e) => setEditTeamDeptId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">General</option>
                   {departments.map((d) => (
@@ -2169,7 +2169,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <ThemedSelect
                   value={editTeamLeaderUserId}
                   onChange={(e) => setEditTeamLeaderUserId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">Select Team Leader</option>
                   {employees.map((emp) => {
@@ -2187,14 +2187,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingTeam(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingEditTeam}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {submittingEditTeam && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -2229,7 +2229,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setDeletingTeam(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -2237,7 +2237,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 type="button"
                 disabled={submittingDeleteTeam}
                 onClick={handleDeleteTeam}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
               >
                 {submittingDeleteTeam && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Delete</span>
@@ -2284,7 +2284,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   required
                   value={selectedLeaderUserId}
                   onChange={(e) => setSelectedLeaderUserId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">Select an employee...</option>
                   {employees.map((emp) => (
@@ -2299,14 +2299,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setSettingLeaderTeam(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingLeader}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {submittingLeader && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -2396,7 +2396,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                           return (
                             <div
                               key={m.id || m.userId || m.employeeId || mIdx}
-                              className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100"
+                              className="flex items-center justify-between px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-100"
                             >
                               <span className="font-semibold text-slate-800 truncate">{memberName}</span>
                               {m.role && (
@@ -2418,7 +2418,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setViewingTeam(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Close
               </button>
@@ -2466,7 +2466,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                     required
                     value={selectedAddMemberUserId}
                     onChange={(e) => setSelectedAddMemberUserId(e.target.value)}
-                    className="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                    className="flex-1 min-w-0 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                   >
                     <option value="">Select an employee...</option>
                     {employees
@@ -2494,7 +2494,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   <button
                     type="submit"
                     disabled={submittingMemberAction || !selectedAddMemberUserId}
-                    className="px-3.5 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer shrink-0 flex items-center gap-1.5"
+                    className="px-2.5 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer shrink-0 flex items-center gap-1.5"
                     style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                   >
                     {submittingMemberAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
@@ -2529,7 +2529,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       return (
                         <div
                           key={m.id || m.userId || m.employeeId || mIdx}
-                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100"
+                          className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-100"
                         >
                           <div className="min-w-0">
                             <p className="font-semibold text-slate-800 truncate">{memberName}</p>
@@ -2562,7 +2562,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setManagingMembersTeam(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Done
               </button>

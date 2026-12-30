@@ -116,7 +116,6 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
     unreadNoticesCount,
     markNoticeRead,
     markAllNoticesRead,
-    clearNotices,
     refreshNotices,
     fcmPermission,
     fcmConfigured,
@@ -195,9 +194,9 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
     <div className="relative min-h-full w-full bg-white flex flex-col animate-in fade-in select-none">
       {/* Push Notification Settings Bar (hidden once enabled) */}
       {!(fcmEnabled && fcmPermission === 'granted') && (
-        <div className="relative z-10 bg-[#F4FAF6] border-b border-[#E2EAE5] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative z-10 bg-[#F4FAF6] border-b border-[#E2EAE5] px-3 sm:px-3 py-1 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+            <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
               <BellRing className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -230,9 +229,9 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
       )}
 
       {/* 3 & 4. Notification Filter Toolbar */}
-      <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-[#E2EAE5] bg-[#F8FBF9]">
+      <div className="relative z-30 flex flex-wrap items-center justify-between gap-3 px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9]">
         {/* Left: Category Tabs */}
-        <div className="h-[42px] inline-flex items-center gap-1 px-1 rounded-[14px] bg-[#EAF1ED] border border-[#DDE7E1] overflow-x-auto max-w-full">
+        <div className="h-8 inline-flex items-center gap-1 px-1 rounded-[14px] bg-[#EAF1ED] border border-[#DDE7E1] overflow-x-auto max-w-full">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -264,7 +263,7 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
         {/* Right: Date Filters + Clear */}
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
           <div className="flex items-center gap-2 flex-1 sm:flex-initial min-w-0">
-            <div className="h-[42px] inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 rounded-[14px] border border-[#E2EAE5] bg-white shadow-2xs min-w-0">
+            <div className="h-8 inline-flex items-center gap-0.5 sm:gap-1 px-1 sm:px-1.5 rounded-[14px] border border-[#E2EAE5] bg-white shadow-2xs min-w-0">
               <button
                 type="button"
                 onClick={() => setSelectedDate(selectedDate === todayDateKey ? '' : todayDateKey)}
@@ -307,24 +306,13 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                 </button>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={clearNotices}
-              disabled={notices.length === 0}
-              title="Clear all notifications"
-              aria-label="Clear all notifications"
-              className="h-[42px] w-[42px] shrink-0 inline-flex items-center justify-center rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#F6F8F7] text-[#111827] disabled:text-[#9CA3AF] shadow-2xs transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4 text-current" />
-            </button>
           </div>
 
           {unreadNoticesCount > 0 && (
             <button
               type="button"
               onClick={markAllNoticesRead}
-              className="h-[42px] inline-flex items-center gap-1.5 px-4 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#F6F8F7] text-[#111827] font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
+              className="h-8 inline-flex items-center gap-1.5 px-4 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#F6F8F7] text-[#111827] font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
             >
               <CheckCheck className="w-4 h-4 text-[#166534]" />
               <span>Mark all read</span>
@@ -398,7 +386,7 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                       <div
                         key={notice.id}
                         onClick={() => handleViewNotice(notice)}
-                        className={`flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 transition-colors cursor-pointer ${
+                        className={`flex items-center justify-between gap-3 px-3 sm:px-3 py-1 transition-colors cursor-pointer ${
                           isUnread
                             ? 'bg-[#F3FAF6] hover:bg-[#EBF7F0]'
                             : 'bg-white hover:bg-[#F8FAF9]'

@@ -609,7 +609,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
   return (
     <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col animate-in fade-in select-none">
       {/* Top Action Bar */}
-      <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
+      <div className="px-3 sm:px-3 py-1 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-sm font-bold text-slate-900">Reports &amp; Analytics</h2>
           <p className="text-xs text-slate-500 truncate">
@@ -621,7 +621,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs transition cursor-pointer"
             title="Print Report"
           >
             <Printer className="w-3.5 h-3.5 text-slate-600" />
@@ -631,7 +631,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
             type="button"
             onClick={handleExportAll}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold text-xs active:scale-95 transition disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold text-xs active:scale-95 transition disabled:opacity-50 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
             <span>{loading ? 'Exporting...' : 'Export All'}</span>
@@ -699,7 +699,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
           return (
             <div
               key={card.id}
-              className={`px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 transition-colors ${
+              className={`px-3 sm:px-3 py-1 flex flex-wrap items-center justify-between gap-3 transition-colors ${
                 isSelected ? 'bg-[#d8f3dc]/25' : 'bg-white hover:bg-slate-50/70'
               }`}
             >
@@ -722,7 +722,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => (isSelected ? setActiveReport(null) : handleOpenSavedReport(card.id))}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition cursor-pointer ${
                     isSelected
                       ? 'border-[#2d6a4f] bg-[#d8f3dc]/40 text-[#1b4332]'
                       : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
@@ -734,7 +734,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                   type="button"
                   onClick={() => exportSingleReport(card.id)}
                   disabled={loading}
-                  className="px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold transition disabled:opacity-50 cursor-pointer"
                 >
                   Export
                 </button>
@@ -750,7 +750,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
           ref={detailSectionRef}
           className="flex-1 bg-white animate-in fade-in"
         >
-          <div className="px-4 sm:px-6 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+          <div className="px-3 sm:px-3 py-1 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-[#2d6a4f]" />
               <span>{savedReportCards.find((c) => c.id === activeReport)?.title}</span>
@@ -759,7 +759,7 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
               <button
                 type="button"
                 onClick={() => exportSingleReport(activeReport)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold transition cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Export CSV</span>
@@ -783,23 +783,23 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                 <table className="w-full text-left text-xs min-w-[640px]">
                   <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
                     <tr>
-                      <th className="py-3 px-4">Department</th>
-                      <th className="py-3 px-4">Headcount</th>
-                      <th className="py-3 px-4">Present Ratio</th>
-                      <th className="py-3 px-4">Monthly Cost</th>
-                      <th className="py-3 px-4">Turnover %</th>
+                      <th className="py-1.5 px-2.5">Department</th>
+                      <th className="py-1.5 px-2.5">Headcount</th>
+                      <th className="py-1.5 px-2.5">Present Ratio</th>
+                      <th className="py-1.5 px-2.5">Monthly Cost</th>
+                      <th className="py-1.5 px-2.5">Turnover %</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {departmentRows.map((row, i) => (
                       <tr key={i} className="hover:bg-slate-50/70 transition">
-                        <td className="py-3 px-4 font-bold text-slate-900">
+                        <td className="py-1.5 px-2.5 font-bold text-slate-900">
                           {row.dept} <span className="text-[10px] text-slate-400 font-mono">({row.code})</span>
                         </td>
-                        <td className="py-3 px-4 font-semibold text-[#2d6a4f]">{row.count} Staff</td>
-                        <td className="py-3 px-4 font-semibold text-emerald-700">{row.ratio}</td>
-                        <td className="py-3 px-4 font-bold text-slate-800">{row.cost}</td>
-                        <td className="py-3 px-4 text-slate-500">{row.turn}</td>
+                        <td className="py-1.5 px-2.5 font-semibold text-[#2d6a4f]">{row.count} Staff</td>
+                        <td className="py-1.5 px-2.5 font-semibold text-emerald-700">{row.ratio}</td>
+                        <td className="py-1.5 px-2.5 font-bold text-slate-800">{row.cost}</td>
+                        <td className="py-1.5 px-2.5 text-slate-500">{row.turn}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -814,23 +814,23 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                 <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
                     <tr>
-                      <th className="py-3 px-4">Code</th>
-                      <th className="py-3 px-4">Employee</th>
-                      <th className="py-3 px-4">Department</th>
-                      <th className="py-3 px-4">Designation</th>
-                      <th className="py-3 px-4">Joining Date</th>
-                      <th className="py-3 px-4">Status</th>
+                      <th className="py-1.5 px-2.5">Code</th>
+                      <th className="py-1.5 px-2.5">Employee</th>
+                      <th className="py-1.5 px-2.5">Department</th>
+                      <th className="py-1.5 px-2.5">Designation</th>
+                      <th className="py-1.5 px-2.5">Joining Date</th>
+                      <th className="py-1.5 px-2.5">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {localEmployees.map((emp) => (
                       <tr key={emp.id} className="hover:bg-slate-50/70 transition">
-                        <td className="py-3 px-4 font-mono text-slate-500">{emp.employeeCode || '—'}</td>
-                        <td className="py-3 px-4 font-semibold text-slate-900">{emp.firstName} {emp.lastName}</td>
-                        <td className="py-3 px-4 text-slate-600">{emp.departmentName || 'General'}</td>
-                        <td className="py-3 px-4 text-slate-600">{emp.designationTitle || '—'}</td>
-                        <td className="py-3 px-4 font-mono text-slate-500">{emp.joiningDate || '—'}</td>
-                        <td className="py-3 px-4">
+                        <td className="py-1.5 px-2.5 font-mono text-slate-500">{emp.employeeCode || '—'}</td>
+                        <td className="py-1.5 px-2.5 font-semibold text-slate-900">{emp.firstName} {emp.lastName}</td>
+                        <td className="py-1.5 px-2.5 text-slate-600">{emp.departmentName || 'General'}</td>
+                        <td className="py-1.5 px-2.5 text-slate-600">{emp.designationTitle || '—'}</td>
+                        <td className="py-1.5 px-2.5 font-mono text-slate-500">{emp.joiningDate || '—'}</td>
+                        <td className="py-1.5 px-2.5">
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#d8f3dc] text-[#1b4332]">
                             {emp.status}
                           </span>
@@ -849,25 +849,25 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                 <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
                     <tr>
-                      <th className="py-3 px-4">Date</th>
-                      <th className="py-3 px-4">Employee</th>
-                      <th className="py-3 px-4">Clock In</th>
-                      <th className="py-3 px-4">Clock Out</th>
-                      <th className="py-3 px-4">Break</th>
-                      <th className="py-3 px-4">Worked Hours</th>
-                      <th className="py-3 px-4">Status</th>
+                      <th className="py-1.5 px-2.5">Date</th>
+                      <th className="py-1.5 px-2.5">Employee</th>
+                      <th className="py-1.5 px-2.5">Clock In</th>
+                      <th className="py-1.5 px-2.5">Clock Out</th>
+                      <th className="py-1.5 px-2.5">Break</th>
+                      <th className="py-1.5 px-2.5">Worked Hours</th>
+                      <th className="py-1.5 px-2.5">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {localAttendance.map((a) => (
                       <tr key={a.id || `${a.date}-${a.employeeId}`} className="hover:bg-slate-50/70 transition">
-                        <td className="py-3 px-4 font-semibold text-slate-900">{a.date}</td>
-                        <td className="py-3 px-4 font-medium text-slate-800">{a.employeeName || a.employeeId}</td>
-                        <td className="py-3 px-4 font-mono text-slate-600">{a.checkIn || '—'}</td>
-                        <td className="py-3 px-4 font-mono text-slate-600">{a.checkOut || '—'}</td>
-                        <td className="py-3 px-4 font-mono text-slate-600">{a.breakDurationMinutes ? `${a.breakDurationMinutes}m` : '0m'}</td>
-                        <td className="py-3 px-4 font-mono font-bold text-[#2d6a4f]">{a.workingHours ? `${a.workingHours}h` : '0h'}</td>
-                        <td className="py-3 px-4">
+                        <td className="py-1.5 px-2.5 font-semibold text-slate-900">{a.date}</td>
+                        <td className="py-1.5 px-2.5 font-medium text-slate-800">{a.employeeName || a.employeeId}</td>
+                        <td className="py-1.5 px-2.5 font-mono text-slate-600">{a.checkIn || '—'}</td>
+                        <td className="py-1.5 px-2.5 font-mono text-slate-600">{a.checkOut || '—'}</td>
+                        <td className="py-1.5 px-2.5 font-mono text-slate-600">{a.breakDurationMinutes ? `${a.breakDurationMinutes}m` : '0m'}</td>
+                        <td className="py-1.5 px-2.5 font-mono font-bold text-[#2d6a4f]">{a.workingHours ? `${a.workingHours}h` : '0h'}</td>
+                        <td className="py-1.5 px-2.5">
                           <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
                             {a.status || 'Present'}
                           </span>
@@ -886,13 +886,13 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                 <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
                     <tr>
-                      <th className="py-3 px-4">Employee</th>
-                      <th className="py-3 px-4">Type</th>
-                      <th className="py-3 px-4">Start Date</th>
-                      <th className="py-3 px-4">End Date</th>
-                      <th className="py-3 px-4">Duration</th>
-                      <th className="py-3 px-4">Reason</th>
-                      <th className="py-3 px-4">Status</th>
+                      <th className="py-1.5 px-2.5">Employee</th>
+                      <th className="py-1.5 px-2.5">Type</th>
+                      <th className="py-1.5 px-2.5">Start Date</th>
+                      <th className="py-1.5 px-2.5">End Date</th>
+                      <th className="py-1.5 px-2.5">Duration</th>
+                      <th className="py-1.5 px-2.5">Reason</th>
+                      <th className="py-1.5 px-2.5">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -901,13 +901,13 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                       const lType = l.leaveType ?? (l as any).type ?? 'Leave';
                       return (
                         <tr key={l.id} className="hover:bg-slate-50/70 transition">
-                          <td className="py-3 px-4 font-semibold text-slate-900">{l.employeeName || l.employeeId}</td>
-                          <td className="py-3 px-4 font-medium text-slate-700">{lType}</td>
-                          <td className="py-3 px-4 text-slate-600">{l.startDate}</td>
-                          <td className="py-3 px-4 text-slate-600">{l.endDate}</td>
-                          <td className="py-3 px-4 font-bold text-slate-800">{days} {days === 1 ? 'day' : 'days'}</td>
-                          <td className="py-3 px-4 text-slate-500 truncate max-w-[200px]">{l.reason || '—'}</td>
-                          <td className="py-3 px-4">
+                          <td className="py-1.5 px-2.5 font-semibold text-slate-900">{l.employeeName || l.employeeId}</td>
+                          <td className="py-1.5 px-2.5 font-medium text-slate-700">{lType}</td>
+                          <td className="py-1.5 px-2.5 text-slate-600">{l.startDate}</td>
+                          <td className="py-1.5 px-2.5 text-slate-600">{l.endDate}</td>
+                          <td className="py-1.5 px-2.5 font-bold text-slate-800">{days} {days === 1 ? 'day' : 'days'}</td>
+                          <td className="py-1.5 px-2.5 text-slate-500 truncate max-w-[200px]">{l.reason || '—'}</td>
+                          <td className="py-1.5 px-2.5">
                             <span
                               className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                                 l.status === 'Approved'
@@ -937,13 +937,13 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                 <table className="w-full text-left text-xs min-w-[700px]">
                   <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
                     <tr>
-                      <th className="py-3 px-4">Employee</th>
-                      <th className="py-3 px-4">Period</th>
-                      <th className="py-3 px-4">Basic Pay</th>
-                      <th className="py-3 px-4">Allowances</th>
-                      <th className="py-3 px-4">Deductions</th>
-                      <th className="py-3 px-4">Net Salary</th>
-                      <th className="py-3 px-4">Status</th>
+                      <th className="py-1.5 px-2.5">Employee</th>
+                      <th className="py-1.5 px-2.5">Period</th>
+                      <th className="py-1.5 px-2.5">Basic Pay</th>
+                      <th className="py-1.5 px-2.5">Allowances</th>
+                      <th className="py-1.5 px-2.5">Deductions</th>
+                      <th className="py-1.5 px-2.5">Net Salary</th>
+                      <th className="py-1.5 px-2.5">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -952,13 +952,13 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
                       const deductions = (p as any).deductions ?? ((p.pfDeduction || 0) + (p.taxDeduction || 0));
                       return (
                         <tr key={p.id} className="hover:bg-slate-50/70 transition">
-                          <td className="py-3 px-4 font-semibold text-slate-900">{p.employeeName || p.employeeId}</td>
-                          <td className="py-3 px-4 font-medium text-slate-700">{period || 'Current'}</td>
-                          <td className="py-3 px-4 font-mono text-slate-600">₹{(p.basicSalary || 0).toLocaleString()}</td>
-                          <td className="py-3 px-4 font-mono text-slate-600">₹{(p.allowances || 0).toLocaleString()}</td>
-                          <td className="py-3 px-4 font-mono text-rose-600">₹{deductions.toLocaleString()}</td>
-                          <td className="py-3 px-4 font-mono font-bold text-slate-900">₹{(p.netSalary || 0).toLocaleString()}</td>
-                          <td className="py-3 px-4">
+                          <td className="py-1.5 px-2.5 font-semibold text-slate-900">{p.employeeName || p.employeeId}</td>
+                          <td className="py-1.5 px-2.5 font-medium text-slate-700">{period || 'Current'}</td>
+                          <td className="py-1.5 px-2.5 font-mono text-slate-600">₹{(p.basicSalary || 0).toLocaleString()}</td>
+                          <td className="py-1.5 px-2.5 font-mono text-slate-600">₹{(p.allowances || 0).toLocaleString()}</td>
+                          <td className="py-1.5 px-2.5 font-mono text-rose-600">₹{deductions.toLocaleString()}</td>
+                          <td className="py-1.5 px-2.5 font-mono font-bold text-slate-900">₹{(p.netSalary || 0).toLocaleString()}</td>
+                          <td className="py-1.5 px-2.5">
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#d8f3dc] text-[#1b4332]">
                               {(p as any).status || 'Paid'}
                             </span>

@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { JobOpening, Candidate, CandidateStatus, Department } from '../../types/hrms';
 import { api } from '../../lib/api';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { useSocket } from '../../context/SocketContext';
 import { BulkCandidateImportModal } from '../modals/BulkCandidateImportModal';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
@@ -63,13 +64,15 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
 
   // In-memory session candidates for frontend-only bulk import
   const [sessionImportedCandidates, setSessionImportedCandidates] = useState<Candidate[]>([]);
+  const [backendSearchedCandidates, setBackendSearchedCandidates] = useState<Candidate[] | null>(null);
 
   // Combined candidates (existing backend candidates + session imported candidates)
   const allCandidates = React.useMemo(() => {
-    const propIds = new Set(candidates.map((c) => c.id));
+    const base = backendSearchedCandidates !== null ? backendSearchedCandidates : candidates;
+    const propIds = new Set(base.map((c) => c.id));
     const uniqueSession = sessionImportedCandidates.filter((c) => !propIds.has(c.id));
-    return [...candidates, ...uniqueSession];
-  }, [candidates, sessionImportedCandidates]);
+    return [...base, ...uniqueSession];
+  }, [candidates, backendSearchedCandidates, sessionImportedCandidates]);
 
   // Job Opening Edit & Delete states
   const [editingJob, setEditingJob] = useState<JobOpening | null>(null);
@@ -514,26 +517,12 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
   // Filtered candidates for the bottom roster list
   const displayedCandidates = React.useMemo(() => {
     return filteredCandidates.filter((c) => {
-      // 1. Stage filter
       if (selectedStage !== 'ALL' && c.status !== selectedStage) {
         return false;
       }
-      // 2. Search query filter
-      if (candidateSearchQuery.trim()) {
-        const q = candidateSearchQuery.toLowerCase().trim();
-        const matchName = (c.fullName || '').toLowerCase().includes(q);
-        const matchEmail = (c.email || '').toLowerCase().includes(q);
-        const matchPhone = (c.phone || '').toLowerCase().includes(q);
-        const matchJob = (c.jobTitle || '').toLowerCase().includes(q);
-        const matchCompany = (c.currentCompany || '').toLowerCase().includes(q);
-        const matchSkills = (c.skills || []).some((s) => s.toLowerCase().includes(q));
-        if (!matchName && !matchEmail && !matchPhone && !matchJob && !matchCompany && !matchSkills) {
-          return false;
-        }
-      }
       return true;
     });
-  }, [filteredCandidates, selectedStage, candidateSearchQuery]);
+  }, [filteredCandidates, selectedStage]);
 
   return (
     <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 select-none animate-in fade-in relative">
@@ -568,7 +557,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
               id="btn-import-candidates-modal"
               type="button"
               onClick={() => setImportCandidatesModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F2F8F5] text-[#182820] hover:text-[#065D35] border border-[#E1E8E4] hover:border-[#95D5B2] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0 focus:outline-none"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-[#F2F8F5] text-[#182820] hover:text-[#065D35] border border-[#E1E8E4] hover:border-[#95D5B2] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0 focus:outline-none"
               title="Import multiple candidates from Excel (.xlsx) or CSV"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-[#087C35] shrink-0" strokeWidth={2} />
@@ -579,7 +568,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
               id="btn-add-candidate-modal"
               type="button"
               onClick={() => setAddCandidateModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#F2F8F5] text-[#182820] hover:text-[#065D35] border border-[#E1E8E4] hover:border-[#95D5B2] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0 focus:outline-none"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white hover:bg-[#F2F8F5] text-[#182820] hover:text-[#065D35] border border-[#E1E8E4] hover:border-[#95D5B2] text-xs font-bold transition shadow-2xs cursor-pointer whitespace-nowrap shrink-0 focus:outline-none"
             >
               <UserRoundPlus className="w-3.5 h-3.5 text-[#087C35] shrink-0" strokeWidth={2} />
               <span>Add Candidate</span>
@@ -589,7 +578,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
               id="btn-create-job-modal"
               type="button"
               onClick={() => setCreateJobModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#087C35] to-[#065D35] hover:opacity-95 text-white text-xs font-bold transition shadow-xs cursor-pointer whitespace-nowrap shrink-0 focus:outline-none"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#087C35] to-[#065D35] hover:opacity-95 text-white text-xs font-bold transition shadow-xs cursor-pointer whitespace-nowrap shrink-0 focus:outline-none"
             >
               <Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
               <span>Create Job Opening</span>
@@ -701,7 +690,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
               >
                 <div className="flex items-center justify-between mb-3">
                   <div
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${cfg.borderClass} ${cfg.textColor}`}
+                    className={`w-9 h-8 rounded-xl flex items-center justify-center shrink-0 border ${cfg.borderClass} ${cfg.textColor}`}
                   >
                     <Icon className="w-4 h-4" strokeWidth={2} />
                   </div>
@@ -772,31 +761,29 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
 
           {/* Search & Reset Controls */}
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
-              <Search className="w-4 h-4 text-[#68766F] absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={2} />
-              <input
-                type="text"
-                placeholder="Search candidate name, email, skills..."
-                value={candidateSearchQuery}
-                onChange={(e) => setCandidateSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-8 py-2 rounded-xl border border-[#E1E8E4] text-xs bg-[#F4F7F5] text-[#182820] placeholder:text-[#68766F] focus:bg-white focus:border-[#087C35] focus:outline-hidden"
-              />
-              {candidateSearchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setCandidateSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#68766F] hover:text-[#182820] cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <ExpandableSearchButton
+              value={candidateSearchQuery}
+              onChange={(val) => {
+                setCandidateSearchQuery(val);
+                const q = val.trim();
+                if (!q) {
+                  setBackendSearchedCandidates(null);
+                  return;
+                }
+                void api.listApplications({ search: q }).then((res: any) => {
+                  const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+                  setBackendSearchedCandidates(list);
+                }).catch(() => {});
+              }}
+              placeholder="Search candidate name, email, skills..."
+              buttonLabel="Search"
+            />
 
             {selectedStage !== 'ALL' && (
               <button
                 type="button"
                 onClick={() => setSelectedStage('ALL')}
-                className="px-3 py-2 rounded-xl border border-[#E1E8E4] bg-[#F4F7F5] hover:bg-white text-[#182820] text-xs font-semibold transition cursor-pointer flex items-center gap-1 shadow-2xs"
+                className="px-2.5 py-1 rounded-xl border border-[#E1E8E4] bg-[#F4F7F5] hover:bg-white text-[#182820] text-xs font-semibold transition cursor-pointer flex items-center gap-1 shadow-2xs"
               >
                 <X className="w-3.5 h-3.5" />
                 <span>View All Stages</span>
@@ -840,7 +827,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setAddCandidateModalOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white hover:bg-[#E8F5EC] text-[#065D35] border border-[#95D5B2] text-xs font-bold shadow-xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white hover:bg-[#E8F5EC] text-[#065D35] border border-[#95D5B2] text-xs font-bold shadow-xs transition cursor-pointer"
                 >
                   <Plus className="w-4 h-4 text-[#087C35]" strokeWidth={2.2} />
                   <span>Add Candidate</span>
@@ -849,7 +836,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedStage('ALL')}
-                    className="px-4 py-2.5 rounded-full border border-[#E1E8E4] bg-white/80 hover:bg-white text-xs font-bold text-[#182820] cursor-pointer"
+                    className="px-2.5 py-1 rounded-full border border-[#E1E8E4] bg-white/80 hover:bg-white text-xs font-bold text-[#182820] cursor-pointer"
                   >
                     View All Candidates
                   </button>
@@ -858,7 +845,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   <button
                     type="button"
                     onClick={() => setCandidateSearchQuery('')}
-                    className="px-4 py-2.5 rounded-full border border-[#E1E8E4] bg-white/80 hover:bg-white text-xs font-bold text-[#182820] cursor-pointer"
+                    className="px-2.5 py-1 rounded-full border border-[#E1E8E4] bg-white/80 hover:bg-white text-xs font-bold text-[#182820] cursor-pointer"
                   >
                     Clear Search
                   </button>
@@ -962,7 +949,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                       onChange={(e) =>
                         handleStageChange(cand.id, e.target.value as CandidateStatus)
                       }
-                      className={`text-xs font-bold px-3 py-1.5 rounded-xl border transition cursor-pointer focus:outline-hidden ${
+                      className={`text-xs font-bold px-2.5 py-1 rounded-xl border transition cursor-pointer focus:outline-hidden ${
                         cand.status === 'Applied'
                           ? 'bg-sky-50 text-sky-800 border-sky-200'
                           : cand.status === 'Screening'
@@ -990,7 +977,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                       id={`btn-schedule-interview-${cand.id}`}
                       type="button"
                       onClick={() => setInterviewModalCand(cand)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition shadow-2xs cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition shadow-2xs cursor-pointer"
                     >
                       <Calendar className="w-3.5 h-3.5" />
                       <span>Schedule Interview</span>
@@ -1001,7 +988,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => handleOpenOfferLetterModal(cand)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition shadow-2xs cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition shadow-2xs cursor-pointer"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Send Offer Letter</span>
@@ -1014,7 +1001,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                       type="button"
                       disabled={convertingId === cand.id}
                       onClick={() => handleHireToEmployee(cand)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>
@@ -1086,7 +1073,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     id="select-job-department"
                     value={jobDepartment}
                     onChange={(e) => setJobDepartment(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 text-slate-800"
+                    className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-slate-50 text-slate-800"
                   >
                     {departments.length > 0 ? (
                       departments.map((d) => (
@@ -1113,7 +1100,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     min="1"
                     value={jobOpeningsCount}
                     onChange={(e) => setJobOpeningsCount(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50"
+                    className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-slate-50"
                   />
                 </div>
               </div>
@@ -1128,7 +1115,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     type="text"
                     value={jobLocation}
                     onChange={(e) => setJobLocation(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50"
+                    className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-slate-50"
                   />
                 </div>
                 <div>
@@ -1140,7 +1127,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     type="text"
                     value={jobSalaryRange}
                     onChange={(e) => setJobSalaryRange(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50"
+                    className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-slate-50"
                   />
                 </div>
               </div>
@@ -1155,7 +1142,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
                   placeholder="Outline responsibilities and key requirements..."
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50"
+                  className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-slate-50"
                 />
               </div>
 
@@ -1165,7 +1152,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setCreateJobModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1173,7 +1160,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   id="btn-submit-create-job"
                   type="submit"
                   disabled={jobSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
                 >
                   {jobSubmitting ? 'Publishing...' : 'Publish Opening'}
                 </button>
@@ -1314,7 +1301,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setAddCandidateModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1322,7 +1309,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   id="btn-submit-add-candidate"
                   type="submit"
                   disabled={candSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
                 >
                   {candSubmitting ? 'Adding...' : 'Add to Pipeline'}
                 </button>
@@ -1412,7 +1399,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setInterviewModalCand(null)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1420,7 +1407,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   id="btn-confirm-schedule-interview"
                   type="submit"
                   disabled={interviewSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
                 >
                   {interviewSubmitting ? 'Booking...' : 'Confirm Schedule'}
                 </button>
@@ -1473,7 +1460,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   required
                   value={editJobTitle}
                   onChange={(e) => setEditJobTitle(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
 
@@ -1485,7 +1472,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   type="text"
                   value={editJobLocation}
                   onChange={(e) => setEditJobLocation(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
 
@@ -1497,7 +1484,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   rows={4}
                   value={editJobDescription}
                   onChange={(e) => setEditJobDescription(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
 
@@ -1505,14 +1492,14 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingJob(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingJobEdit}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {savingJobEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -1547,7 +1534,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setDeletingJob(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -1555,7 +1542,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                 type="button"
                 disabled={deletingJobSubmitting}
                 onClick={handleDeleteJob}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
               >
                 {deletingJobSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Delete</span>
@@ -1629,7 +1616,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setPublicJobData(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Close
               </button>
@@ -1677,7 +1664,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     required
                     value={offerDesignation}
                     onChange={(e) => setOfferDesignation(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                   />
                 </div>
 
@@ -1689,7 +1676,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     required
                     value={offerJoiningDate}
                     onChange={(e) => setOfferJoiningDate(e.target.value)}
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                   />
                 </div>
               </div>
@@ -1702,7 +1689,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                   type="text"
                   value={offerLocation}
                   onChange={(e) => setOfferLocation(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
 
@@ -1715,7 +1702,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     type="number"
                     value={offerBasicSalary}
                     onChange={(e) => setOfferBasicSalary(Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                   />
                 </div>
                 <div>
@@ -1726,7 +1713,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     type="number"
                     value={offerHra}
                     onChange={(e) => setOfferHra(Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                   />
                 </div>
                 <div>
@@ -1737,7 +1724,7 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                     type="number"
                     value={offerAllowances}
                     onChange={(e) => setOfferAllowances(Number(e.target.value))}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                   />
                 </div>
               </div>
@@ -1746,14 +1733,14 @@ export const RecruitmentModule: React.FC<RecruitmentModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setOfferLetterCand(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingOffer}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {submittingOffer && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

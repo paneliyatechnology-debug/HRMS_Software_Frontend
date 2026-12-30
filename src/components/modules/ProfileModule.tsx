@@ -323,7 +323,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
         </div>
         <button
           onClick={() => void fetchProfile()}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs shadow-xs transition-all cursor-pointer"
         >
           <RefreshCw className="w-4 h-4" />
           <span>Try Again</span>
@@ -348,7 +348,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 type="button"
                 onClick={() => setIsEditing(false)}
                 disabled={saving || uploadingPhoto}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer transition disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer transition disabled:opacity-50"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back</span>
@@ -387,7 +387,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                   <p className="text-xs text-slate-500">Only .jpg, .jpeg, .png supported &bull; Adjust in square box</p>
                 </div>
               </div>
-              <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer shrink-0">
+              <label className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold cursor-pointer shrink-0">
                 {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
                 <span>{uploadingPhoto ? 'Uploading...' : 'Change Photo'}</span>
                 <input
@@ -473,14 +473,14 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                 type="button"
                 onClick={() => setIsEditing(false)}
                 disabled={saving}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#166534] hover:bg-[#14532D] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
               >
                 {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{saving ? 'Saving...' : 'Save Changes'}</span>
@@ -520,7 +520,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
 
       {feedback && (
         <div
-          className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-semibold ${
+          className={`flex items-center justify-between gap-3 rounded-2xl border px-2.5 py-1 text-xs font-semibold ${
             feedback.tone === 'success'
               ? 'bg-[#E8F5ED] border-[#BCE2C9] text-[#166534]'
               : 'bg-rose-50 border-rose-200 text-rose-700'
@@ -639,7 +639,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
               <button
                 type="button"
                 onClick={openEdit}
-                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#166534] hover:bg-[#0A4D33] text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 h-8 rounded-xl bg-[#166534] hover:bg-[#0A4D33] text-white text-xs font-bold shadow-xs transition cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Edit Profile</span>
@@ -753,14 +753,14 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
                     setIsEditing(false);
                     setFeedback(null);
                   }}
-                  className="px-4 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+                  className="px-4 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-[#166534] hover:bg-[#0A4D33] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 px-4 h-8 rounded-xl bg-[#166534] hover:bg-[#0A4D33] text-white text-xs font-bold shadow-xs cursor-pointer disabled:opacity-60"
                 >
                   {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                   <span>{saving ? 'Saving...' : 'Save Changes'}</span>

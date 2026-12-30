@@ -28,6 +28,7 @@ import {
 import { api } from '../../lib/api';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { useSocket } from '../../context/SocketContext';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { ThemedSelect } from '../common/ThemedControls';
 
 type CompanyStatus = 'Active' | 'Inactive' | 'Pending' | 'Rejected';
@@ -377,16 +378,14 @@ export const CompaniesModule: React.FC = () => {
 
       {/* 3. Search and Filter Section */}
       <div className="bg-white rounded-[16px] border border-[#E2EAE5] p-3.5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by company name, email, phone, or city..."
-            className="w-full h-[42px] pl-10 pr-3.5 text-xs rounded-xl border border-[#E2EAE5] bg-[#F8FAF9] text-[#111827] placeholder:text-[#64748B] focus:bg-white focus:outline-none focus:border-[#086B43]"
-          />
-        </div>
+        <ExpandableSearchButton
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by company name, email, phone, or city..."
+          buttonLabel="Search"
+          buttonClassName="h-8 rounded-xl border-[#E2EAE5] text-[#111827]"
+          inputClassName="h-8 rounded-xl border-[#E2EAE5]"
+        />
         <div className="flex items-center gap-2 flex-wrap">
           {(['ALL', 'Pending', 'Active', 'Inactive', 'Rejected'] as const).map((st) => (
             <button
@@ -418,11 +417,11 @@ export const CompaniesModule: React.FC = () => {
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-[#D5EBDD] bg-[#E8F7EF] text-[11px] font-bold uppercase tracking-wider text-[#086B43]">
-                  <th className="py-3.5 px-5">Company</th>
-                  <th className="py-3.5 px-4">Contact</th>
-                  <th className="py-3.5 px-4">Industry &amp; Location</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-5 text-right">Actions</th>
+                  <th className="py-1.5 px-2.5">Company</th>
+                  <th className="py-1.5 px-2.5">Contact</th>
+                  <th className="py-1.5 px-2.5">Industry &amp; Location</th>
+                  <th className="py-1.5 px-2.5">Status</th>
+                  <th className="py-1.5 px-2.5 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2EAE5]/70">
@@ -436,7 +435,7 @@ export const CompaniesModule: React.FC = () => {
                         : 'bg-[#FDEDF0] text-rose-700 border-[#F6D2DA]';
                   return (
                     <tr key={comp.id} className="hover:bg-[#F0F9F4]/50 transition-colors">
-                      <td className="py-4 px-5">
+                      <td className="py-1.5 px-2.5">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-[#E8F7EF] text-[#086B43] flex items-center justify-center shrink-0">
                             <Building2 className="w-5 h-5" />
@@ -449,7 +448,7 @@ export const CompaniesModule: React.FC = () => {
                           </div>
                         </div>
                       </td>
-                      <td className="py-4 px-4 space-y-1">
+                      <td className="py-1.5 px-2.5 space-y-1">
                         <p className="text-[#111827] flex items-center gap-1.5" title={comp.email}>
                           <Mail className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
                           <span className="truncate max-w-[210px]">{comp.email}</span>
@@ -461,7 +460,7 @@ export const CompaniesModule: React.FC = () => {
                           </p>
                         )}
                       </td>
-                      <td className="py-4 px-4 space-y-1">
+                      <td className="py-1.5 px-2.5 space-y-1">
                         {comp.industrySector && (
                           <p className="text-[#111827] flex items-center gap-1.5">
                             <Briefcase className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
@@ -475,14 +474,14 @@ export const CompaniesModule: React.FC = () => {
                           </p>
                         )}
                       </td>
-                      <td className="py-4 px-4">
+                      <td className="py-1.5 px-2.5">
                         {comp.status === 'Active' || comp.status === 'Inactive' ? (
                           <button
                             type="button"
                             disabled={isBusy}
                             onClick={() => void handleStatusChange(comp, comp.status === 'Active' ? 'Inactive' : 'Active')}
                             title={`Click to set ${comp.status === 'Active' ? 'Inactive' : 'Active'}`}
-                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[11px] font-bold border transition-all cursor-pointer disabled:opacity-50 ${
+                            className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer disabled:opacity-50 ${
                               comp.status === 'Active'
                                 ? 'bg-[#EAF8EF] text-[#086B43] border-[#CDEBD8] hover:bg-[#DCF2E6]'
                                 : 'bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200'
@@ -507,13 +506,13 @@ export const CompaniesModule: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td className="py-4 px-5 text-right">
+                      <td className="py-1.5 px-2.5 text-right">
                         <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
                             title="View Company Details"
                             onClick={() => setViewingCompany(comp)}
-                            className="w-9 h-9 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#374151] inline-flex items-center justify-center transition cursor-pointer"
+                            className="w-9 h-8 rounded-xl bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#374151] inline-flex items-center justify-center transition cursor-pointer"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -524,7 +523,7 @@ export const CompaniesModule: React.FC = () => {
                                 title="Accept Company"
                                 disabled={isBusy}
                                 onClick={() => void handleStatusChange(comp, 'Active')}
-                                className="w-9 h-9 rounded-xl transition bg-[#086B43] hover:bg-[#065736] text-white inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                                className="w-9 h-8 rounded-xl transition bg-[#086B43] hover:bg-[#065736] text-white inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
                               >
                                 <CheckCircle2 className="w-4 h-4" />
                               </button>
@@ -533,7 +532,7 @@ export const CompaniesModule: React.FC = () => {
                                 title="Reject Company"
                                 disabled={isBusy}
                                 onClick={() => void handleStatusChange(comp, 'Rejected')}
-                                className="w-9 h-9 rounded-xl border transition bg-white border-rose-200 text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
+                                className="w-9 h-8 rounded-xl border transition bg-white border-rose-200 text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer disabled:opacity-50"
                               >
                                 <XCircle className="w-4 h-4" />
                               </button>
@@ -544,7 +543,7 @@ export const CompaniesModule: React.FC = () => {
                             title="Delete Company"
                             disabled={isBusy}
                             onClick={() => setDeletingCompany(comp)}
-                            className="w-9 h-9 rounded-xl border border-[#F6D2DA] bg-[#FDEDF0] hover:bg-[#FADCE3] text-rose-600 inline-flex items-center justify-center transition cursor-pointer disabled:opacity-50"
+                            className="w-9 h-8 rounded-xl border border-[#F6D2DA] bg-[#FDEDF0] hover:bg-[#FADCE3] text-rose-600 inline-flex items-center justify-center transition cursor-pointer disabled:opacity-50"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -600,7 +599,7 @@ export const CompaniesModule: React.FC = () => {
                       setViewingCompany(null);
                       await handleStatusChange(target, 'Active');
                     }}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                    className="px-3 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
                   >
                     Accept
                   </button>
@@ -612,7 +611,7 @@ export const CompaniesModule: React.FC = () => {
                       setViewingCompany(null);
                       await handleStatusChange(target, 'Rejected');
                     }}
-                    className="px-4 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-xs font-bold cursor-pointer"
+                    className="px-3 py-1 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 text-xs font-bold cursor-pointer"
                   >
                     Reject
                   </button>
@@ -621,7 +620,7 @@ export const CompaniesModule: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setViewingCompany(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
               >
                 Close
               </button>
@@ -656,7 +655,7 @@ export const CompaniesModule: React.FC = () => {
                 type="button"
                 disabled={busyId === deletingCompany.id}
                 onClick={() => setDeletingCompany(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
               >
                 Cancel
               </button>
@@ -664,7 +663,7 @@ export const CompaniesModule: React.FC = () => {
                 type="button"
                 disabled={busyId === deletingCompany.id}
                 onClick={() => void handleDeleteCompany(deletingCompany)}
-                className="px-4 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+                className="px-3 py-1 rounded-xl bg-rose-600 text-white hover:bg-rose-700 text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {busyId === deletingCompany.id ? 'Deleting...' : 'Delete'}
               </button>
@@ -727,7 +726,7 @@ export const CompaniesModule: React.FC = () => {
                     disabled={creating}
                     onClick={() => setCreateOpen(false)}
                     aria-label="Close modal"
-                    className="w-9 h-9 rounded-full bg-white/90 hover:bg-white border border-[#D5EBDD] text-[#475569] hover:text-[#111827] flex items-center justify-center transition cursor-pointer shadow-2xs"
+                    className="w-9 h-8 rounded-full bg-white/90 hover:bg-white border border-[#D5EBDD] text-[#475569] hover:text-[#111827] flex items-center justify-center transition cursor-pointer shadow-2xs"
                   >
                     <X className="w-4 h-4" />
                   </button>

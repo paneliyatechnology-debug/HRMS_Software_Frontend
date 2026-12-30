@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef, useDeferredValue } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef, useDeferredValue } from 'react';
 import { createPortal } from 'react-dom';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -44,6 +44,7 @@ import {
   UserPlus,
   Pencil,
   Trash2,
+  MoreVertical,
   Users,
   TrendingUp,
   LayoutGrid,
@@ -58,6 +59,7 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { formatDisplayDate } from '../../lib/dateUtils';
 
 const BiometricHubModal = dynamic(
@@ -157,6 +159,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const isAdminUser = !isEmployeeView && userIsAdminRole;
   const canEditAttendanceLog = !isEmployeeView && hasModuleAction(user, 'attendance', 'edit', ['attendance.manage']);
   const canDeleteAttendanceLog = !isEmployeeView && hasModuleAction(user, 'attendance', 'delete', ['attendance.manage']);
+  const [openActionRowKey, setOpenActionRowKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openActionRowKey) return;
+    const closeMenu = () => setOpenActionRowKey(null);
+    window.addEventListener('click', closeMenu);
+    return () => window.removeEventListener('click', closeMenu);
+  }, [openActionRowKey]);
 
   const myEmpId = String(user?.employeeId || user?.id || '').trim();
   const myEmpCode = String((user as any)?.employeeCode || '').trim();
@@ -261,7 +271,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   const [selectedDate, setSelectedDate] = useState(() => getTodayDateString());
-  const [startDate, setStartDate] = useState(() => getWeekStartDateString());
+  const [startDate, setStartDate] = useState(() => getTodayDateString());
   const [endDate, setEndDate] = useState(() => getTodayDateString());
   const [endDateOpenSignal, setEndDateOpenSignal] = useState(0);
   const [empStartDate, setEmpStartDate] = useState(() => getWeekStartDateString());
@@ -275,7 +285,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [dateLoading, setDateLoading] = useState(false);
   const [attendancePage, setAttendancePage] = useState(1);
   const [attendancePageSize, setAttendancePageSize] = useState(10);
-  const [liveNowMs, setLiveNowMs] = useState<number>(() => Date.now());
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const mNames = [
       'January', 'February', 'March', 'April', 'May', 'June',
@@ -353,11 +362,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       const collected: AttendanceRecord[] = [];
       let pageNum = 1;
       while (pageNum <= 20) {
+        const searchVal = attendanceSearch.trim();
         const queryParams: Record<string, any> = isSingleDay
-          ? { date: from, startDate: from, endDate: to, page: pageNum, limit: 100 }
+          ? { date: from, startDate: from, endDate: to, page: pageNum, limit: 100, ...(searchVal ? { search: searchVal } : {}) }
           : sameMonth
-            ? { date: 'all', startDate: from, endDate: to, month: monthNum, year: yearNum, page: pageNum, limit: 100 }
-            : { date: 'all', startDate: from, endDate: to, page: pageNum, limit: 100 };
+            ? { date: 'all', startDate: from, endDate: to, month: monthNum, year: yearNum, page: pageNum, limit: 100, ...(searchVal ? { search: searchVal } : {}) }
+            : { date: 'all', startDate: from, endDate: to, page: pageNum, limit: 100, ...(searchVal ? { search: searchVal } : {}) };
         const res: any = await api.getAttendance(queryParams);
         const list: AttendanceRecord[] = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
         collected.push(...list);
@@ -387,12 +397,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     } finally {
       setDateLoading(false);
     }
-  }, []);
+  }, [attendanceSearch]);
 
   useEffect(() => {
     if (isEmployeeView) return;
     void fetchDateRangeRecords(startDate, endDate);
-  }, [isEmployeeView, startDate, endDate, fetchDateRangeRecords]);
+  }, [isEmployeeView, startDate, endDate, attendanceSearch, fetchDateRangeRecords]);
 
   useEffect(() => {
     if (!isEmployeeView) return;
@@ -504,7 +514,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         {/* Visual Punch Logs - Clean Chronological List View */}
         {displayList.length === 0 ? (
           <div className="py-6 text-center space-y-1.5">
-            <div className="w-9 h-9 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center mx-auto">
+            <div className="w-9 h-8 rounded-full bg-white border border-slate-200 text-slate-400 flex items-center justify-center mx-auto">
               <Clock className="w-4 h-4" />
             </div>
             <p className="text-xs font-bold text-slate-700">No punch records found</p>
@@ -519,13 +529,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               <table className="w-full text-left text-xs min-w-[560px]">
                 <thead className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   <tr>
-                    <th className="py-2.5 px-3.5 w-12 text-center">#</th>
-                    <th className="py-2.5 px-3.5">Action</th>
-                    <th className="py-2.5 px-3.5">Face</th>
-                    <th className="py-2.5 px-3.5">Punch Time</th>
-                    <th className="py-2.5 px-3.5">Date</th>
-                    <th className="py-2.5 px-3.5">Activity Description</th>
-                    <th className="py-2.5 px-3.5 text-right">Audit</th>
+                    <th className="py-1.5 px-2.5.5 w-12 text-center">#</th>
+                    <th className="py-1.5 px-2.5.5">Action</th>
+                    <th className="py-1.5 px-2.5.5">Face</th>
+                    <th className="py-1.5 px-2.5.5">Punch Time</th>
+                    <th className="py-1.5 px-2.5.5">Date</th>
+                    <th className="py-1.5 px-2.5.5">Activity Description</th>
+                    <th className="py-1.5 px-2.5.5 text-right">Audit</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-normal">
@@ -541,16 +551,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                     return (
                       <tr key={p.id || `punch-list-${idx}`} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-2.5 px-3.5 text-center font-mono font-normal text-slate-500">
+                        <td className="py-1.5 px-2.5.5 text-center font-mono font-normal text-slate-500">
                           #{idx + 1}
                         </td>
-                        <td className="py-2.5 px-3.5">
+                        <td className="py-1.5 px-2.5.5">
                           <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-normal border ${badge.color}`}>
                             <span className={`w-1.5 h-1.5 rounded-full ${badge.dotColor}`} />
                             {badge.label}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3.5">
+                        <td className="py-1.5 px-2.5.5">
                           {faceUrl ? (
                             <a href={faceUrl} target="_blank" rel="noreferrer" title={p.type === 'IN' ? 'Clock in face' : 'Clock out face'}>
                               <img src={faceUrl} alt={p.type === 'IN' ? 'Clock in face' : 'Clock out face'} className="w-10 h-10 rounded-lg object-cover border border-slate-200" />
@@ -559,16 +569,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             <span className="text-[10px] text-slate-400">-</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3.5 font-mono font-normal text-slate-700 text-xs">
+                        <td className="py-1.5 px-2.5.5 font-mono font-normal text-slate-700 text-xs">
                           {timeStr}
                         </td>
-                        <td className="py-2.5 px-3.5 text-slate-500 font-mono font-normal text-[11px]">
+                        <td className="py-1.5 px-2.5.5 text-slate-500 font-mono font-normal text-[11px]">
                           {fullDateStr}
                         </td>
-                        <td className="py-2.5 px-3.5 text-slate-700 font-normal text-xs">
+                        <td className="py-1.5 px-2.5.5 text-slate-700 font-normal text-xs">
                           {desc}
                         </td>
-                        <td className="py-2.5 px-3.5 text-right">
+                        <td className="py-1.5 px-2.5.5 text-right">
                           <span className="inline-flex items-center gap-1 text-[10px] font-normal text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
                             <Check className="w-3 h-3 text-emerald-600" />
                             Logged
@@ -590,11 +600,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 const faceUrl = (p.type === 'IN' || p.type === 'OUT') ? (p.photoUrl || p.photo || '') : '';
 
                 return (
-                  <div key={p.id || `punch-m-list-${idx}`} className="py-2.5 px-3 flex items-center justify-between gap-2 hover:bg-slate-50/70">
+                  <div key={p.id || `punch-m-list-${idx}`} className="py-1.5 px-2.5 flex items-center justify-between gap-2 hover:bg-slate-50/70">
                     <div className="flex items-center gap-2 min-w-0">
                       {faceUrl ? (
                         <a href={faceUrl} target="_blank" rel="noreferrer">
-                          <img src={faceUrl} alt={p.type === 'IN' ? 'Clock in face' : 'Clock out face'} className="w-9 h-9 rounded-lg object-cover border border-slate-200 shrink-0" />
+                          <img src={faceUrl} alt={p.type === 'IN' ? 'Clock in face' : 'Clock out face'} className="w-9 h-8 rounded-lg object-cover border border-slate-200 shrink-0" />
                         </a>
                       ) : null}
                       <span className="font-mono font-normal text-slate-400 text-xs shrink-0">#{idx + 1}</span>
@@ -1076,24 +1086,25 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       return false;
     };
 
+    const fromDateRecords = dateRecords.find(
+      (r) => ((r.date || (r as any).workDate) === targetDate) && isMatch(r),
+    );
+    if (fromDateRecords) return fromDateRecords;
+
     if (!isTodaySelected) {
-      const fromSelectedDate = dateRecords.find(
-        (r) => ((r.date || (r as any).workDate) === targetDate) && isMatch(r),
-      );
-      if (fromSelectedDate) return fromSelectedDate;
       const fromRecords = records.find(
         (r) => ((r.date || (r as any).workDate) === targetDate) && isMatch(r),
       );
       return fromRecords || null;
     }
 
-    const dbRec = records.find((r) => r.date === targetDate && isMatch(r));
+    const dbRec = records.find((r) => ((r.date || (r as any).workDate) === targetDate) && isMatch(r));
     if (dbRec) return dbRec;
 
     const rec = getTodayRecordForEmployee(emp.id);
     if (rec && isEmployeeView) return rec;
 
-    const live = liveRecords.find((r) => r.date === targetDate && isMatch(r));
+    const live = liveRecords.find((r) => ((r.date || (r as any).workDate) === targetDate) && isMatch(r));
     if (live) return live;
 
     return null;
@@ -1330,16 +1341,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       const attTotalHours = attendance?.totalHours ?? logic?.totalHours;
       const attTotalMinutes = Number(attendance?.totalMinutes ?? logic?.totalMinutes ?? 0);
       const activeWorkedStr =
-        sessionWorkedHMS && sessionWorkedHMS !== '00:00:00'
-          ? sessionWorkedHMS
-          : attTotalHours && attTotalHours !== '00:00:00'
-            ? attTotalHours
-            : attTotalMinutes > 0
-              ? formatSecondsToHMS(attTotalMinutes * 60)
-              : summary?.totalDurationFormatted ||
+        attTotalHours && attTotalHours !== '00:00:00' && attTotalHours !== '0:00' && attTotalHours !== '00:00'
+          ? attTotalHours
+          : attTotalMinutes > 0
+            ? formatSecondsToHMS(attTotalMinutes * 60)
+            : summary?.totalDurationFormatted ||
               lastComp?.durationFormatted ||
               (summary?.totalSecondsWorked ? formatSecondsToHMS(summary.totalSecondsWorked) : undefined) ||
-              (session?.durationSeconds ? formatSecondsToHMS(session.durationSeconds) : (hasActive ? liveWorkedHMS : '00:00:00'));
+              (session?.durationSeconds ? formatSecondsToHMS(session.durationSeconds) : '00:00:00');
 
       const statusStr = isCompleted
         ? 'Completed'
@@ -1402,7 +1411,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       const bTime = (b as any).createdAt || b.date || '';
       return String(bTime).localeCompare(String(aTime));
     });
-  }, [records, liveRecords, historySessions, dateRecords, startDate, endDate, selfEmployee, isMyAttendanceRecord, myEmpId, nowTick, todaySummary, workStatusData, activeSession, lastCompletedSession, liveWorkedHMS, sessionWorkedHMS, sessionBreakWords, sessionBreakHMS, totalWorkedHMS, totalBreakHMS, sessionPunches, sessionAttendanceLogic]);
+  }, [records, liveRecords, historySessions, dateRecords, startDate, endDate, selfEmployee, isMyAttendanceRecord, myEmpId, todaySummary, workStatusData, activeSession, lastCompletedSession, sessionPunches, sessionAttendanceLogic]);
 
   const filteredEmployeeDailyRecords = React.useMemo(() => {
     if (!empStartDate && !empEndDate) return employeeDailyRecords;
@@ -1456,11 +1465,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         }
       }
     }
-    const isCompleted = Boolean(rec.isCompleted || (rec.checkOut && rec.checkOut !== '-'));
-    if (!isCompleted) {
-      if (open) work += Math.max(0, now - open);
-      if (breakOpen) brk += Math.max(0, now - breakOpen);
-    }
     if (!punches.length) {
       work = Number((rec as any).totalMinutes || 0) * 60000;
     }
@@ -1468,52 +1472,29 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   const getRecordBreakDisplay = (rec: AttendanceRecord) => {
-    const mine = isMyAttendanceRecord(rec);
-    const anyRec = rec as any;
-    if (mine && anyRec.sessionStartTime && anyRec.isLive) {
-      return formatSecondsToWords(getLiveBreakSeconds(rec));
+    if (rec.formattedTotalBreak && rec.formattedTotalBreak !== '0s' && rec.formattedTotalBreak !== '00h 00m 00s') {
+      return rec.formattedTotalBreak;
     }
-    if (mine && sessionBreakWords && sessionBreakWords !== '0s' && rec.date === getTodayDateString()) {
-      return sessionBreakWords;
-    }
+    if (rec.breakSeconds && rec.breakSeconds > 0) return formatSecondsToWords(rec.breakSeconds);
+    if (rec.breakDurationMinutes && rec.breakDurationMinutes > 0) return `${rec.breakDurationMinutes}m`;
     const fromPunches = secondsFromPunches(rec).breakSeconds;
     if (fromPunches > 0) return formatSecondsToWords(fromPunches);
-    if (rec.breakDurationMinutes && rec.breakDurationMinutes > 0) return `${rec.breakDurationMinutes}m`;
     return '00h 00m 00s';
   };
 
   const getRecordActiveWorkedDisplay = (rec: AttendanceRecord) => {
-    const mine = isMyAttendanceRecord(rec);
-    const isToday = rec.date === getTodayDateString();
-    if (mine && isToday) {
-      if (totalWorkedHMS && totalWorkedHMS !== '00:00:00') {
-        return totalWorkedHMS;
-      }
-      if (sessionWorkedHMS && sessionWorkedHMS !== '00:00:00') {
-        return sessionWorkedHMS;
-      }
+    const backendTotalMins = Number((rec as any).totalMinutes ?? 0);
+    if (backendTotalMins > 0) return formatSecondsToHMS(backendTotalMins * 60);
+    const hours = String((rec as any).totalHours || '');
+    if (hours && hours !== '00:00' && hours !== '0:00' && hours !== '00:00:00') {
+      return hours.length <= 5 ? `${hours.padStart(5, '0')}:00` : hours;
     }
-
-    const breakSecs = getLiveBreakSeconds(rec) || secondsFromPunches(rec).breakSeconds;
-
-    // When clocked out, compute net duration strictly as (checkOut - checkIn - breakSecs)
-    if (rec.checkIn && rec.checkOut && rec.checkIn !== '-' && rec.checkOut !== '-') {
-      const inTs = parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt);
-      const outTs = parseTimeStringToTimestamp(rec.checkOut, rec.date);
-      if (inTs > 0 && outTs > inTs) {
-        const gross = Math.max(0, Math.floor((outTs - inTs) / 1000));
-        const net = Math.max(0, gross - breakSecs);
-        return formatSecondsToHMS(net);
-      }
-    }
-
-    const liveSecs = getLiveActiveSeconds(rec);
-    if (liveSecs > 0) return formatSecondsToHMS(liveSecs);
-
+    const durFmt = String((rec as any).durationFormatted || '');
+    if (durFmt && durFmt !== '00:00:00') return durFmt;
+    if (rec.activeSeconds && rec.activeSeconds > 0) return formatSecondsToHMS(rec.activeSeconds);
+    if (rec.workingHours && rec.workingHours > 0) return formatSecondsToHMS(Math.round(rec.workingHours * 3600));
     const seconds = secondsFromPunches(rec).work;
     if (seconds > 0) return formatSecondsToHMS(seconds);
-    const hours = String((rec as any).totalHours || '');
-    if (hours && hours !== '00:00') return hours.length === 5 ? `${hours}:00` : hours;
     return '00:00:00';
   };
 
@@ -1534,33 +1515,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   const getRecordBreakSeconds = (rec: AttendanceRecord): number => {
-    const mine = isMyAttendanceRecord(rec);
-    const isToday = rec.date === getTodayDateString();
-    if (mine && isToday) {
-      if (typeof sessionTotalBreakSeconds === 'number' && sessionTotalBreakSeconds > 0) {
-        return sessionTotalBreakSeconds;
-      }
-      if (typeof sessionBreakSeconds === 'number' && sessionBreakSeconds > 0) {
-        return sessionBreakSeconds;
-      }
-      if (totalBreakHMS && totalBreakHMS !== '00:00:00') {
-        const parsed = parseColonTimeToSeconds(totalBreakHMS);
-        if (parsed > 0) return parsed;
-      }
-      if (sessionBreakHMS && sessionBreakHMS !== '00:00:00') {
-        const parsed = parseColonTimeToSeconds(sessionBreakHMS);
-        if (parsed > 0) return parsed;
-      }
-      if (rec.formattedTotalBreak) {
-        const parsed = parseBreakTimeToSeconds(rec.formattedTotalBreak);
-        if (parsed > 0) return parsed;
-      }
-      if (rec.breakSeconds && rec.breakSeconds > 0) {
-        return rec.breakSeconds;
-      }
-      const live = getLiveBreakSeconds(rec);
-      if (live > 0) return live;
-    }
     if (rec.breakSeconds && rec.breakSeconds > 0) {
       return rec.breakSeconds;
     }
@@ -1582,41 +1536,22 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   const getRecordWorkedSeconds = (rec: AttendanceRecord): number => {
-    const mine = isMyAttendanceRecord(rec);
-    const isToday = rec.date === getTodayDateString();
-    if (mine && isToday) {
-      if (typeof sessionTotalWorkedSeconds === 'number' && sessionTotalWorkedSeconds > 0) {
-        return sessionTotalWorkedSeconds;
-      }
-      if (typeof sessionElapsedSeconds === 'number' && sessionElapsedSeconds > 0) {
-        return sessionElapsedSeconds;
-      }
-      if (sessionWorkedHMS && sessionWorkedHMS !== '00:00:00') {
-        const parsed = parseColonTimeToSeconds(sessionWorkedHMS);
-        if (parsed > 0) return parsed;
-      }
-      if (totalWorkedHMS && totalWorkedHMS !== '00:00:00') {
-        const parsed = parseColonTimeToSeconds(totalWorkedHMS);
-        if (parsed > 0) return parsed;
-      }
-      const durFmt = (rec as any).durationFormatted;
-      if (durFmt && durFmt !== '00:00:00') {
-        const parsed = parseColonTimeToSeconds(durFmt);
-        if (parsed > 0) return parsed;
-      }
-      if (rec.activeSeconds && rec.activeSeconds > 0) {
-        return rec.activeSeconds;
-      }
-      const live = getLiveActiveSeconds(rec);
-      if (live > 0) return live;
+    const backendTotalMins = Number((rec as any).totalMinutes ?? 0);
+    if (backendTotalMins > 0) {
+      return backendTotalMins * 60;
     }
-    if (rec.activeSeconds && rec.activeSeconds > 0) {
-      return rec.activeSeconds;
+    const backendTotalHours = String((rec as any).totalHours || '');
+    if (backendTotalHours && backendTotalHours !== '0:00' && backendTotalHours !== '00:00' && backendTotalHours !== '00:00:00') {
+      const parsed = parseColonTimeToSeconds(backendTotalHours);
+      if (parsed > 0) return parsed;
     }
     const pastDurFmt = (rec as any).durationFormatted;
     if (pastDurFmt && pastDurFmt !== '00:00:00') {
       const parsed = parseColonTimeToSeconds(pastDurFmt);
       if (parsed > 0) return parsed;
+    }
+    if (rec.activeSeconds && rec.activeSeconds > 0) {
+      return rec.activeSeconds;
     }
     if (rec.workingHours && rec.workingHours > 0) {
       return Math.round(rec.workingHours * 3600);
@@ -1638,6 +1573,46 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const getRecordWorkedHhMm = (rec: AttendanceRecord) => {
     const secs = getRecordWorkedSeconds(rec);
     return formatSecondsToHhMm(secs);
+  };
+
+  const formatApiPunchTime = (raw?: string | null): string => {
+    if (!raw || raw === '-') return '';
+    const trimmed = String(raw).trim();
+    if (/^\d{1,2}:\d{2}(\s?[AP]M)?$/i.test(trimmed)) return trimmed;
+    const dt = new Date(trimmed);
+    if (!Number.isNaN(dt.getTime())) {
+      return dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    }
+    return '';
+  };
+
+  const getRecordPunchInDisplay = (rec?: AttendanceRecord | null): string => {
+    if (!rec) return '-';
+    if (rec.checkIn && rec.checkIn !== '-') return rec.checkIn;
+    const fromInAt = formatApiPunchTime((rec as any).checkInAt);
+    if (fromInAt) return fromInAt;
+    const punches = Array.isArray(rec.punches) ? rec.punches : [];
+    const inPunch = punches.find((p: any) => {
+      const t = String(p?.type || '').toUpperCase();
+      return t === 'IN' || t === 'CLOCK_IN';
+    });
+    const fromPunch = formatApiPunchTime(inPunch?.punchedAt || (inPunch as any)?.time);
+    return fromPunch || '-';
+  };
+
+  const getRecordPunchOutDisplay = (rec?: AttendanceRecord | null): string => {
+    if (!rec) return '-';
+    if (rec.checkOut && rec.checkOut !== '-') return rec.checkOut;
+    const fromOutAt = formatApiPunchTime((rec as any).checkOutAt);
+    if (fromOutAt) return fromOutAt;
+    const punches = Array.isArray(rec.punches) ? rec.punches : [];
+    const outPunches = punches.filter((p: any) => {
+      const t = String(p?.type || '').toUpperCase();
+      return t === 'OUT' || t === 'CLOCK_OUT';
+    });
+    const lastOut = outPunches.length > 0 ? outPunches[outPunches.length - 1] : null;
+    const fromPunch = formatApiPunchTime(lastOut?.punchedAt || (lastOut as any)?.time);
+    return fromPunch || '-';
   };
 
 
@@ -1685,57 +1660,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [wfhReason, setWfhReason] = useState('');
   const [wfhSubmitting, setWfhSubmitting] = useState(false);
   const [wfhProcessingId, setWfhProcessingId] = useState<string | null>(null);
-  const [isKioskUsersOpen, setIsKioskUsersOpen] = useState(false);
-  const [kioskUsers, setKioskUsers] = useState<any[]>([]);
-  const [kioskUsersLoading, setKioskUsersLoading] = useState(false);
-  const [kioskFirstName, setKioskFirstName] = useState('Face');
-  const [kioskLastName, setKioskLastName] = useState('Kiosk');
-  const [kioskEmail, setKioskEmail] = useState('');
-  const [kioskPassword, setKioskPassword] = useState('');
-  const [kioskShowPassword, setKioskShowPassword] = useState(false);
-  const [kioskSubmitting, setKioskSubmitting] = useState(false);
-
-  const loadKioskUsers = useCallback(async () => {
-    setKioskUsersLoading(true);
-    try {
-      const rows = await api.listFaceKioskUsers();
-      setKioskUsers(Array.isArray(rows) ? rows : []);
-    } catch {
-      setKioskUsers([]);
-    } finally {
-      setKioskUsersLoading(false);
-    }
-  }, []);
-
-  const handleCreateKioskUser = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!kioskEmail.trim() || kioskPassword.length < 6) return;
-    setKioskSubmitting(true);
-    try {
-      await api.createFaceKioskUser({
-        firstName: kioskFirstName.trim() || 'Face',
-        lastName: kioskLastName.trim() || 'Kiosk',
-        email: kioskEmail.trim(),
-        password: kioskPassword,
-      });
-      showToast({
-        type: 'success',
-        title: 'Face Kiosk User Created',
-        message: 'This user can log in to the mobile app and will only see the Face Scan screen.',
-      });
-      setKioskEmail('');
-      setKioskPassword('');
-      await loadKioskUsers();
-    } catch (err: any) {
-      showToast({
-        type: 'error',
-        title: 'Creation Failed',
-        message: err?.message || 'Could not create Face Kiosk user.',
-      });
-    } finally {
-      setKioskSubmitting(false);
-    }
-  };
 
   const loadWfhRequests = useCallback(async () => {
     setWfhLoading(true);
@@ -1761,6 +1685,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const pendingWfhCount = wfhRequests.filter(
     (r) => r.status === 'Pending' && String(r.userId || r.employeeId) !== String(user?.id || ''),
   ).length;
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('hrms_wfh_pending_count', { detail: canManageWfh ? pendingWfhCount : 0 }));
+  }, [canManageWfh, pendingWfhCount]);
+
+  useEffect(() => {
+    const handleOpenWfh = () => {
+      void loadWfhRequests();
+      setIsWfhModalOpen(true);
+    };
+    window.addEventListener('hrms_open_wfh_modal', handleOpenWfh);
+    return () => window.removeEventListener('hrms_open_wfh_modal', handleOpenWfh);
+  }, [loadWfhRequests]);
 
   const handleSubmitWfhRequest = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2211,7 +2148,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
     tick();
     const interval = setInterval(() => {
-      setLiveNowMs(Date.now());
       tick();
     }, 1000);
     const handleUpdate = () => tick();
@@ -2269,6 +2205,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       showToast({ title: 'Break Started', message: res?.message || localRes?.message || 'Work timer paused! Enjoy your break.', type: 'info' });
       onRefresh();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
+        return;
+      }
       showToast({ title: 'Break Error', message: err.message || 'Unable to start break.', type: 'error' });
     } finally {
       setActionLoading(false);
@@ -2284,6 +2224,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       showToast({ title: 'Work Resumed', message: res?.message || localRes?.message || 'Work timer resumed and counting!', type: 'success' });
       onRefresh();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
+        return;
+      }
       showToast({ title: 'Resume Error', message: err.message || 'Unable to resume work.', type: 'error' });
     } finally {
       setActionLoading(false);
@@ -2512,61 +2456,69 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         const completedCount = todayRecords.filter(isRecDone).length;
 
         return (
-          <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white">
-            <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
+          <div className="px-3 sm:px-4 py-2.5 border-b border-[#E2EAE5] grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white">
+            <div className="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs flex items-center justify-between gap-2">
               <div>
-                <span className="text-[11px] font-semibold text-[#64748B]">Punched Today</span>
+                <span className="text-[11px] font-semibold text-[#166534]">Punched Today</span>
                 {isDataLoading ? (
-                  <div className="h-6 w-16 bg-slate-200/80 animate-pulse rounded mt-1" />
+                  <div className="h-6 w-16 bg-emerald-200/70 animate-pulse rounded mt-1" />
                 ) : (
-                  <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
+                  <p className="text-xl font-bold tracking-tight text-[#0F2A1D] tabular-nums">
                     {todayRecords.length} / {effectiveEmployees.length}
                   </p>
                 )}
               </div>
-              <Users className="w-4 h-4 text-[#166534] shrink-0" />
+              <div className="w-9 h-9 rounded-xl border border-[#166534]/30 text-[#166534] flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
             </div>
 
-            <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
+            <div className="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs flex items-center justify-between gap-2">
               <div>
-                <span className="text-[11px] font-semibold text-[#64748B]">Working Now</span>
+                <span className="text-[11px] font-semibold text-[#166534]">Working Now</span>
                 {isDataLoading ? (
-                  <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
+                  <div className="h-6 w-10 bg-emerald-200/70 animate-pulse rounded mt-1" />
                 ) : (
-                  <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
+                  <p className="text-xl font-bold tracking-tight text-[#0F2A1D] tabular-nums">
                     {workingCount}
                   </p>
                 )}
               </div>
-              <Clock className="w-4 h-4 text-[#166534] shrink-0" />
+              <div className="w-9 h-9 rounded-xl border border-[#166534]/30 text-[#166534] flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4" />
+              </div>
             </div>
 
-            <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
+            <div className="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs flex items-center justify-between gap-2">
               <div>
-                <span className="text-[11px] font-semibold text-[#64748B]">On Break</span>
+                <span className="text-[11px] font-semibold text-[#166534]">On Break</span>
                 {isDataLoading ? (
-                  <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
+                  <div className="h-6 w-10 bg-emerald-200/70 animate-pulse rounded mt-1" />
                 ) : (
-                  <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
+                  <p className="text-xl font-bold tracking-tight text-[#0F2A1D] tabular-nums">
                     {onBreakCount}
                   </p>
                 )}
               </div>
-              <Pause className="w-4 h-4 text-[#166534] shrink-0" />
+              <div className="w-9 h-9 rounded-xl border border-[#166534]/30 text-[#166534] flex items-center justify-center shrink-0">
+                <Pause className="w-4 h-4" />
+              </div>
             </div>
 
-            <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FBF9] border border-[#E2EAE5] flex items-center justify-between gap-2">
+            <div className="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs flex items-center justify-between gap-2">
               <div>
-                <span className="text-[11px] font-semibold text-[#64748B]">Shift Completed</span>
+                <span className="text-[11px] font-semibold text-[#166534]">Shift Completed</span>
                 {isDataLoading ? (
-                  <div className="h-6 w-10 bg-slate-200/80 animate-pulse rounded mt-1" />
+                  <div className="h-6 w-10 bg-emerald-200/70 animate-pulse rounded mt-1" />
                 ) : (
-                  <p className="text-xl font-bold tracking-tight text-[#111827] tabular-nums">
+                  <p className="text-xl font-bold tracking-tight text-[#0F2A1D] tabular-nums">
                     {completedCount}
                   </p>
                 )}
               </div>
-              <Check className="w-4 h-4 text-[#166534] shrink-0" />
+              <div className="w-9 h-9 rounded-xl border border-[#166534]/30 text-[#166534] flex items-center justify-center shrink-0">
+                <Check className="w-4 h-4" />
+              </div>
             </div>
           </div>
         );
@@ -2574,47 +2526,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
       {/* 2. Flat Attendance Filter Toolbar */}
       {(resolvedTab === 'today' || (resolvedTab as string) === 'summary') && (
-        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-            {/* Kiosk Users */}
-            {!isEmployeeView && canUseFaceClock(user) && planStatus.premium && planStatus.features.includes('face_clock') && (
-              <>
-                {['ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void loadKioskUsers();
-                      setIsKioskUsersOpen(true);
-                    }}
-                    className="h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
-                  >
-                    <Users className="w-4 h-4 text-[#166534]" />
-                    <span>Kiosk Users</span>
-                  </button>
-                )}
-              </>
-            )}
+        <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 w-full">
             {!isEmployeeView && (
-              <div className="relative min-w-0 w-full sm:w-60">
-                <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={attendanceSearch}
-                  onChange={(e) => setAttendanceSearch(e.target.value)}
-                  placeholder="Filter staff by name/ID..."
-                  className="w-full h-[42px] pl-10 pr-8 rounded-[12px] border border-[#E2EAE5] bg-white text-xs text-[#111827] placeholder-[#64748B] focus:outline-none focus:border-[#166534] shadow-2xs"
-                />
-                {attendanceSearch && (
-                  <button
-                    onClick={() => setAttendanceSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
-                    title="Clear"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              <ExpandableSearchButton
+                value={attendanceSearch}
+                onChange={setAttendanceSearch}
+                placeholder="Filter staff by name/ID..."
+                buttonLabel="Search"
+                buttonClassName="h-8 rounded-[12px] border-[#E2EAE5] text-[#111827]"
+                inputClassName="h-8 rounded-[12px] border-[#E2EAE5]"
+              />
             )}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
             {resolvedTab === 'today' && isEmployeeView && (() => {
               const todayStr = getTodayDateString();
               const baseDate = new Date(`${todayStr}T00:00:00`);
@@ -2629,45 +2553,23 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               ];
               const isPresetActive = presets.some((p) => empStartDate === p.from && empEndDate === p.to);
               const isCustomActive = showCustomDateFilter || (Boolean(empStartDate || empEndDate) && !isPresetActive);
+              const activePresetId = isCustomActive
+                ? 'custom'
+                : presets.find((p) => empStartDate === p.from && empEndDate === p.to)?.id || 'week';
               return (
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <div className="inline-flex flex-wrap items-center gap-1.5">
-                  {presets.map((p) => {
-                    const isActive = empStartDate === p.from && empEndDate === p.to;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setEmpStartDate(p.from);
-                          setEmpEndDate(p.to);
-                          setShowCustomDateFilter(false);
-                        }}
-                        className={`h-[42px] px-3 rounded-[12px] border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                          isActive
-                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                            : 'bg-white text-[#334155] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]'
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    );
-                  })}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setShowCustomDateFilter((prev) => !prev)}
-                      className={`h-[42px] px-3 rounded-[12px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                        isCustomActive
-                          ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                          : 'bg-white text-[#334155] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]'
-                      }`}
-                    >
-                      <CalendarIcon className="w-3.5 h-3.5" />
-                      <span>Custom</span>
-                    </button>
-                    {showCustomDateFilter && (
-                      <div className="absolute left-0 top-full mt-2 z-40 p-3 rounded-2xl bg-white border border-[#E2EAE5] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-max">
+                <DatePresetLiquidBar
+                  presets={presets}
+                  activeId={activePresetId}
+                  onSelectPreset={(p) => {
+                    setEmpStartDate(p.from);
+                    setEmpEndDate(p.to);
+                    setShowCustomDateFilter(false);
+                  }}
+                  onToggleCustom={() => setShowCustomDateFilter((prev) => !prev)}
+                  customPopover={
+                    showCustomDateFilter ? (
+                      <div className="absolute right-0 top-full mt-2 z-40 p-3 rounded-2xl bg-white border border-[#E2EAE5] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-max animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-200">
                         <span className="text-xs font-semibold text-[#64748B]">From:</span>
                         <ThemedDateInput
                           value={empStartDate}
@@ -2709,12 +2611,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           Done
                         </button>
                       </div>
-                    )}
-                  </div>
-                </div>
-                {dateLoading && (
-                  <span className="text-xs font-medium text-[#64748B]">Loading...</span>
-                )}
+                    ) : null
+                  }
+                />
               </div>
               );
             })()}
@@ -2732,46 +2631,24 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
               ];
               const isPresetActive = presets.some((p) => startDate === p.from && endDate === p.to);
               const isCustomActive = showCustomDateFilter || !isPresetActive;
+              const activePresetId = isCustomActive
+                ? 'custom'
+                : presets.find((p) => startDate === p.from && endDate === p.to)?.id || 'today';
               return (
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <div className="inline-flex flex-wrap items-center gap-1.5">
-                  {presets.map((p) => {
-                    const isActive = startDate === p.from && endDate === p.to;
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => {
-                          setStartDate(p.from);
-                          setEndDate(p.to);
-                          setSelectedDate(p.to);
-                          setShowCustomDateFilter(false);
-                        }}
-                        className={`h-[42px] px-3 rounded-[12px] border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                          isActive
-                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                            : 'bg-white text-[#334155] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]'
-                        }`}
-                      >
-                        {p.label}
-                      </button>
-                    );
-                  })}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setShowCustomDateFilter((prev) => !prev)}
-                      className={`h-[42px] px-3 rounded-[12px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                        isCustomActive
-                          ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                          : 'bg-white text-[#334155] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]'
-                      }`}
-                    >
-                      <CalendarIcon className="w-3.5 h-3.5" />
-                      <span>Custom</span>
-                    </button>
-                    {showCustomDateFilter && (
-                      <div className="absolute left-0 top-full mt-2 z-40 p-3 rounded-2xl bg-white border border-[#E2EAE5] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-max">
+                <DatePresetLiquidBar
+                  presets={presets}
+                  activeId={activePresetId}
+                  onSelectPreset={(p) => {
+                    setStartDate(p.from);
+                    setEndDate(p.to);
+                    setSelectedDate(p.to);
+                    setShowCustomDateFilter(false);
+                  }}
+                  onToggleCustom={() => setShowCustomDateFilter((prev) => !prev)}
+                  customPopover={
+                    showCustomDateFilter ? (
+                      <div className="absolute right-0 top-full mt-2 z-40 p-3 rounded-2xl bg-white border border-[#E2EAE5] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-max animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-200">
                         <span className="text-xs font-semibold text-[#64748B]">From:</span>
                         <ThemedDateInput
                           value={startDate}
@@ -2817,18 +2694,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           Done
                         </button>
                       </div>
-                    )}
-                  </div>
-                </div>
-                {dateLoading && (
-                  <span className="text-xs font-medium text-[#64748B]">Loading...</span>
-                )}
+                    ) : null
+                  }
+                />
               </div>
               );
             })()}
-          </div>
-
-          <div className="ml-auto flex flex-wrap items-center gap-2.5">
             {/* Filters dropdowns for Summary */}
             {(resolvedTab as string) === 'summary' && (
               <div className="flex items-center gap-2 text-xs">
@@ -2844,22 +2715,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 </ThemedSelect>
               </div>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                void loadWfhRequests();
-                setIsWfhModalOpen(true);
-              }}
-              className="h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
-            >
-              <Home className="w-4 h-4 text-[#166534]" />
-              <span>{isEmployeeView && !canManageWfh ? 'Request WFH' : 'WFH Requests'}</span>
-              {canManageWfh && pendingWfhCount > 0 && (
-                <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold inline-flex items-center justify-center">
-                  {pendingWfhCount}
-                </span>
-              )}
-            </button>
+            </div>
           </div>
         </div>
       )}
@@ -2886,9 +2742,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
             {/* 4. Attendance Log Container (Flat Edge-to-Edge) */}
             <div className="bg-white overflow-hidden">
-              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-8 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <CalendarCheck className="w-5 h-5" />
                   </div>
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -2922,7 +2778,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   <button
                     type="button"
                     onClick={exportCSV}
-                    className="h-[38px] px-3.5 rounded-[12px] text-xs font-semibold text-[#111827] bg-white border border-[#E2EAE5] hover:bg-[#F6F8F7] transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    className="h-8 px-2.5 rounded-[12px] text-xs font-semibold text-[#111827] bg-white border border-[#E2EAE5] hover:bg-[#F6F8F7] transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     title={isEmployeeView ? 'Export Attendance' : 'Export CSV'}
                   >
                     <Download className="w-4 h-4 text-[#64748B]" />
@@ -2972,7 +2828,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             const punchesList = Array.isArray(rec.punches) ? rec.punches : [];
 
                             return (
-                              <div key={rowKey} className="p-3.5 space-y-2.5">
+                              <div key={rowKey} className="p-2.5 space-y-1.5">
                                 <div className="flex items-center justify-between gap-2">
                                   <div>
                                     <div className="flex items-center gap-1.5">
@@ -3071,14 +2927,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         <table className="w-full text-left text-xs min-w-[760px]">
                           <thead className="bg-[#E5F5EB] border-b border-[#D5E9DD] text-[12px] font-semibold text-[#111827] uppercase tracking-wider">
                             <tr>
-                              {!isEmployeeView && <th className="py-3 px-4 font-bold text-slate-500">EMPLOYEE</th>}
-                              <th className="py-3 px-4 font-bold text-slate-500">DATE &amp; DAY</th>
-                              <th className="py-3 px-4 font-bold text-slate-500">STATUS</th>
-                              <th className="py-3 px-4 font-bold text-slate-500">CLOCK IN</th>
-                              <th className="py-3 px-4 font-bold text-slate-500">CLOCK OUT</th>
-                              <th className="py-3 px-4 font-bold text-slate-500">BREAK TIME</th>
-                              <th className="py-3 px-4 font-bold text-slate-500">ACTIVE WORKED</th>
-                              <th className="py-3 px-4 font-bold text-slate-500 text-right">PUNCH LOGS</th>
+                              {!isEmployeeView && <th className="py-1.5 px-2.5 font-bold text-slate-500">EMPLOYEE</th>}
+                              <th className="py-1.5 px-2.5 font-bold text-slate-500">DATE &amp; DAY</th>
+                              <th className="py-1.5 px-2.5 font-bold text-slate-500">STATUS</th>
+                              <th className="py-1.5 px-2.5 font-bold text-slate-500">PUNCH IN</th>
+                              <th className="py-1.5 px-2.5 font-bold text-slate-500">PUNCH OUT</th>
+                              <th className="py-1.5 px-2.5 font-bold text-slate-500">BREAK TIME</th>
+                              <th className="py-1.5 px-2.5 font-bold text-slate-500">ACTIVE WORKED</th>
+                              <th className="py-1.5 px-2.5 font-bold text-slate-500 text-right">PUNCH LOGS</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#f0f6f2]">
@@ -3100,37 +2956,37 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     }`}
                                 >
                                   {!isEmployeeView && (
-                                    <td className="py-3.5 px-4 font-normal text-slate-900">
+                                    <td className="py-1.5 px-2.5 font-normal text-slate-900">
                                       {rec.employeeName || rec.employeeId}
                                     </td>
                                   )}
-                                  <td className="py-3.5 px-4 font-normal text-xs text-[#17251F]">
+                                  <td className="py-1.5 px-2.5 font-normal text-xs text-[#17251F]">
                                     {dateInfo.formatted}, {dateInfo.dayName}
                                   </td>
 
-                                  <td className="py-3.5 px-4">
+                                  <td className="py-1.5 px-2.5">
                                     <span className="text-xs font-normal text-[#087A50]">
                                       {isWorking ? 'Present' : isOnBreak ? 'On Break' : rec.status || 'Present'}
                                     </span>
                                   </td>
 
-                                  <td className="py-3.5 px-4 font-mono font-normal text-xs text-[#17251F]">
-                                    {rec.checkIn && rec.checkIn !== '-' ? rec.checkIn : '-'}
+                                  <td className="py-1.5 px-2.5 font-mono font-normal text-xs text-[#17251F]">
+                                    {getRecordPunchInDisplay(rec)}
                                   </td>
 
-                                  <td className="py-3.5 px-4 font-mono font-normal text-xs text-slate-700">
-                                    {rec.checkOut && rec.checkOut !== '-' ? rec.checkOut : '-'}
+                                  <td className="py-1.5 px-2.5 font-mono font-normal text-xs text-slate-700">
+                                    {getRecordPunchOutDisplay(rec)}
                                   </td>
 
-                                  <td className="py-3.5 px-4 font-mono font-normal text-xs text-slate-700">
+                                  <td className="py-1.5 px-2.5 font-mono font-normal text-xs text-slate-700">
                                     {getRecordBreakHhMm(rec)}
                                   </td>
 
-                                  <td className="py-3.5 px-4 font-mono font-normal text-xs text-[#087A50]">
+                                  <td className="py-1.5 px-2.5 font-mono font-normal text-xs text-[#087A50]">
                                     {getRecordWorkedHhMm(rec)}
                                   </td>
 
-                                  <td className="py-3.5 px-4 text-right">
+                                  <td className="py-1.5 px-2.5 text-right">
                                     <button
                                       type="button"
                                       onClick={(e) => {
@@ -3183,20 +3039,22 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           } as Employee);
                         return { emp, rec, rowKey: `${rec.id || `${emp.id}-${rec.date}`}` };
                       })
-                    : visibleEmployees.map((emp) => ({
-                        emp,
-                        rec: getEmpTodayRecord(emp),
-                        rowKey: emp.id,
-                      }));
+                    : visibleEmployees
+                        .map((emp) => ({
+                          emp,
+                          rec: getEmpTodayRecord(emp),
+                          rowKey: emp.id,
+                        }))
+                        .filter((row) => Boolean(row.rec));
 
                   return (
                 <>
                   {/* VIEW 2: Admin Today's Live Workforce Shift Log */}
-                  <div className="md:hidden divide-y divide-slate-100">
-                    {isDataLoading || dateLoading ? (
+                  <div className={`md:hidden divide-y divide-slate-100 transition-opacity duration-200 ${dateLoading && adminRows.length > 0 ? 'opacity-60' : 'opacity-100'}`}>
+                    {isDataLoading || (dateLoading && adminRows.length === 0) ? (
                       <div className="divide-y divide-slate-100">
                         {Array.from({ length: 4 }).map((_, idx) => (
-                          <div key={`skel-m-${idx}`} className="p-3.5 space-y-2.5 animate-pulse">
+                          <div key={`skel-m-${idx}`} className="p-2.5 space-y-1.5 animate-pulse">
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2.5">
                                 <div className="w-8 h-8 rounded-full bg-slate-200 shrink-0" />
@@ -3262,7 +3120,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           return (
                             <div
                               key={rowKey}
-                              className="p-3.5 space-y-2.5 transition-colors cursor-pointer hover:bg-slate-50/70"
+                              className="p-2.5 space-y-1.5 transition-colors cursor-pointer hover:bg-slate-50/70"
                               onClick={() => {
                                 setDetailModalTab('logs');
                                 setDetailEmp(emp);
@@ -3303,35 +3161,47 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       Not Punched
                                     </span>
                                   )}
-                                  {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (
-                                    <>
-                                      {canEditAttendanceLog && (
-                                        <button
-                                          type="button"
-                                          title="Edit clock-in/out time"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                          }}
-                                          className="p-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors cursor-pointer"
-                                        >
-                                          <Pencil className="w-3.5 h-3.5" />
-                                        </button>
+                                  {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (canEditAttendanceLog || canDeleteAttendanceLog) && (
+                                    <div className="relative" onClick={(e) => e.stopPropagation()}>
+                                      <button
+                                        type="button"
+                                        aria-label="Actions"
+                                        onClick={() => setOpenActionRowKey((prev) => (prev === `m-${rowKey}` ? null : `m-${rowKey}`))}
+                                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 inline-flex items-center justify-center transition-colors cursor-pointer"
+                                      >
+                                        <MoreVertical className="w-3.5 h-3.5" />
+                                      </button>
+                                      {openActionRowKey === `m-${rowKey}` && (
+                                        <div className="absolute right-0 top-full mt-1.5 z-50 min-w-[116px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-150 origin-top-right">
+                                          {canEditAttendanceLog && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setOpenActionRowKey(null);
+                                                openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                              }}
+                                              className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                            >
+                                              <Pencil className="w-3.5 h-3.5" />
+                                              <span>Edit</span>
+                                            </button>
+                                          )}
+                                          {canDeleteAttendanceLog && (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setOpenActionRowKey(null);
+                                                requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                              }}
+                                              className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                              <span>Delete</span>
+                                            </button>
+                                          )}
+                                        </div>
                                       )}
-                                      {canDeleteAttendanceLog && (
-                                        <button
-                                          type="button"
-                                          title="Delete clock-in log"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                          }}
-                                          className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors cursor-pointer"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
-                                      )}
-                                    </>
+                                    </div>
                                   )}
                                   <ArrowRight className="w-4 h-4 text-slate-400" />
                                 </div>
@@ -3357,55 +3227,54 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   </div>
 
                   <div className="hidden md:block pt-3">
-                    <div className="max-h-[540px] overflow-y-auto overflow-x-auto w-full px-4 [scrollbar-width:thin]">
+                    <div className="overflow-x-auto w-full px-4 pb-6 [scrollbar-width:thin]">
                       <table className="w-full text-left text-[14px] min-w-[780px] border-separate border-spacing-0">
                         <thead className="sticky top-0 z-20 bg-[#E5F5EB] text-[13px] font-semibold text-[#111827]">
                           <tr className="bg-[#E5F5EB]">
-                            <th className="py-3.5 px-5 font-semibold rounded-l-xl bg-[#E5F5EB]">Employee Name</th>
-                            {isDateRangeMode && <th className="py-3.5 px-4 font-semibold bg-[#E5F5EB]">Date</th>}
-                            <th className="py-3.5 px-4 font-semibold bg-[#E5F5EB]">Clock In</th>
-                            <th className="py-3.5 px-4 font-semibold bg-[#E5F5EB]">Clock Out</th>
-                            <th className="py-3.5 px-4 font-semibold bg-[#E5F5EB]">Total Work Time</th>
-                            <th className="py-3.5 px-4 font-semibold bg-[#E5F5EB]">Break</th>
-                            <th className="py-3.5 px-4 font-semibold bg-[#E5F5EB]">Type</th>
-                            <th className="py-3.5 px-4 font-semibold bg-[#E5F5EB]">Status</th>
-                            <th className="py-3.5 px-5 font-semibold text-right rounded-r-xl bg-[#E5F5EB]">Activity Logs</th>
+                            <th className="py-1.5 px-2.5 font-semibold rounded-l-xl bg-[#E5F5EB]">Employee Name</th>
+                            {isDateRangeMode && <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Date</th>}
+                            <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Punch In</th>
+                            <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Punch Out</th>
+                            <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Total Work Time</th>
+                            <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Break</th>
+                            <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Status</th>
+                            <th className="py-1.5 px-2.5 font-semibold text-right rounded-r-xl bg-[#E5F5EB]">Activity Logs</th>
                           </tr>
                         </thead>
-                      <tbody className="divide-y divide-[#EEF2F0]">
-                        {isDataLoading || dateLoading ? (
+                      <tbody className={`divide-y divide-[#EEF2F0] transition-opacity duration-200 ${dateLoading && adminRows.length > 0 ? 'opacity-60' : 'opacity-100'}`}>
+                        {isDataLoading || (dateLoading && adminRows.length === 0) ? (
                           Array.from({ length: 6 }).map((_, idx) => (
                             <tr key={`skel-d-${idx}`} className="animate-pulse">
-                              <td className="py-4 px-5 flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-full bg-slate-200 shrink-0" />
+                              <td className="py-1.5 px-2.5 flex items-center gap-3">
+                                <div className="w-9 h-8 rounded-full bg-slate-200 shrink-0" />
                                 <div className="space-y-1.5 min-w-0">
                                   <div className="w-28 h-3.5 bg-slate-200 rounded" />
                                   <div className="w-20 h-2.5 bg-slate-100 rounded" />
                                 </div>
                               </td>
-                              <td className="py-4 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-32 h-3.5 bg-slate-100 rounded" />
                               </td>
-                              <td className="py-4 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-16 h-3.5 bg-slate-100 rounded" />
                               </td>
-                              <td className="py-4 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-14 h-3.5 bg-slate-100 rounded" />
                               </td>
-                              <td className="py-4 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-14 h-3.5 bg-slate-100 rounded" />
                               </td>
-                              <td className="py-4 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-20 h-6 bg-slate-100 rounded-full" />
                               </td>
-                              <td className="py-4 px-5 text-right">
+                              <td className="py-1.5 px-2.5 text-right">
                                 <div className="w-16 h-7 bg-slate-100 rounded-full ml-auto" />
                               </td>
                             </tr>
                           ))
                         ) : adminRows.length === 0 ? (
                           <tr>
-                            <td colSpan={isDateRangeMode ? 9 : 8} className="py-12 text-center">
+                            <td colSpan={isDateRangeMode ? 8 : 7} className="py-12 text-center">
                               <div className="max-w-sm mx-auto space-y-3">
                                 <div className="w-10 h-10 rounded-xl text-slate-400 border border-slate-200 flex items-center justify-center mx-auto">
                                   <Search className="w-5 h-5" />
@@ -3426,7 +3295,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       setSelectedDept('All');
                                       setSelectedEmp('All');
                                     }}
-                                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                                    className="px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
                                   >
                                     <RotateCcw className="w-3.5 h-3.5" />
                                     <span>Clear Filters</span>
@@ -3451,68 +3320,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               const lastPunchType = sortedPunches.length > 0 ? sortedPunches[sortedPunches.length - 1].type : '';
                               const isOnBreak = Boolean(rec && isRecToday && !isDone && (rec.isOnBreak || lastPunchType === 'BREAK' || lastPunchType === 'BREAK_START'));
                               const isWorking = Boolean(rec && isRecToday && !isDone && !isOnBreak && (lastPunchType === 'IN' || lastPunchType === 'CLOCK_IN' || lastPunchType === 'RESUME' || lastPunchType === 'BREAK_END' || (rec.checkIn && rec.checkIn !== '-')));
-                              const isMissingOut = Boolean(rec && !isRecToday && !isDone && rec.checkIn && rec.checkIn !== '-');
-
-                              let computedWorkMs = 0;
-                              let computedBreakMs = 0;
-                              if (sortedPunches.length > 0) {
-                                let activeStart: number | null = null;
-                                let breakStart: number | null = null;
-                                for (const p of sortedPunches) {
-                                  if (p.type === 'IN' || p.type === 'CLOCK_IN' || p.type === 'RESUME' || p.type === 'BREAK_END') {
-                                    if (breakStart !== null) {
-                                      computedBreakMs += Math.max(0, p.ms - breakStart);
-                                      breakStart = null;
-                                    }
-                                    if (activeStart === null) activeStart = p.ms;
-                                  } else if (p.type === 'BREAK' || p.type === 'BREAK_START') {
-                                    if (activeStart !== null) {
-                                      computedWorkMs += Math.max(0, p.ms - activeStart);
-                                      activeStart = null;
-                                    }
-                                    if (breakStart === null) breakStart = p.ms;
-                                  } else if (p.type === 'OUT' || p.type === 'CLOCK_OUT') {
-                                    if (activeStart !== null) {
-                                      computedWorkMs += Math.max(0, p.ms - activeStart);
-                                      activeStart = null;
-                                    }
-                                    if (breakStart !== null) {
-                                      computedBreakMs += Math.max(0, p.ms - breakStart);
-                                      breakStart = null;
-                                    }
-                                  }
-                                }
-                                if (isRecToday && !isDone) {
-                                  if (activeStart !== null) computedWorkMs += Math.max(0, liveNowMs - activeStart);
-                                  if (breakStart !== null) computedBreakMs += Math.max(0, liveNowMs - breakStart);
-                                }
-                              } else if (rec && isRecToday && !isDone && (rec as any).checkInAt) {
-                                const inMs = new Date((rec as any).checkInAt).getTime();
-                                if (Number.isFinite(inMs)) {
-                                  computedWorkMs = Math.max(0, liveNowMs - inMs);
-                                }
-                              }
-
-                              const formatCompactHm = (ms: number) => {
-                                const totalMins = Math.floor(ms / 60000);
-                                const hrs = Math.floor(totalMins / 60);
-                                const mins = totalMins % 60;
-                                return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
-                              };
-
-                              const backendWorkTime = rec
-                                ? (sortedPunches.length > 0 || (isRecToday && !isDone && (rec as any).checkInAt)) && computedWorkMs >= 0
-                                  ? formatCompactHm(computedWorkMs)
-                                  : (rec as any).durationFormatted ||
-                                    (rec.workingHours ? `${rec.workingHours} hrs` : '-')
-                                : '-';
-                              const backendBreakTime = rec
-                                ? sortedPunches.length > 0
-                                  ? (computedBreakMs > 0 ? formatSecondsToWords(Math.floor(computedBreakMs / 1000)) : '0s')
-                                  : (rec as any).formattedTotalBreak ||
-                                    (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0s')
-                                : '0s';
-                              const isWfhActive = Boolean(wfhMap[emp.id] || wfhMap[emp.id.toLowerCase()]);
+                              const isMissingOut = Boolean(rec && !isRecToday && !isDone && ((rec as any).missingPunch || (rec.checkIn && rec.checkIn !== '-')));
+                              const rawWorkTime = rec ? getRecordWorkedHhMm(rec) : '-';
+                              const backendWorkTime = rawWorkTime === '00h 00m' ? '-' : rawWorkTime;
+                              const breakSecsTotal = rec ? getRecordBreakSeconds(rec) : 0;
+                              const breakMinsTotal = Math.floor(breakSecsTotal / 60);
+                              const backendBreakTime = breakMinsTotal > 0 ? `${breakMinsTotal}m` : '0m';
+                              const lateMins = Number((rec as any)?.lateMinutes || 0);
+                              const overtimeMins = Number((rec as any)?.overtimeMinutes || 0);
+                              const isWfhActive = Boolean(wfhMap[emp.id] || wfhMap[emp.id.toLowerCase()] || rec?.isWFH);
                               const isExpanded = expandedAdminEmpId === rowKey;
 
                               return (
@@ -3524,7 +3340,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     }}
                                     className="hover:bg-slate-50/70 transition-colors cursor-pointer"
                                   >
-                                    <td className="py-4 px-5">
+                                    <td className="py-1.5 px-2.5">
                                       <div className="flex items-center gap-3">
                                         {(() => {
                                           const rowAvatar =
@@ -3538,10 +3354,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                             <img
                                               src={getSharpAvatarUrl(rowAvatar, 96)}
                                               alt={`${emp.firstName} ${emp.lastName}`}
-                                              className="w-9 h-9 rounded-full object-cover border border-slate-200/80 shrink-0"
+                                              className="w-9 h-8 rounded-full object-cover border border-slate-200/80 shrink-0"
                                             />
                                           ) : (
-                                            <div className="w-9 h-9 rounded-full border font-semibold text-xs flex items-center justify-center shrink-0 bg-emerald-50 border-emerald-200/70 text-emerald-700">
+                                            <div className="w-9 h-8 rounded-full border font-semibold text-xs flex items-center justify-center shrink-0 bg-emerald-50 border-emerald-200/70 text-emerald-700">
                                               {emp.firstName?.[0] || 'E'}
                                             </div>
                                           );
@@ -3554,106 +3370,131 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                                 You
                                               </span>
                                             )}
+                                            {isWfhActive && (
+                                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 shrink-0">
+                                                WFH
+                                              </span>
+                                            )}
                                           </p>
                                         </div>
                                       </div>
                                     </td>
                                     {isDateRangeMode && (
-                                      <td className="py-4 px-4 text-[12.5px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
+                                      <td className="py-1.5 px-2.5 text-[12.5px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
                                         {formatDisplayDate(rec?.date)}
                                       </td>
                                     )}
-                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
-                                      {rec?.checkIn && rec.checkIn !== '-' ? rec.checkIn : <span className="text-slate-400">-</span>}
+                                    <td className="py-1.5 px-2.5 text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
+                                      {getRecordPunchInDisplay(rec) !== '-' ? getRecordPunchInDisplay(rec) : <span className="text-slate-400">-</span>}
                                     </td>
-                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
-                                      {rec?.checkOut && rec.checkOut !== '-' ? rec.checkOut : <span className="text-slate-400">-</span>}
+                                    <td className="py-1.5 px-2.5 text-[13px] font-normal text-slate-700 tabular-nums whitespace-nowrap">
+                                      {getRecordPunchOutDisplay(rec) !== '-' ? getRecordPunchOutDisplay(rec) : <span className="text-slate-400">-</span>}
                                     </td>
-                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-800 tabular-nums whitespace-nowrap">
-                                      <span className={isWorking ? 'text-emerald-700' : 'text-slate-800'}>
-                                        {backendWorkTime}
-                                      </span>
+                                    <td className="py-1.5 px-2.5 text-[13px] font-normal text-slate-800 tabular-nums whitespace-nowrap">
+                                      <div className="inline-flex items-center gap-1.5">
+                                        <span className={isWorking ? 'text-emerald-700' : 'text-slate-800'}>
+                                          {backendWorkTime}
+                                        </span>
+                                        {overtimeMins > 0 && (
+                                          <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">
+                                            +{overtimeMins}m OT
+                                          </span>
+                                        )}
+                                      </div>
                                     </td>
-                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-600 tabular-nums whitespace-nowrap">
+                                    <td className="py-1.5 px-2.5 text-[13px] font-normal text-slate-600 tabular-nums whitespace-nowrap">
                                       <span className={isOnBreak ? 'text-amber-700 font-normal' : ''}>
                                         {backendBreakTime}
                                       </span>
                                     </td>
-                                    <td className="py-4 px-4 text-[13px] font-normal text-slate-700 whitespace-nowrap">
-                                      {isWfhActive ? (
-                                        <span className="text-purple-700">Remote</span>
-                                      ) : (
-                                        <span>Office</span>
-                                      )}
+                                    <td className="py-1.5 px-2.5 whitespace-nowrap font-medium">
+                                      <div className="inline-flex items-center gap-1.5">
+                                        {isWorking ? (
+                                          <span className="text-xs font-semibold text-[#15803D]">
+                                            Working
+                                          </span>
+                                        ) : isOnBreak ? (
+                                          <span className="text-xs font-semibold text-amber-700">
+                                            On Break
+                                          </span>
+                                        ) : isDone ? (
+                                          <span className="text-xs font-semibold text-[#15803D]">
+                                            {rec?.status === 'Half Day' ? 'Half Day' : 'Completed'}
+                                          </span>
+                                        ) : isMissingOut ? (
+                                          <span className="text-xs font-semibold text-amber-700">
+                                            Missing Out
+                                          </span>
+                                        ) : (
+                                          <span className="text-xs font-semibold text-[#DC2626]">
+                                            Not Punched
+                                          </span>
+                                        )}
+                                        {lateMins > 0 && (
+                                          <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold">
+                                            Late {lateMins}m
+                                          </span>
+                                        )}
+                                      </div>
                                     </td>
-                                    <td className="py-4 px-4 whitespace-nowrap font-medium">
-                                      {isWorking ? (
-                                        <span className="text-xs font-semibold text-[#15803D]">
-                                          Working
-                                        </span>
-                                      ) : isOnBreak ? (
-                                        <span className="text-xs font-semibold text-amber-700">
-                                          On Break
-                                        </span>
-                                      ) : isDone ? (
-                                        <span className="text-xs font-semibold text-[#15803D]">
-                                          Completed
-                                        </span>
-                                      ) : isMissingOut ? (
-                                        <span className="text-xs font-semibold text-amber-700">
-                                          Missing Out
-                                        </span>
-                                      ) : (
-                                        <span className="text-xs font-semibold text-[#DC2626]">
-                                          Not Punched
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="py-4 px-5 text-right whitespace-nowrap">
-                                      <div className="inline-flex items-center justify-end gap-2">
-                                        {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (
-                                          <>
-                                            {canEditAttendanceLog && (
-                                              <button
-                                                type="button"
-                                                title="Edit clock-in/out time"
-                                                onClick={(e) => {
-                                                  e.stopPropagation();
-                                                  openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                                }}
-                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                                              >
-                                                <Pencil className="w-3.5 h-3.5" />
-                                                <span>Edit</span>
-                                              </button>
+                                    <td className={`relative hover:z-30 py-1.5 px-2.5 text-right whitespace-nowrap ${openActionRowKey === `d-${rowKey}` ? 'z-40' : ''}`}>
+                                      <div className="inline-flex items-center justify-end gap-1.5">
+                                        {!isEmployeeView && rec && isDeletableAttendanceId(rec.id) && (canEditAttendanceLog || canDeleteAttendanceLog) && (
+                                          <div className="relative" onClick={(e) => e.stopPropagation()}>
+                                            <button
+                                              type="button"
+                                              aria-label="More actions"
+                                              onClick={() => setOpenActionRowKey((prev) => (prev === `d-${rowKey}` ? null : `d-${rowKey}`))}
+                                              className="inline-flex items-center justify-center w-7 h-7 rounded-lg transition-colors cursor-pointer border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                                            >
+                                              <MoreVertical className="w-3.5 h-3.5" />
+                                            </button>
+                                            {openActionRowKey === `d-${rowKey}` && (
+                                              <div className="absolute right-0 top-full mt-1.5 z-50 min-w-[116px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-150 origin-top-right">
+                                                {canEditAttendanceLog && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                      setOpenActionRowKey(null);
+                                                      openEditAttendanceModal(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                                    }}
+                                                    className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                                  >
+                                                    <Pencil className="w-3.5 h-3.5" />
+                                                    <span>Edit</span>
+                                                  </button>
+                                                )}
+                                                {canDeleteAttendanceLog && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                      setOpenActionRowKey(null);
+                                                      requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
+                                                    }}
+                                                    className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                                  >
+                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                    <span>Delete</span>
+                                                  </button>
+                                                )}
+                                              </div>
                                             )}
-                                            {canDeleteAttendanceLog && (
-                                              <button
-                                                type="button"
-                                                title="Delete clock-in log"
-                                                onClick={(e) => {
-                                                  e.stopPropagation();
-                                                  requestDeleteAttendanceLog(rec, `${emp.firstName} ${emp.lastName}`.trim());
-                                                }}
-                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                              >
-                                                <Trash2 className="w-3.5 h-3.5" />
-                                                <span>Delete</span>
-                                              </button>
-                                            )}
-                                          </>
+                                          </div>
                                         )}
                                         <button
                                           type="button"
+                                          aria-label="View Logs"
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             setDetailModalTab('logs');
                                             setDetailEmp(emp);
                                           }}
-                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[12px] text-xs font-semibold transition-colors cursor-pointer border bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]"
+                                          className="group relative hover:z-40 inline-flex items-center justify-center w-7 h-7 rounded-lg transition-colors cursor-pointer border bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E8F7ED] hover:text-[#166534] hover:border-[#CFEAD8]"
                                         >
-                                          <span>Logs</span>
-                                          <ArrowRight className="w-3.5 h-3.5" />
+                                          <Eye className="w-3.5 h-3.5" />
+                                          <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100">
+                                            View Logs
+                                          </span>
                                         </button>
                                       </div>
                                     </td>
@@ -3701,7 +3542,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   <button
                     type="button"
                     onClick={() => setSummaryViewMode('cards')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${summaryViewMode === 'cards'
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all ${summaryViewMode === 'cards'
                       ? 'bg-white text-emerald-700 font-bold shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                       }`}
@@ -3712,7 +3553,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   <button
                     type="button"
                     onClick={() => setSummaryViewMode('grid')}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all ${summaryViewMode === 'grid'
+                    className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-all ${summaryViewMode === 'grid'
                       ? 'bg-white text-emerald-700 font-bold shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                       }`}
@@ -3725,7 +3566,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 <button
                   type="button"
                   onClick={exportCSV}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition shadow-2xs"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition shadow-2xs"
                 >
                   <Download className="w-3.5 h-3.5 text-slate-500" />
                   <span className="hidden sm:inline">Export CSV</span>
@@ -3859,7 +3700,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         >
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
+                              <div className="w-9 h-8 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
                                 {emp.avatarUrl ? (
                                   <img
                                     src={getSharpAvatarUrl(emp.avatarUrl, 96)}
@@ -3965,46 +3806,46 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     <table className="w-full min-w-[760px] text-left text-xs border-collapse">
                       <thead>
                         <tr className="bg-slate-50/80 border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                          <th className="py-3 px-4">Employee</th>
+                          <th className="py-1.5 px-2.5">Employee</th>
                           <th className="py-3 px-3">Present Days</th>
                           <th className="py-3 px-3">Half Days</th>
                           <th className="py-3 px-3">Leaves / Off</th>
-                          <th className="py-3 px-4">Attendance Score</th>
+                          <th className="py-1.5 px-2.5">Attendance Score</th>
                           <th className="py-3 px-3">Hours Logged</th>
                           <th className="py-3 px-3">Today&apos;s Live Status</th>
-                          <th className="py-3 px-4 text-right">Action</th>
+                          <th className="py-1.5 px-2.5 text-right">Action</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {isDataLoading ? (
                           Array.from({ length: 6 }).map((_, idx) => (
                             <tr key={`skel-d-${idx}`} className="animate-pulse">
-                              <td className="py-3 px-4 flex items-center gap-2.5">
+                              <td className="py-1.5 px-2.5 flex items-center gap-2.5">
                                 <div className="w-7 h-7 rounded-full bg-slate-200 shrink-0" />
                                 <div className="space-y-1 min-w-0">
                                   <div className="w-28 h-3.5 bg-slate-200 rounded" />
                                   <div className="w-16 h-2.5 bg-slate-100 rounded" />
                                 </div>
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-20 h-3.5 bg-slate-100 rounded" />
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-12 h-3.5 bg-slate-100 rounded" />
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-12 h-3.5 bg-slate-100 rounded" />
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-16 h-3.5 bg-slate-100 rounded" />
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-12 h-3.5 bg-slate-100 rounded" />
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-1.5 px-2.5">
                                 <div className="w-16 h-5 bg-slate-100 rounded-full" />
                               </td>
-                              <td className="py-3 px-4 text-right">
+                              <td className="py-1.5 px-2.5 text-right">
                                 <div className="w-14 h-6 bg-slate-100 rounded-lg ml-auto" />
                               </td>
                             </tr>
@@ -4030,7 +3871,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       setSelectedDept('All');
                                       setSelectedEmp('All');
                                     }}
-                                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                                    className="px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
                                   >
                                     <RotateCcw className="w-3.5 h-3.5" />
                                     <span>Clear Filters</span>
@@ -4054,9 +3895,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   onClick={() => setDetailEmp(emp)}
                                 >
                                   {/* 1. Employee Info */}
-                                  <td className="py-3 px-4">
+                                  <td className="py-1.5 px-2.5">
                                     <div className="flex items-center gap-3">
-                                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
+                                      <div className="w-9 h-8 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs overflow-hidden">
                                         {emp.avatarUrl ? (
                                           <img
                                             src={getSharpAvatarUrl(emp.avatarUrl, 96)}
@@ -4130,7 +3971,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   </td>
 
                                   {/* 5. Attendance Score */}
-                                  <td className="py-3 px-4">
+                                  <td className="py-1.5 px-2.5">
                                     <div className="w-32">
                                       <div className="flex items-center justify-between text-[11px] font-bold mb-1">
                                         <span className={metrics.score >= 90 ? 'text-emerald-700' : metrics.score >= 75 ? 'text-amber-700' : 'text-rose-700'}>
@@ -4184,14 +4025,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   </td>
 
                                   {/* 8. Action Button */}
-                                  <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                  <td className="relative hover:z-30 py-1.5 px-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                                     <button
                                       type="button"
+                                      aria-label="View Log"
                                       onClick={() => setDetailEmp(emp)}
-                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition cursor-pointer"
+                                      className="group relative hover:z-40 inline-flex items-center justify-center w-7 h-7 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition cursor-pointer"
                                     >
                                       <Eye className="w-3.5 h-3.5" />
-                                      <span>View Log</span>
+                                      <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100">
+                                        View Log
+                                      </span>
                                     </button>
                                   </td>
                                 </tr>
@@ -4279,7 +4123,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     {visibleEmployees.map((emp) => {
                       return (
                         <tr key={emp.id} className="hover:bg-slate-50/60 transition-colors">
-                          <td className="py-3 px-4 text-left sticky left-0 bg-white z-10 font-bold text-slate-900 border-r border-slate-200 flex items-center gap-2">
+                          <td className="py-1.5 px-2.5 text-left sticky left-0 bg-white z-10 font-bold text-slate-900 border-r border-slate-200 flex items-center gap-2">
                             <div className="w-7 h-7 rounded-lg border border-emerald-200 text-emerald-800 font-bold text-[10px] flex items-center justify-center shrink-0">
                               {emp.firstName?.[0] || 'E'}
                               {emp.lastName?.[0] || ''}
@@ -4349,16 +4193,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       {/* PUNCH LOGS DEDICATED PAGE */}
       {viewingLogDetail && !detailEmp && (
         <div className="flex-1 flex flex-col bg-white animate-in fade-in duration-200">
-          <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setViewingLogDetail(null)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#dce6e0] bg-white hover:bg-[#eef6f1] text-xs font-semibold text-[#1b4332] transition cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span>Back to Attendance</span>
-            </button>
-            {!isEmployeeView && isDeletableAttendanceId(viewingLogDetail.rec?.id) && (canEditAttendanceLog || canDeleteAttendanceLog) && (
+          {!isEmployeeView && isDeletableAttendanceId(viewingLogDetail.rec?.id) && (canEditAttendanceLog || canDeleteAttendanceLog) && (
+            <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] flex items-center justify-end gap-3">
               <div className="inline-flex items-center gap-2">
                 {canEditAttendanceLog && (
                   <button
@@ -4369,7 +4205,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         viewingLogDetail.rec.employeeName || viewingLogDetail.dateFormatted
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-700 transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-bold text-emerald-700 transition cursor-pointer"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                     <span>Edit Time</span>
@@ -4379,15 +4215,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   <button
                     type="button"
                     onClick={() => requestDeleteAttendanceLog(viewingLogDetail.rec, viewingLogDetail.dateFormatted)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700 transition cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Delete Log</span>
                   </button>
                 )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
           <div className="p-4 sm:p-6">
             {renderPunchTimeline(
               viewingLogDetail.punchesList,
@@ -4408,17 +4244,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
             return (
               <div className="flex-1 flex flex-col bg-white animate-in fade-in duration-200">
-                <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setDetailEmp(null)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#dce6e0] bg-white hover:bg-[#eef6f1] text-xs font-semibold text-[#1b4332] transition cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    <span>Back to Attendance</span>
-                  </button>
-                </div>
-
                 <div className="w-full p-4 sm:p-6 space-y-5 flex flex-col">
                   {/* Page Header */}
                   <div className="flex items-start justify-between pb-3 border-b border-slate-100">
@@ -4457,15 +4282,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => fetchEmpWorkStatus(detailEmp)}
-                        disabled={detailEmpLoading}
-                        className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-emerald-600 transition cursor-pointer disabled:opacity-50"
-                        title="Refresh live punch status from /api/attendance/work/status"
-                      >
-                        <RotateCcw className={`w-4 h-4 ${detailEmpLoading ? 'animate-spin' : ''}`} />
-                      </button>
                       <button
                         type="button"
                         onClick={() => setDetailEmp(null)}
@@ -4625,7 +4441,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => setDetailModalTab('logs')}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${detailModalTab === 'logs'
+                      className={`px-2.5 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${detailModalTab === 'logs'
                         ? 'bg-emerald-600 text-white shadow-xs'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                         }`}
@@ -4636,7 +4452,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => setDetailModalTab('matrix')}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${detailModalTab === 'matrix'
+                      className={`px-2.5 py-1 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${detailModalTab === 'matrix'
                         ? 'bg-emerald-600 text-white shadow-xs'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                         }`}
@@ -4671,14 +4487,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         <table className="w-full text-left text-xs border-collapse">
                           <thead className="bg-slate-50 sticky top-0 z-10 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                             <tr>
-                              <th className="py-2.5 px-3">Date</th>
-                              <th className="py-2.5 px-3">Status</th>
-                              <th className="py-2.5 px-3">Punch In</th>
-                              <th className="py-2.5 px-3">Punch Out</th>
-                              <th className="py-2.5 px-3">Break</th>
-                              <th className="py-2.5 px-3">Work Hours</th>
-                              <th className="py-2.5 px-3 text-right">Device / Source</th>
-                              {(canEditAttendanceLog || canDeleteAttendanceLog) && <th className="py-2.5 px-3 text-right">Action</th>}
+                              <th className="py-1.5 px-2.5">Date</th>
+                              <th className="py-1.5 px-2.5">Status</th>
+                              <th className="py-1.5 px-2.5">Punch In</th>
+                              <th className="py-1.5 px-2.5">Punch Out</th>
+                              <th className="py-1.5 px-2.5">Break</th>
+                              <th className="py-1.5 px-2.5">Work Hours</th>
+                              <th className="py-1.5 px-2.5 text-right">Device / Source</th>
+                              {(canEditAttendanceLog || canDeleteAttendanceLog) && <th className="py-1.5 px-2.5 text-right">Action</th>}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -4691,11 +4507,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                               return (
                                 <tr key={rec.id || rec.date} className="hover:bg-slate-50/70 transition-colors">
-                                  <td className="py-2.5 px-3 font-normal text-slate-900">
+                                  <td className="py-1.5 px-2.5 font-normal text-slate-900">
                                     <div>{formattedDate}</div>
                                     <div className="text-[10px] text-slate-400 font-normal">{dayLabel}</div>
                                   </td>
-                                  <td className="py-2.5 px-3">
+                                  <td className="py-1.5 px-2.5">
                                     <span
                                       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-normal ${rec.isOnBreak || st === 'on_break'
                                         ? 'bg-amber-100 text-amber-900 border border-amber-300'
@@ -4711,10 +4527,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       {rec.isOnBreak || st === 'on_break' ? <span className="inline-flex items-center gap-1"><Coffee className="w-3 h-3" /> On Break</span> : (rec.status || 'Present')}
                                     </span>
                                   </td>
-                                  <td className="py-2.5 px-3 font-mono font-normal text-slate-800">
+                                  <td className="py-1.5 px-2.5 font-mono font-normal text-slate-800">
                                     {rec.checkIn || (rec.checkInAt ? new Date(rec.checkInAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '-')}
                                   </td>
-                                  <td className="py-2.5 px-3 font-mono font-normal text-slate-800">
+                                  <td className="py-1.5 px-2.5 font-mono font-normal text-slate-800">
                                     {rec.isOnBreak ? (
                                       <span className="inline-flex items-center gap-1 text-[11px] font-normal text-amber-700 animate-pulse">
                                         <Pause className="w-2.5 h-2.5" />
@@ -4729,7 +4545,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       rec.checkOut || '-'
                                     )}
                                   </td>
-                                  <td className="py-2.5 px-3 text-slate-700 font-mono align-top">
+                                  <td className="py-1.5 px-2.5 text-slate-700 font-mono align-top">
                                     {(() => {
                                       const punches = Array.isArray((rec as any)?.punches)
                                         ? [...(rec as any).punches].sort((a: any, b: any) => new Date(a.punchedAt).getTime() - new Date(b.punchedAt).getTime())
@@ -4792,16 +4608,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       );
                                     })()}
                                   </td>
-                                  <td className="py-2.5 px-3 font-mono font-normal text-slate-900">
-                                    {(() => {
-                                      const liveSecs = getLiveActiveSeconds(rec);
-                                      if (liveSecs > 0) return formatSecondsToHMS(liveSecs);
-                                      const df = String((rec as any).durationFormatted || '');
-                                      if (df && df !== '00:00:00') return df;
-                                      return rec.workingHours ? `${rec.workingHours} hrs` : (isWorkingNow ? 'Active' : '-');
-                                    })()}
+                                  <td className="py-1.5 px-2.5 font-mono font-normal text-slate-900">
+                                    {getRecordActiveWorkedDisplay(rec)}
                                   </td>
-                                  <td className="py-2.5 px-3 text-right">
+                                  <td className="py-1.5 px-2.5 text-right">
                                     <div className="inline-flex flex-col items-end gap-0.5">
                                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-normal bg-slate-100 text-slate-700">
                                         {(rec as any).officeLocationName || (rec as any).deviceInfo || rec.checkInDevice?.deviceType || (rec.isWFH ? 'Remote / WFH' : 'Web Punch')}
@@ -4812,40 +4622,52 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     </div>
                                   </td>
                                   {(canEditAttendanceLog || canDeleteAttendanceLog) && (
-                                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                                    <td className={`relative hover:z-30 py-1.5 px-2.5 text-right whitespace-nowrap ${openActionRowKey === `det-${rec.id}` ? 'z-40' : ''}`}>
                                       {isDeletableAttendanceId(rec.id) ? (
-                                        <div className="inline-flex items-center justify-end gap-1.5">
-                                          {canEditAttendanceLog && (
-                                            <button
-                                              type="button"
-                                              title="Edit clock-in/out time"
-                                              onClick={() =>
-                                                openEditAttendanceModal(
-                                                  rec,
-                                                  `${detailEmp.firstName} ${detailEmp.lastName}`.trim()
-                                                )
-                                              }
-                                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-semibold text-emerald-700 transition cursor-pointer"
-                                            >
-                                              <Pencil className="w-3 h-3" />
-                                              <span>Edit</span>
-                                            </button>
-                                          )}
-                                          {canDeleteAttendanceLog && (
-                                            <button
-                                              type="button"
-                                              title="Delete clock-in log"
-                                              onClick={() =>
-                                                requestDeleteAttendanceLog(
-                                                  rec,
-                                                  `${detailEmp.firstName} ${detailEmp.lastName} (${formattedDate})`.trim()
-                                                )
-                                              }
-                                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-[11px] font-semibold text-rose-700 transition cursor-pointer"
-                                            >
-                                              <Trash2 className="w-3 h-3" />
-                                              <span>Delete</span>
-                                            </button>
+                                        <div className="relative inline-flex items-center justify-end" onClick={(e) => e.stopPropagation()}>
+                                          <button
+                                            type="button"
+                                            aria-label="More actions"
+                                            onClick={() => setOpenActionRowKey((prev) => (prev === `det-${rec.id}` ? null : `det-${rec.id}`))}
+                                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition cursor-pointer"
+                                          >
+                                            <MoreVertical className="w-3.5 h-3.5" />
+                                          </button>
+                                          {openActionRowKey === `det-${rec.id}` && (
+                                            <div className="absolute right-0 top-full mt-1.5 z-50 min-w-[116px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-150 origin-top-right">
+                                              {canEditAttendanceLog && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setOpenActionRowKey(null);
+                                                    openEditAttendanceModal(
+                                                      rec,
+                                                      `${detailEmp.firstName} ${detailEmp.lastName}`.trim()
+                                                    );
+                                                  }}
+                                                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-emerald-700 hover:bg-emerald-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                                >
+                                                  <Pencil className="w-3.5 h-3.5" />
+                                                  <span>Edit</span>
+                                                </button>
+                                              )}
+                                              {canDeleteAttendanceLog && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setOpenActionRowKey(null);
+                                                    requestDeleteAttendanceLog(
+                                                      rec,
+                                                      `${detailEmp.firstName} ${detailEmp.lastName} (${formattedDate})`.trim()
+                                                    );
+                                                  }}
+                                                  className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold text-rose-700 hover:bg-rose-50 flex items-center gap-2 transition-colors cursor-pointer"
+                                                >
+                                                  <Trash2 className="w-3.5 h-3.5" />
+                                                  <span>Delete</span>
+                                                </button>
+                                              )}
+                                            </div>
                                           )}
                                         </div>
                                       ) : (
@@ -4868,11 +4690,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       <table className="w-full min-w-[540px] text-left text-xs border-collapse">
                         <thead className="bg-slate-50 sticky top-0 z-10 border-b border-slate-100 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
                           <tr>
-                            <th className="py-2.5 px-3">Date</th>
-                            <th className="py-2.5 px-3">Status</th>
-                            <th className="py-2.5 px-3">Punch In</th>
-                            <th className="py-2.5 px-3">Punch Out</th>
-                            <th className="py-2.5 px-3">Work Hours</th>
+                            <th className="py-1.5 px-2.5">Date</th>
+                            <th className="py-1.5 px-2.5">Status</th>
+                            <th className="py-1.5 px-2.5">Punch In</th>
+                            <th className="py-1.5 px-2.5">Punch Out</th>
+                            <th className="py-1.5 px-2.5">Work Hours</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
@@ -4944,18 +4766,18 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                             return (
                               <tr key={day} className={`hover:bg-slate-50/70 ${isToday ? 'bg-blue-50/30' : ''}`}>
-                                <td className="py-2.5 px-3 font-semibold text-slate-800">
+                                <td className="py-1.5 px-2.5 font-semibold text-slate-800">
                                   <span>{day} {selectedMonth.slice(0, 3)} {currentYearNum}</span>{' '}
                                   <span className="text-[10px] text-slate-400 font-normal">({dayName})</span>
                                 </td>
-                                <td className="py-2.5 px-3">
+                                <td className="py-1.5 px-2.5">
                                   <span className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold ${statusClass}`}>
                                     {statusLabel}
                                   </span>
                                 </td>
-                                <td className="py-2.5 px-3 font-mono text-slate-700">{inTime}</td>
-                                <td className="py-2.5 px-3 font-mono text-slate-700">{outTime}</td>
-                                <td className="py-2.5 px-3 font-mono font-bold text-slate-800">{duration}</td>
+                                <td className="py-1.5 px-2.5 font-mono text-slate-700">{inTime}</td>
+                                <td className="py-1.5 px-2.5 font-mono text-slate-700">{outTime}</td>
+                                <td className="py-1.5 px-2.5 font-mono font-bold text-slate-800">{duration}</td>
                               </tr>
                             );
                           })}
@@ -5015,7 +4837,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 <ThemedSelect
                   value={regEmpId}
                   onChange={(e) => setRegEmpId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-medium"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-medium"
                 >
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
@@ -5032,7 +4854,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     value={regDate}
                     min={new Date().toISOString().split('T')[0]}
                     onChange={(e) => setRegDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900"
+                    className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-900"
                   />
                 </div>
                 <div>
@@ -5040,7 +4862,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   <ThemedSelect
                     value={regStatus}
                     onChange={(e) => setRegStatus(e.target.value as any)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-medium"
+                    className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-medium"
                   >
                     <option value="Present">Present</option>
                     <option value="Half Day">Half Day</option>
@@ -5056,7 +4878,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     value={regCheckIn}
                     onChange={(e) => setRegCheckIn(e.target.value)}
                     placeholder="09:00 AM"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900"
+                    className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-900"
                   />
                 </div>
                 <div>
@@ -5066,7 +4888,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     value={regCheckOut}
                     onChange={(e) => setRegCheckOut(e.target.value)}
                     placeholder="06:00 PM"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900"
+                    className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-900"
                   />
                 </div>
               </div>
@@ -5079,7 +4901,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   value={regRemarks}
                   onChange={(e) => setRegRemarks(e.target.value)}
                   placeholder="e.g., Missed punch due to biometric maintenance"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-900"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 text-slate-900"
                 />
               </div>
 
@@ -5087,13 +4909,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsRegModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
                 >
                   Save Regularization
                 </button>
@@ -5129,7 +4951,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           >
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-[#F6F8F7] shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center">
+                <div className="w-9 h-8 rounded-xl bg-[#E5F5EB] text-[#166534] flex items-center justify-center">
                   <Home className="w-4 h-4" />
                 </div>
                 <div>
@@ -5252,7 +5074,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => handleDecideWfh(req.id, 'accept')}
-                                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                                 >
                                   Approve
                                 </button>
@@ -5260,7 +5082,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   type="button"
                                   disabled={busy}
                                   onClick={() => handleDecideWfh(req.id, 'reject')}
-                                  className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                  className="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
                                 >
                                   Reject
                                 </button>
@@ -5271,7 +5093,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleCancelWfh(req.id)}
-                                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
                               >
                                 Cancel
                               </button>
@@ -5280,244 +5102,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         </div>
                       );
                     })}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-      {/* Modal: Face Scan-Only Kiosk Users (Per Company) */}
-      {isKioskUsersOpen && typeof document !== 'undefined' && createPortal(
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/30 animate-in fade-in duration-150"
-          onClick={() => setIsKioskUsersOpen(false)}
-        >
-          <div
-            className="w-full max-w-[850px] bg-white rounded-[24px] shadow-2xl border border-[#DCE5E1] max-h-[90dvh] flex flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="relative px-6 py-4 border-b border-[#DCE5E1]/80 bg-gradient-to-r from-[#EEF8F2] via-[#F4FBF7] to-[#E2F3E9] flex items-center justify-between gap-4 shrink-0 overflow-hidden">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 360 100"
-                className="pointer-events-none select-none absolute right-0 top-0 h-full w-auto opacity-50"
-              >
-                <path d="M40,100 C110,40 190,95 270,35 C310,8 340,18 360,30 L360,100 Z" fill="#BCE8CE" />
-                <path d="M120,100 C190,60 260,85 360,50 L360,100 Z" fill="#9EDBB8" opacity="0.65" />
-              </svg>
-              <div className="relative z-10 flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-[#D8F3DC] border border-[#B7E4C7] text-[#086B43] flex items-center justify-center shrink-0">
-                  <ScanFace className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-base sm:text-lg font-bold text-[#0F2A1D] leading-tight">
-                    Face Scan Kiosk Users
-                  </h3>
-                  <p className="text-xs text-[#526D5F] mt-0.5">
-                    Dedicated company accounts that open only the Face Scan screen in the app
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsKioskUsersOpen(false)}
-                aria-label="Close modal"
-                className="relative z-10 w-9 h-9 rounded-full bg-white/90 border border-[#DCE5E1] text-slate-500 hover:text-slate-800 hover:bg-white flex items-center justify-center transition cursor-pointer shrink-0 shadow-2xs"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 sm:p-6 space-y-6 overflow-y-auto">
-              {/* Create Kiosk User Card (Only 1 allowed per company) */}
-              {kioskUsers.length >= 1 ? (
-                <div className="p-4 rounded-2xl border border-[#CBEAD8] bg-[#F4FBF7] flex items-start gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-[#D8F3DC] text-[#086B43] flex items-center justify-center shrink-0">
-                    <ShieldCheck className="w-4 h-4" />
-                  </div>
-                  <div className="text-xs text-[#1F2937] leading-relaxed">
-                    <p className="font-bold text-[#0F2A1D]">Face Kiosk User Limit Reached (1 / 1)</p>
-                    <p className="text-[#526D5F] mt-0.5">
-                      Only one Face Scan Kiosk account is allowed per company. Remove the existing user below if you want to create a different one.
-                    </p>
-                  </div>
-                </div>
-              ) : (
-              <form
-                onSubmit={handleCreateKioskUser}
-                className="p-5 rounded-2xl border border-[#DCE5E1] bg-gradient-to-br from-[#F6FCF8] to-[#ECF8F0] space-y-4"
-              >
-                <div>
-                  <h4 className="text-xs font-extrabold text-[#111827] uppercase tracking-wider">
-                    Create Kiosk User
-                  </h4>
-                  <div className="w-16 h-0.5 bg-[#086B43] rounded-full mt-1.5" />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
-                      First Name
-                    </label>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={kioskFirstName}
-                        onChange={(e) => setKioskFirstName(e.target.value)}
-                        placeholder="e.g., Face"
-                        className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
-                      Last Name
-                    </label>
-                    <div className="relative">
-                      <Store className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={kioskLastName}
-                        onChange={(e) => setKioskLastName(e.target.value)}
-                        placeholder="e.g., Kiosk"
-                        className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
-                      Email Address <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="email"
-                        required
-                        value={kioskEmail}
-                        onChange={(e) => setKioskEmail(e.target.value)}
-                        placeholder="kiosk@company.com"
-                        className="w-full h-11 pl-10 pr-3 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-[#1F2937] mb-1.5">
-                      Password <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Lock className="w-4 h-4 text-[#086B43] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type={kioskShowPassword ? 'text' : 'password'}
-                        required
-                        minLength={6}
-                        value={kioskPassword}
-                        onChange={(e) => setKioskPassword(e.target.value)}
-                        placeholder="Minimum 6 characters"
-                        className="w-full h-11 pl-10 pr-10 rounded-xl border border-[#DCE5E1] bg-white text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#086B43]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setKioskShowPassword((prev) => !prev)}
-                        aria-label={kioskShowPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
-                      >
-                        {kioskShowPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-1">
-                  <button
-                    type="submit"
-                    disabled={kioskSubmitting || !kioskEmail.trim() || kioskPassword.length < 6}
-                    className="h-11 px-5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-xs transition disabled:opacity-50 cursor-pointer"
-                  >
-                    {kioskSubmitting ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <UserPlus className="w-4 h-4" />
-                    )}
-                    <span>Create Face Kiosk User</span>
-                  </button>
-                </div>
-              </form>
-              )}
-
-              {/* Active Kiosk Users List */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <h4 className="text-xs font-extrabold text-[#111827] uppercase tracking-wider">
-                    Active Kiosk Users ({kioskUsers.length})
-                  </h4>
-                  <div className="w-12 h-0.5 bg-[#086B43] rounded-full" />
-                </div>
-
-                {kioskUsersLoading ? (
-                  <div className="py-10 text-center text-xs text-slate-500 rounded-2xl border border-dashed border-[#CBEAD8] bg-[#F8FCFA]">
-                    Loading kiosk users...
-                  </div>
-                ) : kioskUsers.length === 0 ? (
-                  <div className="py-9 px-4 text-center rounded-2xl border border-dashed border-[#CBEAD8] bg-[#F8FCFA] space-y-2.5">
-                    <div className="w-14 h-14 mx-auto rounded-2xl bg-[#E2F5E9] text-[#086B43] flex items-center justify-center">
-                      <ScanFace className="w-7 h-7" />
-                    </div>
-                    <p className="text-sm font-medium text-slate-700">No Face Kiosk users created yet.</p>
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-100 rounded-2xl border border-[#DCE5E1] bg-white overflow-hidden">
-                    {kioskUsers.map((ku) => (
-                      <div key={ku.id} className="px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F8FCFA] transition">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-10 h-10 rounded-full bg-[#E5F5EB] text-[#086B43] font-bold text-xs flex items-center justify-center shrink-0">
-                            {(ku.firstName?.[0] || 'F').toUpperCase()}
-                            {(ku.lastName?.[0] || 'K').toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-sm font-bold text-slate-900 truncate">
-                                {ku.firstName} {ku.lastName}
-                              </p>
-                              <span className="px-2.5 py-0.5 rounded-full bg-[#E5F5EB] text-[#086B43] text-[10px] font-bold">
-                                Face Scan Only
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-500 truncate mt-0.5">{ku.email}</p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmAction({
-                              title: 'Remove Kiosk User',
-                              message: `Are you sure you want to remove "${ku.name || ku.email || 'this user'}"?`,
-                              confirmLabel: 'Remove',
-                              onConfirm: async () => {
-                                try {
-                                  await api.deleteUser(ku.id);
-                                  await loadKioskUsers();
-                                } catch (err: any) {
-                                  showToast({ type: 'error', title: 'Delete Failed', message: err?.message || 'Could not remove user.' });
-                                }
-                              },
-                            });
-                          }}
-                          className="h-9 px-3.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Remove</span>
-                        </button>
-                      </div>
-                    ))}
                   </div>
                 )}
               </div>
@@ -5542,7 +5126,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           >
             <div className="px-5 py-4 border-b border-slate-100 bg-[#F4FBF7] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-[#D8F3DC] text-[#086B43] flex items-center justify-center shrink-0">
+                <div className="w-9 h-8 rounded-xl bg-[#D8F3DC] text-[#086B43] flex items-center justify-center shrink-0">
                   <Pencil className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
@@ -5720,3 +5304,100 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     </div>
   );
 };
+
+interface DatePresetOption {
+  id: 'today' | 'week' | 'month';
+  label: string;
+  from: string;
+  to: string;
+}
+
+function DatePresetLiquidBar({
+  presets,
+  activeId,
+  onSelectPreset,
+  onToggleCustom,
+  customPopover,
+}: {
+  presets: DatePresetOption[];
+  activeId: 'today' | 'week' | 'month' | 'custom';
+  onSelectPreset: (p: DatePresetOption) => void;
+  onToggleCustom: () => void;
+  customPopover: React.ReactNode;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [pill, setPill] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
+
+  const updatePill = useCallback(() => {
+    const activeEl = btnRefs.current[activeId];
+    const parentEl = containerRef.current;
+    if (!activeEl || !parentEl) return;
+    const elRect = activeEl.getBoundingClientRect();
+    const parentRect = parentEl.getBoundingClientRect();
+    setPill({
+      left: elRect.left - parentRect.left - parentEl.clientLeft,
+      width: elRect.width,
+    });
+  }, [activeId]);
+
+  useLayoutEffect(() => {
+    updatePill();
+  }, [updatePill]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [updatePill]);
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl bg-[#EAF1ED] border border-[#DDE7E1]"
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-xl bg-[#166534] shadow-sm transition-all duration-300 ease-out"
+        style={{
+          transform: `translateX(${pill.left}px)`,
+          width: `${pill.width}px`,
+          opacity: pill.width > 0 ? 1 : 0,
+        }}
+      />
+      {presets.map((p) => {
+        const isActive = activeId === p.id;
+        return (
+          <button
+            key={p.id}
+            ref={(el) => {
+              btnRefs.current[p.id] = el;
+            }}
+            type="button"
+            onClick={() => onSelectPreset(p)}
+            className={`relative z-10 h-7 px-3 rounded-xl text-xs font-semibold transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+              isActive ? 'text-white' : 'text-[#334155] hover:text-[#166534]'
+            }`}
+          >
+            {p.label}
+          </button>
+        );
+      })}
+      <div className="relative">
+        <button
+          ref={(el) => {
+            btnRefs.current.custom = el;
+          }}
+          type="button"
+          onClick={onToggleCustom}
+          className={`relative z-10 h-7 px-3 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+            activeId === 'custom' ? 'text-white' : 'text-[#334155] hover:text-[#166534]'
+          }`}
+        >
+          <CalendarIcon className="w-3.5 h-3.5" />
+          <span>Custom</span>
+        </button>
+        {customPopover}
+      </div>
+    </div>
+  );
+}

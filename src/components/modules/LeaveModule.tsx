@@ -56,6 +56,7 @@ import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { canApplyOwnLeave, canApproveRejectLeave, canManageLeaveTypes } from '../../lib/rolePermissions';
 import { useCompanyLive } from '../../lib/useCompanyLive';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 
 interface LeaveModuleProps {
   leaves: LeaveRequest[];
@@ -263,29 +264,20 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const loadLeavesFromApi = React.useCallback(async () => {
     setLeavesListLoading(true);
     try {
-      if (debouncedSearch.trim()) {
-        const list = await api.listLeaves({
-          year: selectedYear || undefined,
-          month: selectedMonth || undefined,
-        });
-        setFetchedLeaves(Array.isArray(list) ? list : []);
-        setServerPageLeaves(null);
-        setServerTotal(null);
-        setServerTotalPages(null);
-      } else {
-        const res = await api.listLeavesPaginated({
-          page: currentPage,
-          limit: itemsPerPage,
-          status: statusFilter !== 'All' ? statusFilter : undefined,
-          year: selectedYear || undefined,
-          month: selectedMonth || undefined,
-        });
-        const rows = Array.isArray(res.leaves) ? res.leaves : [];
-        setServerPageLeaves(rows);
-        setServerTotal(res.total);
-        setServerTotalPages(res.totalPages);
-        setFetchedLeaves(rows);
-      }
+      const searchVal = debouncedSearch.trim() || undefined;
+      const res = await api.listLeavesPaginated({
+        page: currentPage,
+        limit: itemsPerPage,
+        status: statusFilter !== 'All' ? statusFilter : undefined,
+        year: selectedYear || undefined,
+        month: selectedMonth || undefined,
+        search: searchVal,
+      });
+      const rows = Array.isArray(res.leaves) ? res.leaves : [];
+      setServerPageLeaves(rows);
+      setServerTotal(res.total);
+      setServerTotalPages(res.totalPages);
+      setFetchedLeaves(rows);
     } catch {
       setServerPageLeaves(null);
     } finally {
@@ -947,7 +939,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewingLeave(null)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Leave List</span>
@@ -1002,7 +994,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             setCancelReason('');
                           }}
                           disabled={isProcessing}
-                          className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold text-xs transition cursor-pointer disabled:opacity-50"
                         >
                           {isProcessing ? 'Cancelling...' : 'Cancel Leave'}
                         </button>
@@ -1013,7 +1005,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           type="button"
                           onClick={() => handleOpenApproveModal(viewingLeave)}
                           disabled={isProcessing}
-                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-50"
                         >
                           <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                           <span>Approve</span>
@@ -1022,7 +1014,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           type="button"
                           onClick={() => handleOpenRejectModal(viewingLeave)}
                           disabled={isProcessing}
-                          className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
                         >
                           <X className="w-3.5 h-3.5 stroke-[2.5]" />
                           <span>Reject</span>
@@ -1205,7 +1197,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* PERSONAL LEAVE BALANCES (Shown for Employee, Team Leader, HR, Manager) */}
           {/* ========================================================================= */}
           {canApplyLeave && !adminHasNoLeave && (
-            <div className="px-4 sm:px-6 py-3.5 border-b border-[#E2EAE5] bg-[#F8FBF9] space-y-3 shrink-0">
+            <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] space-y-3 shrink-0">
               {/* Error State */}
               {quotaError && (
                 <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-3">
@@ -1357,7 +1349,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* FILTER BAR & STATUS TABS */}
           {/* ========================================================================= */}
           {!isEmployeePortalView ? (
-            <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
+            <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
               {/* Status Filter Dropdown Button */}
               <div className="relative shrink-0" ref={statusDropdownRef}>
                 {(() => {
@@ -1374,7 +1366,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       <button
                         type="button"
                         onClick={() => setStatusDropdownOpen((prev) => !prev)}
-                        className={`h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                        className={`h-8 inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                           statusDropdownOpen || statusFilter !== 'All'
                             ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
                             : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
@@ -1409,7 +1401,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   setStatusFilter(tab);
                                   setStatusDropdownOpen(false);
                                 }}
-                                className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                className={`w-full px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                   isActive
                                     ? 'bg-[#166534] text-white'
                                     : 'text-[#111827] hover:bg-[#E5F5EB]/70'
@@ -1444,7 +1436,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       setIsLeaveTypesModalOpen(true);
                       loadLeaveTypes();
                     }}
-                    className="h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Plus className="w-4 h-4 text-[#14532D]" />
                     <span>Add Leave Type</span>
@@ -1455,7 +1447,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   aria-label="Filter by year"
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(e.target.value)}
-                  className="w-auto min-w-[110px] h-[42px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
+                  className="w-auto min-w-[110px] h-8 px-2.5 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
                 >
                   <option value="">All Years</option>
                   {yearOptions.map((y) => (
@@ -1467,7 +1459,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   aria-label="Filter by month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="w-auto min-w-[125px] h-[42px] px-3 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
+                  className="w-auto min-w-[125px] h-8 px-2.5 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
                 >
                   <option value="">All Months</option>
                   {monthOptions.map((m) => (
@@ -1475,31 +1467,19 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   ))}
                 </ThemedSelect>
 
-                <div className="relative flex-1 sm:w-[190px] xl:w-[220px] min-w-[140px]">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search leave requests..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full h-[42px] pl-9 pr-7 rounded-[12px] bg-white border border-[#E2EAE5] text-xs text-[#111827] placeholder-[#64748B] focus:outline-none focus:border-[#166534] shadow-xs"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => setSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
-                      title="Clear"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                <ExpandableSearchButton
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search leave requests..."
+                  buttonLabel="Search"
+                  buttonClassName="h-8 rounded-[12px] border-[#E2EAE5] text-[#111827]"
+                  inputClassName="h-8 rounded-[12px] border-[#E2EAE5]"
+                />
 
                 <button
                   type="button"
                   onClick={exportCSV}
-                  className="h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[#111827] hover:bg-[#E5F5EB]/60 font-semibold text-xs shadow-xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                  className="h-8 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[#111827] hover:bg-[#E5F5EB]/60 font-semibold text-xs shadow-xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
                   title="Export CSV"
                 >
                   <Download className="w-4 h-4 text-[#166534]" />
@@ -1510,7 +1490,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenApplyModal()}
-                    className="h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Plus className="w-4 h-4 stroke-[2.5]" />
                     <span>Apply Leave</span>
@@ -1519,7 +1499,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </div>
             </div>
           ) : (
-            <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
+            <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
               {/* Status Filter Dropdown Button */}
               <div className="relative shrink-0" ref={statusDropdownRef}>
                 {(() => {
@@ -1536,7 +1516,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       <button
                         type="button"
                         onClick={() => setStatusDropdownOpen((prev) => !prev)}
-                        className={`h-[42px] inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                        className={`h-8 inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
                           statusDropdownOpen || statusFilter !== 'All'
                             ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
                             : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
@@ -1571,7 +1551,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   setStatusFilter(tab);
                                   setStatusDropdownOpen(false);
                                 }}
-                                className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                className={`w-full px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                   isActive
                                     ? 'bg-[#166534] text-white'
                                     : 'text-[#111827] hover:bg-[#E5F5EB]/70'
@@ -1605,7 +1585,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       setIsLeaveTypesModalOpen(true);
                       loadLeaveTypes();
                     }}
-                    className="h-[42px] flex items-center gap-1.5 px-3.5 rounded-xl border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5 text-[#14532D]" />
                     <span>Add Leave Type</span>
@@ -1615,37 +1595,26 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   aria-label="Filter by month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="w-auto min-w-[125px] h-[42px] px-2.5 rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-[#086B43]/50 cursor-pointer shrink-0"
+                  className="w-auto min-w-[125px] h-9 px-2.5 rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-[#086B43]/50 cursor-pointer shrink-0"
                 >
                   <option value="">All Months</option>
                   {monthOptions.map((m) => (
                     <option key={m.value} value={m.value}>{m.label}</option>
                   ))}
                 </ThemedSelect>
-                <div className="relative w-full sm:w-[220px] lg:w-[250px]">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full h-[42px] pl-8 pr-7 rounded-xl bg-white border border-slate-200/90 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#086B43]/50 shadow-2xs"
-                  />
-                  {search && (
-                    <button
-                      onClick={() => setSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      title="Clear"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                <ExpandableSearchButton
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search..."
+                  buttonLabel="Search"
+                  buttonClassName="h-9"
+                  inputClassName="h-9"
+                />
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <button
                     onClick={exportCSV}
-                    className="flex-1 sm:flex-initial h-[42px] flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                    className="flex-1 sm:flex-initial h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
                     title="Export CSV"
                   >
                     <Download className="w-3.5 h-3.5 text-slate-600" />
@@ -1655,7 +1624,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   {canApplyLeave && !adminHasNoLeave && (
                     <button
                       onClick={() => onOpenApplyModal()}
-                      className="flex-1 sm:flex-initial h-[42px] flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="flex-1 sm:flex-initial h-9 flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-4 h-4 stroke-[2.5]" />
                       <span>{portalMode === 'employee' ? 'Apply for Leave' : 'Apply Leave'}</span>
@@ -1671,7 +1640,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* ========================================================================= */}
           <div className="flex-1 bg-white">
             {!isEmployeePortalView ? (
-              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-3">
+              <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-sm sm:text-base font-bold text-[#111827] m-0">
                   All Employee Leave Records ({displayedLeaves.length})
                 </h2>
@@ -1683,7 +1652,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 )}
               </div>
             ) : (
-              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex items-center justify-between gap-2 shrink-0">
+              <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex items-center justify-between gap-2 shrink-0">
                 <span className="text-sm font-bold text-slate-900">
                   {canManageLeaves ? 'All Employee Leave Records' : 'My Leave Applications'} ({displayedLeaves.length})
                 </span>
@@ -1695,7 +1664,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               {loading && leaves.length === 0 ? (
                 <div className="divide-y divide-slate-100">
                   {Array.from({ length: 4 }).map((_, idx) => (
-                    <div key={`skel-lv-m-${idx}`} className="p-3.5 space-y-2.5 animate-pulse">
+                    <div key={`skel-lv-m-${idx}`} className="p-2.5 space-y-1.5 animate-pulse">
                       <div className="flex items-center justify-between gap-2">
                         <div className="space-y-1">
                           <div className="w-28 h-3.5 bg-slate-200 rounded" />
@@ -1725,7 +1694,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           setSearch('');
                           setStatusFilter('All');
                         }}
-                        className="px-3.5 py-2 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-2.5 py-1 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Clear Filters</span>
@@ -1749,7 +1718,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenApplyModal()}
-                        className="h-[42px] px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="h-9 px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
                         <span>Apply Leave</span>
@@ -1785,7 +1754,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   const isProcessing = processingId === leave.id;
                   const avatarUrl = getLeaveAvatar(leave);
                   return (
-                    <div key={leave.id} className="p-3.5 space-y-2.5">
+                    <div key={leave.id} className="p-2.5 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-[11px] font-bold text-slate-700 ring-1 ring-slate-200 shrink-0 overflow-hidden">
@@ -1844,10 +1813,13 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         <button
                           type="button"
                           onClick={() => setViewingLeave(leave)}
-                          className="flex-1 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                          className="group relative w-8 h-8 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 flex items-center justify-center transition-all cursor-pointer"
+                          aria-label="View"
                         >
                           <Eye className="w-3.5 h-3.5 text-[#2d6a4f]" />
-                          <span>View</span>
+                          <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100">
+                            View
+                          </span>
                         </button>
                         {(portalMode === 'employee' || (myId && leave.employeeId === myId)) && (leave.status === 'Pending' || leave.status === 'Approved') && leave.endDate >= todayKey && (
                           <button
@@ -1905,13 +1877,13 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         : 'border-b border-[#D7EDE1] bg-[#EAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-800'
                     }
                   >
-                    <th className="py-3.5 px-4 font-bold">EMPLOYEE</th>
-                    <th className="py-3.5 px-4 font-bold">DEPARTMENT</th>
-                    <th className="py-3.5 px-4 font-bold">START DATE</th>
-                    <th className="py-3.5 px-4 font-bold">END DATE</th>
-                    <th className="py-3.5 px-4 font-bold">TYPE</th>
-                    <th className="py-3.5 px-4 font-bold">STATUS</th>
-                    <th className="py-3.5 px-4 font-bold text-right">
+                    <th className="py-1.5 px-2.5 font-bold">EMPLOYEE</th>
+                    <th className="py-1.5 px-2.5 font-bold">DEPARTMENT</th>
+                    <th className="py-1.5 px-2.5 font-bold">START DATE</th>
+                    <th className="py-1.5 px-2.5 font-bold">END DATE</th>
+                    <th className="py-1.5 px-2.5 font-bold">TYPE</th>
+                    <th className="py-1.5 px-2.5 font-bold">STATUS</th>
+                    <th className="py-1.5 px-2.5 font-bold text-right">
                       {canManageLeaves ? 'ADMIN ACTION' : 'ACTION'}
                     </th>
                   </tr>
@@ -1920,13 +1892,13 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   {loading && leaves.length === 0 ? (
                     Array.from({ length: 6 }).map((_, idx) => (
                       <tr key={`skel-lv-d-${idx}`} className="animate-pulse !bg-white hover:!bg-white">
-                        <td className="py-3.5 px-4"><div className="w-24 h-3.5 bg-slate-200 rounded" /></td>
-                        <td className="py-3.5 px-4"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
-                        <td className="py-3.5 px-4"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
-                        <td className="py-3.5 px-4"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
-                        <td className="py-3.5 px-4"><div className="w-16 h-5 bg-slate-100 rounded-full" /></td>
-                        <td className="py-3.5 px-4"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
-                        <td className="py-3.5 px-4 text-right"><div className="w-14 h-6 bg-slate-100 rounded-lg ml-auto" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-24 h-3.5 bg-slate-200 rounded" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-16 h-5 bg-slate-100 rounded-full" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
+                        <td className="py-1.5 px-2.5 text-right"><div className="w-14 h-6 bg-slate-100 rounded-lg ml-auto" /></td>
                       </tr>
                     ))
                   ) : displayedLeaves.length === 0 ? (
@@ -1953,7 +1925,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   setSearch('');
                                   setStatusFilter('All');
                                 }}
-                                className="px-4 py-2 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
+                                className="px-3 py-1 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
                                 <span>Clear Filters</span>
@@ -1977,7 +1949,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onOpenApplyModal()}
-                                className="h-[42px] px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                                className="h-9 px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                               >
                                 <Plus className="w-4 h-4 stroke-[2.5]" />
                                 <span>Apply Leave</span>
@@ -2001,7 +1973,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                 setSearch('');
                                 setStatusFilter('All');
                               }}
-                              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
                               <span>Clear Filters</span>
@@ -2025,7 +1997,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                               : 'hover:bg-slate-50/70 transition-colors'
                           }
                         >
-                          <td className={`py-3 px-4 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-800'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-800'}`}>
                             <div className="flex items-center gap-3">
                               <div
                                 className={`${!isEmployeePortalView
@@ -2049,19 +2021,19 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                               </span>
                             </div>
                           </td>
-                          <td className={`py-3 px-4 font-normal ${!isEmployeePortalView ? 'text-[#64748B]' : 'text-slate-700'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal ${!isEmployeePortalView ? 'text-[#64748B]' : 'text-slate-700'}`}>
                             {leave.departmentName || '--'}
                           </td>
-                          <td className={`py-3 px-4 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
                             {formatLeaveDate(leave.startDate)}
                           </td>
-                          <td className={`py-3 px-4 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
                             {formatLeaveDate(leave.endDate)}
                           </td>
-                          <td className={`py-3 px-4 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
                             {leave.leaveType}
                           </td>
-                          <td className="py-3 px-4 font-normal">
+                          <td className="py-1.5 px-2.5 font-normal">
                             <span
                               className={`inline-flex items-center gap-1.5 text-xs font-normal whitespace-nowrap ${leave.status === 'Approved'
                                 ? 'text-emerald-700'
@@ -2082,7 +2054,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             </span>
                           </td>
                           {/* Action Column */}
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-1.5 px-2.5 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
@@ -2165,7 +2137,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 className={
                   !isEmployeePortalView
                     ? 'pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0'
-                    : 'px-4 py-2.5 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0'
+                    : 'px-2.5 py-1 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0'
                 }
               >
                 <div className="flex items-center gap-3 text-slate-500 font-medium">
@@ -2352,7 +2324,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setApprovingLeave(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -2360,7 +2332,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 type="button"
                 onClick={handleConfirmApprove}
                 disabled={processingId === approvingLeave.id}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
               >
                 {processingId === approvingLeave.id ? (
                   <>
@@ -2411,14 +2383,14 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               />
             </div>
             <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
-              <button type="button" onClick={() => setCancellingLeave(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer">
+              <button type="button" onClick={() => setCancellingLeave(null)} className="px-3 py-1 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer">
                 Close
               </button>
               <button
                 type="button"
                 onClick={handleCancelLeave}
                 disabled={processingId === cancellingLeave.id || !cancelReason.trim()}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
               >
                 {processingId === cancellingLeave.id ? 'Cancelling...' : 'Confirm cancel'}
               </button>
@@ -2488,7 +2460,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setRejectingLeave(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -2496,7 +2468,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 type="button"
                 onClick={handleConfirmReject}
                 disabled={processingId === rejectingLeave.id}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-xs transition-all disabled:opacity-50 cursor-pointer"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-xs transition-all disabled:opacity-50 cursor-pointer"
               >
                 {processingId === rejectingLeave.id ? 'Rejecting...' : 'Confirm Rejection'}
               </button>
@@ -2556,7 +2528,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         onChange={(e) => setNewLeaveTypeName(e.target.value)}
                         placeholder="e.g. Privilege, Sick..."
                         disabled={isSubmittingLeaveType}
-                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        className="w-full px-2.5 py-1 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
                         required
                       />
                     </div>
@@ -2572,7 +2544,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         onChange={(e) => setNewLeaveTypeDays(e.target.value)}
                         placeholder="Days / Year"
                         disabled={isSubmittingLeaveType}
-                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        className="w-full px-2.5 py-1 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
                         required
                       />
                     </div>
@@ -2591,7 +2563,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         onChange={(e) => setNewLeaveTypePreDays(e.target.value)}
                         placeholder="Optional (e.g. 2)"
                         disabled={isSubmittingLeaveType}
-                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        className="w-full px-2.5 py-1 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
                       />
                     </div>
                     <div>
@@ -2607,7 +2579,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         onChange={(e) => setNewLeaveTypePostDays(e.target.value)}
                         placeholder="Optional (e.g. 3)"
                         disabled={isSubmittingLeaveType}
-                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        className="w-full px-2.5 py-1 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
                       />
                     </div>
                   </div>
@@ -2615,7 +2587,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     <button
                       type="submit"
                       disabled={isSubmittingLeaveType || !newLeaveTypeName.trim()}
-                      className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95"
+                      className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95"
                     >
                       {isSubmittingLeaveType ? (
                         <>
@@ -2705,7 +2677,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   type="button"
                                   onClick={() => handleUpdateLeaveType(lt.id)}
                                   disabled={isSubmittingLeaveType || !editingLeaveTypeName.trim()}
-                                  className="px-3 py-1.5 bg-emerald-700 text-white text-xs font-semibold rounded-lg hover:bg-emerald-800 disabled:opacity-50 flex items-center gap-1 cursor-pointer transition-colors"
+                                  className="px-2.5 py-1 bg-emerald-700 text-white text-xs font-semibold rounded-lg hover:bg-emerald-800 disabled:opacity-50 flex items-center gap-1 cursor-pointer transition-colors"
                                 >
                                   {isSubmittingLeaveType ? (
                                     <>
@@ -2797,7 +2769,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setIsLeaveTypesModalOpen(false)}
-                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Close
               </button>
@@ -2840,7 +2812,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 type="button"
                 disabled={Boolean(deletingLeaveTypeId)}
                 onClick={() => setDeletingLeaveTypeTarget(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                className="px-3 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -2848,7 +2820,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 type="button"
                 disabled={Boolean(deletingLeaveTypeId)}
                 onClick={() => void confirmDeleteLeaveType()}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {deletingLeaveTypeId ? (
                   <>

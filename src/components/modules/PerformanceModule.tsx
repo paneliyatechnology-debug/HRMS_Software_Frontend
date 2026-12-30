@@ -272,7 +272,7 @@ export const PerformanceModule: React.FC<PerformanceModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => setRateRole('MANAGER')}
-                      className={`px-3 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg font-bold text-xs transition cursor-pointer ${
                         rateRole === 'MANAGER' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200'
                       }`}
                     >
@@ -281,7 +281,7 @@ export const PerformanceModule: React.FC<PerformanceModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => setRateRole('EMPLOYEE')}
-                      className={`px-3 py-1.5 rounded-lg font-bold text-xs transition cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg font-bold text-xs transition cursor-pointer ${
                         rateRole === 'EMPLOYEE' ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-slate-600 border border-slate-200'
                       }`}
                     >
@@ -366,13 +366,13 @@ export const PerformanceModule: React.FC<PerformanceModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setRatingModalReview(null)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer"
                 >
                   Submit Rating
                 </button>

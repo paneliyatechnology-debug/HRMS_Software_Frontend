@@ -174,7 +174,7 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   }, [userCompanyId, currentEmpId]);
 
   // Selfie Camera states
-  const [selfieMode, setSelfieMode] = useState<'idle' | 'check_in' | 'check_out'>('idle');
+  const [selfieMode, setSelfieMode] = useState<'idle' | 'check_in' | 'check_out' | 'break_in' | 'break_out'>('idle');
   const [captureMode, setCaptureMode] = useState<'auto' | 'manual'>('auto');
   const [capturedPhoto, setCapturedPhoto] = useState<string | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -972,12 +972,72 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
           setSelfieMode('idle');
           setCapturedPhoto(null);
         }
+      } else if (selfieMode === 'break_in') {
+        const res = await api.startBreak({
+          workMode: effectiveWfh ? 'Work From Home' : 'Office',
+          latitude: punchLatitude,
+          longitude: punchLongitude,
+          accuracy: punchAccuracy,
+          faceDescriptor: punchFace,
+          photo,
+        });
+
+        if (res && res.success === false) {
+          captureLock.current = false;
+          const message = res.message || 'Break start was blocked.';
+          setFaceError(message);
+          notifyPunchError('Break failed', message);
+        } else {
+          if (res?.record) {
+            updateLocalRecordFromBackend(res.record);
+          } else {
+            performTakeBreak(currentEmpId);
+          }
+          pushClockLive(res);
+          onRefresh();
+          setSelfieMode('idle');
+          setCapturedPhoto(null);
+        }
+      } else if (selfieMode === 'break_out') {
+        const res = await api.resumeBreak({
+          workMode: effectiveWfh ? 'Work From Home' : 'Office',
+          latitude: punchLatitude,
+          longitude: punchLongitude,
+          accuracy: punchAccuracy,
+          faceDescriptor: punchFace,
+          photo,
+        });
+
+        if (res && res.success === false) {
+          captureLock.current = false;
+          const message = res.message || 'Resume work was blocked.';
+          setFaceError(message);
+          notifyPunchError('Resume failed', message);
+        } else {
+          if (res?.record) {
+            updateLocalRecordFromBackend(res.record);
+          } else {
+            performResumeWork(currentEmpId);
+          }
+          pushClockLive(res);
+          onRefresh();
+          setSelfieMode('idle');
+          setCapturedPhoto(null);
+        }
       }
     } catch (err: any) {
       captureLock.current = false;
       const message = err?.message || 'Punch submission failed';
       setFaceError(message);
-      notifyPunchError(selfieMode === 'check_out' ? 'Clock out failed' : 'Clock in failed', message);
+      const errorTitle =
+        selfieMode === 'check_out'
+          ? 'Clock out failed'
+          : selfieMode === 'break_in'
+            ? 'Break failed'
+            : selfieMode === 'break_out'
+              ? 'Resume failed'
+              : 'Clock in failed';
+      notifyPunchError(errorTitle, message);
       if (/does not match|profile photo/i.test(message)) setFaceState('mismatch');
     } finally {
       setLoading(false);
@@ -987,17 +1047,60 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   punchRef.current = (photo, face) => { void handleConfirmPunch(photo, face); };
 
   const handleTakeBreak = async () => {
+    if (needsFace) requestCameraNow();
+    const locationRequest = shouldCollectGps ? getCurrentGPSLocation().catch(() => null) : null;
+    if (needsFace) {
+      if (!user.avatarUrl) {
+        notifyPunchError('Break blocked', 'Upload your profile photo first. It must clearly show your face.');
+        return;
+      }
+      if (locationRequest) {
+        try {
+          const coords = (await locationRequest) || undefined;
+          const geo = await verifyCurrentGeofence(coords);
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled && verificationMode !== 'IP_ONLY') {
+            const message = geo.errorMessage || 'You are outside the office area.';
+            setPunchNotice(message);
+            notifyPunchError('Break blocked', message);
+            return;
+          }
+        } catch {
+          // Backend enforces GPS/IP/fallback authoritatively.
+        }
+      }
+      setPunchNotice(null);
+      setCapturedPhoto(null);
+      setSelfieMode('break_in');
+      return;
+    }
+
     setLoading(true);
     try {
-      const coords = shouldCollectGps ? await getCurrentGPSLocation().catch(() => null) : null;
-      await api.startBreak({
+      const coords = locationRequest ? await locationRequest : null;
+      const res = await api.startBreak({
         workMode: effectiveWfh ? 'Work From Home' : 'Office',
         ...(coords ? { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy } : {}),
       });
-      const res = performTakeBreak(currentEmpId);
-      if (!res.success) notifyPunchError('Break failed', res.message || 'Break could not be started.');
+      if (res?.record) {
+        updateLocalRecordFromBackend(res.record);
+      } else {
+        const localRes = performTakeBreak(currentEmpId);
+        if (!localRes.success) notifyPunchError('Break failed', localRes.message || 'Break could not be started.');
+      }
+      pushClockLive(res);
       onRefresh();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED') {
+        if (!user.avatarUrl) {
+          notifyPunchError('Break blocked', 'Upload your profile photo first. It must clearly show your face.');
+          return;
+        }
+        requestCameraNow();
+        setPunchNotice(null);
+        setCapturedPhoto(null);
+        setSelfieMode('break_in');
+        return;
+      }
       notifyPunchError('Break failed', err.message || 'Failed to start break.');
     } finally {
       setLoading(false);
@@ -1005,17 +1108,60 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   };
 
   const handleResumeWork = async () => {
+    if (needsFace) requestCameraNow();
+    const locationRequest = shouldCollectGps ? getCurrentGPSLocation().catch(() => null) : null;
+    if (needsFace) {
+      if (!user.avatarUrl) {
+        notifyPunchError('Resume blocked', 'Upload your profile photo first. It must clearly show your face.');
+        return;
+      }
+      if (locationRequest) {
+        try {
+          const coords = (await locationRequest) || undefined;
+          const geo = await verifyCurrentGeofence(coords);
+          if (geo.errorCode === 'OUTSIDE_GEOFENCE' && !ipCheckEnabled && verificationMode !== 'IP_ONLY') {
+            const message = geo.errorMessage || 'You are outside the office area.';
+            setPunchNotice(message);
+            notifyPunchError('Resume blocked', message);
+            return;
+          }
+        } catch {
+          // Backend enforces GPS/IP/fallback authoritatively.
+        }
+      }
+      setPunchNotice(null);
+      setCapturedPhoto(null);
+      setSelfieMode('break_out');
+      return;
+    }
+
     setLoading(true);
     try {
-      const coords = shouldCollectGps ? await getCurrentGPSLocation().catch(() => null) : null;
-      await api.resumeBreak({
+      const coords = locationRequest ? await locationRequest : null;
+      const res = await api.resumeBreak({
         workMode: effectiveWfh ? 'Work From Home' : 'Office',
         ...(coords ? { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy } : {}),
       });
-      const res = performResumeWork(currentEmpId);
-      if (!res.success) notifyPunchError('Resume failed', res.message || 'Work could not be resumed.');
+      if (res?.record) {
+        updateLocalRecordFromBackend(res.record);
+      } else {
+        const localRes = performResumeWork(currentEmpId);
+        if (!localRes.success) notifyPunchError('Resume failed', localRes.message || 'Work could not be resumed.');
+      }
+      pushClockLive(res);
       onRefresh();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED') {
+        if (!user.avatarUrl) {
+          notifyPunchError('Resume blocked', 'Upload your profile photo first. It must clearly show your face.');
+          return;
+        }
+        requestCameraNow();
+        setPunchNotice(null);
+        setCapturedPhoto(null);
+        setSelfieMode('break_out');
+        return;
+      }
       notifyPunchError('Resume failed', err.message || 'Failed to resume work.');
     } finally {
       setLoading(false);
@@ -1049,7 +1195,13 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
                 <Camera className="w-6 h-6 text-[#2d6a4f]" />
               </div>
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                {selfieMode === 'check_in' ? 'Clock-In Verification Selfie' : 'Clock-Out Verification Selfie'}
+                {selfieMode === 'check_in'
+                  ? 'Clock-In Verification Selfie'
+                  : selfieMode === 'check_out'
+                    ? 'Clock-Out Verification Selfie'
+                    : selfieMode === 'break_in'
+                      ? 'Break-In Verification Selfie'
+                      : 'Resume-Work Verification Selfie'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Position your face clearly inside the frame to verify your attendance
@@ -1238,7 +1390,11 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
                         ? 'Verifying...'
                         : selfieMode === 'check_in'
                           ? 'Confirm Clock-In'
-                          : 'Confirm Clock-Out'}
+                          : selfieMode === 'check_out'
+                            ? 'Confirm Clock-Out'
+                            : selfieMode === 'break_in'
+                              ? 'Confirm Break-In'
+                              : 'Confirm Resume Work'}
                     </span>
                   </button>
                 </div>

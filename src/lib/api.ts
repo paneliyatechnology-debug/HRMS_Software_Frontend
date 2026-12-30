@@ -1008,7 +1008,7 @@ async function createDocument(data: FormData | { title: string; category?: strin
 }
 
 // 13. GET /documents (List documents)
-async function listDocuments(params?: { page?: number; limit?: number; userId?: string; scope?: string; category?: string; companyId?: string }) {
+async function listDocuments(params?: { page?: number; limit?: number; userId?: string; scope?: string; category?: string; companyId?: string; search?: string }) {
   try {
     return await deduplicatedGet('/documents', { params });
   } catch (error) {
@@ -1540,9 +1540,10 @@ async function saveWeekendRules(data: { weekendDays: number[]; saturdayRule: str
 }
 
 // 24. GET /attendance/holidays (List holidays)
-async function listHolidays() {
+async function listHolidays(params?: { search?: string }) {
   try {
-    const data = await deduplicatedGet('/attendance/holidays');
+    const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
+    const data = await deduplicatedGet('/attendance/holidays', query ? { params: query } : undefined);
     const rawList = Array.isArray(data)
       ? data
       : Array.isArray(data?.holidays)
@@ -1811,6 +1812,7 @@ async function listAttendance(params?: {
   month?: number | string;
   year?: number | string;
   userId?: string;
+  search?: string;
 }) {
   try {
     return await deduplicatedGet('/attendance', { params });
@@ -2413,7 +2415,7 @@ async function listLeaveApproversPaginated(params?: {
 }
 
 // 36. GET /leaves (List leave)
-async function listLeaves(params?: { page?: number; limit?: number; userId?: string; status?: string; year?: number | string; month?: number | string }) {
+async function listLeaves(params?: { page?: number; limit?: number; userId?: string; status?: string; year?: number | string; month?: number | string; search?: string }) {
   try {
     const data = await deduplicatedGet('/leave-type', { params });
     const rawList = Array.isArray(data)
@@ -2869,9 +2871,10 @@ async function clearChatGroupMessages(groupId: string) {
   }
 }
 
-async function getResignations() {
+async function getResignations(params?: { search?: string }) {
   try {
-    const data = await deduplicatedGet('/resignations');
+    const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
+    const data = await deduplicatedGet('/resignations', query ? { params: query } : undefined);
     const rows = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [];
     return rows.filter((row: any) => row && row.id);
   } catch (error) {
@@ -2981,9 +2984,10 @@ async function createAnnouncement(payload: {
   }
 }
 
-async function getAnnouncements(_employeeId?: string) {
+async function getAnnouncements(_employeeId?: string, params?: { search?: string }) {
   try {
-    const data = await deduplicatedGet('/notices/board');
+    const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
+    const data = await deduplicatedGet('/notices/board', query ? { params: query } : undefined);
     return Array.isArray(data) ? data : [];
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -3010,9 +3014,10 @@ async function deleteAnnouncement(id: string) {
   }
 }
 
-async function listNotices() {
+async function listNotices(params?: { search?: string }) {
   try {
-    const data = await deduplicatedGet('/notices');
+    const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
+    const data = await deduplicatedGet('/notices', query ? { params: query } : undefined);
     const rows = Array.isArray(data?.data) ? data.data : [];
     return rows.map((row: any) => ({
       id: String(row.id || ''),
@@ -3029,36 +3034,6 @@ async function listNotices() {
         ? error.message
         : undefined;
     throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load notices.');
-  }
-}
-
-async function dismissNotice(id: string) {
-  try {
-    const res = await http.delete(`/notices/${id}`);
-    clearApiCache('/notices');
-    return res.data;
-  } catch (error) {
-    const message = axios.isAxiosError(error)
-      ? error.response?.data?.message
-      : error instanceof Error
-        ? error.message
-        : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear notice.');
-  }
-}
-
-async function clearNotices() {
-  try {
-    const res = await http.delete('/notices');
-    clearApiCache('/notices');
-    return res.data;
-  } catch (error) {
-    const message = axios.isAxiosError(error)
-      ? error.response?.data?.message
-      : error instanceof Error
-        ? error.message
-        : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear notices.');
   }
 }
 
@@ -3274,9 +3249,10 @@ async function sendStaffChat(employeeId: string, payload: { text: string }) {
 }
 
 // 47b. GET /teams/mine (Teams this user can chat in)
-async function listMyTeams() {
+async function listMyTeams(params?: { search?: string }) {
   try {
-    return await deduplicatedGet('/teams/mine');
+    const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
+    return await deduplicatedGet('/teams/mine', query ? { params: query } : undefined);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -3326,9 +3302,10 @@ async function getTeamCandidates() {
 }
 
 // 47. GET /teams (List teams)
-async function listTeams() {
+async function listTeams(params?: { search?: string }) {
   try {
-    return await deduplicatedGet('/teams');
+    const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
+    return await deduplicatedGet('/teams', query ? { params: query } : undefined);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -3894,9 +3871,10 @@ async function saveSalary(employeeId: string, payload: Record<string, any>) {
 }
 
 // 75. GET /payroll/salaries (List salaries)
-async function listSalaries() {
+async function listSalaries(params?: { search?: string }) {
   try {
-    return await deduplicatedGet('/payroll/salaries');
+    const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
+    return await deduplicatedGet('/payroll/salaries', query ? { params: query } : undefined);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -3982,7 +3960,7 @@ async function getPayrollDashboard(year: number, month: number) {
 }
 
 // 78. GET /payroll/payslips (List payslips)
-async function listPayslips(mine = false, params?: { year?: number; month?: number; status?: string }) {
+async function listPayslips(mine = false, params?: { year?: number; month?: number; status?: string; search?: string }) {
   try {
     const query: Record<string, unknown> = { ...(params || {}) };
     if (mine) query.mine = 1;
@@ -4424,9 +4402,10 @@ async function verifyPlanPayment(payload: {
 }
 
 // 90. GET /premium/orders (List premium orders)
-async function listPremiumOrders() {
+async function listPremiumOrders(params?: { search?: string }) {
   try {
-    return await deduplicatedGet('/premium/orders');
+    const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
+    return await deduplicatedGet('/premium/orders', query ? { params: query } : undefined);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4688,6 +4667,7 @@ async function listLeavesPaginated(params?: {
   status?: string;
   year?: number | string;
   month?: number | string;
+  search?: string;
 }) {
   const page = params?.page || 1;
   const limit = params?.limit || 10;
@@ -4715,6 +4695,7 @@ async function listAttendancePaginated(params?: {
   month?: number | string;
   year?: number | string;
   userId?: string;
+  search?: string;
 }) {
   const page = params?.page || 1;
   const limit = params?.limit || 10;
@@ -5321,9 +5302,12 @@ async function reviewPhotoRequest(id: string, approve: boolean) {
   }
 }
 
-async function getDocuments(userId?: string) {
+async function getDocuments(userId?: string, search?: string) {
   try {
-    const res = await listDocuments(userId ? { userId } : undefined);
+    const params: { userId?: string; search?: string } = {};
+    if (userId) params.userId = userId;
+    if (search?.trim()) params.search = search.trim();
+    const res = await listDocuments(Object.keys(params).length ? params : undefined);
     const raw = Array.isArray(res?.data) ? res.data : Array.isArray(res?.documents) ? res.documents : Array.isArray(res) ? res : [];
     return raw.map(backendDocToEmployeeDocument).filter(Boolean);
   } catch {
@@ -5947,8 +5931,6 @@ export const api = new Proxy({
   getAnnouncements,
   deleteAnnouncement,
   listNotices,
-  dismissNotice,
-  clearNotices,
   markNoticeRead,
   markAllNoticesRead,
   saveFcmToken,

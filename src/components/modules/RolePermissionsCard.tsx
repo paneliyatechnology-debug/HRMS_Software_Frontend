@@ -314,7 +314,7 @@ export const RolePermissionsCard: React.FC = () => {
         <button
           type="button"
           onClick={() => void loadRolePermissions()}
-          className="px-4 py-2 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          className="px-3 py-1 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Retry</span>
@@ -339,7 +339,7 @@ export const RolePermissionsCard: React.FC = () => {
           type="button"
           onClick={() => void loadRolePermissions()}
           disabled={saving || resetting}
-          className="self-start px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="self-start px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           <span>Refresh</span>
@@ -417,7 +417,7 @@ export const RolePermissionsCard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleBulk(true)}
-                className="h-9 px-3 rounded-xl border border-[#CFEAD8] bg-white hover:bg-[#E8F5EC] text-[#065C32] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-2.5 rounded-xl border border-[#CFEAD8] bg-white hover:bg-[#E8F5EC] text-[#065C32] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <CheckSquare className="w-3.5 h-3.5" />
                 <span>Select All</span>
@@ -425,7 +425,7 @@ export const RolePermissionsCard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => handleBulk(false)}
-                className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Square className="w-3.5 h-3.5" />
                 <span>Deselect All</span>
@@ -434,7 +434,7 @@ export const RolePermissionsCard: React.FC = () => {
                 type="button"
                 disabled={resetting || saving}
                 onClick={() => setConfirmResetOpen(true)}
-                className="h-9 px-3 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="h-8 px-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset</span>
@@ -448,7 +448,7 @@ export const RolePermissionsCard: React.FC = () => {
               <table className="w-full min-w-[780px] text-left border-collapse">
                 <thead>
                   <tr className="bg-[#E5F5EB] border-b border-[#CFEAD8] text-[11px] font-bold text-[#0F2A1D] uppercase tracking-wider">
-                    <th className="py-3 px-4 w-[260px]">Module</th>
+                    <th className="py-1.5 px-2.5 w-[260px]">Module</th>
                     {actions.map((action) => (
                       <th key={action} className="py-3 px-2.5 text-center whitespace-nowrap">
                         {ACTION_LABELS[action]}
@@ -463,7 +463,7 @@ export const RolePermissionsCard: React.FC = () => {
                     const allRowOn = mod.actions.every((a) => Boolean(entry[a]));
                     return (
                       <tr key={mod.id} className="hover:bg-[#F8FCFA] transition-colors">
-                        <td className="py-3 px-4">
+                        <td className="py-1.5 px-2.5">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold text-slate-900">{mod.label}</span>
                             <span className="text-[9px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">

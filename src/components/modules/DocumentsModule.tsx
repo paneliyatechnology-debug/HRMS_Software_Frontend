@@ -28,6 +28,7 @@ import {
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { EmployeeDocument, Employee } from '../../types/hrms';
 import { ThemedSelect } from '../common/ThemedControls';
 import { ConfirmDialog } from '../common/ConfirmDialog';
@@ -93,13 +94,13 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       return;
     }
     loadData();
-  }, [portalMode, myEmpId, user?.id]);
+  }, [portalMode, myEmpId, user?.id, searchTerm]);
 
   const loadData = async () => {
     setLoading(true);
     try {
       const [docs, emps] = await Promise.all([
-        api.getDocuments(portalMode === 'employee' ? myEmpId : undefined),
+        api.getDocuments(portalMode === 'employee' ? myEmpId : undefined, searchTerm.trim() || undefined),
         portalMode === 'admin' ? api.getEmployees().catch(() => []) : Promise.resolve([]),
       ]);
       setDocuments(Array.isArray(docs) ? docs : []);
@@ -249,16 +250,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       (doc.fileType || '').toLowerCase() === catLower ||
       (doc.title || '').toLowerCase().includes(catLower);
 
-    const matchesSearch =
-      !docQ ||
-      (doc.title || '').toLowerCase().includes(docQ) ||
-      (doc.fileName || '').toLowerCase().includes(docQ) ||
-      (doc.userName || '').toLowerCase().includes(docQ) ||
-      (doc.employeeName || '').toLowerCase().includes(docQ) ||
-      (doc.uploadedByName || '').toLowerCase().includes(docQ) ||
-      (doc.companyName || '').toLowerCase().includes(docQ);
-
-    return matchesCat && matchesSearch;
+    return matchesCat;
   });
 
   return (
@@ -360,14 +352,14 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       {/* 3. Main Documents Container */}
       <div className="flex-1 bg-white">
         {/* Filters & Search */}
-        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-1 p-1 rounded-[14px] bg-[#F6F8F7] border border-[#E2EAE5] overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {['ALL', 'Identity', 'Tax', 'Offer Letter', 'Education', 'Medical', 'Other'].map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`px-3 py-1.5 rounded-[10px] font-semibold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-[10px] font-semibold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   category === cat
                     ? 'bg-white text-[#166534] shadow-2xs border border-[#DCEBE2]'
                     : 'text-[#64748B] hover:text-[#111827]'
@@ -379,32 +371,20 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5 w-full md:w-auto">
-            <div className="relative flex-1 min-w-0 md:w-64">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by title or employee..."
-                className="w-full h-[42px] pl-10 pr-8 text-xs rounded-[12px] border border-[#E2EAE5] bg-[#F6F8F7] focus:bg-white text-[#111827] placeholder-[#64748B] focus:outline-hidden focus:border-[#166534]"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
-                  title="Clear"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <ExpandableSearchButton
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Search by title or employee..."
+              buttonLabel="Search"
+              buttonClassName="h-8 rounded-[12px] border-[#E2EAE5] text-[#111827]"
+              inputClassName="h-8 rounded-[12px] border-[#E2EAE5]"
+            />
 
             <button
               id="btn-add-document"
               type="button"
               onClick={() => setIsUploadOpen(true)}
-              className="h-[42px] shrink-0 flex items-center gap-2 px-3.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+              className="h-9 shrink-0 flex items-center gap-2 px-3.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
             >
               <UploadCloud className="w-4 h-4" />
               <span>Add Document</span>
@@ -431,7 +411,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsUploadOpen(true)}
-                  className="mt-1 h-[42px] px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
+                  className="mt-1 h-9 px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
                 >
                   <UploadCloud className="w-4 h-4" />
                   <span>Upload Document</span>
@@ -479,10 +459,13 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                       href={doc.fileUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"
+                      className="group relative w-8 h-8 rounded-lg border border-slate-200 text-slate-700 flex items-center justify-center"
+                      aria-label="View"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>View</span>
+                      <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100">
+                        View
+                      </span>
                     </a>
                     <a
                       href={doc.fileUrl}
@@ -543,7 +526,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsUploadOpen(true)}
-                          className="mt-1 h-[42px] px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
+                          className="mt-1 h-9 px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
                         >
                           <UploadCloud className="w-4 h-4" />
                           <span>Upload Document</span>
@@ -562,7 +545,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                             setSearchTerm('');
                             setCategory('ALL');
                           }}
-                          className="px-3.5 py-1.5 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] border border-[#CFEAD9] hover:bg-[#d7efe0] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                          className="px-2.5 py-1 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] border border-[#CFEAD9] hover:bg-[#d7efe0] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Clear Filters</span>
@@ -811,14 +794,14 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsUploadOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploading || !selectedFile}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
                 >
                   {uploading ? 'Uploading to Server...' : 'Confirm Upload'}
                 </button>

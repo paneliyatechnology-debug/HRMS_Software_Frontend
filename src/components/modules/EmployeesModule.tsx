@@ -28,6 +28,7 @@ import { useSocket } from '../../context/SocketContext';
 import { api, clearApiCache } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { useCompanyLive } from '../../lib/useCompanyLive';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { getRoleDefinition } from '../../lib/roleConfig';
 import { canDeleteUser, pickPrimaryRole } from '../../lib/rolePermissions';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
@@ -385,6 +386,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
     const role = (emp.role || '').toLowerCase();
 
     const matchesSearch =
+      isBackendPaginated ||
       !query ||
       fullName.includes(query) ||
       email.includes(query) ||
@@ -592,7 +594,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               type="button"
               onClick={() => setGlobalAccessOpen(true)}
               style={{ backgroundColor: '#E5F5EB', borderColor: '#95D5B2', color: '#14532D' }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[#14532D] font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[#14532D] font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 cursor-pointer"
             >
               <Globe2 className="w-4 h-4 shrink-0" />
               <span>Global Access</span>
@@ -600,7 +602,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           )}
           <button
             onClick={onOpenAddModal}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Add Employee</span>
@@ -610,31 +612,12 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        {/* Search Input matching Clan.biz */}
-        <div className="relative flex-1 max-w-lg">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            placeholder="Search name, email, department, role, or ID (Press /)"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-9 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-2xs"
-          />
-          {search ? (
-            <button
-              onClick={() => setSearch('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded transition"
-              title="Clear search"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          ) : (
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-mono pointer-events-none">
-              /
-            </span>
-          )}
-        </div>
+        <ExpandableSearchButton
+          value={search}
+          onChange={setSearch}
+          placeholder="Search name, email, department, role, or ID..."
+          buttonLabel="Search"
+        />
 
         {/* Dropdown Filters and View Mode Controls */}
         <div className="flex flex-wrap items-center gap-2">
@@ -643,7 +626,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <ThemedSelect
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
+              className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
             >
               <option value="All">All Statuses</option>
               <option value="Active">Active</option>
@@ -656,7 +639,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <ThemedSelect
               value={selectedRole}
               onChange={(e) => setSelectedRole(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
+              className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
             >
               <option value="All">All Roles</option>
               <option value="ADMIN">Admin</option>
@@ -672,7 +655,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
             <ThemedSelect
               value={selectedJoining}
               onChange={(e) => setSelectedJoining(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
+              className="px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-slate-300 focus:outline-none cursor-pointer shadow-2xs"
             >
               <option value="Any">Any joining date</option>
               <option value="Oct2026">October 2026</option>
@@ -685,7 +668,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
       {/* Main Table */}
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
         {/* Table info header */}
-        <div className="px-4 py-2 border-b border-slate-100 text-xs text-slate-500 font-medium flex items-center justify-between">
+        <div className="px-3 py-1 border-b border-slate-100 text-xs text-slate-500 font-medium flex items-center justify-between">
           <span>1-{filtered.length} of {filtered.length}</span>
           <span className="text-[11px] text-slate-400 md:hidden">Tap card to view full profile</span>
         </div>
@@ -695,10 +678,10 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           {(loading || fetchLoading) && localEmployees.length === 0 ? (
             <div className="divide-y divide-slate-100">
               {Array.from({ length: 4 }).map((_, idx) => (
-                <div key={`skel-emp-m-${idx}`} className="p-3.5 space-y-2.5 animate-pulse">
+                <div key={`skel-emp-m-${idx}`} className="p-2.5 space-y-1.5 animate-pulse">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-full bg-slate-200 shrink-0" />
+                      <div className="w-9 h-8 rounded-full bg-slate-200 shrink-0" />
                       <div className="space-y-1">
                         <div className="w-28 h-3.5 bg-slate-200 rounded" />
                         <div className="w-16 h-2.5 bg-slate-100 rounded" />
@@ -744,12 +727,12 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               return (
                 <div
                   key={emp.id ? `${emp.id}-${empIdx}` : empIdx}
-                  className="p-3.5 space-y-2.5 transition-colors cursor-pointer hover:bg-slate-50/70"
+                  className="p-2.5 space-y-1.5 transition-colors cursor-pointer hover:bg-slate-50/70"
                   onClick={() => onSelectEmployee(emp)}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full font-bold text-xs border flex items-center justify-center shrink-0 bg-slate-100 text-slate-700 border-slate-200 overflow-hidden">
+                      <div className="w-9 h-8 rounded-full font-bold text-xs border flex items-center justify-center shrink-0 bg-slate-100 text-slate-700 border-slate-200 overflow-hidden">
                         {emp.avatarUrl ? (
                           <img src={getSharpAvatarUrl(emp.avatarUrl, 128)} alt={emp.firstName} className="w-full h-full object-cover" />
                         ) : (
@@ -938,14 +921,14 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           <table className="w-full min-w-[850px] text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/50 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                <th className="py-3 px-4 font-bold">EMPLOYEE ID</th>
-                <th className="py-3 px-4 font-bold">NAME</th>
-                <th className="py-3 px-4 font-bold">EMAIL</th>
-                <th className="py-3 px-4 font-bold">USER ROLE</th>
-                <th className="py-3 px-4 font-bold">REPORTING TO</th>
-                <th className="py-3 px-4 font-bold">STATUS</th>
+                <th className="py-1.5 px-2.5 font-bold">EMPLOYEE ID</th>
+                <th className="py-1.5 px-2.5 font-bold">NAME</th>
+                <th className="py-1.5 px-2.5 font-bold">EMAIL</th>
+                <th className="py-1.5 px-2.5 font-bold">USER ROLE</th>
+                <th className="py-1.5 px-2.5 font-bold">REPORTING TO</th>
+                <th className="py-1.5 px-2.5 font-bold">STATUS</th>
                 {portalMode === 'admin' && (
-                  <th className="py-3 px-4 font-bold text-right">ACTIONS</th>
+                  <th className="py-1.5 px-2.5 font-bold text-right">ACTIONS</th>
                 )}
               </tr>
             </thead>
@@ -953,18 +936,18 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
               {(loading || fetchLoading) && localEmployees.length === 0 ? (
                 Array.from({ length: 6 }).map((_, idx) => (
                   <tr key={`skel-emp-d-${idx}`} className="animate-pulse">
-                    <td className="py-3 px-4 flex items-center gap-2.5">
+                    <td className="py-1.5 px-2.5 flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-full bg-slate-200 shrink-0" />
                       <div className="space-y-1">
                         <div className="w-28 h-3.5 bg-slate-200 rounded" />
                         <div className="w-16 h-2.5 bg-slate-100 rounded" />
                       </div>
                     </td>
-                    <td className="py-3 px-4"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
-                    <td className="py-3 px-4"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
-                    <td className="py-3 px-4"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
-                    <td className="py-3 px-4"><div className="w-16 h-5 bg-slate-100 rounded-full" /></td>
-                    <td className="py-3 px-4 text-right"><div className="w-14 h-6 bg-slate-100 rounded-lg ml-auto" /></td>
+                    <td className="py-1.5 px-2.5"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
+                    <td className="py-1.5 px-2.5"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
+                    <td className="py-1.5 px-2.5"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
+                    <td className="py-1.5 px-2.5"><div className="w-16 h-5 bg-slate-100 rounded-full" /></td>
+                    <td className="py-1.5 px-2.5 text-right"><div className="w-14 h-6 bg-slate-100 rounded-lg ml-auto" /></td>
                   </tr>
                 ))
               ) : filtered.length === 0 ? (
@@ -988,7 +971,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                             setSelectedStatus('Active');
                             setSelectedRole('All');
                           }}
-                          className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                          className="px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Clear Filters</span>
@@ -1010,10 +993,10 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       className="transition-colors cursor-pointer hover:bg-slate-50/70"
                       onClick={() => onSelectEmployee(emp)}
                     >
-                      <td className="py-3 px-4 font-normal">
+                      <td className="py-1.5 px-2.5 font-normal">
                         <span className="font-normal text-slate-900">{emp.employeeCode || 'EMP-1'}</span>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-1.5 px-2.5">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-full font-semibold text-xs border flex items-center justify-center shrink-0 bg-slate-100 text-slate-700 border-slate-200 overflow-hidden">
                             {emp.avatarUrl ? (
@@ -1037,7 +1020,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                           </div>
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-slate-600 font-normal">
+                      <td className="py-1.5 px-2.5 text-slate-600 font-normal">
                         <button
                           type="button"
                           onClick={(e) => copyEmail(emp.email, e)}
@@ -1052,7 +1035,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                           )}
                         </button>
                       </td>
-                      <td className="py-3 px-4 whitespace-nowrap">
+                      <td className="py-1.5 px-2.5 whitespace-nowrap">
                         {(() => {
                           const roleList = Array.isArray(emp.roles) && emp.roles.length
                             ? emp.roles
@@ -1076,10 +1059,10 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                           );
                         })()}
                       </td>
-                      <td className="py-3 px-4 text-slate-400">
+                      <td className="py-1.5 px-2.5 text-slate-400">
                         {emp.reportingManagerName || '-'}
                       </td>
-                      <td className="py-3 px-4" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-1.5 px-2.5" onClick={(e) => e.stopPropagation()}>
                         {portalMode === 'admin' ? (
                           <div className="flex items-center">
                             <button
@@ -1133,7 +1116,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                       </td>
 
                       {portalMode === 'admin' && (
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-1.5 px-2.5 text-right">
                           <div
                             className="flex items-center justify-end gap-1.5"
                             onClick={(e) => e.stopPropagation()}
@@ -1234,7 +1217,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
         </div>
 
         {/* Pagination Footer (Fixed 10 per page + Backend Pagination) */}
-        <div className="px-4 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+        <div className="px-2.5 py-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
           <div className="flex items-center gap-2">
             <span className="py-1 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-600">
               10 / page
@@ -1345,7 +1328,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 id="btn-cancel-remove-emp"
                 type="button"
                 onClick={() => setRemovingEmp(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -1354,7 +1337,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 type="button"
                 onClick={handleConfirmRemoveEmployee}
                 disabled={removeLoading}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 {removeLoading ? 'Removing...' : 'Confirm Remove'}
               </button>
@@ -1457,7 +1440,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 id="btn-cancel-send-notice"
                 type="button"
                 onClick={() => setNoticeTargetEmp(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -1466,7 +1449,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 type="button"
                 onClick={handleConfirmSendNotice}
                 disabled={noticeLoading}
-                className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{noticeLoading ? 'Sending...' : 'Send Notice'}</span>
@@ -1490,7 +1473,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
           >
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center">
+                <div className="w-9 h-8 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center">
                   <Pencil className="w-4 h-4" />
                 </div>
                 <div>
@@ -1514,7 +1497,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   required
                   value={editForm.firstName}
                   onChange={(e) => setEditForm((f) => ({ ...f, firstName: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200"
                 />
               </div>
               <div>
@@ -1524,7 +1507,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   required
                   value={editForm.lastName}
                   onChange={(e) => setEditForm((f) => ({ ...f, lastName: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200"
                 />
               </div>
               <div>
@@ -1534,7 +1517,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   required
                   value={editForm.email}
                   onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200"
                 />
               </div>
               <div>
@@ -1543,7 +1526,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   type="text"
                   value={editForm.phone}
                   onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200"
                 />
               </div>
               <div>
@@ -1552,7 +1535,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   value={editForm.dateOfBirth}
                   max={new Date().toISOString().slice(0, 10)}
                   onChange={(e) => setEditForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200"
                 />
               </div>
               <div>
@@ -1560,7 +1543,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 <ThemedSelect
                   value={editForm.gender}
                   onChange={(e) => setEditForm((f) => ({ ...f, gender: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-white"
                 >
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
@@ -1592,7 +1575,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                             return { ...f, roles: nextRoles, role: pickPrimaryRole(nextRoles) };
                           });
                         }}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                        className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                           active
                             ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
                             : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
@@ -1618,7 +1601,7 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                 <ThemedSelect
                   value={editForm.status}
                   onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-white"
                 >
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
@@ -1630,14 +1613,14 @@ export const EmployeesModule: React.FC<EmployeesModuleProps> = ({
                   type="text"
                   value={editForm.address}
                   onChange={(e) => setEditForm((f) => ({ ...f, address: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  className="w-full px-2.5 py-1 rounded-xl border border-slate-200"
                 />
               </div>
               <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setEditingEmp(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer"
+                  className="px-3 py-1 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer"
                 >
                   Cancel
                 </button>

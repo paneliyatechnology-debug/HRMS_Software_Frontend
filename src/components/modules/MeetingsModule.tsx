@@ -646,7 +646,7 @@ export const MeetingsModule: React.FC = () => {
               <ThemedSelect
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value as any)}
-                className="h-[38px] px-3.5 rounded-xl border border-[#E2E8E5] bg-white text-xs font-semibold text-[#111827] hover:border-[#166534]/40 cursor-pointer"
+                className="h-8 px-2.5 rounded-xl border border-[#E2E8E5] bg-white text-xs font-semibold text-[#111827] hover:border-[#166534]/40 cursor-pointer"
               >
                 <option value="ALL">All Meetings</option>
                 <option value="INSTANT">Instant</option>
@@ -1208,7 +1208,7 @@ export const MeetingsModule: React.FC = () => {
       )}
 
       {loadingDetail && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-2 rounded-xl bg-[#111827] text-white text-xs shadow-lg">
+        <div className="fixed bottom-5 right-5 z-50 px-3 py-1 rounded-xl bg-[#111827] text-white text-xs shadow-lg">
           Loading meeting details...
         </div>
       )}

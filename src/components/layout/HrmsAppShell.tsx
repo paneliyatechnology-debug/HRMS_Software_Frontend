@@ -660,38 +660,10 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           setDashboardLoading(false);
         }
       } else if (targetModule === 'employees') {
-        const [employeesData, departmentsData] = await Promise.all([
-          api.getEmployees().catch(() => []),
-          api.getDepartments().catch(() => []),
-        ]);
-        const scopedEmps = scopeEmployees(employeesData);
-        setEmployees(scopedEmps);
-        setLiveEmployees(scopedEmps);
+        const departmentsData = await api.getDepartments().catch(() => []);
         setDepartments(Array.isArray(departmentsData) ? departmentsData : Array.isArray((departmentsData as any)?.data) ? (departmentsData as any).data : []);
       } else if (targetModule === 'attendance') {
-        const roleUpper = String(user?.role || '').toUpperCase();
-        const isAdminLike =
-          portalMode === 'admin' ||
-          ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(roleUpper);
-        const needEmployees = isAdminLike && employeesRef.current.length === 0;
-        const [attendanceData, employeesData] = await Promise.all([
-          api.getAttendance().catch(() => []),
-          needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
-        ]);
-        let activeEmps = employeesRef.current;
-        if (needEmployees && Array.isArray(employeesData) && employeesData.length > 0) {
-          const scopedEmps = scopeEmployees(employeesData);
-          employeesRef.current = scopedEmps;
-          activeEmps = scopedEmps;
-          setEmployees(scopedEmps);
-          setLiveEmployees(scopedEmps);
-        }
-        const scopedAtt = scopeAttendance(attendanceData, activeEmps);
-        setAttendance((current) => {
-          const updated = keepNewerPunch(scopedAtt, current);
-          setLiveAttendanceRecords(updated);
-          return updated;
-        });
+        // AttendanceModule fetches its own filtered attendance records; no need to call /users?limit=100.
       } else if (targetModule === 'recruitment') {
         const [jobsData, candidatesData, departmentsData] = await Promise.all([
           api.getJobs().catch(() => []),

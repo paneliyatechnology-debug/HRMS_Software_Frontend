@@ -257,7 +257,7 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
       canReadCompanyLists &&
       (targetModule === 'team' ||
         targetModule === 'assets' ||
-        ((targetModule === 'attendance' || targetModule === 'organization') && employeesRef.current.length === 0));
+        (targetModule === 'organization' && employeesRef.current.length === 0));
     const needDepartments =
       canReadCompanyLists &&
       ['team', 'recruitment', 'organization', 'tasks'].includes(targetModule) &&
@@ -267,7 +267,7 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
       ['team', 'organization'].includes(targetModule) &&
       designations.length === 0;
     const needLeaves = false;
-    const needAttendance = !isSuperAdmin && canReadCompanyLists && targetModule === 'attendance';
+    const needAttendance = false;
     const needPayroll = false;
     const needJobsAndCandidates =
       canReadCompanyLists && hasRecruitment && targetModule === 'recruitment';
@@ -303,15 +303,9 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
         ? api.getEmployees()
             .then((list) => {
               if (Array.isArray(list) && list.length > 0) return list;
-              if (targetModule === 'attendance' && (userPermKeys.has('attendance.manage') || userPermKeys.has('company.manage'))) {
-                return api.getAttendanceStaff().catch(() => []);
-              }
               return canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : [];
             })
             .catch(() => {
-              if (targetModule === 'attendance' && (userPermKeys.has('attendance.manage') || userPermKeys.has('company.manage'))) {
-                return api.getAttendanceStaff().catch(() => []);
-              }
               return canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : [];
             })
         : (targetModule === 'organization' || targetModule === 'tasks') && canManageTeamOrTasks && employeesRef.current.length === 0

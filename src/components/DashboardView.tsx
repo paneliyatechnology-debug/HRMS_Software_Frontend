@@ -332,7 +332,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-4 sm:p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-pink-50 border border-pink-200 text-pink-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-8 rounded-xl bg-pink-50 border border-pink-200 text-pink-600 flex items-center justify-center shrink-0">
               <Cake className="w-4 h-4" />
             </div>
             <div>
@@ -970,59 +970,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-4 w-full overflow-x-clip">
-      {/* Welcome & Section Head (Admin Only) */}
-      {officeDashboard && (
-        <div className="relative rounded-[20px] border border-[#E2EAE5] bg-white px-5 py-4 sm:px-6 sm:py-5 shadow-xs overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/admin-dashboard/admin-dashboard-wave.svg"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none select-none absolute top-0 right-0 h-full w-auto max-w-[50%] opacity-90"
-          />
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4 min-w-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/admin-dashboard/admin-welcome.png"
-                alt="Welcome"
-                className="w-14 h-14 sm:w-16 sm:h-16 object-contain shrink-0"
-              />
-              <div className="min-w-0">
-                <h1 className="text-[22px] sm:text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#111827] flex items-baseline gap-1.5 flex-wrap">
-                  <span>Hello,</span>
-                  <span className="text-[#166534]">{user.firstName || 'Admin'}!</span>
-                </h1>
-                <p className="text-sm text-[#64748B] mt-0.5">
-                  Here&apos;s what&apos;s happening in your organisation today.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-              {isSuperAdmin ? (
-                <button
-                  onClick={() => onNavigateModule('companies')}
-                  className="inline-flex items-center gap-2 px-4 h-[42px] rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
-                >
-                  <Building2 className="w-4 h-4" />
-                  <span>All Companies</span>
-                </button>
-              ) : (
-                isModuleAllowedForUser('announcements', user) && (
-                  <button
-                    onClick={() => onNavigateModule('announcements')}
-                    className="inline-flex items-center gap-2 px-4 h-[42px] rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
-                  >
-                    <Megaphone className="w-4 h-4" />
-                    <span>View Announcements</span>
-                  </button>
-                )
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Employee Welcome Hero Banner */}
       {!officeDashboard && !isSuperAdmin && (() => {
@@ -1488,7 +1435,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           setPhotoBusy(null);
                         }
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-60"
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-60"
                     >
                       Approve
                     </button>
@@ -1507,7 +1454,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           setPhotoBusy(null);
                         }
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 text-xs font-bold disabled:opacity-60"
+                      className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 text-xs font-bold disabled:opacity-60"
                     >
                       Reject
                     </button>
@@ -1603,7 +1550,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
                 <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                    <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                       <Megaphone className="w-4 h-4" />
                     </div>
                     <h3 className="text-sm font-bold text-[#111827] m-0">Announcements</h3>
@@ -1656,7 +1603,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
                   <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                         <CheckCircle2 className="w-4 h-4" />
                       </div>
                       <h3 className="text-sm font-bold text-[#111827] m-0">
@@ -1718,14 +1665,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   <button
                                     onClick={() => handleDashboardOpenApproveModal(leave)}
                                     disabled={isProcessing}
-                                    className="px-3 py-1.5 rounded-[10px] bg-[#166534] hover:bg-[#14532D] text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
+                                    className="px-2.5 py-1 rounded-[10px] bg-[#166534] hover:bg-[#14532D] text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
                                   >
                                     Approve
                                   </button>
                                   <button
                                     onClick={() => handleDashboardRejectLeave(leave.id, leave.employeeName, leave.employeeId)}
                                     disabled={isProcessing}
-                                    className="px-3 py-1.5 rounded-[10px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
+                                    className="px-2.5 py-1 rounded-[10px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
                                   >
                                     Reject
                                   </button>
@@ -1745,7 +1692,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
               <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                  <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Cake className="w-4 h-4" />
                   </div>
                   <h3 className="text-sm font-bold text-[#111827] m-0">Celebration ({todayCelebrations.length})</h3>
@@ -1787,7 +1734,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <img
                               src={getSharpAvatarUrl(item.avatarUrl)}
                               alt={displayName}
-                              className="w-9 h-9 rounded-full object-cover object-top border border-[#E2EAE5] shrink-0"
+                              className="w-9 h-8 rounded-full object-cover object-top border border-[#E2EAE5] shrink-0"
                             />
                           )}
                           <div className="min-w-0">
@@ -1837,7 +1784,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                    <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                       <Users className="w-4 h-4" />
                     </div>
                     <h3 className="text-sm font-bold text-[#111827] m-0">
@@ -1869,13 +1816,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-[#E5F5EB] text-[#166534] text-[11px] font-bold uppercase tracking-wider">
-                        <th className="py-3 px-4">EMPLOYEE</th>
-                        <th className="py-3 px-4">CLOCK IN</th>
-                        <th className="py-3 px-4">CLOCK OUT</th>
-                        <th className="py-3 px-4">TOTAL WORK TIME</th>
-                        <th className="py-3 px-4">BREAK</th>
-                        <th className="py-3 px-4">STATUS</th>
-                        <th className="py-3 px-4 text-right">ACTION</th>
+                        <th className="py-1.5 px-2.5">EMPLOYEE</th>
+                        <th className="py-1.5 px-2.5">CLOCK IN</th>
+                        <th className="py-1.5 px-2.5">CLOCK OUT</th>
+                        <th className="py-1.5 px-2.5">TOTAL WORK TIME</th>
+                        <th className="py-1.5 px-2.5">BREAK</th>
+                        <th className="py-1.5 px-2.5">STATUS</th>
+                        <th className="py-1.5 px-2.5 text-right">ACTION</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E2EAE5]/70 text-sm">
@@ -1888,7 +1835,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         if (staffPageLoading && visibleStaff.length === 0) {
                           return Array.from({ length: 4 }).map((_, idx) => (
                             <tr key={`staff-skel-${idx}`} className="animate-pulse">
-                              <td colSpan={7} className="py-3.5 px-4">
+                              <td colSpan={7} className="py-1.5 px-2.5">
                                 <div className="h-4 bg-slate-100 rounded w-full" />
                               </td>
                             </tr>
@@ -1946,7 +1893,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               onClick={() => onSelectEmployee(emp)}
                               className="hover:bg-[#F0F9F4]/60 cursor-pointer transition-colors"
                             >
-                              <td className="py-3 px-4 font-semibold text-[#111827]">
+                              <td className="py-1.5 px-2.5 font-semibold text-[#111827]">
                                 <div className="flex items-center gap-2.5">
                                   {emp.avatarUrl ? (
                                     <img
@@ -1962,19 +1909,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   <span className="truncate">{emp.firstName} {emp.lastName}</span>
                                 </div>
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
+                              <td className="py-1.5 px-2.5 text-[#64748B] font-mono text-xs whitespace-nowrap">
                                 {todayRec?.checkIn && todayRec.checkIn !== '-' ? todayRec.checkIn : <span className="text-slate-300">-</span>}
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
+                              <td className="py-1.5 px-2.5 text-[#64748B] font-mono text-xs whitespace-nowrap">
                                 {todayRec?.checkOut && todayRec.checkOut !== '-' ? todayRec.checkOut : <span className="text-slate-300">-</span>}
                               </td>
-                              <td className="py-3 px-4 font-mono font-bold text-[#111827] text-xs tabular-nums whitespace-nowrap">
+                              <td className="py-1.5 px-2.5 font-mono font-bold text-[#111827] text-xs tabular-nums whitespace-nowrap">
                                 {todayRec ? backendWorkTime : '-'}
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs tabular-nums whitespace-nowrap">
+                              <td className="py-1.5 px-2.5 text-[#64748B] font-mono text-xs tabular-nums whitespace-nowrap">
                                 {todayRec ? backendBreakTime : '0s'}
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-1.5 px-2.5">
                                 {isWorking ? (
                                   <span className="tag green">
                                     <span className="w-1.5 h-1.5 rounded-full bg-[#52b788] animate-pulse" />
@@ -1996,7 +1943,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   </span>
                                 )}
                               </td>
-                              <td className="py-3 px-4 text-right">
+                              <td className="py-1.5 px-2.5 text-right">
                                 <div
                                   className="flex items-center justify-end gap-1.5"
                                   onClick={(e) => e.stopPropagation()}
@@ -2807,7 +2754,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 onClick={() => {
                                   setBreakConfirmAction(isOnBreak ? 'resume_work' : 'take_break');
                                 }}
-                                className={`px-3.5 py-1.5 rounded-full border text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${isOnBreak
+                                className={`px-2.5 py-1 rounded-full border text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${isOnBreak
                                   ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
                                   : 'bg-white hover:bg-[#f4f9f6] text-[#17221D] border-[#d6e2da] hover:border-[#b7dec7] shadow-2xs'
                                   }`}
@@ -3140,7 +3087,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             className="w-full text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 p-3 rounded-xl border transition-all cursor-pointer bg-[#f8fbf9] border-[#e7efe9] hover:border-[#cddfd3]"
                           >
                             <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                              <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-white border border-[#dce6df] text-[#1f2937]">
+                              <span className="w-9 h-8 rounded-full flex items-center justify-center shrink-0 bg-white border border-[#dce6df] text-[#1f2937]">
                                 <FileText className="w-4 h-4" />
                               </span>
                               <div className="min-w-0 flex-1">
@@ -3211,7 +3158,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-checkout"
                 type="button"
                 onClick={() => setCheckOutModalOpen(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3220,7 +3167,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={executeCheckOut}
                 disabled={actionLoading}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 {actionLoading ? 'Finalizing...' : 'Confirm Clock Out'}
               </button>
@@ -3300,7 +3247,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-approve-leave"
                 type="button"
                 onClick={() => setApproveModalData(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3309,7 +3256,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={executeApproveLeave}
                 disabled={processingLeaveId === approveModalData.id}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 {processingLeaveId === approveModalData.id ? (
                   <>
@@ -3381,7 +3328,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-reject-leave"
                 type="button"
                 onClick={() => setRejectModalData(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3390,7 +3337,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={executeRejectLeave}
                 disabled={processingLeaveId === rejectModalData.id}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 {processingLeaveId === rejectModalData.id ? 'Saving...' : 'Confirm Reject'}
               </button>
@@ -3440,7 +3387,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-dash-remove-emp"
                 type="button"
                 onClick={() => setRemovingEmpDashboard(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3449,7 +3396,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={handleConfirmRemoveEmpDashboard}
                 disabled={removeEmpLoading}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 {removeEmpLoading ? 'Removing...' : 'Confirm Remove'}
               </button>
@@ -3552,7 +3499,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-dash-send-notice"
                 type="button"
                 onClick={() => setNoticeTargetEmpDashboard(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3561,7 +3508,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={handleConfirmSendNoticeDashboard}
                 disabled={dashNoticeLoading}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-4 h-4" />
                 <span>{dashNoticeLoading ? 'Sending...' : 'Send Notice'}</span>
@@ -3611,7 +3558,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   type="button"
                   disabled={actionLoading}
                   onClick={() => setBreakConfirmAction(null)}
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -3627,7 +3574,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       await handleResumeWorkAction();
                     }
                   }}
-                  className="px-4 py-2 rounded-xl bg-[#166534] hover:bg-[#14532D] text-xs font-bold text-white shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1 rounded-xl bg-[#166534] hover:bg-[#14532D] text-xs font-bold text-white shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50"
                 >
                   {actionLoading
                     ? breakConfirmAction === 'take_break'

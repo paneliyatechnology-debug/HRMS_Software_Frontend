@@ -3796,20 +3796,6 @@ async function deleteOpening(openingId: string) {
    MODULE 13: APPLICATIONS (8 ENDPOINTS)
    ========================================================================== */
 
-// 66. GET /applications/verify (Verify offer email)
-async function verifyOfferEmail(token?: string) {
-  try {
-    return await deduplicatedGet('/applications/verify', { params: token ? { token } : undefined });
-  } catch (error) {
-    const message = axios.isAxiosError(error)
-      ? error.response?.data?.message
-      : error instanceof Error
-        ? error.message
-        : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to verify offer.');
-  }
-}
-
 // 67. GET /applications (List applications)
 async function listApplications(params?: any) {
   try {
@@ -6137,7 +6123,6 @@ export const api = new Proxy({
   deleteOpening,
 
   // Applications (8)
-  verifyOfferEmail,
   listApplications,
   getApplications: listApplications,
   getCandidates: listApplications,

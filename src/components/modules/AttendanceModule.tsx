@@ -342,6 +342,18 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   }, [viewingLogDetail, detailEmp]);
 
+  useEffect(() => {
+    const onModuleHome = (e: Event) => {
+      const detail = (e as CustomEvent<{ module?: string }>).detail;
+      if (!detail?.module || detail.module === 'attendance') {
+        setViewingLogDetail(null);
+        setDetailEmp(null);
+      }
+    };
+    window.addEventListener('hrms_module_home', onModuleHome);
+    return () => window.removeEventListener('hrms_module_home', onModuleHome);
+  }, []);
+
   const hasLoadedDataRef = useRef(false);
   useEffect(() => {
     if (employees.length > 0 || records.length > 0) {
@@ -410,6 +422,19 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     if (!empStartDate && !empEndDate) return;
     void fetchDateRangeRecords(empStartDate || empEndDate, empEndDate || empStartDate);
   }, [isEmployeeView, empStartDate, empEndDate, fetchDateRangeRecords]);
+
+  const wasInSubViewRef = useRef(false);
+  useEffect(() => {
+    const isInSubView = Boolean(detailEmp || viewingLogDetail);
+    if (wasInSubViewRef.current && !isInSubView) {
+      if (!isEmployeeView) {
+        void fetchDateRangeRecords(startDate, endDate);
+      } else if (empStartDate || empEndDate) {
+        void fetchDateRangeRecords(empStartDate || empEndDate, empEndDate || empStartDate);
+      }
+    }
+    wasInSubViewRef.current = isInSubView;
+  }, [detailEmp, viewingLogDetail, isEmployeeView, startDate, endDate, empStartDate, empEndDate, fetchDateRangeRecords]);
 
   useEffect(() => {
     setAttendancePage(1);

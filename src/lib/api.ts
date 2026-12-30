@@ -4406,10 +4406,10 @@ async function deletePlan(planId: string) {
    MODULE 16: PREMIUM (7 ENDPOINTS)
    ========================================================================== */
 
-// 86. GET /premium (Company premium)
+// 86. GET /plans/current (Company premium)
 async function getCompanyPremium() {
   try {
-    return await deduplicatedGet('/premium');
+    return await deduplicatedGet('/plans/current');
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4422,7 +4422,7 @@ async function getCompanyPremium() {
 
 async function getCompanyFeatures() {
   try {
-    return await deduplicatedGet('/premium/features', undefined, 30000);
+    return await deduplicatedGet('/plans/features', undefined, 30000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4433,10 +4433,10 @@ async function getCompanyFeatures() {
   }
 }
 
-// 87. GET /premium/plans (Plans for purchase)
+// 87. GET /plans/available (Plans for purchase)
 async function getPremiumPlans() {
   try {
-    return await deduplicatedGet('/premium/plans');
+    return await deduplicatedGet('/plans/available');
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4447,10 +4447,10 @@ async function getPremiumPlans() {
   }
 }
 
-// 88. POST /premium/checkout (Start plan purchase)
+// 88. POST /plans/checkout (Start plan purchase)
 async function startPlanCheckout(payload: { planId: string }) {
   try {
-    const res = await http.post('/premium/checkout', payload, {
+    const res = await http.post('/plans/checkout', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
     return res.data;
@@ -4471,9 +4471,10 @@ async function verifyPlanPayment(payload: {
   razorpaySignature: string;
 }) {
   try {
-    const res = await http.post('/premium/verify', payload, {
+    const res = await http.post('/plans/verify', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
+    clearApiCache('/plans');
     clearApiCache('/premium');
     return res.data;
   } catch (error) {
@@ -4486,10 +4487,10 @@ async function verifyPlanPayment(payload: {
   }
 }
 
-// 90. GET /premium/orders (List premium orders)
+// 90. GET /plans/orders (List plan orders)
 async function listPremiumOrders() {
   try {
-    return await deduplicatedGet('/premium/orders');
+    return await deduplicatedGet('/plans/orders');
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4503,9 +4504,10 @@ async function listPremiumOrders() {
 // 91. POST /premium/orders (Place premium order)
 async function placePremiumOrder(payload: { planId: string }) {
   try {
-    const res = await http.post('/premium/orders', payload, {
+    const res = await http.post('/plans/orders', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
+    clearApiCache('/plans');
     clearApiCache('/premium');
     return res.data;
   } catch (error) {
@@ -4521,9 +4523,10 @@ async function placePremiumOrder(payload: { planId: string }) {
 // 92. PATCH /premium/orders/:premiumOrderId (Update premium order)
 async function updatePremiumOrder(premiumOrderId: string, payload: { status: string }) {
   try {
-    const res = await http.patch(`/premium/orders/${premiumOrderId}`, payload, {
+    const res = await http.patch(`/plans/orders/${premiumOrderId}`, payload, {
       headers: { 'Content-Type': 'application/json' },
     });
+    clearApiCache('/plans');
     clearApiCache('/premium');
     return res.data;
   } catch (error) {

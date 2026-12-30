@@ -182,8 +182,8 @@ function getStoredAccessToken(): string | null {
     getCookie('token') ||
     (typeof localStorage !== 'undefined'
       ? localStorage.getItem('hrms_auth_token') ||
-        localStorage.getItem('bearerToken') ||
-        localStorage.getItem('accessToken')
+      localStorage.getItem('bearerToken') ||
+      localStorage.getItem('accessToken')
       : null)
   );
 }
@@ -2308,13 +2308,13 @@ function backendLeaveToFrontend(l: any): LeaveRequest {
 
   const approversList = Array.isArray(l.approvers)
     ? l.approvers.map((a: any) => ({
-        approverId: String(a.approverId || ''),
-        approverName: a.approverName || null,
-        approverRole: a.approverRole || null,
-        status: (a.status === 'Approved' || a.status === 'Rejected' ? a.status : 'Pending') as 'Pending' | 'Approved' | 'Rejected',
-        response: a.response || null,
-        reviewedAt: a.reviewedAt || null,
-      }))
+      approverId: String(a.approverId || ''),
+      approverName: a.approverName || null,
+      approverRole: a.approverRole || null,
+      status: (a.status === 'Approved' || a.status === 'Rejected' ? a.status : 'Pending') as 'Pending' | 'Approved' | 'Rejected',
+      response: a.response || null,
+      reviewedAt: a.reviewedAt || null,
+    }))
     : [];
   const primaryApprover = l.assignedTo
     ? approversList.find((a: any) => a.approverId === String(l.assignedTo))
@@ -4671,13 +4671,13 @@ async function getDashboard() {
     const rawShift = data?.shiftSettings ?? null;
     const shiftSettings = rawShift
       ? {
-          ...rawShift,
-          targetHours:
-            rawShift.targetHours ??
-            (rawShift.targetMinutes !== undefined
-              ? Math.round((Number(rawShift.targetMinutes || 0) / 60) * 10) / 10
-              : undefined),
-        }
+        ...rawShift,
+        targetHours:
+          rawShift.targetHours ??
+          (rawShift.targetMinutes !== undefined
+            ? Math.round((Number(rawShift.targetMinutes || 0) / 60) * 10) / 10
+            : undefined),
+      }
       : null;
     return {
       role: data?.role,

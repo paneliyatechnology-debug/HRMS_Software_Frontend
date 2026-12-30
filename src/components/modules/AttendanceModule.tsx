@@ -340,22 +340,24 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   }, [employees, records]);
 
   const fetchDateRangeRecords = useCallback(async (from: string, to: string) => {
-    const todayStr = getTodayDateString();
-    if (!from || !to || (from === todayStr && to === todayStr)) {
+    if (!from || !to) {
       setDateRecords([]);
       return;
     }
     setDateLoading(true);
     try {
+      const isSingleDay = from === to;
       const sameMonth = from.slice(0, 7) === to.slice(0, 7);
       const monthNum = Number(from.slice(5, 7));
       const yearNum = Number(from.slice(0, 4));
       const collected: AttendanceRecord[] = [];
       let pageNum = 1;
       while (pageNum <= 20) {
-        const queryParams: Record<string, any> = sameMonth
-          ? { date: 'all', month: monthNum, year: yearNum, page: pageNum, limit: 100 }
-          : { date: 'all', page: pageNum, limit: 100 };
+        const queryParams: Record<string, any> = isSingleDay
+          ? { date: from, startDate: from, endDate: to, page: pageNum, limit: 100 }
+          : sameMonth
+            ? { date: 'all', startDate: from, endDate: to, month: monthNum, year: yearNum, page: pageNum, limit: 100 }
+            : { date: 'all', startDate: from, endDate: to, page: pageNum, limit: 100 };
         const res: any = await api.getAttendance(queryParams);
         const list: AttendanceRecord[] = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
         collected.push(...list);

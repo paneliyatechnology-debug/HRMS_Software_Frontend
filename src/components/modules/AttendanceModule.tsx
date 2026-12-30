@@ -6,6 +6,7 @@ import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
+import { computeRowDurationsFromSnapshot } from '../../lib/attendanceTimer';
 import { exportAutoFitExcel } from '../../lib/excelExport';
 import {
   Calendar as CalendarIcon,
@@ -3507,24 +3508,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
                               };
 
-                              const canonicalWorkSecs =
-                                typeof (rec as any)?.workedSecondsAtServerTime === 'number'
-                                  ? (() => {
-                                      const base = Number((rec as any).workedSecondsAtServerTime);
-                                      const srvMs = (rec as any).serverTime ? Date.parse((rec as any).serverTime) : NaN;
-                                      const extra = isWorking && Number.isFinite(srvMs) ? Math.max(0, Math.floor((liveNowMs - srvMs) / 1000)) : 0;
-                                      return base + extra;
-                                    })()
-                                  : null;
-                              const canonicalBreakSecs =
-                                typeof (rec as any)?.breakSecondsAtServerTime === 'number'
-                                  ? (() => {
-                                      const base = Number((rec as any).breakSecondsAtServerTime);
-                                      const srvMs = (rec as any).serverTime ? Date.parse((rec as any).serverTime) : NaN;
-                                      const extra = isOnBreak && Number.isFinite(srvMs) ? Math.max(0, Math.floor((liveNowMs - srvMs) / 1000)) : 0;
-                                      return base + extra;
-                                    })()
-                                  : null;
+                              const canonicalDurations = rec
+                                ? computeRowDurationsFromSnapshot(rec as any, liveNowMs)
+                                : null;
+                              const canonicalWorkSecs = canonicalDurations ? canonicalDurations.workedSeconds : null;
+                              const canonicalBreakSecs = canonicalDurations ? canonicalDurations.breakSeconds : null;
 
                               const backendWorkTime = rec
                                 ? canonicalWorkSecs !== null

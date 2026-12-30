@@ -872,19 +872,23 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     s.on('leave_status_updated', handleIncomingLeaveStatus);
 
-    const stateVersionsByRecord = new Map<string, number>();
+    const stateVersionsByRecord = new Map<string, { version: number; serverTimeMs: number }>();
     const handleAttendanceLive = (payload?: any) => {
       const targetId = String(payload?.employeeId || payload?.userId || '').trim();
       const myIds = new Set([currentUserId, user?.employeeId].filter(Boolean).map(String));
       const isForMe = !targetId || myIds.has(targetId);
       const version = Number(payload?.stateVersion || payload?.logic?.stateVersion || 0);
+      const serverTimeStr = payload?.serverNow || payload?.logic?.serverTime || '';
+      const serverTimeMs = serverTimeStr ? Date.parse(serverTimeStr) : Date.now();
       const workDate = String(payload?.date || payload?.attendance?.workDate || '');
       const attId = String(payload?.attendance?.id || '');
       const stateKey = `${targetId || currentUserId}:${workDate}:${attId}`;
       if (isForMe && version > 0) {
-        const prev = stateVersionsByRecord.get(stateKey) ?? 0;
-        if (version <= prev) return;
-        stateVersionsByRecord.set(stateKey, version);
+        const prev = stateVersionsByRecord.get(stateKey);
+        if (prev && (version < prev.version || (version === prev.version && serverTimeMs <= prev.serverTimeMs))) {
+          return;
+        }
+        stateVersionsByRecord.set(stateKey, { version, serverTimeMs: Number.isFinite(serverTimeMs) ? serverTimeMs : Date.now() });
       }
       if (isForMe) {
         window.dispatchEvent(new CustomEvent('hrms_attendance_live', { detail: payload || null }));

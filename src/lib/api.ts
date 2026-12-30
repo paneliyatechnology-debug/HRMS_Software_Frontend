@@ -4630,15 +4630,16 @@ async function updateSupportRequest(supportId: string, payload: { status: string
    INTEGRATION ALIASES & HELPERS
    ========================================================================== */
 
-function userToEmployee(u: any): any {
+function userToEmployee(u: any, rootCompany?: { id?: string; name?: string }): any {
   if (!u) return u;
+  const roles = Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role || 'EMPLOYEE'];
   return {
     ...u,
     employeeCode: u.employeeCode || `EMP-${(u.id || '').slice(0, 6).toUpperCase()}`,
-    companyId: u.companyId || '',
-    companyName: u.companyName || '',
-    role: u.role || 'EMPLOYEE',
-    roles: Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role || 'EMPLOYEE'],
+    companyId: u.companyId || rootCompany?.id || '',
+    companyName: u.companyName || rootCompany?.name || '',
+    role: u.role || roles[0] || 'EMPLOYEE',
+    roles,
     firstName: u.firstName || '',
     lastName: u.lastName || '',
     email: u.email || '',
@@ -4650,8 +4651,8 @@ function userToEmployee(u: any): any {
     departmentName: u.departmentName || 'General',
     designationId: u.designationId || '',
     designationTitle: u.designationTitle || u.role || 'Staff',
-    customModules: Array.isArray(u.customModules) ? u.customModules : null,
-    customPermissions: Array.isArray(u.customPermissions) ? u.customPermissions : null,
+    customModules: Array.isArray(u.customModules) ? u.customModules : undefined,
+    customPermissions: Array.isArray(u.customPermissions) ? u.customPermissions : undefined,
   };
 }
 
@@ -4786,7 +4787,7 @@ async function listUsersPaginated(params?: {
     }
     const res = await listUsers({ ...params, page, limit });
     const users = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : Array.isArray(res) ? res : [];
-    const mapped = users.map(userToEmployee);
+    const mapped = users.map((u: any) => userToEmployee(u, res?.company));
     const meta = extractPaginationMeta(res, mapped.length, page, limit);
     return { employees: mapped, ...meta };
   } catch {
@@ -4895,7 +4896,7 @@ async function getEmployees() {
   try {
     const res = await listUsers({ limit: 100 });
     const users = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : Array.isArray(res) ? res : [];
-    return users.map(userToEmployee);
+    return users.map((u: any) => userToEmployee(u, res?.company));
   } catch {
     return [];
   }

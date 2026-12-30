@@ -863,7 +863,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         }
 
         const canonical = computeRowDurationsFromSnapshot(rec as any, liveNowMs);
-        const secs = canonical ? canonical.workedSeconds : (secondsFromPunches(rec).work || getLiveActiveSeconds(rec));
+        const secs = canonical
+          ? canonical.workedSeconds
+          : Number((rec as any).totalMinutes || 0) * 60 || Number(rec.activeSeconds || 0);
         if (secs > 0) {
           totalWorkSeconds += secs;
         }
@@ -886,7 +888,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       const todayRecSecs = todayCanonical
         ? todayCanonical.workedSeconds
         : todayRec
-          ? (secondsFromPunches(todayRec).work || getLiveActiveSeconds(todayRec))
+          ? (Number((todayRec as any).totalMinutes || 0) * 60 || Number(todayRec.activeSeconds || 0))
           : 0;
       if (todaySummary.totalSecondsWorked > todayRecSecs) {
         totalWorkSeconds += todaySummary.totalSecondsWorked - todayRecSecs;
@@ -1423,82 +1425,18 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     });
   }, [employeeDailyRecords, empStartDate, empEndDate]);
 
-  // Helper to reliably extract and format break time for any attendance record
-  const secondsFromPunches = (rec: AttendanceRecord) => {
-    const at = (punch: any) => parsePunchTimestamp(punch);
-    const punches = Array.isArray((rec as any).punches) ? [...(rec as any).punches].sort((a, b) => at(a) - at(b)) : [];
-    let work = 0;
-    let brk = 0;
-    const hasInPunch = punches.some((p) => normalizePunchType(p?.type) === 'IN');
-    const fallbackInMs = !hasInPunch
-      ? ((rec as any).checkInAt
-          ? new Date((rec as any).checkInAt).getTime()
-          : rec.checkIn && rec.checkIn !== '-'
-            ? parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt)
-            : 0)
-      : 0;
-    let open: number | null = Number.isFinite(fallbackInMs) && fallbackInMs > 0 ? fallbackInMs : null;
-    let breakOpen: number | null = null;
-    const now = Date.now();
-    for (const punch of punches) {
-      const type = normalizePunchType(punch?.type);
-      const time = at(punch);
-      if (!Number.isFinite(time) || time <= 0) continue;
-      if (type === 'BREAK_END') {
-        if (breakOpen) brk += Math.max(0, time - breakOpen);
-        open = time;
-        breakOpen = null;
-      } else if (type === 'IN') {
-        if (open) work += Math.max(0, time - open);
-        if (breakOpen) {
-          brk += Math.max(0, time - breakOpen);
-          breakOpen = null;
-        }
-        open = time;
-      } else if (type === 'BREAK_START') {
-        if (open) {
-          work += Math.max(0, time - open);
-          open = null;
-        }
-        breakOpen = time;
-      } else if (type === 'OUT') {
-        if (open) {
-          work += Math.max(0, time - open);
-          open = null;
-        }
-        if (breakOpen) {
-          brk += Math.max(0, time - breakOpen);
-          breakOpen = null;
-        }
-      }
-    }
-    const isCompleted = Boolean(rec.isCompleted || (rec.checkOut && rec.checkOut !== '-'));
-    if (!isCompleted) {
-      if (open) work += Math.max(0, now - open);
-      if (breakOpen) brk += Math.max(0, now - breakOpen);
-    }
-    if (!punches.length) {
-      work = Number((rec as any).totalMinutes || 0) * 60000;
-    }
-    return { work: Math.floor(work / 1000), breakSeconds: Math.floor(brk / 1000) };
-  };
-
   const getRecordBreakDisplay = (rec: AttendanceRecord) => {
     const mine = isMyAttendanceRecord(rec);
     const anyRec = rec as any;
-    if (mine && rec.date === getTodayDateString()) {
-      if (sessionBreakWords && sessionBreakWords !== '0s') {
-        return sessionBreakWords;
-      }
-      if (typeof anyRec.breakSeconds === 'number' && anyRec.breakSeconds > 0) {
-        return formatSecondsToWords(anyRec.breakSeconds);
-      }
+    const canonical = computeRowDurationsFromSnapshot(anyRec, liveNowMs);
+    if (canonical) {
+      return canonical.breakSeconds > 0 ? formatSecondsToWords(canonical.breakSeconds) : '0s';
     }
-    const fromPunches = secondsFromPunches(rec).breakSeconds;
-    if (fromPunches > 0) return formatSecondsToWords(fromPunches);
-    if (mine && anyRec.sessionStartTime && anyRec.isLive) {
-      const liveBrk = getLiveBreakSeconds(rec);
-      if (liveBrk > 0) return formatSecondsToWords(liveBrk);
+    if (mine && rec.date === getTodayDateString() && sessionBreakWords && sessionBreakWords !== '0s') {
+      return sessionBreakWords;
+    }
+    if (typeof anyRec.breakSeconds === 'number' && anyRec.breakSeconds > 0) {
+      return formatSecondsToWords(anyRec.breakSeconds);
     }
     if (rec.breakDurationMinutes && rec.breakDurationMinutes > 0) return `${rec.breakDurationMinutes}m`;
     return '0s';
@@ -1507,6 +1445,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const getRecordActiveWorkedDisplay = (rec: AttendanceRecord) => {
     const mine = isMyAttendanceRecord(rec);
     const isToday = rec.date === getTodayDateString();
+    const canonical = computeRowDurationsFromSnapshot(rec as any, liveNowMs);
+    if (canonical) return formatSecondsToHMS(canonical.workedSeconds);
     if (mine && isToday) {
       if (totalWorkedHMS && totalWorkedHMS !== '00:00:00') {
         return totalWorkedHMS;
@@ -1515,25 +1455,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         return sessionWorkedHMS;
       }
     }
-
-    const breakSecs = getLiveBreakSeconds(rec) || secondsFromPunches(rec).breakSeconds;
-
-    // When clocked out, compute net duration strictly as (checkOut - checkIn - breakSecs)
-    if (rec.checkIn && rec.checkOut && rec.checkIn !== '-' && rec.checkOut !== '-') {
-      const inTs = parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt);
-      const outTs = parseTimeStringToTimestamp(rec.checkOut, rec.date);
-      if (inTs > 0 && outTs > inTs) {
-        const gross = Math.max(0, Math.floor((outTs - inTs) / 1000));
-        const net = Math.max(0, gross - breakSecs);
-        return formatSecondsToHMS(net);
-      }
-    }
-
-    const liveSecs = getLiveActiveSeconds(rec);
-    if (liveSecs > 0) return formatSecondsToHMS(liveSecs);
-
-    const seconds = secondsFromPunches(rec).work;
-    if (seconds > 0) return formatSecondsToHMS(seconds);
+    const totalMins = Number((rec as any).totalMinutes || 0);
+    if (totalMins > 0) return formatSecondsToHMS(totalMins * 60);
     const hours = String((rec as any).totalHours || '');
     if (hours && hours !== '00:00') return hours.length === 5 ? `${hours}:00` : hours;
     return '00:00:00';
@@ -1589,12 +1512,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     if (rec.breakDurationMinutes && rec.breakDurationMinutes > 0) {
       return rec.breakDurationMinutes * 60;
     }
+    const canonical = computeRowDurationsFromSnapshot(rec as any, liveNowMs);
+    if (canonical) return canonical.breakSeconds;
     if (rec.formattedTotalBreak) {
       const parsed = parseBreakTimeToSeconds(rec.formattedTotalBreak);
       if (parsed > 0) return parsed;
     }
-    const fromPunches = secondsFromPunches(rec).breakSeconds;
-    if (fromPunches > 0) return fromPunches;
     return 0;
   };
 
@@ -1643,17 +1566,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     if (rec.workingHours && rec.workingHours > 0) {
       return Math.round(rec.workingHours * 3600);
     }
-    if (rec.checkIn && rec.checkOut && rec.checkIn !== '-' && rec.checkOut !== '-') {
-      const inTs = parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt);
-      const outTs = parseTimeStringToTimestamp(rec.checkOut, rec.date);
-      const breakSecs = getRecordBreakSeconds(rec);
-      if (inTs > 0 && outTs > inTs) {
-        const gross = Math.max(0, Math.floor((outTs - inTs) / 1000));
-        return Math.max(0, gross - breakSecs);
-      }
-    }
-    const fromPunches = secondsFromPunches(rec).work;
-    if (fromPunches > 0) return fromPunches;
+    const canonical = computeRowDurationsFromSnapshot(rec as any, liveNowMs);
+    if (canonical) return canonical.workedSeconds;
+    const totalMins = Number((rec as any).totalMinutes || 0);
+    if (totalMins > 0) return totalMins * 60;
     return 0;
   };
 
@@ -4827,10 +4743,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                     {(() => {
                                       const canonical = computeRowDurationsFromSnapshot(rec as any, liveNowMs);
                                       if (canonical) return formatSecondsToHMS(canonical.workedSeconds);
-                                      const fromPunches = secondsFromPunches(rec).work;
-                                      if (fromPunches > 0) return formatSecondsToHMS(fromPunches);
-                                      const liveSecs = getLiveActiveSeconds(rec);
-                                      if (liveSecs > 0) return formatSecondsToHMS(liveSecs);
+                                      const totalMins = Number((rec as any).totalMinutes || 0);
+                                      if (totalMins > 0) return formatSecondsToHMS(totalMins * 60);
                                       const df = String((rec as any).durationFormatted || '');
                                       if (df && df !== '00:00:00') return df;
                                       return rec.workingHours ? `${rec.workingHours} hrs` : (isWorkingNow ? 'Active' : '-');

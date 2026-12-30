@@ -638,8 +638,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       return;
     }
     if ((user as any)?.faceKioskOnly && targetModule !== 'face-clock') return;
-    const allowedMods = Array.isArray((user as any)?.allowedModules) ? ((user as any).allowedModules as string[]) : null;
-    const hasModAccess = (m: string) => !allowedMods || allowedMods.includes(m);
+    const hasModAccess = (m: string) => isModuleAllowedForUser(m as any, user);
 
     isFetchingDataRef.current[targetModule] = true;
     setModuleLoading((prev) => ({ ...prev, [targetModule]: true }));

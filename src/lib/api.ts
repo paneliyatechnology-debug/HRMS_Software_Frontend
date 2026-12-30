@@ -1916,7 +1916,7 @@ async function getAttendanceRecord(attendanceId: string) {
 // 29. PUT /attendance/:attendanceId (Update attendance)
 async function updateAttendance(attendanceId: string, data: { status?: string; workMode?: string; note?: string }) {
   try {
-    const response = await http.put(`/attendance/${attendanceId}`, data, {
+    const response = await http.patch(`/attendance/${attendanceId}`, data, {
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/attendance');
@@ -1931,7 +1931,7 @@ async function updateAttendance(attendanceId: string, data: { status?: string; w
   }
 }
 
-// 30. POST /attendance/:attendanceId/correction (Correct attendance)
+// 30. PATCH /attendance/:attendanceId/correction (Correct attendance)
 async function correctAttendance(attendanceId: string, data: {
   reason: string;
   status?: string;
@@ -1940,7 +1940,7 @@ async function correctAttendance(attendanceId: string, data: {
   punches?: Array<{ type: string; punchedAt: string }>;
 }) {
   try {
-    const response = await http.post(`/attendance/${attendanceId}/correction`, data, {
+    const response = await http.patch(`/attendance/${attendanceId}/correction`, data, {
       headers: { 'Content-Type': 'application/json' },
     });
     clearApiCache('/attendance');

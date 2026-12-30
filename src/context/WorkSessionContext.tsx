@@ -639,27 +639,18 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
 
     window.addEventListener('hrms_work_status_updated', handleExternalUpdate);
-    window.addEventListener('hrms_attendance_updated', handleExternalUpdate);
-    const handleTick = (event: Event) => {
-      const serverNow = (event as CustomEvent).detail?.serverNow;
-      if (!serverNow) return;
-      syncServerClock(serverNow);
-      setServerTime(serverNow);
-    };
     const handleLive = (event: Event) => {
       const detail = (event as CustomEvent).detail;
       if (!detail?.logic) return;
       if (detail.employeeId && userIdRef.current && detail.employeeId !== userIdRef.current) return;
       if (detail.serverNow) syncServerClock(detail.serverNow);
+      if (detail.logic?.serverTime) syncServerClock(detail.logic.serverTime);
       applyAttendanceLogic(detail);
     };
     window.addEventListener('hrms_attendance_live', handleLive);
-    window.addEventListener('hrms_attendance_tick', handleTick);
     return () => {
       window.removeEventListener('hrms_work_status_updated', handleExternalUpdate);
-      window.removeEventListener('hrms_attendance_updated', handleExternalUpdate);
       window.removeEventListener('hrms_attendance_live', handleLive);
-      window.removeEventListener('hrms_attendance_tick', handleTick);
     };
   }, [isAuthenticated, user?.id, user?.role, planStatus.checked, planStatus.premium]);
 
@@ -879,15 +870,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       });
       clearApiCache('/attendance');
 
-      await refresh();
-
-      const empId = user?.employeeId || user?.id || '';
-      if (empId) {
-        performTakeBreak(empId);
+      if (res?.logic) {
+        applyAttendanceLogic(res);
+      } else {
+        await refresh();
       }
-
-      window.dispatchEvent(new CustomEvent('hrms_work_status_updated'));
-      window.dispatchEvent(new CustomEvent('hrms_attendance_updated'));
 
       showToast({
         title: 'Break Started',
@@ -950,15 +937,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       });
       clearApiCache('/attendance');
 
-      await refresh();
-
-      const empId = user?.employeeId || user?.id || '';
-      if (empId) {
-        performResumeWork(empId);
+      if (res?.logic) {
+        applyAttendanceLogic(res);
+      } else {
+        await refresh();
       }
-
-      window.dispatchEvent(new CustomEvent('hrms_work_status_updated'));
-      window.dispatchEvent(new CustomEvent('hrms_attendance_updated'));
 
       showToast({
         title: 'Work Resumed',

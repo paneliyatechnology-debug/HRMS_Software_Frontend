@@ -197,20 +197,14 @@ export default function FaceClockPage() {
     action?: 'clock-in' | 'clock-out' | 'break-in' | 'break-out';
     scanNonce?: string;
   }): Promise<Awaited<ReturnType<typeof api.faceKioskClock>>> => {
-    let token = kioskSessionRef.current.token;
-    if (!token || Date.now() >= kioskSessionRef.current.expiresAt - 30000) {
-      const fresh = await api.getKioskSession();
-      kioskSessionRef.current = fresh;
-      token = fresh.token;
-    }
+    const session = await ensureKioskSession(false);
     const geo = await readKioskGeo();
     try {
-      return await api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: token });
+      return await api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: session.token });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '';
       if (/kiosk session/i.test(msg)) {
-        const fresh = await api.getKioskSession();
-        kioskSessionRef.current = fresh;
+        const fresh = await ensureKioskSession(true);
         return api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: fresh.token });
       }
       throw err;
@@ -223,6 +217,28 @@ export default function FaceClockPage() {
   const missedRef = useRef(0);
   const avgScanMsRef = useRef(120);
   const kioskSessionRef = useRef<{ token: string; expiresAt: number }>({ token: '', expiresAt: 0 });
+  const kioskSessionPromiseRef = useRef<Promise<{ token: string; expiresAt: number }> | null>(null);
+
+  const ensureKioskSession = async (forceRefresh = false): Promise<{ token: string; expiresAt: number }> => {
+    const current = kioskSessionRef.current;
+    if (!forceRefresh && current.token && Date.now() < current.expiresAt - 30000) {
+      return current;
+    }
+    if (kioskSessionPromiseRef.current) {
+      return kioskSessionPromiseRef.current;
+    }
+    const p = api
+      .getKioskSession()
+      .then((fresh) => {
+        kioskSessionRef.current = fresh;
+        return fresh;
+      })
+      .finally(() => {
+        kioskSessionPromiseRef.current = null;
+      });
+    kioskSessionPromiseRef.current = p;
+    return p;
+  };
   const holdRef = useRef(false);
   const holdUntilRef = useRef(0);
   const checkingRef = useRef(false);

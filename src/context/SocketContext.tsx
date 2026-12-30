@@ -872,10 +872,21 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     s.on('leave_status_updated', handleIncomingLeaveStatus);
 
+    let lastAttendanceKey = '';
+    let lastAttendanceStateVersion = 0;
     const handleAttendanceLive = (payload?: any) => {
       const targetId = String(payload?.employeeId || payload?.userId || '').trim();
       const myIds = new Set([currentUserId, user?.employeeId].filter(Boolean).map(String));
       const isForMe = !targetId || myIds.has(targetId);
+      const version = Number(payload?.stateVersion || payload?.logic?.stateVersion || 0);
+      const workDate = String(payload?.date || payload?.attendance?.workDate || '');
+      const attId = String(payload?.attendance?.id || '');
+      const stateKey = `${workDate}:${attId}`;
+      if (isForMe && version > 0) {
+        if (stateKey === lastAttendanceKey && version <= lastAttendanceStateVersion) return;
+        lastAttendanceKey = stateKey;
+        lastAttendanceStateVersion = version;
+      }
       if (isForMe) {
         window.dispatchEvent(new CustomEvent('hrms_attendance_live', { detail: payload || null }));
       }
@@ -888,12 +899,6 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       }
     };
     s.on('attendance_live', handleAttendanceLive);
-    s.on('attendance_updated', handleAttendanceLive);
-    s.on('attendance_punched', handleAttendanceLive);
-    s.on('attendance_tick', (payload: { serverNow?: string }) => {
-      if (!payload?.serverNow) return;
-      window.dispatchEvent(new CustomEvent('hrms_attendance_tick', { detail: payload }));
-    });
     s.on('leave_updated', handleIncomingLeaveStatus);
     s.on('leave_approved', handleIncomingLeaveStatus);
     s.on('leave_rejected', handleIncomingLeaveStatus);

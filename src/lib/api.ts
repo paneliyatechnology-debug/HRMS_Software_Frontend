@@ -2405,10 +2405,10 @@ async function applyLeave(data: ApplyLeaveInput) {
       days: daysArray,
     };
 
-    const response = await http.post('/leave-type', payload, {
+    const response = await http.post('/apply-leave', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leave-type');
+    clearApiCache('/apply-leave');
     clearApiCache('/dashboard');
     return response.data;
   } catch (error) {
@@ -2434,7 +2434,7 @@ type LeaveApproverOption = {
 
 async function listLeaveApprovers(): Promise<LeaveApproverOption[]> {
   try {
-    const data = await deduplicatedGet('/leave-type/approvers');
+    const data = await deduplicatedGet('/apply-leave/approvers');
     if (Array.isArray(data)) return data;
     return Array.isArray(data?.data) ? data.data : [];
   } catch {
@@ -2456,7 +2456,7 @@ async function listLeaveApproversPaginated(params?: {
   const page = Math.max(1, params?.page || 1);
   const limit = Math.max(1, params?.limit || 10);
   try {
-    const res = await deduplicatedGet('/leave-type/approvers', {
+    const res = await deduplicatedGet('/apply-leave/approvers', {
       params: {
         page,
         limit,
@@ -2478,7 +2478,7 @@ async function listLeaveApproversPaginated(params?: {
 // 36. GET /leaves (List leave)
 async function listLeaves(params?: { page?: number; limit?: number; userId?: string; status?: string; year?: number | string; month?: number | string }) {
   try {
-    const data = await deduplicatedGet('/leave-type', { params });
+    const data = await deduplicatedGet('/apply-leave', { params });
     const rawList = Array.isArray(data)
       ? data
       : Array.isArray(data?.leaves)
@@ -2499,7 +2499,7 @@ async function listLeaves(params?: { page?: number; limit?: number; userId?: str
 // 37. GET /leaves/:leaveId (Get leave)
 async function getLeave(leaveId: string) {
   try {
-    const res = await deduplicatedGet(`/leave-type/${leaveId}`);
+    const res = await deduplicatedGet(`/apply-leave/${leaveId}`);
     return backendLeaveToFrontend(res);
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -2521,12 +2521,12 @@ async function acceptLeave(leaveId: string, responseText?: string, ...rest: any[
           ? responseText.trim()
           : 'Accepted. Take care.';
 
-    const response = await http.post(`/leave-type/${leaveId}/accept`, {
+    const response = await http.post(`/apply-leave/${leaveId}/accept`, {
       response: finalResponse,
     }, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leave-type');
+    clearApiCache('/apply-leave');
     clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
@@ -2543,10 +2543,10 @@ async function acceptLeave(leaveId: string, responseText?: string, ...rest: any[
 // 39b. POST /leaves/:leaveId/cancel (Cancel own leave)
 async function cancelLeave(leaveId: string, reason: string) {
   try {
-    const response = await http.post(`/leave-type/${leaveId}/cancel`, { reason }, {
+    const response = await http.post(`/apply-leave/${leaveId}/cancel`, { reason }, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leave-type');
+    clearApiCache('/apply-leave');
     clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
@@ -2570,12 +2570,12 @@ async function rejectLeave(leaveId: string, responseText?: string, ...rest: any[
           ? responseText.trim()
           : 'Rejected.';
 
-    const response = await http.post(`/leave-type/${leaveId}/reject`, {
+    const response = await http.post(`/apply-leave/${leaveId}/reject`, {
       response: finalResponse,
     }, {
       headers: { 'Content-Type': 'application/json' },
     });
-    clearApiCache('/leave-type');
+    clearApiCache('/apply-leave');
     clearApiCache('/leave-management');
     clearApiCache('/dashboard');
     return response.data;
@@ -4642,9 +4642,23 @@ function userToEmployee(u: any): any {
 
 function canListUsers() {
   const perm = cookiePermissionState('users.manage');
+  if (perm === true) return true;
+  if (typeof window !== 'undefined') {
+    try {
+      const rawUser = sessionStorage.getItem('hrms_auth_user_full') || getCookie('hrms_auth_user');
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser);
+        const mods = Array.isArray(parsed?.allowedModules) ? parsed.allowedModules : [];
+        if (mods.includes('employees') || mods.includes('team-directory')) return true;
+        const empMatrix = parsed?.permissionMatrix?.employees;
+        if (Array.isArray(empMatrix) && empMatrix.length > 0) return true;
+        if (empMatrix && typeof empMatrix === 'object' && Object.values(empMatrix).some(Boolean)) return true;
+      }
+    } catch { }
+  }
   if (perm !== null) return perm;
   const role = String(getCookie('hrms_current_role') || '').toUpperCase();
-  return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
+  return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'HR', 'HR_ADMIN'].includes(role);
 }
 
 async function getDashboard() {
@@ -4776,7 +4790,7 @@ async function listLeavesPaginated(params?: {
   const page = params?.page || 1;
   const limit = params?.limit || 10;
   try {
-    const res = await deduplicatedGet('/leave-type', { params: { ...params, page, limit } });
+    const res = await deduplicatedGet('/apply-leave', { params: { ...params, page, limit } });
     const rawList = Array.isArray(res)
       ? res
       : Array.isArray(res?.leaves)

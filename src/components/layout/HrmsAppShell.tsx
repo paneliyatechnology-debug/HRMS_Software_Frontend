@@ -664,8 +664,8 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         } finally {
           setDashboardLoading(false);
         }
-      } else if (targetModule === 'employees') {
-        if (!hasModAccess('employees') && !hasPermission('users.manage')) return;
+      } else if (targetModule === 'employees' || targetModule === 'team-directory') {
+        if (!hasModAccess('employees') && !hasModAccess('team-directory') && !hasPermission('users.manage')) return;
         const [employeesData, departmentsData] = await Promise.all([
           api.getEmployees().catch(() => []),
           api.getDepartments().catch(() => []),

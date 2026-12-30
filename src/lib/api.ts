@@ -3003,7 +3003,7 @@ async function deleteAnnouncement(id: string) {
 
 async function listNotices() {
   try {
-    const data = await deduplicatedGet('/notices');
+    const data = await deduplicatedGet('/notifications');
     const rows = Array.isArray(data?.data) ? data.data : [];
     return rows.map((row: any) => ({
       id: String(row.id || ''),
@@ -3019,14 +3019,14 @@ async function listNotices() {
       : error instanceof Error
         ? error.message
         : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load notices.');
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load notifications.');
   }
 }
 
 async function dismissNotice(id: string) {
   try {
-    const res = await http.delete(`/notices/${id}`);
-    clearApiCache('/notices');
+    const res = await http.delete(`/notifications/${id}`);
+    clearApiCache('/notifications');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -3034,14 +3034,14 @@ async function dismissNotice(id: string) {
       : error instanceof Error
         ? error.message
         : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear notice.');
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear notification.');
   }
 }
 
 async function clearNotices() {
   try {
-    const res = await http.delete('/notices');
-    clearApiCache('/notices');
+    const res = await http.delete('/notifications');
+    clearApiCache('/notifications');
     return res.data;
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -3049,27 +3049,27 @@ async function clearNotices() {
       : error instanceof Error
         ? error.message
         : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear notices.');
+    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to clear notifications.');
   }
 }
 
 async function markNoticeRead(id: string) {
-  const res = await http.patch(`/notices/${encodeURIComponent(id)}/read`);
+  const res = await http.patch(`/notifications/${encodeURIComponent(id)}/read`);
   return res.data;
 }
 
 async function markAllNoticesRead() {
-  const res = await http.patch('/notices/read-all');
+  const res = await http.patch('/notifications/read-all');
   return res.data;
 }
 
 async function saveFcmToken(token: string) {
-  const res = await http.post('/notices/fcm-token', { token }, { headers: { 'Content-Type': 'application/json' } });
+  const res = await http.post('/notifications/fcm-token', { token }, { headers: { 'Content-Type': 'application/json' } });
   return res.data;
 }
 
 async function removeFcmToken(token?: string) {
-  const res = await http.delete('/notices/fcm-token', {
+  const res = await http.delete('/notifications/fcm-token', {
     data: token ? { token } : {},
     headers: { 'Content-Type': 'application/json' },
   });

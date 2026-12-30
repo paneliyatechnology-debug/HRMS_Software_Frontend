@@ -185,7 +185,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     setNoticesLoading(true);
     setNoticesError(null);
     try {
-      clearApiCache('/notices');
+      clearApiCache('/notifications');
       const rows = await api.listNotices();
       setNotices((prev) => {
         const list = Array.isArray(rows) ? rows : [];

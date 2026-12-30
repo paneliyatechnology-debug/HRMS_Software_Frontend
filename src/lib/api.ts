@@ -1357,11 +1357,11 @@ async function listVerificationAudits(params?: { outcome?: string; userId?: stri
   return Array.isArray(data?.data) ? data.data : [];
 }
 
-// 19. GET /attendance/logic (Attendance logic)
+// 19. GET /attendance/today-status (Today live attendance status & clock rules)
 async function getAttendanceLogic() {
   try {
-    // Attendance logic represents live shifts and punch timing — never serve stale TTL cache
-    return await deduplicatedGet('/attendance/logic', undefined, 0);
+    // Attendance status represents live shifts and punch timing — never serve stale TTL cache
+    return await deduplicatedGet('/attendance/today-status', undefined, 0);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -1374,7 +1374,7 @@ async function getAttendanceLogic() {
 
 async function getMyAttendanceLogic() {
   try {
-    return await deduplicatedGet('/attendance/my/logic', undefined, 0);
+    return await deduplicatedGet('/attendance/my/today-status', undefined, 0);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message

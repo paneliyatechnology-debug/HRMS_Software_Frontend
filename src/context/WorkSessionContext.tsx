@@ -379,7 +379,21 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       punchesList.some((p: any) => normalizePunchType(p?.type) === 'OUT');
     let resolved: WorkPunchStatus = 'not_started';
 
-    if (onBreak) {
+    const backendHasCanonical =
+      typeof logic.accumulatedWorkSeconds === 'number' &&
+      typeof logic.accumulatedBreakSeconds === 'number' &&
+      Boolean(logic.attendanceState);
+
+    if (backendHasCanonical) {
+      resolved =
+        logic.attendanceState === 'ON_BREAK'
+          ? 'on_break'
+          : logic.attendanceState === 'WORKING'
+            ? 'working'
+            : logic.attendanceState === 'CLOCKED_OUT'
+              ? 'completed'
+              : 'not_started';
+    } else if (onBreak) {
       resolved = 'on_break';
     } else if (logic.next === 'check-out' || logic.next === 'clock-out' || segmented.activeSession) {
       resolved = 'working';
@@ -392,12 +406,47 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setStatus(resolved);
     statusRef.current = resolved;
 
-    const backendTotalWorkedSecs = Number(data?.attendance?.totalMinutes ?? logic.totalMinutes ?? 0) * 60;
-    const backendTotalBreakSecs = Number(logic.breakMinutes || 0) * 60;
+    const backendTotalWorkedSecs =
+      typeof logic.accumulatedWorkSeconds === 'number'
+        ? logic.accumulatedWorkSeconds
+        : Number(data?.attendance?.totalMinutes ?? logic.totalMinutes ?? 0) * 60;
+    const backendTotalBreakSecs =
+      typeof logic.accumulatedBreakSeconds === 'number'
+        ? logic.accumulatedBreakSeconds
+        : Number(logic.breakMinutes || 0) * 60;
     const priorWorkedSecs = segmented.priorWorkedSeconds;
     const priorBreakSecs = segmented.priorBreakSeconds;
 
-    if (resolved === 'working') {
+    if (resolved === 'working' && backendHasCanonical && logic.activeWorkStartedAt) {
+      let startMs = Date.parse(logic.activeWorkStartedAt);
+      if (recentClockInAnchorMs.current && Date.now() - recentClockInAnchorMs.current < 45000 && Number(logic.accumulatedWorkSeconds || 0) === 0) {
+        startMs = recentClockInAnchorMs.current - offset;
+      }
+      liveClockRef.current = {
+        status: 'working',
+        sessionStartTimeMs: Number.isFinite(startMs) ? startMs : nowMs,
+        sessionClosedBreaksSeconds: 0,
+        currentBreakStartTimeMs: null,
+        sessionFrozenWorkedSeconds: null,
+        priorSessionsWorkedSeconds: Number(logic.accumulatedWorkSeconds || 0),
+        priorSessionsBreakSeconds: Number(logic.accumulatedBreakSeconds || 0),
+        finalDayWorkedSeconds: 0,
+        finalDayBreakSeconds: 0,
+      };
+    } else if (resolved === 'on_break' && backendHasCanonical && logic.activeBreakStartedAt) {
+      const brkStartMs = Date.parse(logic.activeBreakStartedAt);
+      liveClockRef.current = {
+        status: 'on_break',
+        sessionStartTimeMs: null,
+        sessionClosedBreaksSeconds: 0,
+        currentBreakStartTimeMs: Number.isFinite(brkStartMs) ? brkStartMs : nowMs,
+        sessionFrozenWorkedSeconds: 0,
+        priorSessionsWorkedSeconds: Number(logic.accumulatedWorkSeconds || 0),
+        priorSessionsBreakSeconds: Number(logic.accumulatedBreakSeconds || 0),
+        finalDayWorkedSeconds: 0,
+        finalDayBreakSeconds: 0,
+      };
+    } else if (resolved === 'working') {
       let startMs =
         segmented.activeSession?.startTimeMs ||
         (data.attendance?.checkInAt ? parsePunchTimestamp(data.attendance.checkInAt) : nowMs);

@@ -2980,7 +2980,7 @@ async function submitResignation(payload: { employeeId?: string; reason: string 
 
 async function assignResignationNotice(id: string, noticePeriodDays: number) {
   try {
-    const res = await http.post(`/resignations/${id}/action`, { type: 'notice', noticePeriodDays }, { headers: { 'Content-Type': 'application/json' } });
+    const res = await http.patch(`/resignations/${id}/notice`, { noticePeriodDays }, { headers: { 'Content-Type': 'application/json' } });
     clearApiCache('/resignations');
     return res.data?.resignation || res.data;
   } catch (error) {
@@ -3011,7 +3011,7 @@ async function approveResignation(id: string, actorName?: string) {
 
 async function updateResignationClearance(id: string, payload: { clearance: Record<string, boolean>; actorName?: string }) {
   try {
-    const res = await http.post(`/resignations/${id}/action`, { type: 'clearance', ...payload }, { headers: { 'Content-Type': 'application/json' } });
+    const res = await http.patch(`/resignations/${id}/clearance`, payload, { headers: { 'Content-Type': 'application/json' } });
     clearApiCache('/resignations');
     return res.data?.resignation || res.data;
   } catch (error) {
@@ -3824,10 +3824,10 @@ async function listApplications(params?: any) {
   }
 }
 
-// 68. GET /applications/selected (List selected candidates)
+// 68. GET /applications?type=selected (List selected candidates)
 async function listSelectedCandidates() {
   try {
-    return await deduplicatedGet('/applications/selected');
+    return await deduplicatedGet('/applications', { params: { type: 'selected' } });
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -5189,7 +5189,7 @@ async function getLeaveBalances(params?: { userId?: string; leaveTypeId?: string
   return Array.isArray(data) ? data : [];
 }
 async function getMyLeaveBalances(year?: number) {
-  const data = await deduplicatedGet('/leave-management/balances/me', { params: year ? { year } : undefined }, 4000);
+  const data = await deduplicatedGet('/leave-management/balances', { params: { type: 'me', ...(year ? { year } : {}) } }, 4000);
   return Array.isArray(data) ? data : [];
 }
 async function allocateLeavesBulk(payload: { userIds: string[]; leaveTypeId: string; days: number; year?: number; note?: string }) {
@@ -5228,7 +5228,7 @@ async function requestLeaveEncashment(payload: { leaveTypeId: string; days: numb
   return res.data;
 }
 async function decideLeaveEncashment(id: string, action: 'approve' | 'reject', response?: string) {
-  const res = await http.post(`/leave-management/encashments/${id}/${action}`, { response });
+  const res = await http.post(`/leave-management/encashments/${id}/action`, { type: action, response });
   clearApiCache('/leave-management');
   return res.data;
 }
@@ -5242,7 +5242,7 @@ async function requestLeaveCompOff(payload: { workedDate: string; days?: number;
   return res.data;
 }
 async function decideLeaveCompOff(id: string, action: 'approve' | 'reject', response?: string) {
-  const res = await http.post(`/leave-management/comp-off/${id}/${action}`, { response });
+  const res = await http.post(`/leave-management/comp-off/${id}/action`, { type: action, response });
   clearApiCache('/leave-management');
   return res.data;
 }
@@ -5620,7 +5620,7 @@ async function getTodayCelebrations() {
 
 async function getMyWfhToday() {
   try {
-    return await deduplicatedGet('/attendance/wfh-requests/today', undefined, 5000) as {
+    return await deduplicatedGet('/attendance/wfh-requests', { params: { type: 'today' } }, 5000) as {
       isWfhToday: boolean;
       date: string;
       request?: any;

@@ -560,17 +560,22 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     tick();
   }, [tick]);
 
+  const lastRefreshAtRef = useRef<number>(0);
+
   /**
    * Authoritative backend status synchronizer
    */
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (force = false) => {
     if (isFetchingRef.current) return;
+    const now = Date.now();
+    if (!force && now - lastRefreshAtRef.current < 2500) return;
     const role = String(user?.role || '').toUpperCase();
     if ((role === 'SUPER_ADMIN' && !(user as any)?.companyId) || (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium))) {
       setInitialLoading(false);
       return;
     }
     isFetchingRef.current = true;
+    lastRefreshAtRef.current = now;
     try {
       const data: any = await api.getAttendanceLogic();
       wfhApprovedTodayRef.current = Boolean(data?.wfhApprovedToday);
@@ -586,7 +591,12 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       isFetchingRef.current = false;
       setInitialLoading(false);
     }
-  }, [applyAttendanceLogic, user, planStatus.checked, planStatus.premium]);
+  }, [applyAttendanceLogic, user?.id, user?.role, (user as any)?.companyId, planStatus.checked, planStatus.premium]);
+
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   // Initial fetch on mount & listen to cross-component punch events
   useEffect(() => {
@@ -614,10 +624,10 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return;
     }
     if (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium)) return;
-    refresh();
+    void refreshRef.current(true);
 
     const handleExternalUpdate = () => {
-      refresh();
+      void refreshRef.current(false);
     };
 
     window.addEventListener('hrms_work_status_updated', handleExternalUpdate);
@@ -643,7 +653,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       window.removeEventListener('hrms_attendance_live', handleLive);
       window.removeEventListener('hrms_attendance_tick', handleTick);
     };
-  }, [isAuthenticated, user?.id, user?.role, planStatus.checked, planStatus.premium, refresh, applyAttendanceLogic, tick]);
+  }, [isAuthenticated, user?.id, user?.role, planStatus.checked, planStatus.premium]);
 
   // Master 1-second live chronometer tick (only active while working or on break)
   useEffect(() => {

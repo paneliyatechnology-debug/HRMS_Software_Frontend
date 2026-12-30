@@ -857,7 +857,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     removeCookie('refreshToken');
     removeCookie('token');
     try {
-      sessionStorage.removeItem('hrms_auth_user_full');
+      sessionStorage.clear();
     } catch { }
     purgeAuthLocalStorage();
     window.dispatchEvent(new Event('hrms_auth_logout'));

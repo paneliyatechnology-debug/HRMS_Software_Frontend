@@ -108,8 +108,15 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   const [departments, setDepartments] = useState<Department[]>(propDepartments || []);
   const [loadingDepartments, setLoadingDepartments] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<'departments' | 'teams' | 'about' | 'hierarchy'>(() => {
+    if (initialTab === 'teams') return 'teams';
+    if (initialTab === 'about') return 'about';
+    return 'departments';
+  });
+
   useEffect(() => {
     if (propEmployees.length > 0 || !canManageMembers) return;
+    if (activeTab !== 'teams' && activeTab !== 'hierarchy') return;
     let active = true;
     void api.getTeamCandidates().then((list) => {
       if (active && Array.isArray(list) && list.length > 0) {
@@ -119,7 +126,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
     return () => {
       active = false;
     };
-  }, [propEmployees.length, canManageMembers]);
+  }, [propEmployees.length, canManageMembers, activeTab]);
 
   const loadDepartments = useCallback(async () => {
     setLoadingDepartments(true);
@@ -149,12 +156,6 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
       loadDepartments();
     }
   }, [propDepartments, loadDepartments]);
-
-  const [activeTab, setActiveTab] = useState<'departments' | 'teams' | 'about' | 'hierarchy'>(() => {
-    if (initialTab === 'teams') return 'teams';
-    if (initialTab === 'about') return 'about';
-    return 'departments';
-  });
 
   // Dynamic Company State
   const [currentCompany, setCurrentCompany] = useState<any>(propCompany || null);
@@ -542,11 +543,13 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   }, []);
 
   useEffect(() => {
-    loadTeams();
-  }, [loadTeams]);
+    if (activeTab === 'teams') {
+      loadTeams();
+    }
+  }, [activeTab, loadTeams]);
   useCompanyLive(['organization', 'employees', 'settings'], () => {
-    void loadDepartments();
-    void loadTeams();
+    if (activeTab === 'departments') void loadDepartments();
+    if (activeTab === 'teams') void loadTeams();
   });
 
   // Department Edit & Delete Handlers

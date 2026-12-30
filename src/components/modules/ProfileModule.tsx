@@ -155,10 +155,6 @@ export const ProfileModule: React.FC<ProfileModuleProps> = () => {
     };
   }, []);
 
-  useCompanyLive(['employees', 'settings'], () => {
-    if (!isEditing) void fetchProfile();
-  });
-
   const handleCopy = (text: string, key: string) => {
     if (!text) return;
     navigator.clipboard?.writeText(text);

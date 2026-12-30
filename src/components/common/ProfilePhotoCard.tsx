@@ -5,7 +5,6 @@ import { Camera, ScanFace, Trash2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { api } from '../../lib/api';
-import { useCompanyLive } from '../../lib/useCompanyLive';
 import { validateImageFile } from '../../lib/imageUtils';
 import { AvatarCropModal } from './AvatarCropModal';
 
@@ -30,6 +29,7 @@ export function ProfilePhotoCard() {
       updateUserProfile({ avatarUrl: saved.avatarUrl, photoChangeAllowed: true });
       setPendingCropFile(null);
       showToast({ type: 'success', title: 'Photo saved', message: 'Your profile photo has been updated.' });
+      void load();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Photo could not be saved.';
       showToast({ type: 'error', title: 'Upload failed', message: msg });
@@ -62,9 +62,6 @@ export function ProfilePhotoCard() {
       active = false;
     };
   }, [user?.id, user?.avatarUrl, limited]);
-  useCompanyLive(['employees'], () => {
-    if (limited) void load();
-  });
 
   if (!limited) return null;
 

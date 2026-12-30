@@ -732,6 +732,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {navItem('documents', 'Documents', <FolderLock className="w-4 h-4" />)}
               {navItem('announcements', 'Notice Board', <Award className="w-4 h-4" />)}
               {renderProfileNavItem()}
+              {portalMode === 'admin' && isModuleAllowedForUser('audit-logs', user) && (
+                <>
+                  {!effectiveCollapsed && (
+                    <p className="px-3 pb-1 text-[10px] font-extrabold text-[#343a40] uppercase tracking-[1.2px] pt-2">
+                      Security
+                    </p>
+                  )}
+                  {navItem('audit-logs', 'Activity Logs', <ShieldCheck className="w-4 h-4" />)}
+                </>
+              )}
               {portalMode === 'admin' && navItem('settings', 'Settings', <Settings className="w-4 h-4" />)}
             </div>
           )}

@@ -5284,6 +5284,40 @@ async function getLeaveAuditLogs() {
   const data = await deduplicatedGet('/leave-management/audit-logs', undefined, 4000);
   return Array.isArray(data) ? data : [];
 }
+
+export interface AuditLogListParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  userId?: string;
+  role?: string;
+  module?: string;
+  action?: string;
+  status?: string;
+  severity?: string;
+  ipAddress?: string;
+  startDate?: string;
+  endDate?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+async function getAuditLogs(params: AuditLogListParams = {}, signal?: AbortSignal) {
+  const response = await http.get('/v1/admin/audit-logs', { params, signal });
+  return response.data;
+}
+
+async function getAuditLogDetails(id: string, signal?: AbortSignal) {
+  const response = await http.get(`/v1/admin/audit-logs/${encodeURIComponent(id)}`, { signal });
+  return response.data;
+}
+
+async function exportAuditLogs(params: AuditLogListParams = {}, format: 'xlsx' | 'csv' = 'xlsx') {
+  const response = await http.get('/v1/admin/audit-logs/export', {
+    params: { ...params, format },
+    responseType: 'blob',
+  });
+  return response.data as Blob;
+}
 async function getLeaveReport(year: number, month?: number) {
   const data = await deduplicatedGet('/leave-management/reports', { params: { year, ...(month ? { month } : {}) } }, 4000);
   return Array.isArray(data) ? data : [];
@@ -5993,6 +6027,9 @@ export const api = new Proxy({
   updateRegisteredDevice,
   deleteRegisteredDevice,
   listVerificationAudits,
+  getAuditLogs,
+  getAuditLogDetails,
+  exportAuditLogs,
 
   // Leave Types (4)
   createLeaveType,

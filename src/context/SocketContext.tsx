@@ -1121,6 +1121,22 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       window.dispatchEvent(new CustomEvent('hrms_support_updated', { detail: payload }));
     });
 
+    s.on('audit:created', (payload: any) => {
+      clearApiCache('/v1/admin/audit-logs');
+      window.dispatchEvent(new CustomEvent('hrms_audit_created', { detail: payload }));
+    });
+
+    s.on('audit:security-alert', (payload: any) => {
+      clearApiCache('/v1/admin/audit-logs');
+      window.dispatchEvent(new CustomEvent('hrms_audit_created', { detail: payload }));
+      showToast({
+        title: `Security Alert: ${payload?.action || 'Warning'}`,
+        message: payload?.description || 'Suspicious activity detected.',
+        type: 'warning',
+        module: 'audit-logs',
+      });
+    });
+
     s.on('group_chat_message', (incomingMessage: any) => {
       clearApiCache('/chat/groups');
       window.dispatchEvent(new CustomEvent('hrms_group_chat_message', { detail: incomingMessage }));

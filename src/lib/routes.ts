@@ -39,6 +39,7 @@ export const VALID_MODULE_MAP: Record<string, { module: string; subTab?: string 
   'meetings': { module: 'meetings' },
   'reports': { module: 'reports' },
   'audit-logs': { module: 'audit-logs' },
+  'activity-logs': { module: 'audit-logs' },
   'settings': { module: 'settings' },
   'profile': { module: 'profile' },
   'calendar': { module: 'calendar' },
@@ -76,6 +77,10 @@ export function parseRoutePath(pathname: string): RouteResolution {
   const parts = clean.split('/');
   const first = parts[0];
   const second = parts[1];
+
+  if (first === 'admin' && second === 'activity-logs') {
+    return { module: 'audit-logs', isValid: true };
+  }
 
   // Nested organization routes: /organization/departments, /organization/designations, etc.
   if (first === 'organization') {

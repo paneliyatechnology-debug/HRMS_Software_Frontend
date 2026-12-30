@@ -1429,7 +1429,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     const punches = Array.isArray((rec as any).punches) ? [...(rec as any).punches].sort((a, b) => at(a) - at(b)) : [];
     let work = 0;
     let brk = 0;
-    let open: number | null = null;
+    const hasInPunch = punches.some((p) => normalizePunchType(p?.type) === 'IN');
+    const fallbackInMs = !hasInPunch
+      ? ((rec as any).checkInAt
+          ? new Date((rec as any).checkInAt).getTime()
+          : rec.checkIn && rec.checkIn !== '-'
+            ? parseTimeStringToTimestamp(rec.checkIn, rec.date, rec.createdAt)
+            : 0)
+      : 0;
+    let open: number | null = Number.isFinite(fallbackInMs) && fallbackInMs > 0 ? fallbackInMs : null;
     let breakOpen: number | null = null;
     const now = Date.now();
     for (const punch of punches) {

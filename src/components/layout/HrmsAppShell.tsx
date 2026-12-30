@@ -243,7 +243,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { user, isAuthenticated, isLoading, portalMode, setPortalMode } = useAuth();
+  const { user, isAuthenticated, isLoading, portalMode, setPortalMode, hasPermission } = useAuth();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -637,11 +637,16 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       pendingReloadRef.current[targetModule] = true;
       return;
     }
+    if ((user as any)?.faceKioskOnly && targetModule !== 'face-clock') return;
+    const allowedMods = Array.isArray((user as any)?.allowedModules) ? ((user as any).allowedModules as string[]) : null;
+    const hasModAccess = (m: string) => !allowedMods || allowedMods.includes(m);
+
     isFetchingDataRef.current[targetModule] = true;
     setModuleLoading((prev) => ({ ...prev, [targetModule]: true }));
 
     try {
       if (targetModule === 'dashboard') {
+        if (!hasModAccess('dashboard')) return;
         setDashboardLoading(true);
         try {
           const dash = await api.getDashboard();
@@ -660,6 +665,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           setDashboardLoading(false);
         }
       } else if (targetModule === 'employees') {
+        if (!hasModAccess('employees') && !hasPermission('users.manage')) return;
         const [employeesData, departmentsData] = await Promise.all([
           api.getEmployees().catch(() => []),
           api.getDepartments().catch(() => []),
@@ -669,11 +675,9 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         setLiveEmployees(scopedEmps);
         setDepartments(Array.isArray(departmentsData) ? departmentsData : Array.isArray((departmentsData as any)?.data) ? (departmentsData as any).data : []);
       } else if (targetModule === 'attendance') {
-        const roleUpper = String(user?.role || '').toUpperCase();
-        const isAdminLike =
-          portalMode === 'admin' ||
-          ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(roleUpper);
-        const needEmployees = isAdminLike && employeesRef.current.length === 0;
+        if (!hasModAccess('attendance') && !hasPermission('attendance.manage') && !hasPermission('attendance.own')) return;
+        const canFetchAllStaff = hasPermission('users.manage') || hasModAccess('employees');
+        const needEmployees = canFetchAllStaff && employeesRef.current.length === 0;
         const [attendanceData, employeesData] = await Promise.all([
           api.getAttendance().catch(() => []),
           needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
@@ -693,6 +697,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
           return updated;
         });
       } else if (targetModule === 'recruitment') {
+        if (!hasModAccess('recruitment') && !hasPermission('recruitment.manage')) return;
         const [jobsData, candidatesData, departmentsData] = await Promise.all([
           api.getJobs().catch(() => []),
           api.getCandidates().catch(() => []),
@@ -702,48 +707,25 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         setCandidates(Array.isArray(candidatesData) ? candidatesData : []);
         setDepartments(Array.isArray(departmentsData) ? departmentsData : Array.isArray((departmentsData as any)?.data) ? (departmentsData as any).data : []);
       } else if (targetModule === 'organization') {
+        if (!hasModAccess('organization') && !hasPermission('team.manage') && !hasPermission('users.manage')) return;
+        const canFetchEmps = hasPermission('users.manage') || hasModAccess('employees');
         const [departmentsData, employeesData] = await Promise.all([
           api.getDepartments().catch(() => []),
-          api.getEmployees().catch(() => []),
+          canFetchEmps ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
         ]);
         const scopedEmps = scopeEmployees(employeesData);
         setEmployees(scopedEmps);
         setLiveEmployees(scopedEmps);
         setDepartments(Array.isArray(departmentsData) ? departmentsData : Array.isArray((departmentsData as any)?.data) ? (departmentsData as any).data : []);
       } else if (targetModule === 'calendar') {
-        if (portalMode !== 'admin') {
-          const leavesData = await api.getLeaves().catch(() => []);
-          const ownLeaves = Array.isArray(leavesData) ? leavesData : [];
-          setLeaves(ownLeaves);
-          setLiveLeaves(ownLeaves);
-        } else {
-          const needEmployees = employeesRef.current.length === 0;
-          const [attendanceData, leavesData, employeesData] = await Promise.all([
-            api.getAttendance().catch(() => []),
-            api.getLeaves().catch(() => []),
-            needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
-          ]);
-          if (needEmployees && Array.isArray(employeesData) && employeesData.length > 0) {
-            const scopedEmps = scopeEmployees(employeesData);
-            setEmployees(scopedEmps);
-            setLiveEmployees(scopedEmps);
-          }
-          const activeEmps = employeesRef.current.length > 0 ? employeesRef.current : (Array.isArray(employeesData) ? scopeEmployees(employeesData) : []);
-          const scopedAtt = scopeAttendance(attendanceData, activeEmps);
-          setAttendance(scopedAtt);
-          setLiveAttendanceRecords(scopedAtt);
-          const scopedLvs = scopeLeaves(leavesData, activeEmps);
-          setLeaves(scopedLvs);
-          setLiveLeaves(scopedLvs);
+        // CalendarModule fetches /attendance/calendar, holidays, weekend-rules, events, and leaves directly.
+      } else if (targetModule === 'announcements') {
+        if (employeesRef.current.length === 0 && (hasPermission('users.manage') || hasModAccess('employees'))) {
+          const employeesData = await api.getEmployees().catch(() => []);
+          const scopedEmps = scopeEmployees(employeesData);
+          setEmployees(scopedEmps);
+          setLiveEmployees(scopedEmps);
         }
-      } else if (targetModule === 'chat' || targetModule === 'announcements') {
-        const role = String(user?.role || '').toUpperCase();
-        const canListUsers = ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
-        if (!canListUsers) return;
-        const employeesData = await api.getEmployees().catch(() => []);
-        const scopedEmps = scopeEmployees(employeesData);
-        setEmployees(scopedEmps);
-        setLiveEmployees(scopedEmps);
       }
       // Note: leaves, payroll, payslips, training, performance, documents, assets, resignations, audit-logs, settings
       // self-fetch ONLY their own module APIs on mount, so no redundant shell fetch is required.

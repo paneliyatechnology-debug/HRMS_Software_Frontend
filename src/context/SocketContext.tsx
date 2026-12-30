@@ -177,7 +177,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   };
 
   const refreshNotices = async () => {
-    if (!isAuthenticated || !user?.id) {
+    if (!isAuthenticated || !user?.id || (user as any)?.faceKioskOnly) {
       setNotices([]);
       setNoticesError(null);
       return;

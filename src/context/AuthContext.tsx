@@ -277,37 +277,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const enrichUserData = async (baseUser: any) => {
     if (!baseUser) return baseUser;
-    let enriched = { ...baseUser };
-    if (enriched.id && (enriched.companyId || enriched.role === 'ADMIN')) {
-      return enriched;
-    }
-    try {
-      const backendEmps = await api.getEmployees().catch(() => []);
-      const matched = backendEmps.find((e: any) =>
-        (baseUser.email && e.email?.toLowerCase() === baseUser.email.toLowerCase()) ||
-        (baseUser.id && (e.userId === baseUser.id || e.id === baseUser.id || (e as any)._id === baseUser.id)) ||
-        (baseUser.employeeId && (e.id === baseUser.employeeId || (e as any)._id === baseUser.employeeId)) ||
-        (baseUser.employeeCode && e.employeeCode?.toLowerCase() === baseUser.employeeCode.toLowerCase())
-      );
-      if (matched) {
-        enriched.employeeId = matched.id;
-        enriched.employeeCode = matched.employeeCode;
-        enriched.departmentName = matched.departmentName;
-        enriched.designationTitle = matched.designationTitle;
-        enriched.avatarUrl = matched.avatarUrl || enriched.avatarUrl || '';
-        enriched.phone = matched.phone || enriched.phone || '';
-        enriched.companyId = matched.companyId || enriched.companyId;
-        enriched.companyName = matched.companyName || enriched.companyName;
+    const enriched = { ...baseUser };
+    if (!enriched.companyId && enriched.email) {
+      const org = findOrganizationByEmail(enriched.email);
+      if (org.isMember && org.companyId) {
+        enriched.companyId = org.companyId;
+        enriched.companyName = org.companyName;
       }
-      if (!enriched.companyId && enriched.email) {
-        const org = findOrganizationByEmail(enriched.email);
-        if (org.isMember && org.companyId) {
-          enriched.companyId = org.companyId;
-          enriched.companyName = org.companyName;
-        }
-      }
-    } catch (err) {
-      console.warn('Could not enrich employee profile:', err);
     }
     return enriched;
   };

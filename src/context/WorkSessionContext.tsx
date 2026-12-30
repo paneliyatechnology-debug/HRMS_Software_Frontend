@@ -570,7 +570,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const now = Date.now();
     if (!force && now - lastRefreshAtRef.current < 2500) return;
     const role = String(user?.role || '').toUpperCase();
-    if ((role === 'SUPER_ADMIN' && !(user as any)?.companyId) || (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium))) {
+    const isAdminOrSa = role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'COMPANY_ADMIN' || role === 'ORG_ADMIN';
+    const isFaceKiosk = Boolean((user as any)?.faceKioskOnly);
+    const allowedMods = Array.isArray((user as any)?.allowedModules) ? ((user as any).allowedModules as string[]) : null;
+    const hasAttendanceAccess = !isAdminOrSa && !isFaceKiosk && (!allowedMods || allowedMods.includes('attendance'));
+    if (!hasAttendanceAccess || (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium))) {
       setInitialLoading(false);
       return;
     }
@@ -623,7 +627,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       tick();
       return;
     }
-    if (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium)) return;
+    const isAdminOrSa = role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'COMPANY_ADMIN' || role === 'ORG_ADMIN';
+    const isFaceKiosk = Boolean((user as any)?.faceKioskOnly);
+    const allowedMods = Array.isArray((user as any)?.allowedModules) ? ((user as any).allowedModules as string[]) : null;
+    const hasAttendanceAccess = !isAdminOrSa && !isFaceKiosk && (!allowedMods || allowedMods.includes('attendance'));
+    if (!hasAttendanceAccess || (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium))) return;
     void refreshRef.current(true);
 
     const handleExternalUpdate = () => {

@@ -287,24 +287,96 @@ function endExpiredSession() {
   window.dispatchEvent(new CustomEvent('hrms_session_expired'));
 }
 
+function invalidateCacheForUrl(reqUrl: string) {
+  const url = String(reqUrl || '').split('?')[0].toLowerCase();
+  if (
+    url.includes('/fcm-token') ||
+    url.includes('/attendance/sync-ip') ||
+    url.includes('/chat/typing') ||
+    url.startsWith('/ai/')
+  ) {
+    return;
+  }
+  if (url.includes('/notifications')) {
+    clearApiCache('/notifications');
+    return;
+  }
+  if (url.includes('/notices')) {
+    clearApiCache('/notices');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/chat')) {
+    clearApiCache('/chat');
+    return;
+  }
+  if (url.includes('/documents')) {
+    clearApiCache('/documents');
+    return;
+  }
+  if (url.includes('/tasks')) {
+    clearApiCache('/tasks');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/teams') || url.includes('/departments')) {
+    clearApiCache('/teams');
+    clearApiCache('/departments');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/leave')) {
+    clearApiCache('/leave');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/attendance')) {
+    clearApiCache('/attendance');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/payroll')) {
+    clearApiCache('/payroll');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/openings') || url.includes('/applications')) {
+    clearApiCache('/openings');
+    clearApiCache('/applications');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/resignations')) {
+    clearApiCache('/resignations');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/meetings')) {
+    clearApiCache('/meetings');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/users')) {
+    clearApiCache('/users');
+    clearApiCache('/dashboard');
+    return;
+  }
+  if (url.includes('/companies') || url.includes('/plans') || url.includes('/premium')) {
+    clearApiCache('/companies');
+    clearApiCache('/plans');
+    clearApiCache('/premium');
+    clearApiCache('/dashboard');
+    return;
+  }
+  clearApiCache();
+}
+
 // Interceptor: handle transient backend restart errors (GET auto-retry) & 401 token refresh
 http.interceptors.response.use(
   (response) => {
     const method = String(response?.config?.method || 'get').toLowerCase();
     if (method === 'post' || method === 'put' || method === 'patch' || method === 'delete') {
-      const reqUrl = String(response?.config?.url || '');
-      if (
-        reqUrl.includes('/users/fcm-token') ||
-        reqUrl.includes('/attendance/sync-ip') ||
-        reqUrl.includes('/chat/typing') ||
-        reqUrl.startsWith('/ai/')
-      ) {
-        // Non-entity telemetry/ack mutations do not invalidate the whole GET cache
-      } else if (reqUrl.includes('/notices')) {
-        clearApiCache('/notices');
-      } else {
-        clearApiCache();
-      }
+      invalidateCacheForUrl(String(response?.config?.url || ''));
     }
     return response;
   },
@@ -657,7 +729,7 @@ async function listUsers(params?: { page?: number; limit?: number; search?: stri
 // 9. GET /users/profile (My profile)
 async function getProfile() {
   try {
-    return await deduplicatedGet('/users/profile');
+    return await deduplicatedGet('/users/profile', undefined, 30000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -2578,7 +2650,7 @@ async function createDepartment(payload: { name: string;[key: string]: any }) {
 // 43. GET /departments (List departments)
 async function listDepartments() {
   try {
-    const res = await deduplicatedGet('/departments');
+    const res = await deduplicatedGet('/departments', undefined, 30000);
     const raw = Array.isArray(res)
       ? res
       : Array.isArray(res?.data)
@@ -4350,7 +4422,7 @@ async function getCompanyPremium() {
 
 async function getCompanyFeatures() {
   try {
-    return await deduplicatedGet('/premium/features', undefined, 8000);
+    return await deduplicatedGet('/premium/features', undefined, 30000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -4577,7 +4649,7 @@ function canListUsers() {
 
 async function getDashboard() {
   try {
-    const data = await deduplicatedGet('/dashboard');
+    const data = await deduplicatedGet('/dashboard', undefined, 15000);
     const staff = Array.isArray(data?.staff) ? data.staff.map(userToEmployee) : [];
     const staffNameById = new Map<string, string>(
       staff.map((emp: any) => [String(emp.id), `${emp.firstName || ''} ${emp.lastName || ''}`.trim()]),

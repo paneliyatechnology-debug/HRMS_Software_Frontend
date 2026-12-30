@@ -3507,17 +3507,40 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                 return `${String(hrs).padStart(2, '0')}h ${String(mins).padStart(2, '0')}m`;
                               };
 
+                              const canonicalWorkSecs =
+                                typeof (rec as any)?.workedSecondsAtServerTime === 'number'
+                                  ? (() => {
+                                      const base = Number((rec as any).workedSecondsAtServerTime);
+                                      const srvMs = (rec as any).serverTime ? Date.parse((rec as any).serverTime) : NaN;
+                                      const extra = isWorking && Number.isFinite(srvMs) ? Math.max(0, Math.floor((liveNowMs - srvMs) / 1000)) : 0;
+                                      return base + extra;
+                                    })()
+                                  : null;
+                              const canonicalBreakSecs =
+                                typeof (rec as any)?.breakSecondsAtServerTime === 'number'
+                                  ? (() => {
+                                      const base = Number((rec as any).breakSecondsAtServerTime);
+                                      const srvMs = (rec as any).serverTime ? Date.parse((rec as any).serverTime) : NaN;
+                                      const extra = isOnBreak && Number.isFinite(srvMs) ? Math.max(0, Math.floor((liveNowMs - srvMs) / 1000)) : 0;
+                                      return base + extra;
+                                    })()
+                                  : null;
+
                               const backendWorkTime = rec
-                                ? (sortedPunches.length > 0 || (isRecToday && !isDone && (rec as any).checkInAt)) && computedWorkMs >= 0
-                                  ? formatCompactHm(computedWorkMs)
-                                  : (rec as any).durationFormatted ||
-                                    (rec.workingHours ? `${rec.workingHours} hrs` : '-')
+                                ? canonicalWorkSecs !== null
+                                  ? formatCompactHm(canonicalWorkSecs * 1000)
+                                  : (sortedPunches.length > 0 || (isRecToday && !isDone && (rec as any).checkInAt)) && computedWorkMs >= 0
+                                    ? formatCompactHm(computedWorkMs)
+                                    : (rec as any).durationFormatted ||
+                                      (rec.workingHours ? `${rec.workingHours} hrs` : '-')
                                 : '-';
                               const backendBreakTime = rec
-                                ? sortedPunches.length > 0
-                                  ? (computedBreakMs > 0 ? formatSecondsToWords(Math.floor(computedBreakMs / 1000)) : '0s')
-                                  : (rec as any).formattedTotalBreak ||
-                                    (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0s')
+                                ? canonicalBreakSecs !== null
+                                  ? (canonicalBreakSecs > 0 ? formatSecondsToWords(canonicalBreakSecs) : '0s')
+                                  : sortedPunches.length > 0
+                                    ? (computedBreakMs > 0 ? formatSecondsToWords(Math.floor(computedBreakMs / 1000)) : '0s')
+                                    : (rec as any).formattedTotalBreak ||
+                                      (rec.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0s')
                                 : '0s';
                               const isWfhActive = Boolean(wfhMap[emp.id] || wfhMap[emp.id.toLowerCase()]);
                               const isExpanded = expandedAdminEmpId === rowKey;

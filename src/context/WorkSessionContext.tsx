@@ -248,6 +248,12 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const recentClockInAnchorMs = useRef<number | null>(null);
   const recentBreakAnchorMs = useRef<number | null>(null);
   const recentResumeAnchorMs = useRef<number | null>(null);
+  const canonicalAnchorRef = useRef<{
+    state: 'WORKING' | 'ON_BREAK' | 'CLOCKED_OUT' | 'NOT_STARTED';
+    workedBase: number;
+    breakBase: number;
+    perfMs: number;
+  } | null>(null);
 
   const liveClockRef = useRef<LiveShiftClockState>({
     status: 'not_started',
@@ -271,6 +277,27 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
    * Master Clock Painter: Executes each second to render real-time UI without drift
    */
   const tick = useCallback(() => {
+    const anchor = canonicalAnchorRef.current;
+    if (anchor) {
+      const perfNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsed = Math.max(0, Math.floor((perfNow - anchor.perfMs) / 1000));
+      const totalWorked = anchor.state === 'WORKING' ? anchor.workedBase + elapsed : anchor.workedBase;
+      const totalBreak = anchor.state === 'ON_BREAK' ? anchor.breakBase + elapsed : anchor.breakBase;
+      const isCompletedOrOff = anchor.state === 'CLOCKED_OUT' || anchor.state === 'NOT_STARTED';
+
+      setElapsedSeconds(isCompletedOrOff ? 0 : totalWorked);
+      setLiveWorkedHMS(isCompletedOrOff ? '00:00:00' : formatSecondsToHMS(totalWorked));
+      setBreakSeconds(isCompletedOrOff ? 0 : totalBreak);
+      setLiveBreakWords(isCompletedOrOff ? '0s' : formatSecondsToWords(totalBreak));
+      setLiveBreakHMS(isCompletedOrOff ? '00:00:00' : formatSecondsToHMS(totalBreak));
+
+      setTotalWorkedSeconds(totalWorked);
+      setTotalWorkedHMS(formatSecondsToHMS(totalWorked));
+      setTotalBreakSeconds(totalBreak);
+      setTotalBreakHMS(formatSecondsToHMS(totalBreak));
+      return;
+    }
+
     const clock = liveClockRef.current;
     const offset = serverOffsetRef.current || getServerOffsetMs();
     const nowMs = Date.now() - offset;
@@ -385,6 +412,19 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       Boolean(logic.attendanceState);
 
     if (backendHasCanonical) {
+      if (
+        typeof logic.workedSecondsAtServerTime === 'number' &&
+        typeof logic.breakSecondsAtServerTime === 'number'
+      ) {
+        canonicalAnchorRef.current = {
+          state: logic.attendanceState,
+          workedBase: Number(logic.workedSecondsAtServerTime),
+          breakBase: Number(logic.breakSecondsAtServerTime),
+          perfMs: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+        };
+      } else {
+        canonicalAnchorRef.current = null;
+      }
       resolved =
         logic.attendanceState === 'ON_BREAK'
           ? 'on_break'

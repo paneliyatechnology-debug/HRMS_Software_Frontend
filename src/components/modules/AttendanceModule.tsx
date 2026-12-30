@@ -862,7 +862,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
           presentDays++;
         }
 
-        const secs = getLiveActiveSeconds(rec);
+        const canonical = computeRowDurationsFromSnapshot(rec as any, liveNowMs);
+        const secs = canonical ? canonical.workedSeconds : (secondsFromPunches(rec).work || getLiveActiveSeconds(rec));
         if (secs > 0) {
           totalWorkSeconds += secs;
         }
@@ -881,7 +882,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     const todaySummary = detailEmp && detailEmp.id === emp.id ? detailEmpStatusData?.todaySummary : null;
     if (todaySummary?.totalSecondsWorked && todaySummary.totalSecondsWorked > 0) {
       const todayRec = empRecordsMap.get(todayStr);
-      const todayRecSecs = todayRec ? getLiveActiveSeconds(todayRec) : 0;
+      const todayCanonical = todayRec ? computeRowDurationsFromSnapshot(todayRec as any, liveNowMs) : null;
+      const todayRecSecs = todayCanonical
+        ? todayCanonical.workedSeconds
+        : todayRec
+          ? (secondsFromPunches(todayRec).work || getLiveActiveSeconds(todayRec))
+          : 0;
       if (todaySummary.totalSecondsWorked > todayRecSecs) {
         totalWorkSeconds += todaySummary.totalSecondsWorked - todayRecSecs;
       }

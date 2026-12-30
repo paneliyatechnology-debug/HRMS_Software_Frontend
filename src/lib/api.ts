@@ -1794,6 +1794,8 @@ async function listAttendance(params?: {
   page?: number;
   limit?: number;
   date?: string;
+  startDate?: string;
+  endDate?: string;
   month?: number | string;
   year?: number | string;
   userId?: string;

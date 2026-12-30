@@ -238,7 +238,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
   const reloadTokenRef = React.useRef(0);
   const [reloadTick, setReloadTick] = useState(0);
 
-  useCompanyLive(['payroll', 'attendance', 'leaves', 'employees'], () => {
+  useCompanyLive(['payroll'], () => {
     setReloadTick((t) => t + 1);
   });
 

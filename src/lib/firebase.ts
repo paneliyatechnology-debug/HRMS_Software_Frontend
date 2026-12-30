@@ -214,3 +214,65 @@ export async function subscribeForegroundMessages(
   const { onMessage } = await import('firebase/messaging');
   return onMessage(messaging, callback);
 }
+
+const FCM_SESSION_TOKEN_KEY = 'fcm_token';
+const FCM_SESSION_USER_PAIR_KEY = 'fcm_registered_user_token';
+
+/**
+ * Retrieve cached FCM token from sessionStorage only if it belongs to `userId`.
+ */
+export function getSessionFcmToken(userId?: string): string | null {
+  if (typeof window === 'undefined' || !userId) return null;
+  try {
+    const token = sessionStorage.getItem(FCM_SESSION_TOKEN_KEY) || '';
+    const pair = sessionStorage.getItem(FCM_SESSION_USER_PAIR_KEY) || '';
+    if (token && pair === `${userId}:${token}`) {
+      return token;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Check if `token` is already registered in the current session for `userId`.
+ */
+export function isSessionFcmTokenRegistered(userId: string, token: string): boolean {
+  if (typeof window === 'undefined' || !userId || !token) return false;
+  try {
+    return (
+      sessionStorage.getItem(FCM_SESSION_TOKEN_KEY) === token &&
+      sessionStorage.getItem(FCM_SESSION_USER_PAIR_KEY) === `${userId}:${token}`
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Persist a valid FCM token and its owning userId in sessionStorage.
+ */
+export function setSessionFcmToken(userId: string, token: string): void {
+  if (typeof window === 'undefined' || !userId || !token) return;
+  try {
+    sessionStorage.setItem(FCM_SESSION_TOKEN_KEY, token);
+    sessionStorage.setItem(FCM_SESSION_USER_PAIR_KEY, `${userId}:${token}`);
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
+
+/**
+ * Clear session-scoped FCM token and user-to-token registration state on logout.
+ */
+export function clearSessionFcmToken(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.removeItem(FCM_SESSION_TOKEN_KEY);
+    sessionStorage.removeItem(FCM_SESSION_USER_PAIR_KEY);
+    sessionStorage.removeItem('hrms_fcm_saved_token');
+  } catch {
+    // Ignore storage errors
+  }
+}

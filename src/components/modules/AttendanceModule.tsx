@@ -635,8 +635,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const currentYearNum = parseInt(selectedYear, 10) || 2026;
   const totalDaysInSelectedMonth = new Date(currentYearNum, currentMonthIdx + 1, 0).getDate();
 
+  const detailEmpReqIdRef = React.useRef(0);
+
   const fetchEmpWorkStatus = React.useCallback(async (empToLoad: Employee) => {
     if (!empToLoad) return;
+    const reqId = ++detailEmpReqIdRef.current;
     setDetailEmpLoading(true);
     try {
       const month = currentMonthIdx + 1;
@@ -647,12 +650,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         year,
         limit: 100,
       });
+      if (reqId !== detailEmpReqIdRef.current) return;
       setDetailEmpStatusData(null);
       setDetailEmpRecords(Array.isArray(empMonthRecords) ? empMonthRecords : []);
     } catch (err) {
+      if (reqId !== detailEmpReqIdRef.current) return;
       console.warn('[AttendanceModule] Failed to fetch employee monthly attendance:', err);
     } finally {
-      setDetailEmpLoading(false);
+      if (reqId === detailEmpReqIdRef.current) {
+        setDetailEmpLoading(false);
+      }
     }
   }, [currentMonthIdx, currentYearNum]);
 
@@ -723,6 +730,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   }, [isEmployeeView, empStartDate, empEndDate, loadWorkHistory]);
 
   useCompanyLive(['all', 'attendance', 'leaves', 'employees', 'settings'], () => {
+    if (isEmployeeView) return;
     void fetchAttendanceSummaryAndCalendar();
     void fetchWorkStatus();
     if (!isEmployeeView || (!empStartDate && !empEndDate)) {

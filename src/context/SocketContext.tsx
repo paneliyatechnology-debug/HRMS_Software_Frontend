@@ -14,6 +14,10 @@ import {
   hasFirebaseWebConfig,
   requestFcmToken,
   subscribeForegroundMessages,
+  getSessionFcmToken,
+  setSessionFcmToken,
+  isSessionFcmTokenRegistered,
+  clearSessionFcmToken,
 } from '../lib/firebase';
 import {
   receiveIncomingSocketMessage,
@@ -124,6 +128,21 @@ const SocketContext = createContext<SocketContextType>({
 });
 
 let fcmSavedInSession = '';
+let fcmAutoEnableInFlight: Promise<any> | null = null;
+
+function getCachedFcmTokenForUser(userId?: string): string | null {
+  if (!userId) return null;
+  const prefix = `${userId}:`;
+  if (fcmSavedInSession.startsWith(prefix)) {
+    return fcmSavedInSession.slice(prefix.length) || null;
+  }
+  const sessionToken = getSessionFcmToken(userId);
+  if (sessionToken) {
+    fcmSavedInSession = `${userId}:${sessionToken}`;
+    return sessionToken;
+  }
+  return null;
+}
 
 export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { isAuthenticated, user, role, planStatus } = useAuth();
@@ -221,10 +240,8 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       setFcmEnabled(false);
       setNotices([]);
       setReadNoticeIds([]);
-      if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('hrms_fcm_saved_token');
-      }
-      void clearFcmToken();
+      fcmAutoEnableInFlight = null;
+      clearSessionFcmToken();
     };
     window.addEventListener('hrms_auth_logout', handleLogoutResetFcm);
     return () => {
@@ -248,20 +265,21 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       // Prevent localhost dev from registering/receiving push notifications meant for live/dev domain
       void (async () => {
         try {
+          if (!('serviceWorker' in navigator)) return;
+          const regs = await navigator.serviceWorker.getRegistrations();
+          const hasFcmSw = regs.some((reg) => reg.active?.scriptURL?.includes('firebase-messaging-sw.js'));
+          if (!hasFcmSw) return;
           const existingRes = await requestFcmToken().catch(() => null);
           if (existingRes?.token) {
             await api.removeFcmToken(existingRes.token).catch(() => { });
           }
           await clearFcmToken();
-          if ('serviceWorker' in navigator) {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            for (const reg of regs) {
-              if (reg.active?.scriptURL?.includes('firebase-messaging-sw.js')) {
-                await reg.unregister();
-              }
+          for (const reg of regs) {
+            if (reg.active?.scriptURL?.includes('firebase-messaging-sw.js')) {
+              await reg.unregister();
             }
           }
-          sessionStorage.removeItem('hrms_fcm_saved_token');
+          clearSessionFcmToken();
         } catch {
           // ignore
         }
@@ -279,16 +297,33 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     let cancelled = false;
     let gestureAttached = false;
     const tryAutoEnable = async () => {
+      const cachedToken = getCachedFcmTokenForUser(user.id);
+      if (cachedToken && getNotificationPermissionState() === 'granted') {
+        setFcmToken(cachedToken);
+        setFcmEnabled(true);
+        setFcmPermission('granted');
+        setFcmError(null);
+        return;
+      }
       try {
-        const res = await requestFcmToken();
-        if (cancelled) return;
+        if (!fcmAutoEnableInFlight) {
+          fcmAutoEnableInFlight = requestFcmToken().finally(() => {
+            fcmAutoEnableInFlight = null;
+          });
+        }
+        const res = await fcmAutoEnableInFlight;
+        if (cancelled || !res) return;
         setFcmPermission(res.permission);
         if (res.token) {
           const savedPair = `${user.id}:${res.token}`;
-          if (fcmSavedInSession !== savedPair) {
+          const alreadySaved =
+            fcmSavedInSession === savedPair ||
+            isSessionFcmTokenRegistered(user.id, res.token);
+          if (!alreadySaved) {
             fcmSavedInSession = savedPair;
             try {
               await api.saveFcmToken(res.token);
+              setSessionFcmToken(user.id, res.token);
             } catch {
               if (fcmSavedInSession === savedPair) fcmSavedInSession = '';
             }
@@ -324,7 +359,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       setFcmError('Please log in first to enable notifications.');
       return false;
     }
-    if (fcmToken && fcmEnabled && fcmPermission === 'granted') {
+    const cachedToken = fcmToken || getCachedFcmTokenForUser(user.id);
+    if (cachedToken && getNotificationPermissionState() === 'granted') {
+      setFcmToken(cachedToken);
+      setFcmEnabled(true);
+      setFcmPermission('granted');
       return true;
     }
     setFcmBusy(true);
@@ -337,7 +376,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         setFcmError(result.error || 'Could not enable push notifications.');
         return false;
       }
-      await api.saveFcmToken(result.token);
+      const savedPair = `${user.id}:${result.token}`;
+      if (!isSessionFcmTokenRegistered(user.id, result.token)) {
+        await api.saveFcmToken(result.token);
+      }
+      fcmSavedInSession = savedPair;
+      setSessionFcmToken(user.id, result.token);
       if (typeof window !== 'undefined') {
         localStorage.setItem(`hrms_fcm_enabled_${user.id}`, 'true');
       }
@@ -356,9 +400,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const disablePushNotifications = async (): Promise<void> => {
     setFcmBusy(true);
     try {
-      if (fcmToken) {
-        await api.removeFcmToken(fcmToken).catch(() => { });
+      const tokenToRemove = fcmToken || getCachedFcmTokenForUser(user?.id);
+      if (tokenToRemove) {
+        await api.removeFcmToken(tokenToRemove).catch(() => { });
       }
+      fcmSavedInSession = '';
+      clearSessionFcmToken();
       if (typeof window !== 'undefined' && user?.id) {
         localStorage.setItem(`hrms_fcm_enabled_${user.id}`, 'false');
       }
@@ -599,7 +646,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     const s = io(socketUrl, {
       withCredentials: true,
-      transports: ['polling', 'websocket'],
+      transports: ['websocket', 'polling'],
       auth: {
         token: socketToken,
         userId: currentUserId,
@@ -801,9 +848,14 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     s.on('leave_status_updated', handleIncomingLeaveStatus);
 
     const handleAttendanceLive = (payload?: any) => {
-      window.dispatchEvent(new CustomEvent('hrms_attendance_live', { detail: payload || null }));
-      // Only trigger API fallback when the socket event does not already carry full live logic/state
-      if (!payload?.logic) {
+      const targetId = String(payload?.employeeId || payload?.userId || '').trim();
+      const myIds = new Set([currentUserId, user?.employeeId].filter(Boolean).map(String));
+      const isForMe = !targetId || myIds.has(targetId);
+      if (isForMe) {
+        window.dispatchEvent(new CustomEvent('hrms_attendance_live', { detail: payload || null }));
+      }
+      // Only trigger API fallback for the affected user when socket lacks full logic
+      if (!payload?.logic && isForMe) {
         clearApiCache('attendance');
         clearApiCache('/dashboard');
         clearApiCache('work');
@@ -937,7 +989,11 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       if (scope === 'employees' || scope === 'all') fire('hrms_employees_updated');
       if (scope === 'attendance' || scope === 'all') {
         fire('hrms_attendance_updated');
-        fire('hrms_work_status_updated');
+        const targetId = String((detail as any)?.employeeId || (detail as any)?.userId || '').trim();
+        const myIds = new Set([currentUserId, user?.employeeId].filter(Boolean).map(String));
+        if (!targetId || myIds.has(targetId)) {
+          fire('hrms_work_status_updated');
+        }
       }
       if (scope === 'leaves' || scope === 'all') {
         fire('hrms_leaves_updated');
@@ -1192,7 +1248,18 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       }
       setOnlineUserIds([]);
       setHasPresenceSnapshot(false);
-      s.disconnect();
+      if (s.connected) {
+        s.disconnect();
+      } else {
+        try {
+          (s.io as any)?.reconnection?.(false);
+        } catch {
+          // ignore
+        }
+        s.once('connect', () => {
+          s.disconnect();
+        });
+      }
     };
   }, [isAuthenticated, user?.id, user?.employeeId, user?.role, (user as any)?.companyId]);
 

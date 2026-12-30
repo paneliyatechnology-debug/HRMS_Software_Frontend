@@ -136,7 +136,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
   useEffect(() => {
     loadResignations();
   }, [loadResignations]);
-  useCompanyLive(['resignations', 'employees'], loadResignations);
+  useCompanyLive(['resignations'], loadResignations);
 
   const buildDefaultResignationMail = useCallback(() => {
     const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() || 'Employee';

@@ -53,6 +53,7 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
   const { showToast } = useSocket();
   const [tab, setTab] = useState<SuiteTab>('overview');
   const [loading, setLoading] = useState(false);
+  const [busyActionKey, setBusyActionKey] = useState<string | null>(null);
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
 
@@ -462,16 +463,21 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
           <div className="space-y-3">
             <button
               type="button"
+              disabled={busyActionKey === 'carry_forward'}
               onClick={async () => {
+                if (busyActionKey) return;
+                setBusyActionKey('carry_forward');
                 try {
                   const res = await api.processCarryForwardRun(year - 1);
                   showToast({ type: 'success', title: 'Carry Forward Processed', message: res.message || 'Processed.' });
                   void loadActiveTab();
                 } catch (err: unknown) {
                   showToast({ type: 'error', title: 'Failed', message: err instanceof Error ? err.message : 'Error.' });
+                } finally {
+                  setBusyActionKey(null);
                 }
               }}
-              className="h-9 px-4 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Repeat className="w-3.5 h-3.5" />
               <span>Process {year - 1} → {year} Carry Forward</span>
@@ -572,8 +578,36 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                         <td className="py-2.5 px-3 text-right space-x-1.5">
                           {enc.status === 'Pending' && (
                             <>
-                              <button type="button" onClick={async () => { await api.decideLeaveEncashment(enc.id, 'approve'); void loadActiveTab(); }} className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer"><Check className="w-3.5 h-3.5 inline" /></button>
-                              <button type="button" onClick={async () => { await api.decideLeaveEncashment(enc.id, 'reject'); void loadActiveTab(); }} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-semibold cursor-pointer"><X className="w-3.5 h-3.5 inline" /></button>
+                              <button
+                                type="button"
+                                disabled={busyActionKey === `enc:${enc.id}`}
+                                onClick={async () => {
+                                  if (busyActionKey) return;
+                                  setBusyActionKey(`enc:${enc.id}`);
+                                  try {
+                                    await api.decideLeaveEncashment(enc.id, 'approve');
+                                    void loadActiveTab();
+                                  } finally {
+                                    setBusyActionKey(null);
+                                  }
+                                }}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer disabled:opacity-50"
+                              ><Check className="w-3.5 h-3.5 inline" /></button>
+                              <button
+                                type="button"
+                                disabled={busyActionKey === `enc:${enc.id}`}
+                                onClick={async () => {
+                                  if (busyActionKey) return;
+                                  setBusyActionKey(`enc:${enc.id}`);
+                                  try {
+                                    await api.decideLeaveEncashment(enc.id, 'reject');
+                                    void loadActiveTab();
+                                  } finally {
+                                    setBusyActionKey(null);
+                                  }
+                                }}
+                                className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-semibold cursor-pointer disabled:opacity-50"
+                              ><X className="w-3.5 h-3.5 inline" /></button>
                             </>
                           )}
                         </td>
@@ -647,8 +681,36 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
                         <td className="py-2.5 px-3 text-right space-x-1.5">
                           {co.status === 'Pending' && (
                             <>
-                              <button type="button" onClick={async () => { await api.decideLeaveCompOff(co.id, 'approve'); void loadActiveTab(); }} className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer"><Check className="w-3.5 h-3.5 inline" /></button>
-                              <button type="button" onClick={async () => { await api.decideLeaveCompOff(co.id, 'reject'); void loadActiveTab(); }} className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-semibold cursor-pointer"><X className="w-3.5 h-3.5 inline" /></button>
+                              <button
+                                type="button"
+                                disabled={busyActionKey === `co:${co.id}`}
+                                onClick={async () => {
+                                  if (busyActionKey) return;
+                                  setBusyActionKey(`co:${co.id}`);
+                                  try {
+                                    await api.decideLeaveCompOff(co.id, 'approve');
+                                    void loadActiveTab();
+                                  } finally {
+                                    setBusyActionKey(null);
+                                  }
+                                }}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer disabled:opacity-50"
+                              ><Check className="w-3.5 h-3.5 inline" /></button>
+                              <button
+                                type="button"
+                                disabled={busyActionKey === `co:${co.id}`}
+                                onClick={async () => {
+                                  if (busyActionKey) return;
+                                  setBusyActionKey(`co:${co.id}`);
+                                  try {
+                                    await api.decideLeaveCompOff(co.id, 'reject');
+                                    void loadActiveTab();
+                                  } finally {
+                                    setBusyActionKey(null);
+                                  }
+                                }}
+                                className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-semibold cursor-pointer disabled:opacity-50"
+                              ><X className="w-3.5 h-3.5 inline" /></button>
                             </>
                           )}
                         </td>
@@ -746,16 +808,21 @@ export const LeaveManagementSuite: React.FC<LeaveManagementSuiteProps> = ({
           <div className="space-y-3">
             <button
               type="button"
+              disabled={busyActionKey === 'scheduler'}
               onClick={async () => {
+                if (busyActionKey) return;
+                setBusyActionKey('scheduler');
                 try {
                   const res = await api.runLeaveSchedulerNow();
                   showToast({ type: 'success', title: 'Scheduler Executed', message: `Credited ${res.totalCredited ?? 0} leave record(s).` });
                   void loadActiveTab();
                 } catch (err: unknown) {
                   showToast({ type: 'error', title: 'Failed', message: err instanceof Error ? err.message : 'Error.' });
+                } finally {
+                  setBusyActionKey(null);
                 }
               }}
-              className="h-9 px-4 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Play className="w-3.5 h-3.5" />
               <span>Run Scheduler &amp; Recover Missed Credits</span>

@@ -37,13 +37,25 @@ function stableSerializeParams(params: unknown): string {
   return entries.length ? JSON.stringify(Object.fromEntries(entries)) : '';
 }
 
+function getAuthCacheScope(): string {
+  if (typeof window === 'undefined') return 'ssr';
+  const token =
+    getCookie('hrms_auth_token') ||
+    getCookie('bearerToken') ||
+    getCookie('accessToken') ||
+    getCookie('token') ||
+    (typeof localStorage !== 'undefined' ? localStorage.getItem('hrms_auth_token') || localStorage.getItem('bearerToken') : null) ||
+    '';
+  return token ? token.slice(-16) : 'anon';
+}
+
 export async function deduplicatedGet<T = any>(
   url: string,
   config?: any,
   ttlMs: number = 8000
 ): Promise<T> {
   const paramsKey = stableSerializeParams(config?.params);
-  const cacheKey = `GET:${url}:${paramsKey}`;
+  const cacheKey = `U:${getAuthCacheScope()}:GET:${url}:${paramsKey}`;
   const now = Date.now();
 
   // 1. Check TTL Cache: if recently fetched within TTL, return immediately without network call

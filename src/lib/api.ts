@@ -4579,17 +4579,38 @@ async function getDashboard() {
   try {
     const data = await deduplicatedGet('/dashboard');
     const staff = Array.isArray(data?.staff) ? data.staff.map(userToEmployee) : [];
+    const staffNameById = new Map<string, string>(
+      staff.map((emp: any) => [String(emp.id), `${emp.firstName || ''} ${emp.lastName || ''}`.trim()]),
+    );
+    const rootDate = typeof data?.date === 'string' ? data.date : undefined;
     const leaves = (Array.isArray(data?.leaves) ? data.leaves : []).map(backendLeaveToFrontend);
     const attendance = (Array.isArray(data?.attendance) ? data.attendance : []).map((row: any) => {
-      const record = backendAttendanceToFrontend(row);
+      const enrichedRow = {
+        ...row,
+        userName: row.userName || staffNameById.get(String(row.userId || '')) || undefined,
+        workDate: row.workDate || rootDate,
+      };
+      const record = backendAttendanceToFrontend(enrichedRow);
       return {
         ...record,
         isOnBreak: row.state === 'break',
         isCompleted: row.state === 'done',
       };
     });
+    const rawShift = data?.shiftSettings ?? null;
+    const shiftSettings = rawShift
+      ? {
+          ...rawShift,
+          targetHours:
+            rawShift.targetHours ??
+            (rawShift.targetMinutes !== undefined
+              ? Math.round((Number(rawShift.targetMinutes || 0) / 60) * 10) / 10
+              : undefined),
+        }
+      : null;
     return {
       role: data?.role,
+      date: rootDate,
       stats: data?.stats || {},
       employees: staff,
       leaves,
@@ -4610,7 +4631,7 @@ async function getDashboard() {
       meetings: Array.isArray(data?.meetings) ? data.meetings : [],
       payslips: Array.isArray(data?.payslips) ? data.payslips : [],
       tasks: Array.isArray(data?.tasks) ? data.tasks : [],
-      shiftSettings: data?.shiftSettings ?? null,
+      shiftSettings,
       designations: Array.isArray(data?.designations) ? data.designations : [],
       photoRequests: Array.isArray(data?.photoRequests) ? data.photoRequests : [],
       companies: Array.isArray(data?.companies) ? data.companies : [],

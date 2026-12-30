@@ -327,6 +327,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   }, [viewingLeave]);
 
   useEffect(() => {
+    const onModuleHome = (e: Event) => {
+      const detail = (e as CustomEvent<{ module?: string }>).detail;
+      if (!detail?.module || detail.module === 'leave') {
+        setViewingLeave(null);
+      }
+    };
+    window.addEventListener('hrms_module_home', onModuleHome);
+    return () => window.removeEventListener('hrms_module_home', onModuleHome);
+  }, []);
+
+  useEffect(() => {
     if (portalMode !== 'admin') return;
     let active = true;
     api

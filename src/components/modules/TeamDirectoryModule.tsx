@@ -94,6 +94,17 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
     }
   }, [selectedPerson]);
 
+  useEffect(() => {
+    const onModuleHome = (e: Event) => {
+      const detail = (e as CustomEvent<{ module?: string }>).detail;
+      if (!detail?.module || detail.module === 'directory') {
+        setSelectedPerson(null);
+      }
+    };
+    window.addEventListener('hrms_module_home', onModuleHome);
+    return () => window.removeEventListener('hrms_module_home', onModuleHome);
+  }, []);
+
   const PAGE_SIZE = 10;
 
   const normalizeRoleLabel = (rawRole?: string) => {

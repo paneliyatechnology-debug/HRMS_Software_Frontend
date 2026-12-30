@@ -560,6 +560,14 @@ if (user && currentRole !== 'SUPER_ADMIN') {
 }
 
   const navigateToModule = (mod: string, targetSubTab?: string) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('hrms_module_home', {
+          detail: { module: mod, subTab: targetSubTab || '' },
+        })
+      );
+      window.dispatchEvent(new CustomEvent('hrms_header_subroute', { detail: null }));
+    }
     const basePath = pathForModule(mod);
     const nextUrl =
       mod === 'organization' && targetSubTab && targetSubTab !== 'about'

@@ -890,6 +890,12 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     setSubTab(targetTab);
 
     if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('hrms_module_home', {
+          detail: { module: targetModule, subTab: targetTab },
+        })
+      );
+      window.dispatchEvent(new CustomEvent('hrms_header_subroute', { detail: null }));
       try {
         window.history.pushState({ module: targetModule, subTab: targetTab }, '', route);
       } catch (_) { }

@@ -34,7 +34,6 @@ import {
   validateEmail,
   validatePhone,
   validateName,
-  checkDuplicateEmailOrPhone,
 } from '../../lib/validation';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
@@ -180,7 +179,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
   if (!isOpen) return null;
 
   // Validate Step 1 (Personal Details)
-  const validateStep1 = async (): Promise<boolean> => {
+  const validateStep1 = (): boolean => {
     setFormError(null);
     const errors: Record<string, string> = {};
 
@@ -213,39 +212,14 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
       return false;
     }
 
-    // 5. Strict Uniqueness Check: 1 Email = 1 Account & 1 Mobile = 1 Account
-    setLoading(true);
-    try {
-      const freshEmployees = employees && employees.length > 0 ? employees : await api.getEmployees().catch(() => []);
-      const dupCheck = checkDuplicateEmailOrPhone({
-        email: formData.email,
-        phone: formData.phone,
-        existingEmployees: freshEmployees,
-        currentUserEmail: user?.email,
-        currentUserPhone: (user as any)?.phone,
-      });
-      if (!dupCheck.isValid) {
-        const msg = dupCheck.error || 'Duplicate email or phone detected.';
-        if (msg.toLowerCase().includes('email')) {
-          errors.email = msg;
-        } else {
-          errors.phone = msg;
-        }
-        setFieldErrors(errors);
-        return false;
-      }
-    } finally {
-      setLoading(false);
-    }
-
     setFieldErrors({});
     return true;
   };
 
   // Next step handler
-  const handleNextStep = async (e?: React.FormEvent) => {
+  const handleNextStep = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const isValid = await validateStep1();
+    const isValid = validateStep1();
     if (isValid) {
       setStep(2);
     }
@@ -256,7 +230,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
     if (e) e.preventDefault();
 
     if (step === 1) {
-      const isValid = await validateStep1();
+      const isValid = validateStep1();
       if (isValid) setStep(2);
       return;
     }

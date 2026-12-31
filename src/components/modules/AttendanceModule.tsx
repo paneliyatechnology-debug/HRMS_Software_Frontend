@@ -886,6 +886,72 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   }, [detailEmp?.id, fetchEmpWorkStatus]);
 
+  const [liveClockNowMs, setLiveClockNowMs] = useState<number>(() => Date.now());
+  const recSeenAtRef = useRef<Map<string, { sig: string; seenAtMs: number }>>(new Map());
+  const [liveOfficeOverrides, setLiveOfficeOverrides] = useState<Record<string, any>>({});
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setLiveClockNowMs(Date.now());
+    }, 1000);
+
+    const handleOfficeLive = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (!detail || typeof detail !== 'object') return;
+      const att = detail.attendance;
+      const logic = detail.logic;
+      const empId = String(detail.employeeId || att?.userId || att?.employeeId || '').trim();
+      if (!empId) return;
+      const dateStr = String(detail.date || att?.workDate || getTodayDateString()).slice(0, 10);
+      const stateStr = String(logic?.attendanceState || att?.attendanceState || '').toUpperCase();
+      const fmtSec = (secs: number) => {
+        const s = Math.max(0, Math.floor(secs));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = s % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+      };
+      const workedStr =
+        typeof logic?.workingHours === 'string' && logic.workingHours
+          ? logic.workingHours
+          : typeof att?.workingHours === 'string' && att.workingHours
+            ? att.workingHours
+            : typeof logic?.workedSecondsAtServerTime === 'number'
+              ? fmtSec(logic.workedSecondsAtServerTime)
+              : undefined;
+      const breakStr =
+        typeof logic?.breakHours === 'string' && logic.breakHours
+          ? logic.breakHours
+          : typeof att?.breakHours === 'string' && att.breakHours
+            ? att.breakHours
+            : typeof logic?.breakSecondsAtServerTime === 'number'
+              ? fmtSec(logic.breakSecondsAtServerTime)
+              : undefined;
+
+      setLiveOfficeOverrides((prev) => ({
+        ...prev,
+        [empId]: {
+          date: dateStr,
+          attendanceState: stateStr || undefined,
+          status: att?.status || undefined,
+          checkIn: att?.checkInTime || att?.checkIn || undefined,
+          checkOut: att?.checkOutTime || att?.checkOut || undefined,
+          formattedWorkingHours: workedStr,
+          breakHours: breakStr,
+          isCompleted: stateStr === 'CLOCKED_OUT' || Boolean(att?.checkOutTime),
+          isOnBreak: stateStr === 'ON_BREAK',
+          punches: Array.isArray(detail.punches) ? detail.punches : undefined,
+        },
+      }));
+    };
+
+    window.addEventListener('hrms_attendance_office_live', handleOfficeLive);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('hrms_attendance_office_live', handleOfficeLive);
+    };
+  }, []);
+
   const fetchAttendanceSummaryAndCalendar = useCallback(async () => {
     if ((resolvedTab as string) !== 'summary') return;
     try {
@@ -1626,19 +1692,91 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   };
 
-  const getRecordBreakDisplay = (rec: AttendanceRecord) => {
-    if (typeof rec.breakHours === 'string' && rec.breakHours) return rec.breakHours;
-    if (rec.formattedTotalBreak && rec.formattedTotalBreak !== '0s' && rec.formattedTotalBreak !== '00h 00m 00s') {
-      return rec.formattedTotalBreak;
+  const formatSecondsToColonHMS = (secs: number): string => {
+    const s = Math.max(0, Math.floor(secs));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  };
+
+  const getLiveMergedRecord = (rec: AttendanceRecord): AttendanceRecord => {
+    const empId = String((rec as any)?.employeeId || (rec as any)?.userId || '').trim();
+    const override = empId ? liveOfficeOverrides[empId] : undefined;
+    if (!override) return rec;
+    const recDate = String(rec.date || (rec as any).workDate || '').slice(0, 10);
+    if (recDate && override.date && recDate !== override.date) return rec;
+    return {
+      ...rec,
+      ...Object.fromEntries(Object.entries(override).filter(([, v]) => v !== undefined)),
+    };
+  };
+
+  const getLiveRowElapsed = (
+    effectiveRec: AttendanceRecord,
+    sig: string,
+  ): { isWorking: boolean; isOnBreak: boolean; elapsed: number } => {
+    const recDate = String(effectiveRec.date || (effectiveRec as any).workDate || '').slice(0, 10);
+    const isToday = !recDate || recDate === getTodayDateString();
+    const state = String((effectiveRec as any).attendanceState || '').toUpperCase();
+    const isCompleted =
+      state === 'CLOCKED_OUT' ||
+      Boolean(effectiveRec.isCompleted || (effectiveRec.checkOut && effectiveRec.checkOut !== '-') || (effectiveRec as any).status === 'Completed');
+    const isOnBreak = isToday && !isCompleted && (state === 'ON_BREAK' || Boolean(effectiveRec.isOnBreak));
+    const isWorking =
+      isToday &&
+      !isCompleted &&
+      !isOnBreak &&
+      (state === 'WORKING' || Boolean(effectiveRec.checkIn && effectiveRec.checkIn !== '-'));
+
+    if (!isWorking && !isOnBreak) {
+      return { isWorking: false, isOnBreak: false, elapsed: 0 };
     }
-    return '00:00:00';
+    const empId = String((effectiveRec as any)?.employeeId || (effectiveRec as any)?.userId || '').trim();
+    const key = String(effectiveRec.id || `${empId}:${recDate}`);
+    const existing = recSeenAtRef.current.get(key);
+    let firstSeen: number;
+    if (!existing || existing.sig !== sig) {
+      firstSeen = liveClockNowMs;
+      recSeenAtRef.current.set(key, { sig, seenAtMs: firstSeen });
+    } else {
+      firstSeen = existing.seenAtMs;
+    }
+    return {
+      isWorking,
+      isOnBreak,
+      elapsed: Math.max(0, Math.floor((liveClockNowMs - firstSeen) / 1000)),
+    };
+  };
+
+  const getRecordBreakDisplay = (rec: AttendanceRecord) => {
+    const effectiveRec = getLiveMergedRecord(rec);
+    const baseStr =
+      typeof effectiveRec.breakHours === 'string' && effectiveRec.breakHours
+        ? effectiveRec.breakHours
+        : effectiveRec.formattedTotalBreak && effectiveRec.formattedTotalBreak !== '0s' && effectiveRec.formattedTotalBreak !== '00h 00m 00s'
+          ? effectiveRec.formattedTotalBreak
+          : '00:00:00';
+    const stateSig = String((effectiveRec as any).attendanceState || effectiveRec.status || '');
+    const { isOnBreak, elapsed } = getLiveRowElapsed(effectiveRec, `${baseStr}|${stateSig}|brk`);
+    if (isOnBreak && elapsed > 0) {
+      return formatSecondsToColonHMS(parseColonTimeToSeconds(baseStr) + elapsed);
+    }
+    return baseStr;
   };
 
   const getRecordActiveWorkedDisplay = (rec: AttendanceRecord) => {
-    if (typeof rec.formattedWorkingHours === 'string' && rec.formattedWorkingHours) return rec.formattedWorkingHours;
-    const durFmt = String((rec as any).durationFormatted || '');
-    if (durFmt && durFmt !== '00:00:00') return durFmt;
-    return '00:00:00';
+    const effectiveRec = getLiveMergedRecord(rec);
+    const baseStr =
+      typeof effectiveRec.formattedWorkingHours === 'string' && effectiveRec.formattedWorkingHours
+        ? effectiveRec.formattedWorkingHours
+        : String((effectiveRec as any).durationFormatted || '') || '00:00:00';
+    const stateSig = String((effectiveRec as any).attendanceState || effectiveRec.status || '');
+    const { isWorking, elapsed } = getLiveRowElapsed(effectiveRec, `${baseStr}|${stateSig}|wrk`);
+    if (isWorking && elapsed > 0) {
+      return formatSecondsToColonHMS(parseColonTimeToSeconds(baseStr) + elapsed);
+    }
+    return baseStr;
   };
 
   const parseColonTimeToSeconds = (str?: string): number => {

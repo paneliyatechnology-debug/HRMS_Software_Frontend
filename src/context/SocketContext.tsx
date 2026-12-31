@@ -889,6 +889,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       if (isForMe) {
         window.dispatchEvent(new CustomEvent('hrms_attendance_live', { detail: payload || null }));
       }
+      window.dispatchEvent(new CustomEvent('hrms_attendance_office_live', { detail: payload || null }));
       // Only trigger API fallback for the affected user when socket lacks full logic
       if (!payload?.logic && isForMe) {
         clearApiCache('attendance');

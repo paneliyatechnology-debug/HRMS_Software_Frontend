@@ -2005,19 +2005,24 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         }))
         .filter((p) => (p.type === 'BREAK_START' || p.type === 'BREAK_END') && Number.isFinite(p.ms))
         .sort((a, b) => a.ms - b.ms);
-      let openBreak: { type: string; punchedAt: string } | null = null;
+      let openBreak: { type: string; punchedAt: string; ms: number } | null = null;
+      let lastPushedMs = inMs;
       for (const b of sortedBreaks) {
-        const within = b.ms > inMs && (outMs === null || b.ms < outMs);
+        const within = b.ms > lastPushedMs && (outMs === null || b.ms < outMs);
         if (!within) continue;
         if (b.type === 'BREAK_START' && !openBreak) {
-          openBreak = { type: 'BREAK_START', punchedAt: new Date(b.ms).toISOString() };
-        } else if (b.type === 'BREAK_END' && openBreak) {
-          punchesPayload.push(openBreak, { type: 'BREAK_END', punchedAt: new Date(b.ms).toISOString() });
+          openBreak = { type: 'BREAK_START', punchedAt: new Date(b.ms).toISOString(), ms: b.ms };
+        } else if (b.type === 'BREAK_END' && openBreak && b.ms > openBreak.ms) {
+          punchesPayload.push(
+            { type: openBreak.type, punchedAt: openBreak.punchedAt },
+            { type: 'BREAK_END', punchedAt: new Date(b.ms).toISOString() },
+          );
+          lastPushedMs = b.ms;
           openBreak = null;
         }
       }
-      if (openBreak && outMs === null) {
-        punchesPayload.push(openBreak);
+      if (openBreak && outMs === null && openBreak.ms > lastPushedMs) {
+        punchesPayload.push({ type: openBreak.type, punchedAt: openBreak.punchedAt });
       }
       if (outIso) {
         punchesPayload.push({ type: 'OUT', punchedAt: outIso });

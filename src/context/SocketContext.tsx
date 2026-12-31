@@ -273,20 +273,15 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       typeof window !== 'undefined' &&
       (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
     if (isLocalhostOrigin) {
-      // Prevent localhost dev from registering/receiving push notifications meant for live/dev domain
+      // Prevent localhost dev from registering/receiving push notifications without calling FCM/backend APIs
       void (async () => {
         try {
           if (!('serviceWorker' in navigator)) return;
           const regs = await navigator.serviceWorker.getRegistrations();
-          const hasFcmSw = regs.some((reg) => reg.active?.scriptURL?.includes('firebase-messaging-sw.js'));
-          if (!hasFcmSw) return;
-          const existingRes = await requestFcmToken().catch(() => null);
-          if (existingRes?.token) {
-            await api.removeFcmToken(existingRes.token).catch(() => { });
-          }
-          await clearFcmToken();
           for (const reg of regs) {
-            if (reg.active?.scriptURL?.includes('firebase-messaging-sw.js')) {
+            const scriptUrl =
+              reg.active?.scriptURL || reg.waiting?.scriptURL || reg.installing?.scriptURL || '';
+            if (scriptUrl.includes('firebase-messaging-sw.js')) {
               await reg.unregister();
             }
           }
@@ -305,63 +300,20 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       return;
     }
 
-    let cancelled = false;
-    let gestureAttached = false;
-    const tryAutoEnable = async () => {
+    const syncFromSession = () => {
       const cachedToken = getCachedFcmTokenForUser(user.id);
       if (cachedToken && getNotificationPermissionState() === 'granted') {
         setFcmToken(cachedToken);
         setFcmEnabled(true);
         setFcmPermission('granted');
         setFcmError(null);
-        return;
-      }
-      try {
-        if (!fcmAutoEnableInFlight) {
-          fcmAutoEnableInFlight = requestFcmToken().finally(() => {
-            fcmAutoEnableInFlight = null;
-          });
-        }
-        const res = await fcmAutoEnableInFlight;
-        if (cancelled || !res) return;
-        setFcmPermission(res.permission);
-        if (res.token) {
-          const savedPair = `${user.id}:${res.token}`;
-          const alreadySaved =
-            fcmSavedInSession === savedPair ||
-            isSessionFcmTokenRegistered(user.id, res.token);
-          if (!alreadySaved) {
-            fcmSavedInSession = savedPair;
-            try {
-              await api.saveFcmToken(res.token);
-              setSessionFcmToken(user.id, res.token);
-            } catch {
-              if (fcmSavedInSession === savedPair) fcmSavedInSession = '';
-            }
-          }
-          if (cancelled) return;
-          if (typeof window !== 'undefined') localStorage.setItem(key, 'true');
-          setFcmToken(res.token);
-          setFcmEnabled(true);
-          setFcmError(null);
-          return;
-        }
-        if (res.permission === 'default' && typeof window !== 'undefined' && !gestureAttached) {
-          gestureAttached = true;
-          const onFirstGesture = () => {
-            window.removeEventListener('pointerdown', onFirstGesture);
-            void tryAutoEnable();
-          };
-          window.addEventListener('pointerdown', onFirstGesture, { once: true });
-        }
-      } catch {
-        // ignore silent auto-enable errors
       }
     };
 
-    void tryAutoEnable();
+    syncFromSession();
+    window.addEventListener('hrms_fcm_session_updated', syncFromSession);
     return () => {
-      cancelled = true;
+      window.removeEventListener('hrms_fcm_session_updated', syncFromSession);
     };
   }, [isAuthenticated, user?.id]);
 

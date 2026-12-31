@@ -4,7 +4,15 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { User, Role } from '../types/hrms';
 import { api, clearApiCache } from '../lib/api';
 import { emitAttendanceSocket, isAttendanceSocketConnected } from '../lib/attendanceSocket';
-import { signInWithGooglePopup } from '../lib/firebase';
+import {
+  signInWithGooglePopup,
+  hasFirebaseWebConfig,
+  getNotificationPermissionState,
+  requestFcmToken,
+  getSessionFcmToken,
+  isSessionFcmTokenRegistered,
+  setSessionFcmToken,
+} from '../lib/firebase';
 import { findOrganizationByEmail } from '../lib/companyService';
 import { purgeLocalBusinessData } from '../lib/storageCleanup';
 import { getCookie, setCookie, removeCookie, purgeAuthLocalStorage } from '../lib/cookies';
@@ -607,7 +615,31 @@ const finalizeAuthSession = async (res: any, fallbackOrg?: { role?: string; comp
   setCookie('hrms_current_role', userRole);
   saveAuthUserCookie(enriched);
   purgeAuthLocalStorage();
+  void initializeFcmForLoggedInUser(enriched.id);
   return { userRole, faceKioskOnly: Boolean((enriched as any)?.faceKioskOnly) };
+};
+
+const initializeFcmForLoggedInUser = async (userId?: string) => {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    const key = `hrms_fcm_enabled_${userId}`;
+    if (localStorage.getItem(key) === 'false') return;
+    const perm = getNotificationPermissionState();
+    if (!hasFirebaseWebConfig() || perm === 'denied' || perm === 'unsupported') return;
+    if (getSessionFcmToken(userId) && perm === 'granted') return;
+
+    const res = await requestFcmToken();
+    if (res?.token) {
+      if (!isSessionFcmTokenRegistered(userId, res.token)) {
+        await api.saveFcmToken(res.token);
+      }
+      setSessionFcmToken(userId, res.token);
+      localStorage.setItem(key, 'true');
+      window.dispatchEvent(new CustomEvent('hrms_fcm_session_updated'));
+    }
+  } catch {
+    // ignore silent login FCM warm-up errors
+  }
 };
 
 const login = async (
@@ -701,6 +733,7 @@ const loginAsAdmin = async (
       setCookie('hrms_current_role', userRole);
       saveAuthUserCookie(enriched);
       purgeAuthLocalStorage();
+      void initializeFcmForLoggedInUser(enriched.id);
       return { success: true };
     }
     return { success: false, message: res?.message || 'Invalid Admin credentials.' };
@@ -745,6 +778,7 @@ const loginAsEmployee = async (
       setCookie('hrms_current_role', userRole);
       saveAuthUserCookie(enriched);
       purgeAuthLocalStorage();
+      void initializeFcmForLoggedInUser(enriched.id);
       return { success: true };
     }
     return { success: false, message: res?.message || 'Invalid employee credentials.' };

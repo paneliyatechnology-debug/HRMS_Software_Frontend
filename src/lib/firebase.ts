@@ -105,7 +105,27 @@ export async function registerFcmServiceWorker(): Promise<ServiceWorkerRegistrat
   return reg;
 }
 
+let inFlightFcmTokenPromise: Promise<{
+  token: string | null;
+  permission: NotificationPermission | 'unsupported';
+  error?: string;
+}> | null = null;
+
 export async function requestFcmToken(): Promise<{
+  token: string | null;
+  permission: NotificationPermission | 'unsupported';
+  error?: string;
+}> {
+  if (inFlightFcmTokenPromise) {
+    return inFlightFcmTokenPromise;
+  }
+  inFlightFcmTokenPromise = requestFcmTokenInternal().finally(() => {
+    inFlightFcmTokenPromise = null;
+  });
+  return inFlightFcmTokenPromise;
+}
+
+async function requestFcmTokenInternal(): Promise<{
   token: string | null;
   permission: NotificationPermission | 'unsupported';
   error?: string;

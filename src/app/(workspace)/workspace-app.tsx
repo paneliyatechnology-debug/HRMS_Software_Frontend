@@ -199,12 +199,23 @@ useEffect(() => {
   }
 }, [isAuthenticated, portalMode, user]);
 
-// Auto-sync office Wi-Fi IP when Admin opens the workspace from office geofence
+// Auto-sync office Wi-Fi IP once per session when Admin opens the workspace from office geofence
 useEffect(() => {
   if (!isAuthenticated || isLoading || !user?.id) return;
   if (String(user.role || '').toUpperCase() !== 'ADMIN') return;
   if (!planGate.checked || !planGate.premium) return;
   if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+  const syncKey = `hrms_geofence_ip_synced_${user.id}`;
+  try {
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(syncKey) === '1') {
+      return;
+    }
+    if (typeof sessionStorage !== 'undefined') {
+      sessionStorage.setItem(syncKey, '1');
+    }
+  } catch {
+    // ignore storage access errors
+  }
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       void api
@@ -213,9 +224,17 @@ useEffect(() => {
           longitude: pos.coords.longitude,
           accuracy: pos.coords.accuracy,
         })
-        .catch(() => {});
+        .catch(() => {
+          try {
+            if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(syncKey);
+          } catch {}
+        });
     },
-    () => {},
+    () => {
+      try {
+        if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(syncKey);
+      } catch {}
+    },
     { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
   );
 }, [isAuthenticated, isLoading, user?.id, user?.role, planGate.checked, planGate.premium]);

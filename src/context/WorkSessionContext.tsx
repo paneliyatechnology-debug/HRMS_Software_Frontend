@@ -662,7 +662,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     lastRefreshAtRef.current = now;
     try {
       const data: any = await api.getAttendanceLogic();
-      wfhApprovedTodayRef.current = Boolean(data?.wfhApprovedToday);
+      wfhApprovedTodayRef.current = Boolean(data?.verificationPolicy?.wfhApprovedToday ?? data?.wfhApprovedToday);
       if (data?.logic) {
         applyAttendanceLogic(data);
         return;

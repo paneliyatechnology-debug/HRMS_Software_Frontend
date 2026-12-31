@@ -1442,10 +1442,12 @@ async function listVerificationAudits(params?: { outcome?: string; userId?: stri
 }
 
 // 19. GET /attendance?type=today-status (Today live attendance status & clock rules)
-async function getAttendanceLogic() {
+async function getAttendanceLogic(options?: { view?: 'compact' | 'default' }) {
   try {
     // Short 3s TTL prevents burst duplicate calls from simultaneous socket events
-    return await deduplicatedGet('/attendance', { params: { type: 'today-status' } }, 3000);
+    const params: Record<string, string> = { type: 'today-status' };
+    if (options?.view === 'compact') params.view = 'compact';
+    return await deduplicatedGet('/attendance', { params }, 3000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -1456,9 +1458,11 @@ async function getAttendanceLogic() {
   }
 }
 
-async function getMyAttendanceLogic() {
+async function getMyAttendanceLogic(options?: { view?: 'compact' | 'default' }) {
   try {
-    return await deduplicatedGet('/attendance/my', { params: { type: 'today-status' } }, 3000);
+    const params: Record<string, string> = { type: 'today-status' };
+    if (options?.view === 'compact') params.view = 'compact';
+    return await deduplicatedGet('/attendance/my', { params }, 3000);
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -1813,8 +1817,8 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
   else status = 'Present';
 
   const lastPunchType = punches.length > 0 ? String(punches[punches.length - 1]?.type || '').toUpperCase() : '';
-  const isOnBreak = Boolean(a.isOnBreak) || lastPunchType === 'BREAK' || lastPunchType === 'BREAK_START';
-  const isCompleted = Boolean(a.isCompleted || checkOut) || lastPunchType === 'OUT';
+  const isOnBreak = a.attendanceState === 'ON_BREAK' || Boolean(a.isOnBreak) || lastPunchType === 'BREAK' || lastPunchType === 'BREAK_START';
+  const isCompleted = a.attendanceState === 'CLOCKED_OUT' || Boolean(a.isCompleted || checkOut) || lastPunchType === 'OUT';
 
   const punchPhoto = punches.find((p: any) => p?.photoUrl || p?.avatarUrl);
   return {
@@ -1860,7 +1864,13 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
     isOnBreak,
     isCompleted,
     breakDurationMinutes: a.breakDurationMinutes || a.breakMinutes || 0,
-    workingHours: a.workingHours || a.workHours || (a.totalMinutes ? Math.round((Number(a.totalMinutes) / 60) * 100) / 100 : 0),
+    breakSeconds: typeof a.breakSecondsAtServerTime === 'number' ? a.breakSecondsAtServerTime : Number(a.breakSeconds || 0),
+    activeSeconds: typeof a.workedSecondsAtServerTime === 'number' ? a.workedSecondsAtServerTime : Number(a.activeSeconds || 0),
+    workedSecondsAtServerTime: typeof a.workedSecondsAtServerTime === 'number' ? a.workedSecondsAtServerTime : undefined,
+    breakSecondsAtServerTime: typeof a.breakSecondsAtServerTime === 'number' ? a.breakSecondsAtServerTime : undefined,
+    attendanceState: a.attendanceState || undefined,
+    stateVersion: typeof a.stateVersion === 'number' ? a.stateVersion : undefined,
+    workingHours: a.workingHours || a.workHours || (typeof a.workedSecondsAtServerTime === 'number' ? Math.round((a.workedSecondsAtServerTime / 3600) * 100) / 100 : (a.totalMinutes ? Math.round((Number(a.totalMinutes) / 60) * 100) / 100 : 0)),
     overtimeHours: a.overtimeHours || 0,
     status: status,
     isWFH: Boolean(a.isWFH) || String(a.workMode || '').toLowerCase().includes('home'),
@@ -4816,9 +4826,9 @@ async function listAttendancePaginated(params?: {
             : [];
     const mapped = rawList.map(backendAttendanceToFrontend);
     const meta = extractPaginationMeta(res, mapped.length, page, limit);
-    return { records: mapped, ...meta };
+    return { records: mapped, summary: res?.summary || null, ...meta };
   } catch {
-    return { records: [], total: 0, page, totalPages: 1 };
+    return { records: [], summary: null, total: 0, page, totalPages: 1 };
   }
 }
 

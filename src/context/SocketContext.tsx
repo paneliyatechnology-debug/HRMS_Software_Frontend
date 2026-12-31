@@ -874,6 +874,15 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         }
         stateVersionsByRecord.set(stateKey, { version, serverTimeMs: Number.isFinite(serverTimeMs) ? serverTimeMs : Date.now() });
       }
+      if (payload?.summary) {
+        window.dispatchEvent(new CustomEvent('hrms_attendance_summary_live', {
+          detail: {
+            summary: payload.summary,
+            summaryRevision: Number(payload.summaryRevision || 0),
+            companyId: payload.companyId || '',
+          },
+        }));
+      }
       if (isForMe) {
         window.dispatchEvent(new CustomEvent('hrms_attendance_live', { detail: payload || null }));
       }

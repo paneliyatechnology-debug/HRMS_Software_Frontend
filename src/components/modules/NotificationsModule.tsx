@@ -114,9 +114,13 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
     noticesError,
     readNoticeIds,
     unreadNoticesCount,
+    hasMoreNotices,
     markNoticeRead,
     markAllNoticesRead,
+    deleteNotice,
+    clearAllNotices,
     refreshNotices,
+    loadMoreNotices,
     fcmPermission,
     fcmConfigured,
     fcmEnabled,
@@ -318,6 +322,17 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
               <span>Mark all read</span>
             </button>
           )}
+          {notices.length > 0 && (
+            <button
+              type="button"
+              onClick={clearAllNotices}
+              className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 font-semibold text-xs shadow-2xs transition-colors cursor-pointer"
+              title="Clear all notifications"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -412,27 +427,54 @@ export const NotificationsModule: React.FC<NotificationsModuleProps> = ({
                               <p className="text-xs text-[#64748B] line-clamp-1 mt-0.5">{notice.message}</p>
                             )}
                             <span className="text-[11px] text-[#64748B] font-medium block mt-0.5">
-                              {formatRelativeTime(notice.createdAt)}
+                              {notice.displayDate && notice.displayTime
+                                ? `${notice.displayDate} · ${notice.displayTime}`
+                                : formatRelativeTime(notice.createdAt)}
                             </span>
                           </div>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleViewNotice(notice);
-                          }}
-                          className="h-[34px] px-3.5 rounded-[10px] text-xs font-semibold text-[#166534] bg-[#E5F5EB]/70 hover:bg-[#E5F5EB] transition-colors shrink-0 cursor-pointer"
-                        >
-                          View
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleViewNotice(notice);
+                            }}
+                            className="h-[34px] px-3.5 rounded-[10px] text-xs font-semibold text-[#166534] bg-[#E5F5EB]/70 hover:bg-[#E5F5EB] transition-colors shrink-0 cursor-pointer"
+                          >
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteNotice(notice.id);
+                            }}
+                            title="Delete notification"
+                            className="h-[34px] w-[34px] rounded-[10px] flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
                 </div>
               </div>
             ))}
+            {hasMoreNotices && (
+              <div className="py-3 flex justify-center border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => void loadMoreNotices()}
+                  disabled={noticesLoading}
+                  className="px-4 py-1.5 rounded-lg border border-[#E2EAE5] text-xs font-semibold text-[#166534] hover:bg-[#F3FAF6] transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {noticesLoading ? 'Loading...' : 'Load older notifications'}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

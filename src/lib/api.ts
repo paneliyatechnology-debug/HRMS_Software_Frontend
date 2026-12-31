@@ -3204,40 +3204,6 @@ async function deleteAnnouncement(id: string) {
   }
 }
 
-async function listNotices(params?: { search?: string }) {
-  try {
-    const query = params?.search?.trim() ? { search: params.search.trim() } : undefined;
-    const data = await deduplicatedGet('/notifications', query ? { params: query } : undefined);
-    const rows = Array.isArray(data?.data) ? data.data : [];
-    return rows.map((row: any) => ({
-      id: String(row.id || ''),
-      kind: String(row.kind || 'message'),
-      title: String(row.title || ''),
-      message: String(row.message || ''),
-      module: String(row.module || ''),
-      createdAt: String(row.createdAt || ''),
-    }));
-  } catch (error) {
-    const message = axios.isAxiosError(error)
-      ? error.response?.data?.message
-      : error instanceof Error
-        ? error.message
-        : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to load notifications.');
-  }
-}
-
-
-async function markNoticeRead(id: string) {
-  const res = await http.patch(`/notifications/${encodeURIComponent(id)}/read`);
-  return res.data;
-}
-
-async function markAllNoticesRead() {
-  const res = await http.patch('/notifications/read-all');
-  return res.data;
-}
-
 async function saveFcmToken(token: string) {
   const res = await http.post('/notifications/fcm-token', { token }, { headers: { 'Content-Type': 'application/json' } });
   return res.data;
@@ -6201,9 +6167,6 @@ export const api = new Proxy({
   createAnnouncement,
   getAnnouncements,
   deleteAnnouncement,
-  listNotices,
-  markNoticeRead,
-  markAllNoticesRead,
   saveFcmToken,
   removeFcmToken,
   listDirectChat,

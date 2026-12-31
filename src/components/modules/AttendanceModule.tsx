@@ -2581,165 +2581,34 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   const exportCSV = () => {
-    const rows: Array<Array<string | number>> = [];
-    let fileName = '';
-
+    const params: Record<string, string | number> = {};
     if (isEmployeeView) {
-      const todayDateStr = getTodayDateString();
-      fileName = `My_Attendance_Records_${todayDateStr}.xlsx`;
-      rows.push(['Date', 'Employee ID', 'Employee Name', 'Clock In', 'Clock Out', 'Break Time', 'Worked Duration', 'Status']);
-
-      let list = filteredEmployeeDailyRecords.length > 0 ? [...filteredEmployeeDailyRecords] : (empStartDate || empEndDate ? [] : records.filter(isMyAttendanceRecord));
-
-      // If list is empty, synthesize today's record from live work session or today's record fallback
-      if (list.length === 0) {
-        const todayRec = selfEmployee ? getEmpTodayRecord(selfEmployee) : null;
-        if (todayRec) {
-          list = [todayRec];
-        } else {
-          list = [{
-            id: `ws-${todayDateStr}`,
-            employeeId: selfEmployee.id || myEmpId,
-            employeeName: `${selfEmployee.firstName} ${selfEmployee.lastName}`.trim(),
-            employeeCode: selfEmployee.employeeCode,
-            date: todaySummary?.todayDate || todayDateStr,
-            checkIn: formatIsoTo12HourTime(activeSession?.startTime || lastCompletedSession?.startTime) || '-',
-            checkOut: formatIsoTo12HourTime(lastCompletedSession?.endTime) || (activeSession ? 'Working...' : '-'),
-            status: activeSession ? (activeSession.status === 'ON_BREAK' ? 'On Break' : 'Working') : (lastCompletedSession ? 'Completed' : 'Present'),
-            isCompleted: Boolean(!activeSession && lastCompletedSession),
-            formattedTotalBreak: todaySummary?.totalBreakFormatted || '00h 00m 00s',
-            durationFormatted: todaySummary?.totalDurationFormatted || lastCompletedSession?.durationFormatted || '00:00:00',
-          } as any];
-        }
+      if (empStartDate) params.startDate = empStartDate;
+      if (empEndDate) params.endDate = empEndDate;
+      if (!empStartDate && !empEndDate) {
+        params.month = currentMonthIdx + 1;
+        params.year = currentYearNum;
       }
-
-      list.forEach((rec) => {
-        let rawDate =
-          rec.date ||
-          (rec as any).todayDate ||
-          (rec as any).attendanceDate ||
-          (rec as any).workDate ||
-          (rec as any).startTime ||
-          (rec as any).startedAt ||
-          (rec as any).createdAt ||
-          (rec as any).serverTime ||
-          todaySummary?.todayDate ||
-          workStatusData?.todaySummary?.todayDate ||
-          todayDateStr;
-
-        if (typeof rawDate === 'string' && rawDate.includes('T')) {
-          rawDate = rawDate.split('T')[0];
-        }
-
-        const dateIso = String(rawDate || todayDateStr);
-        const dateFormatted = formatDailyDate(dateIso).formatted;
-        const dateStr = dateFormatted && dateFormatted !== '-' ? dateFormatted : dateIso;
-
-        const empCode = selfEmployee?.employeeCode || rec.employeeCode || selfEmployee?.id || '';
-        const empName = `${selfEmployee?.firstName || ''} ${selfEmployee?.lastName || ''}`.trim();
-        const checkIn = rec.checkIn || '-';
-        const checkOut = rec.checkOut || (rec.isCompleted ? 'Completed' : ((rec.status as string) === 'Working' ? 'Working...' : '-'));
-        const breakStr = getRecordBreakDisplay(rec);
-        const workHours = getRecordActiveWorkedDisplay(rec);
-        const status = rec.status || 'Present';
-        rows.push([dateStr, empCode, empName, checkIn, checkOut, breakStr, workHours, status]);
-      });
-    } else if (resolvedTab === 'today') {
-      const todayDateStr = getTodayDateString();
-      fileName = `Attendance_Workforce_${todayDateStr}.xlsx`;
-      rows.push(['Date', 'Employee ID', 'Employee Name', 'Department', 'Clock In', 'Clock Out', 'Break Time', 'Active Worked', 'Working Hours', 'Status', 'Office / Location', 'Device / IP']);
-
-      visibleEmployees.forEach((emp) => {
-        const rec = getEmpTodayRecord(emp);
-        const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '-') || (rec as any).status === 'Completed');
-        const isOnBreak = rec && !isDone && Boolean(rec.isOnBreak);
-        const isWorking = rec && !isDone && !isOnBreak && Boolean(rec.checkIn && rec.checkIn !== '-');
-
-        const liveSecs = rec ? getLiveActiveSeconds(rec) : 0;
-        const breakSecs = rec ? getLiveBreakSeconds(rec) : 0;
-
-        let rawEmpDate =
-          rec?.date ||
-          (rec as any)?.todayDate ||
-          (rec as any)?.attendanceDate ||
-          (rec as any)?.startTime ||
-          (rec as any)?.createdAt ||
-          todayDateStr;
-        if (typeof rawEmpDate === 'string' && rawEmpDate.includes('T')) {
-          rawEmpDate = rawEmpDate.split('T')[0];
-        }
-        const empDateIso = String(rawEmpDate || todayDateStr);
-        const empDateFormatted = formatDailyDate(empDateIso).formatted;
-        const dateStr = empDateFormatted && empDateFormatted !== '-' ? empDateFormatted : empDateIso;
-
-        const empCode = emp.employeeCode || emp.id || '';
-        const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
-        const dept = emp.departmentName || 'General';
-        const checkIn = rec?.checkIn || '-';
-        const checkOut = rec?.checkOut || (isWorking ? 'In Progress' : '-');
-
-        const breakTimeStr = (rec as any)?.formattedTotalBreak || (breakSecs > 0 ? formatSecondsToWords(breakSecs) : rec?.breakDurationMinutes ? `${rec.breakDurationMinutes}m` : '0m');
-        const activeWorkedStr = rec ? getRecordActiveWorkedDisplay(rec) : '00:00:00';
-        const workingHoursStr = rec?.workingHours ? rec.workingHours.toFixed(2) : (liveSecs > 0 ? (liveSecs / 3600).toFixed(2) : '0.00');
-
-        const statusStr = rec
-          ? (isOnBreak ? 'On Break' : isWorking ? 'Working Now' : isDone ? 'Shift Completed' : rec.status || 'Present')
-          : 'Not Punched';
-
-        const officeLoc = (rec as any)?.officeLocationName || '';
-        const devInfo = (rec as any)?.deviceInfo || rec?.checkInDevice?.deviceType || 'Web Punch';
-        const ip = (rec as any)?.ipAddress || '';
-        const deviceIpStr = ip ? `${devInfo} (${ip})` : devInfo;
-
-        rows.push([dateStr, empCode, empName, dept, checkIn, checkOut, breakTimeStr, activeWorkedStr, workingHoursStr, statusStr, officeLoc, deviceIpStr]);
-      });
-    } else if (resolvedTab === 'summary') {
-      fileName = `Attendance_Summary_${selectedMonth}_${selectedYear}.xlsx`;
-      rows.push(['Employee ID', 'Employee Name', 'Department', 'Month', 'Year', 'Present Days', 'Half Days', 'Absent Days', 'Total Work Hours', 'Daily Average (Hrs)']);
-
-      visibleEmployees.forEach((emp) => {
-        const m = getEmployeeMonthlyMetrics(emp);
-        const empCode = emp.employeeCode || emp.id || '';
-        const empName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim();
-        const dept = emp.departmentName || 'General';
-
-        rows.push([empCode, empName, dept, selectedMonth, selectedYear, m.presentDays, m.halfDays, m.absentDays, m.totalHours, m.avgDailyHours]);
-      });
+    } else if (detailEmp) {
+      params.employeeId = detailEmp.id;
+      params.month = currentMonthIdx + 1;
+      params.year = currentYearNum;
+    } else if ((resolvedTab as string) === 'summary') {
+      params.month = currentMonthIdx + 1;
+      params.year = currentYearNum;
     } else {
-      const todayDateStr = getTodayDateString();
-      fileName = `Attendance_Records_${todayDateStr}.xlsx`;
-      rows.push(['Date', 'Employee ID', 'Employee Name', 'Department', 'Clock In', 'Clock Out', 'Break Time', 'Work Hours', 'Status']);
-      records.forEach((rec) => {
-        const emp = effectiveEmployees.find((e) => e.id === rec.employeeId);
-        const empCode = emp?.employeeCode || rec.employeeId || '';
-        const empName = emp ? `${emp.firstName} ${emp.lastName}` : (rec as any).employeeName || 'Staff';
-        const dept = emp?.departmentName || 'General';
-
-        let rawDate =
-          rec.date ||
-          (rec as any).todayDate ||
-          (rec as any).attendanceDate ||
-          (rec as any).startTime ||
-          (rec as any).createdAt ||
-          todayDateStr;
-        if (typeof rawDate === 'string' && rawDate.includes('T')) {
-          rawDate = rawDate.split('T')[0];
-        }
-        const dateIso = String(rawDate || todayDateStr);
-        const dateFormatted = formatDailyDate(dateIso).formatted;
-        const dateStr = dateFormatted && dateFormatted !== '-' ? dateFormatted : dateIso;
-
-        const checkIn = rec.checkIn || '-';
-        const checkOut = rec.checkOut || '-';
-        const breakStr = getRecordBreakDisplay(rec);
-        const workHours = getRecordActiveWorkedDisplay(rec);
-        const status = rec.status || 'Present';
-
-        rows.push([dateStr, empCode, empName, dept, checkIn, checkOut, breakStr, workHours, status]);
-      });
+      if (startDate) params.startDate = startDate;
+      if (endDate) params.endDate = endDate;
+      if (selectedDept && selectedDept !== 'All') params.departmentId = selectedDept;
+      if (selectedEmp && selectedEmp !== 'All') params.employeeId = selectedEmp;
     }
-
-    exportAutoFitExcel(rows, fileName, 'Attendance');
+    void api.exportAttendanceCsv(params).catch((err) => {
+      showToast({
+        title: 'Export Failed',
+        message: err instanceof Error ? err.message : 'Unable to download attendance export.',
+        type: 'error',
+      });
+    });
   };
 
   return (

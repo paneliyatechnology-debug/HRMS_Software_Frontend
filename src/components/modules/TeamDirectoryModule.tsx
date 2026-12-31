@@ -521,25 +521,11 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   }, [teamOptions, teamsMeta, people]);
 
   const handleExportCsv = () => {
-    const headers = ['Name', 'Designation', 'Department', 'Team', 'Reports To', 'Status'];
-    const rows = filteredPeople.map((p) => [
-      p.name,
-      p.designation,
-      p.department,
-      p.teamName,
-      p.reportingManagerName,
-      p.status,
-    ]);
-    const csv = [headers, ...rows]
-      .map((row) => row.map((cell) => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'company-directory.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    void api
+      .exportUsersCsv({
+        ...(appliedSearch.trim() ? { search: appliedSearch.trim() } : {}),
+      })
+      .catch(() => {});
   };
 
   const applySearchNow = (e?: React.FormEvent) => {

@@ -4263,16 +4263,50 @@ async function getPayrollPfReport(year: number, month: number) {
   return await deduplicatedGet('/payroll/reports', { params: { type: 'pf', year, month } });
 }
 
-async function exportPayrollCsv(year: number, month: number) {
-  const response = await http.get('/payroll/reports/export', { params: { year, month }, responseType: 'blob' });
+async function downloadBackendExport(path: string, params?: Record<string, any>, fallbackFilename = 'export.csv') {
+  const response = await http.get(path, { params, responseType: 'blob' });
+  const disposition = String((response.headers as Record<string, unknown>)?.['content-disposition'] || '');
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  const filename = match?.[1] || fallbackFilename;
   const link = document.createElement('a');
   const url = URL.createObjectURL(response.data as Blob);
   link.href = url;
-  link.download = `payroll-${year}-${String(month).padStart(2, '0')}.csv`;
+  link.download = filename;
   document.body.appendChild(link);
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+}
+
+async function exportPayrollCsv(year: number, month: number) {
+  await downloadBackendExport('/payroll/reports/export', { year, month }, `payroll-${year}-${String(month).padStart(2, '0')}.csv`);
+}
+
+async function exportAttendanceCsv(params?: {
+  date?: string;
+  startDate?: string;
+  endDate?: string;
+  month?: number | string;
+  year?: number | string;
+  employeeId?: string;
+  departmentId?: string;
+}) {
+  await downloadBackendExport('/attendance/export', params, 'attendance-export.csv');
+}
+
+async function exportLeavesCsv(params?: {
+  status?: string;
+  year?: number | string;
+  month?: number | string;
+  dateFrom?: string;
+  dateTo?: string;
+  employeeId?: string;
+}) {
+  await downloadBackendExport('/leaves/export', params, 'leaves-export.csv');
+}
+
+async function exportUsersCsv(params?: { search?: string; status?: string }) {
+  await downloadBackendExport('/users/export', params, 'employees-export.csv');
 }
 
 async function saveBankDetails(payload: { bankName: string; accountHolderName: string; accountNumber: string; ifsc: string }) {
@@ -6251,6 +6285,9 @@ export const api = new Proxy({
   getPayrollDepartmentReport,
   getPayrollPfReport,
   exportPayrollCsv,
+  exportAttendanceCsv,
+  exportLeavesCsv,
+  exportUsersCsv,
   updatePayrollStatus: (id: string, _payload?: any) => markPayslipPaid(id),
   getPayslip,
   downloadPayslipFile,

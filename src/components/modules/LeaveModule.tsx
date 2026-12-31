@@ -919,19 +919,19 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   };
 
   const exportCSV = () => {
-    const rows: Array<Array<string | number>> = [
-      ['Employee', 'Department', 'Leave Date', 'Duration', 'Status', 'Type', 'Reason'],
-      ...displayedLeaves.map((l) => [
-        l.employeeName || '',
-        l.departmentName || '--',
-        `${l.startDate} to ${l.endDate}`,
-        `${l.daysCount} days`,
-        l.status || '',
-        l.leaveType || '',
-        l.reason || '',
-      ]),
-    ];
-    exportAutoFitExcel(rows, 'leaves_export.xlsx', 'Leave Requests');
+    void api
+      .exportLeavesCsv({
+        ...(selectedYear ? { year: selectedYear } : {}),
+        ...(selectedMonth ? { month: selectedMonth } : {}),
+        ...(statusFilter !== 'All' ? { status: statusFilter } : {}),
+      })
+      .catch((err) => {
+        showToast({
+          type: 'error',
+          title: 'Export Failed',
+          message: err instanceof Error ? err.message : 'Unable to download leaves export.',
+        });
+      });
   };
 
   const isEmployeePortalView = !canManageLeaves;

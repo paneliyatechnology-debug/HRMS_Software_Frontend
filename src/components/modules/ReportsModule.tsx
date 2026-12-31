@@ -332,74 +332,21 @@ export const ReportsModule: React.FC<ReportsModuleProps> = ({
   const exportSingleReport = async (type: SavedReportId) => {
     setLoading(true);
     try {
-      let csvContent = '';
-
+      const now = new Date();
       if (type === 'attendance') {
-        if (localAttendance.length === 0) {
-          showToast?.({ type: 'warning', title: 'No Data', message: 'No attendance records available to export.' });
-          return;
-        }
-        csvContent = 'Date,Employee ID,Employee Name,Clock In,Clock Out,Break Mins,Working Hours,Status\n';
-        localAttendance.forEach((a) => {
-          csvContent += `"${a.date || ''}","${a.employeeId || ''}","${a.employeeName || ''}","${a.checkIn || ''}","${a.checkOut || ''}",${a.breakDurationMinutes || 0},${a.workingHours || 0},"${a.status || ''}"\n`;
-        });
-      } else if (type === 'employees' || type === 'dept-cost') {
-        if (type === 'dept-cost') await ensurePayrollLoaded();
-        if (departmentRows.length === 0) {
-          showToast?.({ type: 'warning', title: 'No Data', message: 'No department records available to export.' });
-          return;
-        }
-        csvContent = 'Department,Code,Headcount,Present Ratio,Monthly Cost,Turnover %\n';
-        departmentRows.forEach((r) => {
-          csvContent += `"${r.dept}","${r.code}",${r.count},"${r.ratio}","${r.cost}","${r.turn}"\n`;
-        });
-      } else if (type === 'directory') {
-        if (localEmployees.length === 0) {
-          showToast?.({ type: 'warning', title: 'No Data', message: 'No employee records available to export.' });
-          return;
-        }
-        csvContent = 'Employee ID,Code,Name,Department,Designation,Joining Date,Email,Phone,Employment Type,Status\n';
-        localEmployees.forEach((e) => {
-          csvContent += `"${e.id}","${e.employeeCode || ''}","${e.firstName || ''} ${e.lastName || ''}","${e.departmentName || ''}","${e.designationTitle || ''}","${e.joiningDate || ''}","${e.email || ''}","${e.phone || ''}","${e.employmentType || ''}","${e.status || ''}"\n`;
-        });
+        await api.exportAttendanceCsv({ month: now.getMonth() + 1, year: now.getFullYear() });
+      } else if (type === 'directory' || type === 'employees' || type === 'dept-cost') {
+        await api.exportUsersCsv();
       } else if (type === 'leaves') {
-        const leavesList = await ensureLeavesLoaded();
-        if (leavesList.length === 0) {
-          showToast?.({ type: 'warning', title: 'No Data', message: 'No leave records available to export.' });
-          return;
-        }
-        csvContent = 'Employee ID,Employee Name,Leave Type,Start Date,End Date,Days,Reason,Status\n';
-        leavesList.forEach((l) => {
-          const days = l.daysCount ?? (l as any).days ?? 1;
-          const lType = l.leaveType ?? (l as any).type ?? 'Leave';
-          csvContent += `"${l.employeeId || ''}","${l.employeeName || ''}","${lType}","${l.startDate || ''}","${l.endDate || ''}",${days},"${(l.reason || '').replace(/"/g, '""')}","${l.status || ''}"\n`;
-        });
+        await api.exportLeavesCsv({ year: now.getFullYear() });
       } else if (type === 'payroll') {
-        const payrollList = await ensurePayrollLoaded();
-        if (payrollList.length === 0) {
-          showToast?.({ type: 'warning', title: 'No Data', message: 'No payroll records available to export.' });
-          return;
-        }
-        csvContent = 'Employee ID,Employee Name,Period,Basic,Allowances,Deductions,Net Salary,Status\n';
-        payrollList.forEach((p) => {
-          const period = p.payrollMonth || `${(p as any).month || ''} ${(p as any).year || ''}`.trim();
-          const deductions = (p as any).deductions ?? ((p.pfDeduction || 0) + (p.taxDeduction || 0));
-          csvContent += `"${p.employeeId || ''}","${p.employeeName || ''}","${period}",${p.basicSalary || 0},${p.allowances || 0},${deductions},${p.netSalary || 0},"${(p as any).status || 'Paid'}"\n`;
-        });
+        await api.exportPayrollCsv(now.getFullYear(), now.getMonth() + 1);
       }
-
-      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${companyLabel}_${type}_report.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
 
       showToast?.({
         type: 'success',
         title: 'Report Exported',
-        message: `Official ${type} CSV export generated successfully.`,
+        message: `Official ${type} CSV export downloaded from backend.`,
       });
     } catch (err: any) {
       showToast?.({ type: 'error', title: 'Export Failed', message: err.message || 'Could not export dataset.' });

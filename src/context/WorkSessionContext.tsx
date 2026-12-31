@@ -776,13 +776,8 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         });
         return false;
       }
-      const roleUpper = String(user?.role || '').toUpperCase();
-      const requiresFaceOrGeo =
-        !wfhApprovedTodayRef.current &&
-        ((canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
-          (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence')));
-      if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
-        if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
+      if (typeof window !== 'undefined' && !options?.workMode) {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
         return false;
       }
       setActionLoading(true);
@@ -1061,21 +1056,16 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
    */
   const checkOut = useCallback(
     async (options?: { workMode?: 'Office' | 'Work From Home' | string; note?: string }): Promise<boolean> => {
-      const roleUpper = String(user?.role || '').toUpperCase();
-      const requiresFaceOrGeo =
-        !wfhApprovedTodayRef.current &&
-        ((canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
-          (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence')));
-      if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
-        if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
-        return false;
-      }
       if (statusRef.current === 'on_break') {
         showToast({
           title: 'Clock-Out Blocked',
           message: 'Cannot clock out while break is active. Please click "Resume Work" first.',
           type: 'warning',
         });
+        return false;
+      }
+      if (typeof window !== 'undefined' && !options?.workMode) {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
         return false;
       }
       setActionLoading(true);

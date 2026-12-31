@@ -2807,7 +2807,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 id="btn-dashboard-clock-out"
                                 type="button"
                                 disabled={actionLoading || isOnBreak}
-                                onClick={() => setCheckOutModalOpen(true)}
+                                onClick={onOpenClockModal}
                                 className="px-4 py-1.5 rounded-full bg-[#075B3D] hover:bg-[#05452e] text-white border border-[#075B3D] shadow-2xs text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                                 title={
                                   isOnBreak

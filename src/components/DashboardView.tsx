@@ -246,8 +246,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }>({ stats: {}, charts: null, companies: [], plans: [], orders: [], support: [], loading: isSuperAdmin });
 
   const [liveTick, setLiveTick] = useState(0);
+  const mountTimeRef = React.useRef<number>(Date.now());
 
   useEffect(() => {
+    if (!user?.id) return;
     let active = true;
     if (!hasLoadedDashRef.current) {
       setDashLoading(true);
@@ -334,7 +336,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return () => {
       active = false;
     };
-  }, [isSuperAdmin, liveTick]);
+  }, [user?.id, isSuperAdmin, liveTick]);
 
   const loadPhotoRequests = async () => {
     // Dashboard uses only /api/dashboard
@@ -468,6 +470,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     void loadPhotoRequests();
   });
   useCompanyLive(['leaves', 'announcements', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
+    if (Date.now() - mountTimeRef.current < 3000) return;
     setLiveTick((t) => t + 1);
   });
 

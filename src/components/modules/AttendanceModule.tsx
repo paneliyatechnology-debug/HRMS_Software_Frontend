@@ -286,6 +286,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [dateLoading, setDateLoading] = useState(false);
   const [attendancePage, setAttendancePage] = useState(1);
   const [attendancePageSize, setAttendancePageSize] = useState(10);
+  const [pageSizeMenuOpen, setPageSizeMenuOpen] = useState(false);
+  const [attendanceTotal, setAttendanceTotal] = useState(0);
+  const [attendanceTotalPages, setAttendanceTotalPages] = useState(1);
   const [selectedMonth, setSelectedMonth] = useState(() => {
     const mNames = [
       'January', 'February', 'March', 'April', 'May', 'June',
@@ -361,9 +364,11 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   }, [employees, records]);
 
-  const fetchDateRangeRecords = useCallback(async (from: string, to: string) => {
+  const fetchDateRangeRecords = useCallback(async (from: string, to: string, pageOverride?: number, limitOverride?: number) => {
     if (!from || !to) {
       setDateRecords([]);
+      setAttendanceTotal(0);
+      setAttendanceTotalPages(1);
       return;
     }
     setDateLoading(true);
@@ -372,21 +377,16 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       const sameMonth = from.slice(0, 7) === to.slice(0, 7);
       const monthNum = Number(from.slice(5, 7));
       const yearNum = Number(from.slice(0, 4));
-      const collected: AttendanceRecord[] = [];
-      let pageNum = 1;
-      while (pageNum <= 20) {
-        const searchVal = attendanceSearch.trim();
-        const queryParams: Record<string, any> = isSingleDay
-          ? { date: from, startDate: from, endDate: to, page: pageNum, limit: 100, ...(searchVal ? { search: searchVal } : {}) }
-          : sameMonth
-            ? { date: 'all', startDate: from, endDate: to, month: monthNum, year: yearNum, page: pageNum, limit: 100, ...(searchVal ? { search: searchVal } : {}) }
-            : { date: 'all', startDate: from, endDate: to, page: pageNum, limit: 100, ...(searchVal ? { search: searchVal } : {}) };
-        const res: any = await api.getAttendance(queryParams);
-        const list: AttendanceRecord[] = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-        collected.push(...list);
-        if (list.length < 100) break;
-        pageNum += 1;
-      }
+      const searchVal = attendanceSearch.trim();
+      const targetPage = pageOverride ?? attendancePage;
+      const targetLimit = limitOverride ?? attendancePageSize;
+      const queryParams: Record<string, any> = isSingleDay
+        ? { date: from, startDate: from, endDate: to, page: targetPage, limit: targetLimit, ...(searchVal ? { search: searchVal } : {}) }
+        : sameMonth
+          ? { date: 'all', startDate: from, endDate: to, month: monthNum, year: yearNum, page: targetPage, limit: targetLimit, ...(searchVal ? { search: searchVal } : {}) }
+          : { date: 'all', startDate: from, endDate: to, page: targetPage, limit: targetLimit, ...(searchVal ? { search: searchVal } : {}) };
+      const res = await api.listAttendancePaginated(queryParams);
+      const list: AttendanceRecord[] = Array.isArray(res?.records) ? res.records : [];
       const normalizeDate = (r: any): string => {
         const raw = r?.date || r?.todayDate || r?.attendanceDate || r?.startTime || r?.createdAt || '';
         if (!raw) return '';
@@ -399,29 +399,43 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
         }
         return String(raw).slice(0, 10);
       };
-      const inRange = collected.filter((r) => {
+      const inRange = list.filter((r) => {
         const d = normalizeDate(r);
         if (!d) return false;
         return d >= from && d <= to;
       });
       setDateRecords(inRange);
+      setAttendanceTotal(typeof res?.total === 'number' ? res.total : inRange.length);
+      setAttendanceTotalPages(Math.max(1, Number(res?.totalPages || 1)));
     } catch {
       setDateRecords([]);
+      setAttendanceTotal(0);
+      setAttendanceTotalPages(1);
     } finally {
       setDateLoading(false);
     }
-  }, [attendanceSearch]);
+  }, [attendanceSearch, attendancePage, attendancePageSize]);
 
+  const prevFilterKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (isEmployeeView) return;
-    void fetchDateRangeRecords(startDate, endDate);
-  }, [isEmployeeView, startDate, endDate, attendanceSearch, fetchDateRangeRecords]);
-
-  useEffect(() => {
-    if (!isEmployeeView) return;
-    if (!empStartDate && !empEndDate) return;
-    void fetchDateRangeRecords(empStartDate || empEndDate, empEndDate || empStartDate);
-  }, [isEmployeeView, empStartDate, empEndDate, fetchDateRangeRecords]);
+    const filterKey = isEmployeeView
+      ? `emp|${empStartDate}|${empEndDate}|${attendancePageSize}`
+      : `adm|${startDate}|${endDate}|${attendanceSearch}|${attendancePageSize}`;
+    if (prevFilterKeyRef.current !== null && prevFilterKeyRef.current !== filterKey) {
+      prevFilterKeyRef.current = filterKey;
+      if (attendancePage !== 1) {
+        setAttendancePage(1);
+        return;
+      }
+    }
+    prevFilterKeyRef.current = filterKey;
+    if (isEmployeeView) {
+      if (!empStartDate && !empEndDate) return;
+      void fetchDateRangeRecords(empStartDate || empEndDate, empEndDate || empStartDate);
+    } else {
+      void fetchDateRangeRecords(startDate, endDate);
+    }
+  }, [isEmployeeView, startDate, endDate, empStartDate, empEndDate, attendanceSearch, attendancePage, attendancePageSize, fetchDateRangeRecords]);
 
   const wasInSubViewRef = useRef(false);
   useEffect(() => {
@@ -438,9 +452,135 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
   useEffect(() => {
     setAttendancePage(1);
-  }, [attendanceSearch, selectedDept, selectedEmp, selectedDesig, selectedDate, startDate, endDate, empStartDate, empEndDate, isEmployeeView, attendancePageSize]);
+  }, [selectedDept, selectedEmp, selectedDesig, selectedDate]);
 
-  const renderPaginationBar = (_totalItems: number) => null;
+  useEffect(() => {
+    if (!pageSizeMenuOpen) return;
+    const close = () => setPageSizeMenuOpen(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [pageSizeMenuOpen]);
+
+  const renderPaginationBar = (visibleCount: number) => {
+    const totalItems = attendanceTotal > 0 ? attendanceTotal : visibleCount;
+    const totalPages = Math.max(1, attendanceTotalPages || Math.ceil(totalItems / attendancePageSize));
+    if (totalItems <= 0 && totalPages <= 1) return null;
+    const safePage = Math.min(Math.max(1, attendancePage), totalPages);
+    const startItem = totalItems === 0 ? 0 : (safePage - 1) * attendancePageSize + 1;
+    const endItem = Math.min(safePage * attendancePageSize, totalItems);
+
+    return (
+      <div className="px-4 py-2.5 border-t border-[#EEF2F0] bg-[#FAFDFB]/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 rounded-b-2xl">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-medium text-slate-500">Rows per page</span>
+          <div className="relative" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setPageSizeMenuOpen((prev) => !prev)}
+              aria-label="Rows per page"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition-all cursor-pointer ${
+                pageSizeMenuOpen
+                  ? 'border-[#166534] bg-[#E8F7ED] text-[#166534] shadow-2xs'
+                  : 'border-[#DCE6E0] bg-white text-slate-700 hover:border-[#B6D4C2] hover:bg-[#F4FAF6]'
+              }`}
+            >
+              <span className="tabular-nums">{attendancePageSize} / page</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-[#166534] transition-transform duration-150 ${
+                  pageSizeMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+            {pageSizeMenuOpen && (
+              <div className="absolute left-0 bottom-full mb-1.5 z-50 min-w-[116px] rounded-xl border border-[#DCE6E0] bg-white p-1 shadow-lg animate-in fade-in slide-in-from-bottom-1 zoom-in-95 duration-150 origin-bottom-left">
+                {[10, 20, 50].map((size) => {
+                  const active = attendancePageSize === size;
+                  return (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => {
+                        setAttendancePageSize(size);
+                        setPageSizeMenuOpen(false);
+                      }}
+                      className={`w-full px-2.5 py-1.5 rounded-lg text-left text-[11px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#E8F7ED] text-[#166534]'
+                          : 'text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span className="tabular-nums">{size} / page</span>
+                      {active && <Check className="w-3.5 h-3.5 text-[#166534]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="px-2.5 py-1 rounded-full bg-white border border-[#E2EAE5] text-[11px] font-medium text-slate-600 tabular-nums">
+            Showing <strong className="font-semibold text-slate-900">{startItem}–{endItem}</strong> of{' '}
+            <strong className="font-semibold text-slate-900">{totalItems}</strong>
+          </span>
+          <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white border border-[#E2EAE5]">
+            <button
+              type="button"
+              disabled={safePage <= 1 || dateLoading}
+              onClick={() => setAttendancePage((p) => Math.max(1, p - 1))}
+              className="w-7 h-7 rounded-lg text-slate-600 hover:bg-[#E8F7ED] hover:text-[#166534] flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-600 disabled:cursor-not-allowed transition-colors"
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
+              if (
+                totalPages > 7 &&
+                pageNum !== 1 &&
+                pageNum !== totalPages &&
+                Math.abs(pageNum - safePage) > 1
+              ) {
+                if (pageNum === 2 || pageNum === totalPages - 1) {
+                  return (
+                    <span key={pageNum} className="px-1 text-slate-400 select-none text-[11px]">
+                      ...
+                    </span>
+                  );
+                }
+                return null;
+              }
+              const isAct = pageNum === safePage;
+              return (
+                <button
+                  key={pageNum}
+                  type="button"
+                  disabled={dateLoading}
+                  onClick={() => setAttendancePage(pageNum)}
+                  className={`min-w-7 h-7 px-1.5 rounded-lg text-[11px] font-semibold tabular-nums flex items-center justify-center cursor-pointer transition-all ${
+                    isAct
+                      ? 'bg-[#166534] text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-[#E8F7ED] hover:text-[#166534]'
+                  }`}
+                >
+                  {pageNum}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              disabled={safePage >= totalPages || dateLoading}
+              onClick={() => setAttendancePage((p) => Math.min(totalPages, p + 1))}
+              className="w-7 h-7 rounded-lg text-slate-600 hover:bg-[#E8F7ED] hover:text-[#166534] flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-600 disabled:cursor-not-allowed transition-colors"
+              aria-label="Next page"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   const isDataLoading = Boolean(loading);
 
@@ -661,7 +801,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [historySessions, setHistorySessions] = useState<any[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
-  const isFetchingWorkStatusRef = React.useRef(false);
 
   const MONTH_NAMES = [
     'January', 'February', 'March', 'April', 'May', 'June',
@@ -731,20 +870,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   }, [sessionAttendanceLogic]);
 
-  const fetchWorkStatus = useCallback(async () => {
-    if (isFetchingWorkStatusRef.current) return;
-    isFetchingWorkStatusRef.current = true;
-    try {
-      const data: any = await api.getAttendanceLogic();
-      if (!data || typeof data !== 'object') return;
-      setWorkStatusData(data);
-    } catch (err) {
-      console.warn('[AttendanceModule] Could not load work status from /api/attendance/logic:', err);
-    } finally {
-      isFetchingWorkStatusRef.current = false;
-    }
-  }, []);
-
   const loadWorkHistory = useCallback(async () => {
     if (!isEmployeeView) return;
     setHistoryLoading(true);
@@ -768,34 +893,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   useCompanyLive(['all', 'attendance', 'leaves', 'employees', 'settings'], () => {
     if (isEmployeeView) return;
     void fetchAttendanceSummaryAndCalendar();
-    void fetchWorkStatus();
     if (!isEmployeeView || (!empStartDate && !empEndDate)) {
       void loadWorkHistory();
     }
   });
 
-  const fetchWorkStatusRef = useRef(fetchWorkStatus);
-  fetchWorkStatusRef.current = fetchWorkStatus;
   const loadWorkHistoryRef = useRef(loadWorkHistory);
   loadWorkHistoryRef.current = loadWorkHistory;
   const fetchSummaryCalRef = useRef(fetchAttendanceSummaryAndCalendar);
   fetchSummaryCalRef.current = fetchAttendanceSummaryAndCalendar;
-
-  // Sync logged in employee's work status from backend on mount (only if not yet loaded by WorkSessionContext), and on real punch updates
-  useEffect(() => {
-    if (!sessionAttendanceLogic) {
-      fetchWorkStatusRef.current();
-    }
-
-    const handleUpdate = () => {
-      fetchWorkStatusRef.current();
-    };
-    window.addEventListener('hrms_work_status_updated', handleUpdate);
-    return () => {
-      window.removeEventListener('hrms_work_status_updated', handleUpdate);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     void fetchAttendanceSummaryAndCalendar();
@@ -2449,7 +2555,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none animate-in fade-in">
+    <div
+      className={`${
+        !detailEmp && !viewingLogDetail && resolvedTab === 'today'
+          ? 'h-[calc(100dvh-136px)] lg:h-[calc(100dvh-64px)] overflow-hidden'
+          : 'min-h-[calc(100dvh-64px)]'
+      } w-full bg-white flex flex-col select-none animate-in fade-in`}
+    >
       {!detailEmp && !viewingLogDetail && (
         <>
       {/* Compact Daily Shift Clock Banner (same as Dashboard) */}
@@ -2750,7 +2862,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
       {/* TAB: Today's Live Attendance & Break Tracker */}
       {resolvedTab === 'today' && (
-          <div className="flex-1 bg-white">
+          <div className="flex-1 min-h-0 flex flex-col bg-white">
             {/* WFH Action Toast Notice */}
             {wfhNotice && (
               <div className="mb-3 p-3 rounded-2xl bg-purple-50 border-2 border-purple-400 text-purple-950 text-xs font-bold flex items-center justify-between shadow-xs animate-in fade-in">
@@ -2769,8 +2881,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             )}
 
             {/* 4. Attendance Log Container (Flat Edge-to-Edge) */}
-            <div className="bg-white overflow-hidden">
-              <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex-1 min-h-0 flex flex-col bg-white overflow-hidden">
+              <div className="shrink-0 px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-8 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <CalendarCheck className="w-5 h-5" />
@@ -2842,7 +2954,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   ) : (
                     <>
                       {/* Mobile Cards View (Visible on < md) */}
-                      <div className="md:hidden divide-y divide-slate-100">
+                      <div className="md:hidden flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 [scrollbar-width:thin]">
                         {filteredEmployeeDailyRecords
                           .map((rec, recIdx) => {
                             const dateInfo = formatDailyDate(rec.date);
@@ -2951,9 +3063,9 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                       </div>
 
                       {/* Desktop Table View (Visible on >= md) */}
-                      <div className="hidden md:block overflow-x-auto w-full [scrollbar-width:thin]">
+                      <div className="hidden md:block flex-1 min-h-0 overflow-auto w-full [scrollbar-width:thin]">
                         <table className="w-full text-left text-xs min-w-[760px]">
-                          <thead className="bg-[#E5F5EB] border-b border-[#D5E9DD] text-[12px] font-semibold text-[#111827] uppercase tracking-wider">
+                          <thead className="sticky top-0 z-20 bg-[#E5F5EB] border-b border-[#D5E9DD] text-[12px] font-semibold text-[#111827] uppercase tracking-wider">
                             <tr>
                               {!isEmployeeView && <th className="py-1.5 px-2.5 font-bold text-slate-500">EMPLOYEE</th>}
                               <th className="py-1.5 px-2.5 font-bold text-slate-500">DATE &amp; DAY</th>
@@ -3078,7 +3190,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                   return (
                 <>
                   {/* VIEW 2: Admin Today's Live Workforce Shift Log */}
-                  <div className={`md:hidden divide-y divide-slate-100 transition-opacity duration-200 ${dateLoading && adminRows.length > 0 ? 'opacity-60' : 'opacity-100'}`}>
+                  <div className={`md:hidden flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 [scrollbar-width:thin] transition-opacity duration-200 ${dateLoading && adminRows.length > 0 ? 'opacity-60' : 'opacity-100'}`}>
                     {isDataLoading || (dateLoading && adminRows.length === 0) ? (
                       <div className="divide-y divide-slate-100">
                         {Array.from({ length: 4 }).map((_, idx) => (
@@ -3254,8 +3366,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         }))}
                   </div>
 
-                  <div className="hidden md:block pt-3">
-                    <div className="overflow-x-auto w-full px-4 pb-6 [scrollbar-width:thin]">
+                  <div className="hidden md:flex md:flex-col flex-1 min-h-0 pt-3">
+                    <div className="flex-1 min-h-0 overflow-auto w-full px-4 pb-2 [scrollbar-width:thin]">
                       <table className="w-full text-left text-[14px] min-w-[780px] border-separate border-spacing-0">
                         <thead className="sticky top-0 z-20 bg-[#E5F5EB] text-[13px] font-semibold text-[#111827]">
                           <tr className="bg-[#E5F5EB]">
@@ -3334,7 +3446,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           </tr>
                         ) : (
                           adminRows
-                            .map(({ emp, rec, rowKey }) => {
+                            .map(({ emp, rec, rowKey }, rowIdx) => {
+                              const openActionUpward = rowIdx >= adminRows.length - 2 && rowIdx >= 1;
                               const isRecToday = !rec?.date || rec.date === getTodayDateString();
                               const isDone = rec && (rec.isCompleted || Boolean(rec.checkOut && rec.checkOut !== '-') || (rec as any).status === 'Completed');
                               const rawPunches: Array<{ type?: string; punchedAt?: string; time?: string }> = Array.isArray((rec as any)?.punches) ? (rec as any).punches : [];
@@ -3478,7 +3591,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                               <MoreVertical className="w-3.5 h-3.5" />
                                             </button>
                                             {openActionRowKey === `d-${rowKey}` && (
-                                              <div className="absolute right-0 top-full mt-1.5 z-50 min-w-[116px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-150 origin-top-right">
+                                              <div
+                                                className={`absolute right-0 z-50 min-w-[116px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in zoom-in-95 duration-150 ${
+                                                  openActionUpward
+                                                    ? 'bottom-full mb-1.5 slide-in-from-bottom-1 origin-bottom-right'
+                                                    : 'top-full mt-1.5 slide-in-from-top-1 origin-top-right'
+                                                }`}
+                                              >
                                                 {canEditAttendanceLog && (
                                                   <button
                                                     type="button"
@@ -4526,7 +4645,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
-                            {m.allRecords.map((rec) => {
+                            {m.allRecords.map((rec, detIdx) => {
+                              const openDetActionUpward = detIdx >= m.allRecords.length - 2 && detIdx >= 1;
                               const recDate = new Date(rec.date);
                               const dayLabel = rec.date === todayStr ? 'Today' : recDate.toLocaleDateString('en-US', { weekday: 'short' });
                               const formattedDate = recDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -4661,7 +4781,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                             <MoreVertical className="w-3.5 h-3.5" />
                                           </button>
                                           {openActionRowKey === `det-${rec.id}` && (
-                                            <div className="absolute right-0 top-full mt-1.5 z-50 min-w-[116px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-150 origin-top-right">
+                                            <div
+                                              className={`absolute right-0 z-50 min-w-[116px] rounded-xl border border-slate-200 bg-white p-1 shadow-lg animate-in fade-in zoom-in-95 duration-150 ${
+                                                openDetActionUpward
+                                                  ? 'bottom-full mb-1.5 slide-in-from-bottom-1 origin-bottom-right'
+                                                  : 'top-full mt-1.5 slide-in-from-top-1 origin-top-right'
+                                              }`}
+                                            >
                                               {canEditAttendanceLog && (
                                                 <button
                                                   type="button"

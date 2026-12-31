@@ -118,6 +118,71 @@ interface DashboardViewProps {
   portalMode?: 'employee' | 'admin';
 }
 
+const AdminKpi3DCard: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  icon: React.ReactNode;
+  onClick: () => void;
+}> = ({ label, value, icon, onClick }) => {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, active: false });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const ry = (px - 0.5) * 16;
+    const rx = (0.5 - py) * 16;
+    setTilt({ rx, ry, active: true });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rx: 0, ry: 0, active: false });
+  };
+
+  return (
+    <div style={{ perspective: '900px' }} className="h-full">
+      <div
+        onClick={onClick}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        style={{
+          transformStyle: 'preserve-3d',
+          transform: tilt.active
+            ? `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) scale3d(1.03, 1.03, 1.03)`
+            : 'rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)',
+        }}
+        className={`relative overflow-hidden bg-white bg-[url('/images/admin-kpi-card-bg.jpg')] bg-cover bg-right-top bg-no-repeat rounded-[14px] border px-3.5 py-2.5 cursor-pointer flex items-center justify-between gap-2.5 h-full will-change-transform ${
+          tilt.active
+            ? 'border-[#166534]/50 shadow-[0_14px_26px_-8px_rgba(22,101,52,0.2)] transition-transform duration-75 ease-out'
+            : 'border-[#DCEAE1] shadow-2xs transition-all duration-300 ease-out'
+        }`}
+      >
+        <span
+          style={{ transform: tilt.active ? 'translateZ(12px)' : 'translateZ(0px)' }}
+          className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[#166534]/80 transition-transform duration-200"
+        />
+        <div
+          style={{ transform: tilt.active ? 'translateZ(18px)' : 'translateZ(0px)' }}
+          className="min-w-0 pl-1.5 transition-transform duration-200"
+        >
+          <span className="text-[11px] font-semibold text-[#64748B] block truncate">{label}</span>
+          <strong className="text-[20px] font-extrabold text-[#0F2A1D] leading-tight block tabular-nums mt-0.5">
+            {value}
+          </strong>
+        </div>
+        <div
+          style={{ transform: tilt.active ? 'translateZ(26px)' : 'translateZ(0px)' }}
+          className={`w-8 h-8 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0 transition-transform duration-200 ${
+            tilt.active ? 'shadow-sm' : ''
+          }`}
+        >
+          {icon}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
   loading = false,
   stats: propStats,
@@ -143,8 +208,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const canReviewPhotos = ['ADMIN', 'HR', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(officeRole);
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
-  const [staffPage, setStaffPage] = useState(1);
-  const [staffLimit, setStaffLimit] = useState(10);
   const [dashPayload, setDashPayload] = useState<{
     stats: any;
     employees: Employee[];
@@ -167,14 +230,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const employees = dashPayload?.employees ?? propEmployees;
   const leaves = dashPayload?.leaves ?? propLeaves;
   const attendance = dashPayload?.attendance ?? propAttendance;
-
-  const staffTotal = employees.length;
-  const staffTotalPages = Math.max(1, Math.ceil(staffTotal / staffLimit));
-  const pagedStaff = useMemo(
-    () => employees.slice((staffPage - 1) * staffLimit, staffPage * staffLimit),
-    [employees, staffPage, staffLimit]
-  );
-  const staffPageLoading = dashLoading;
 
   const [saStats, setSaStats] = useState<{
     stats: Record<string, any>;
@@ -688,6 +743,61 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       return String(rawDate).slice(0, 10) === todayStr;
     });
   }, [dashPayload?.celebrations]);
+
+  // Combined Celebrations, Holidays & Events from dashboard API
+  const dashboardHighlights = useMemo(() => {
+    const celList = Array.isArray(dashPayload?.celebrations) ? dashPayload.celebrations : [];
+    const holList = Array.isArray(dashPayload?.holidays) ? dashPayload.holidays : [];
+    const evtList = Array.isArray(dashPayload?.events) ? dashPayload.events : [];
+
+    const mappedCelebrations = celList.map((item: any, idx: number) => {
+      const isBirthday = item?.type === 'birthday';
+      const isAnniversary = item?.type === 'anniversary';
+      return {
+        kind: 'celebration' as const,
+        key: `cel-${item?.id || idx}`,
+        title: item?.name || item?.employeeName || item?.title || 'Celebration',
+        badge: isBirthday ? 'Birthday' : isAnniversary ? 'Anniversary' : item?.type || 'Celebration',
+        subtitle: isBirthday
+          ? item?.label || '🎂 Happy Birthday'
+          : isAnniversary
+            ? item?.label || (item?.years ? `🎉 ${item.years}-Year Work Anniversary` : '🎉 Work Anniversary')
+            : item?.label || item?.description || item?.time || '',
+        avatarUrl: item?.avatarUrl || '',
+        raw: item,
+      };
+    });
+
+    const mappedHolidays = holList.map((h: any, idx: number) => {
+      const rawDate = h?.date || h?.startDate || '';
+      const dateLabel = rawDate ? formatDisplayDate(rawDate) : '';
+      return {
+        kind: 'holiday' as const,
+        key: `hol-${h?.id || idx}`,
+        title: h?.name || h?.title || 'Holiday',
+        badge: 'Holiday',
+        subtitle: [dateLabel, h?.type].filter(Boolean).join(' • '),
+        avatarUrl: '',
+        raw: h,
+      };
+    });
+
+    const mappedEvents = evtList.map((ev: any, idx: number) => {
+      const rawDate = ev?.date || ev?.startDate || ev?.eventDate || '';
+      const dateLabel = rawDate ? formatDisplayDate(rawDate) : '';
+      return {
+        kind: 'event' as const,
+        key: `evt-${ev?.id || idx}`,
+        title: ev?.title || ev?.name || 'Event',
+        badge: ev?.category || ev?.type || 'Event',
+        subtitle: [dateLabel, ev?.time || ev?.location || ev?.description].filter(Boolean).join(' • '),
+        avatarUrl: '',
+        raw: ev,
+      };
+    });
+
+    return [...mappedCelebrations, ...mappedHolidays, ...mappedEvents];
+  }, [dashPayload?.celebrations, dashPayload?.holidays, dashPayload?.events]);
 
   // Leave processing state for admin
   const pendingLeaves = leaves.filter((l) => (l.status || '').toLowerCase() === 'pending');
@@ -1472,74 +1582,62 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* KPI Stats Row */}
           {loading ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-pulse">
-              {[0, 1, 2, 3].map((idx) => (
-                <div key={idx} className="h-[108px] bg-white border border-[#E2EAE5] rounded-[20px] p-5 flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-200/80 shrink-0" />
-                  <div className="space-y-2 flex-1">
-                    <div className="h-3 w-20 bg-slate-200/70 rounded" />
-                    <div className="h-6 w-14 bg-slate-200/80 rounded" />
-                    <div className="h-2.5 w-24 bg-slate-100 rounded" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 animate-pulse">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <div key={idx} className="h-[60px] bg-white border border-[#E2EAE5] rounded-[14px] px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-2.5 w-16 bg-slate-200/70 rounded" />
+                    <div className="h-4 w-10 bg-slate-200/80 rounded" />
                   </div>
+                  <div className="w-8 h-8 rounded-lg bg-slate-200/80 shrink-0" />
                 </div>
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
               {isModuleAllowedForUser('employees', user) && (
-                <div
+                <AdminKpi3DCard
+                  label="Total Staff"
+                  value={stats?.totalStaff ?? employees.length}
+                  icon={<Users className="w-4 h-4" />}
                   onClick={() => onNavigateModule('employees')}
-                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
-                >
-                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-medium text-[#64748B] block">Total Employees</span>
-                    <strong className="text-[28px] font-extrabold text-[#111827] leading-tight block tabular-nums">
-                      {employees.length}
-                    </strong>
-                    <span className="text-xs text-[#64748B] block">Active workforce</span>
-                  </div>
-                </div>
+                />
               )}
 
               {isModuleAllowedForUser('attendance', user) && (
-                <div
+                <AdminKpi3DCard
+                  label="Present Today"
+                  value={stats?.presentToday ?? todayRecords.length}
+                  icon={<Clock className="w-4 h-4" />}
                   onClick={() => onNavigateModule('attendance')}
-                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
-                >
-                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Clock className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-medium text-[#64748B] block">Present Today</span>
-                    <strong className="text-[28px] font-extrabold text-[#111827] leading-tight block tabular-nums">
-                      {todayRecords.length}
-                    </strong>
-                    <span className="text-xs text-[#64748B] block">
-                      {activeWorkingCount} working, {onBreakCount} break
-                    </span>
-                  </div>
-                </div>
+                />
+              )}
+
+              {isModuleAllowedForUser('attendance', user) && (
+                <AdminKpi3DCard
+                  label="Working Now"
+                  value={stats?.workingNow ?? activeWorkingCount}
+                  icon={<Play className="w-4 h-4" />}
+                  onClick={() => onNavigateModule('attendance')}
+                />
+              )}
+
+              {isModuleAllowedForUser('attendance', user) && (
+                <AdminKpi3DCard
+                  label="On Break"
+                  value={stats?.onBreak ?? onBreakCount}
+                  icon={<Coffee className="w-4 h-4" />}
+                  onClick={() => onNavigateModule('attendance')}
+                />
               )}
 
               {canApproveRejectLeave(user) && isModuleAllowedForUser('leaves', user) && (
-                <div
+                <AdminKpi3DCard
+                  label="Pending Leaves"
+                  value={stats?.pendingLeaves ?? pendingLeaves.length}
+                  icon={<Shield className="w-4 h-4" />}
                   onClick={() => onNavigateModule('leaves')}
-                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
-                >
-                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Shield className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-medium text-[#64748B] block">Pending Leaves</span>
-                    <strong className="text-[28px] font-extrabold text-[#111827] leading-tight block tabular-nums">
-                      {pendingLeaves.length}
-                    </strong>
-                    <span className="text-xs text-[#64748B] block">Need review</span>
-                  </div>
-                </div>
+                />
               )}
             </div>
           )}
@@ -1695,7 +1793,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
                     <Cake className="w-4 h-4" />
                   </div>
-                  <h3 className="text-sm font-bold text-[#111827] m-0">Celebration ({todayCelebrations.length})</h3>
+                  <h3 className="text-sm font-bold text-[#111827] m-0">
+                    Celebrations, Holidays &amp; Events ({dashboardHighlights.length})
+                  </h3>
                 </div>
                 <button
                   type="button"
@@ -1706,50 +1806,54 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
-              {todayCelebrations.length === 0 ? (
+              {dashboardHighlights.length === 0 ? (
                 <p className="text-xs font-medium text-[#64748B] py-4 text-center">
-                  No celebrations today.
+                  No celebrations, holidays, or events.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {todayCelebrations.slice(0, 6).map((item: any, idx: number) => {
-                    const displayName = item.name || item.employeeName || item.title || 'Celebration';
-                    const isBirthday = item.type === 'birthday';
-                    const isAnniversary = item.type === 'anniversary';
-                    const badgeLabel = isBirthday
-                      ? 'Birthday'
-                      : isAnniversary
-                        ? 'Anniversary'
-                        : item.type || 'Celebration';
-                    const subtitle = isBirthday
-                      ? item.label || '🎂 Happy Birthday'
-                      : isAnniversary
-                        ? item.label || (item.years ? `🎉 ${item.years}-Year Work Anniversary` : '🎉 Work Anniversary')
-                        : item.label || item.description || item.time || '';
-                    const busy = wishingId === item.id;
+                  {dashboardHighlights.slice(0, 6).map((entry) => {
+                    const item = entry.raw;
+                    const busy = entry.kind === 'celebration' && wishingId === item?.id;
+                    const badgeStyle =
+                      entry.kind === 'holiday'
+                        ? 'bg-amber-50 text-amber-800 border border-amber-200/80'
+                        : entry.kind === 'event'
+                          ? 'bg-sky-50 text-sky-800 border border-sky-200/80'
+                          : 'bg-[#E5F5EB] text-[#166534]';
                     return (
-                      <div key={item.id || idx} className="rounded-[14px] border border-[#E2EAE5] bg-[#F8FAF9] p-3.5 flex items-center justify-between gap-2.5">
+                      <div key={entry.key} className="rounded-[14px] border border-[#E2EAE5] bg-[#F8FAF9] p-3.5 flex items-center justify-between gap-2.5">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          {item.avatarUrl && (
+                          {entry.kind === 'celebration' && entry.avatarUrl ? (
                             <img
-                              src={getSharpAvatarUrl(item.avatarUrl)}
-                              alt={displayName}
+                              src={getSharpAvatarUrl(entry.avatarUrl)}
+                              alt={entry.title}
                               className="w-9 h-8 rounded-full object-cover object-top border border-[#E2EAE5] shrink-0"
                             />
+                          ) : (
+                            <div className="w-9 h-8 rounded-xl border border-[#DCEAE1] bg-white text-[#166534] flex items-center justify-center shrink-0">
+                              {entry.kind === 'holiday' ? (
+                                <CalendarCheck className="w-4 h-4 text-amber-700" />
+                              ) : entry.kind === 'event' ? (
+                                <Calendar className="w-4 h-4 text-sky-700" />
+                              ) : (
+                                <Cake className="w-4 h-4" />
+                              )}
+                            </div>
                           )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <strong className="text-xs font-semibold text-[#111827] truncate">{displayName}</strong>
-                              <span className="px-2 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0">
-                                {badgeLabel}
+                              <strong className="text-xs font-semibold text-[#111827] truncate">{entry.title}</strong>
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${badgeStyle}`}>
+                                {entry.badge}
                               </span>
                             </div>
-                            {subtitle && (
-                              <p className="text-[11px] text-[#64748B] mt-0.5 truncate">{subtitle}</p>
+                            {entry.subtitle && (
+                              <p className="text-[11px] text-[#64748B] mt-0.5 truncate">{entry.subtitle}</p>
                             )}
                           </div>
                         </div>
-                        {item.userId && !item.isSelf && (
+                        {entry.kind === 'celebration' && item?.userId && !item?.isSelf && (
                           <button
                             type="button"
                             disabled={busy || item.wishedToday}
@@ -1827,12 +1931,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </thead>
                     <tbody className="divide-y divide-[#E2EAE5]/70 text-sm">
                       {(() => {
-                        const visibleStaff =
-                          pagedStaff !== null
-                            ? pagedStaff
-                            : employees.slice((staffPage - 1) * staffLimit, staffPage * staffLimit);
+                        const visibleStaff = employees.slice(0, 5);
 
-                        if (staffPageLoading && visibleStaff.length === 0) {
+                        if (dashLoading && visibleStaff.length === 0) {
                           return Array.from({ length: 4 }).map((_, idx) => (
                             <tr key={`staff-skel-${idx}`} className="animate-pulse">
                               <td colSpan={7} className="py-1.5 px-2.5">
@@ -2000,101 +2101,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </tbody>
                   </table>
                 </div>
-
-                {/* Backend Pagination Footer */}
-                {(() => {
-                  const totalCount = pagedStaff !== null ? staffTotal : employees.length;
-                  const totalPagesCount = Math.max(
-                    1,
-                    pagedStaff !== null ? staffTotalPages : Math.ceil(employees.length / staffLimit),
-                  );
-                  const safePage = Math.min(staffPage, totalPagesCount);
-                  const startNum = totalCount === 0 ? 0 : (safePage - 1) * staffLimit + 1;
-                  const endNum = Math.min(safePage * staffLimit, totalCount);
-
-                  if (totalCount === 0) return null;
-
-                  return (
-                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-3 text-[#64748B]">
-                        <span>
-                          Showing <strong className="text-[#111827]">{startNum}</strong> to{' '}
-                          <strong className="text-[#111827]">{endNum}</strong> of{' '}
-                          <strong className="text-[#111827]">{totalCount}</strong> employees
-                        </span>
-                        <ThemedSelect
-                          value={String(staffLimit)}
-                          onChange={(e) => {
-                            setStaffLimit(Number(e.target.value) || 10);
-                            setStaffPage(1);
-                          }}
-                          className="h-8 px-2.5 rounded-lg border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] cursor-pointer"
-                        >
-                          <option value="5">5 / page</option>
-                          <option value="10">10 / page</option>
-                          <option value="20">20 / page</option>
-                          <option value="50">50 / page</option>
-                        </ThemedSelect>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setStaffPage((p) => Math.max(1, p - 1))}
-                          disabled={safePage <= 1 || staffPageLoading}
-                          className="h-8 px-2.5 rounded-lg border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 disabled:cursor-not-allowed font-medium inline-flex items-center gap-1 transition cursor-pointer"
-                        >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Previous</span>
-                        </button>
-
-                        {Array.from({ length: totalPagesCount }, (_, i) => i + 1).map((pageNum) => {
-                          if (
-                            totalPagesCount > 7 &&
-                            pageNum !== 1 &&
-                            pageNum !== totalPagesCount &&
-                            Math.abs(pageNum - safePage) > 1
-                          ) {
-                            if (pageNum === 2 || pageNum === totalPagesCount - 1) {
-                              return (
-                                <span key={pageNum} className="px-1 text-[#64748B] select-none">
-                                  ...
-                                </span>
-                              );
-                            }
-                            return null;
-                          }
-
-                          const isActive = pageNum === safePage;
-                          return (
-                            <button
-                              type="button"
-                              key={pageNum}
-                              onClick={() => setStaffPage(pageNum)}
-                              disabled={staffPageLoading}
-                              className={`w-8 h-8 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${isActive
-                                ? 'bg-[#166534] text-white shadow-xs'
-                                : 'bg-white border border-[#E2EAE5] text-[#64748B] hover:bg-[#E5F5EB]/60'
-                                }`}
-                            >
-                              {pageNum}
-                            </button>
-                          );
-                        })}
-
-                        <button
-                          type="button"
-                          onClick={() => setStaffPage((p) => Math.min(totalPagesCount, p + 1))}
-                          disabled={safePage >= totalPagesCount || staffPageLoading}
-                          className="h-8 px-2.5 rounded-lg border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 disabled:cursor-not-allowed font-medium inline-flex items-center gap-1 transition cursor-pointer"
-                        >
-                          <span className="hidden sm:inline">Next</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })()}
               </div>
             )}
           </div>

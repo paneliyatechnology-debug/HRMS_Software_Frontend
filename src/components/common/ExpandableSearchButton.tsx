@@ -76,6 +76,7 @@ export const ExpandableSearchButton: React.FC<ExpandableSearchButtonProps> = ({
   const handleClear = () => {
     setDraft('');
     commitValue('');
+    inputRef.current?.blur();
     setExpanded(false);
   };
 
@@ -96,10 +97,22 @@ export const ExpandableSearchButton: React.FC<ExpandableSearchButtonProps> = ({
     }
   };
 
+  const handleMouseEnter = () => {
+    setExpanded(true);
+  };
+
+  const handleMouseLeave = () => {
+    if (!draft.trim() && document.activeElement !== inputRef.current) {
+      setExpanded(false);
+    }
+  };
+
   const isOpen = expanded || Boolean(draft.trim());
 
   return (
     <div
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       className={`relative inline-flex items-center h-8 rounded-xl border bg-white shadow-2xs overflow-hidden transition-all duration-300 ease-in-out shrink-0 ${
         isOpen
           ? `w-[210px] sm:w-[250px] border-emerald-400 ring-2 ring-emerald-500/20 ${inputClassName}`

@@ -4643,9 +4643,9 @@ function canListUsers() {
   return ['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'HR', 'HR_ADMIN'].includes(role);
 }
 
-async function getDashboard() {
+async function getDashboard(params?: { page?: number; limit?: number }) {
   try {
-    const data = await deduplicatedGet('/dashboard', undefined, 15000);
+    const data = await deduplicatedGet('/dashboard', params ? { params } : undefined, 15000);
     const staff = Array.isArray(data?.staff) ? data.staff.map(userToEmployee) : [];
     const staffNameById = new Map<string, string>(
       staff.map((emp: any) => [String(emp.id), `${emp.firstName || ''} ${emp.lastName || ''}`.trim()]),
@@ -4696,6 +4696,7 @@ async function getDashboard() {
           ? data.calendarEvents
           : [],
       leaveBalance: data?.leaveBalance ?? data?.stats?.leaveBalance ?? null,
+      pagination: data?.pagination ?? data?.staffPagination ?? null,
       meetings: Array.isArray(data?.meetings) ? data.meetings : [],
       payslips: Array.isArray(data?.payslips) ? data.payslips : [],
       tasks: Array.isArray(data?.tasks) ? data.tasks : [],
@@ -4793,6 +4794,8 @@ async function listAttendancePaginated(params?: {
   page?: number;
   limit?: number;
   date?: string;
+  startDate?: string;
+  endDate?: string;
   month?: number | string;
   year?: number | string;
   userId?: string;

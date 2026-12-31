@@ -58,6 +58,8 @@ type EmployeePayslipItem = PayrollRecord & {
   workingDays?: number;
   actualWorkingHours?: number;
   overtimeHours?: number;
+  workingHoursFormatted?: string;
+  overtimeHoursFormatted?: string;
   paidLeaveDays?: number;
   unpaidLeaveDays?: number;
   employerPfAmount?: number;
@@ -93,6 +95,8 @@ function toPayrollRecord(row: any): EmployeePayslipItem {
     workingDays: amount(row?.workingDays ?? row?.workingDaysPerMonth ?? 30),
     actualWorkingHours: amount(row?.actualWorkingHours),
     overtimeHours: amount(row?.overtimeHours),
+    workingHoursFormatted: row?.workingHoursFormatted ? String(row.workingHoursFormatted) : undefined,
+    overtimeHoursFormatted: row?.overtimeHoursFormatted ? String(row.overtimeHoursFormatted) : undefined,
     paidLeaveDays: amount(row?.paidLeaveDays),
     unpaidLeaveDays: amount(row?.unpaidLeaveDays),
     employerPfAmount: amount(row?.employerPfAmount),
@@ -390,10 +394,19 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
     }
   };
 
+  const detailCacheRef = React.useRef<Map<string, EmployeePayslipItem>>(new Map());
+
   const handleViewSlip = async (id: string) => {
+    const cached = detailCacheRef.current.get(id);
+    if (cached) {
+      setSelectedPayslip(cached);
+      return;
+    }
     try {
       const data = await api.getPayslip(id);
-      setSelectedPayslip(toPayrollRecord(data));
+      const mapped = toPayrollRecord(data);
+      detailCacheRef.current.set(id, mapped);
+      setSelectedPayslip(mapped);
     } catch (err: any) {
       showToast({ title: 'Salary slip', message: err.message || 'Could not load the salary slip.', type: 'error' });
     }

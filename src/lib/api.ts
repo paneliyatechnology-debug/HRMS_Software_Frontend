@@ -2,6 +2,7 @@ import axios from 'axios';
 import { getApiBaseUrl, getHttpApiBaseUrl } from './config';
 import { getCookie, setCookie, removeCookie } from './cookies';
 import { getAttendanceDevicePayload } from './deviceDetector';
+import { emitAttendanceSocket, isAttendanceSocketConnected } from './attendanceSocket';
 import { LeaveRequest, AttendanceRecord, LeaveDayBreakdown, LeaveDaySession } from '../types/hrms';
 
 export const http = axios.create({
@@ -1388,6 +1389,31 @@ async function clock(data?: {
       photo: data?.photo,
       ...dev,
     };
+    const hasVerificationPayload =
+      data?.latitude !== undefined ||
+      data?.longitude !== undefined ||
+      (Array.isArray(data?.faceDescriptor) && data.faceDescriptor.length > 0) ||
+      Boolean(data?.photo);
+    if (!hasVerificationPayload && isAttendanceSocketConnected() && data?.flag) {
+      try {
+        const idempotencyKey =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const socketRes = await emitAttendanceSocket('attendance_action', {
+          type: data.flag,
+          workMode: payload.workMode,
+          note: payload.note,
+          idempotencyKey,
+        });
+        clearApiCache('/attendance');
+        return socketRes;
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status) {
+          throw socketErr;
+        }
+      }
+    }
     const response = await http.post('/attendance/clock', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
@@ -1444,6 +1470,15 @@ async function listVerificationAudits(params?: { outcome?: string; userId?: stri
 // 19. GET /attendance?type=today-status (Today live attendance status & clock rules)
 async function getAttendanceLogic(options?: { view?: 'compact' | 'default' }) {
   try {
+    if (isAttendanceSocketConnected()) {
+      try {
+        return await emitAttendanceSocket('attendance_today', {
+          view: options?.view === 'compact' ? 'compact' : 'default',
+        });
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status === 403) throw socketErr;
+      }
+    }
     // Short 3s TTL prevents burst duplicate calls from simultaneous socket events
     const params: Record<string, string> = { type: 'today-status' };
     if (options?.view === 'compact') params.view = 'compact';
@@ -1460,6 +1495,15 @@ async function getAttendanceLogic(options?: { view?: 'compact' | 'default' }) {
 
 async function getMyAttendanceLogic(options?: { view?: 'compact' | 'default' }) {
   try {
+    if (isAttendanceSocketConnected()) {
+      try {
+        return await emitAttendanceSocket('attendance_today', {
+          view: options?.view === 'compact' ? 'compact' : 'default',
+        });
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status === 403) throw socketErr;
+      }
+    }
     const params: Record<string, string> = { type: 'today-status' };
     if (options?.view === 'compact') params.view = 'compact';
     return await deduplicatedGet('/attendance/my', { params }, 3000);
@@ -1484,6 +1528,13 @@ async function getMyAttendance(params?: {
 }
 
 async function getMyAttendanceCalendar(params?: { month?: number | string; year?: number | string }) {
+  if (isAttendanceSocketConnected()) {
+    try {
+      return await emitAttendanceSocket('attendance_calendar', { ...(params || {}) });
+    } catch {
+      // Fall back to REST when socket RPC fails
+    }
+  }
   return await deduplicatedGet('/attendance/my', { params: { type: 'calendar', ...(params || {}) } });
 }
 
@@ -1514,6 +1565,13 @@ async function getAdminAttendanceSummary(params?: { month?: number | string; yea
 // 20. GET /attendance?type=calendar (Attendance calendar)
 async function getAttendanceCalendar(params?: { month?: number | string; year?: number | string }) {
   try {
+    if (isAttendanceSocketConnected()) {
+      try {
+        return await emitAttendanceSocket('attendance_calendar', { ...(params || {}) });
+      } catch {
+        // Fall back to REST when socket RPC fails
+      }
+    }
     return await deduplicatedGet('/attendance', { params: { type: 'calendar', ...(params || {}) } });
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -1776,36 +1834,42 @@ function readSessionProfileFallback(): {
   }
 }
 
-function backendAttendanceToFrontend(a: any): AttendanceRecord {
+function backendAttendanceToFrontend(
+  a: any,
+  rootEmployee?: { id?: string; name?: string; avatarUrl?: string | null },
+): AttendanceRecord {
   if (!a) return a;
   const sessionUser =
-    !a.userName || !a.userId || !a.companyId
+    !rootEmployee && (!a.userName || !a.userId || !a.companyId)
       ? readSessionProfileFallback()
       : { id: '', companyId: '', name: '', avatarUrl: '' };
   const userName =
+    rootEmployee?.name ||
     a.userName ||
     (a.user ? `${a.user.firstName || ''} ${a.user.lastName || ''}`.trim() : '') ||
     a.employeeName ||
     sessionUser.name ||
     'Staff Member';
   const punches = Array.isArray(a.punches) ? a.punches : [];
-  let checkIn = a.checkIn || '';
-  let checkOut = a.checkOut || '';
+  let checkIn = a.checkInTime || a.checkIn || '';
+  let checkOut = a.checkOutTime || a.checkOut || '';
 
-  if (punches.length > 0) {
-    const inPunch = punches.find((p: any) => p.type === 'IN');
-    const outPunch = [...punches].reverse().find((p: any) => p.type === 'OUT');
-    if (inPunch && inPunch.punchedAt) {
-      checkIn = new Date(inPunch.punchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  if (!checkIn && !checkOut) {
+    if (punches.length > 0) {
+      const inPunch = punches.find((p: any) => p.type === 'IN');
+      const outPunch = [...punches].reverse().find((p: any) => p.type === 'OUT');
+      if (inPunch && inPunch.punchedAt) {
+        checkIn = new Date(inPunch.punchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      }
+      if (outPunch && outPunch.punchedAt) {
+        checkOut = new Date(outPunch.punchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      }
+    } else {
+      const rawIn = a.checkInAt || a.startTime;
+      const rawOut = a.checkOutAt || a.endTime;
+      if (rawIn) checkIn = new Date(rawIn).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      if (rawOut) checkOut = new Date(rawOut).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     }
-    if (outPunch && outPunch.punchedAt) {
-      checkOut = new Date(outPunch.punchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    }
-  } else {
-    const rawIn = a.checkInAt || a.startTime;
-    const rawOut = a.checkOutAt || a.endTime;
-    if (rawIn) checkIn = new Date(rawIn).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    if (rawOut) checkOut = new Date(rawOut).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   }
 
   let status: 'Present' | 'Absent' | 'Late' | 'Half Day' | 'On Leave' = 'Present';
@@ -1824,10 +1888,11 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
   return {
     id: a.id || `att-${Date.now()}`,
     companyId: a.companyId || sessionUser.companyId || '',
-    employeeId: a.userId || a.employeeId || sessionUser.id || '',
-    userId: a.userId || a.employeeId || sessionUser.id || '',
+    employeeId: rootEmployee?.id || a.userId || a.employeeId || sessionUser.id || '',
+    userId: rootEmployee?.id || a.userId || a.employeeId || sessionUser.id || '',
     employeeName: userName,
     avatarUrl:
+      rootEmployee?.avatarUrl ||
       a.avatarUrl ||
       a.photoUrl ||
       a.avatar ||
@@ -1861,6 +1926,8 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
     })(),
     checkIn: checkIn && checkIn !== '--:--' ? checkIn : undefined,
     checkOut: checkOut && checkOut !== '--:--' ? checkOut : undefined,
+    checkInTime: a.checkInTime ?? (checkIn && checkIn !== '--:--' ? checkIn : null),
+    checkOutTime: a.checkOutTime ?? (checkOut && checkOut !== '--:--' ? checkOut : null),
     isOnBreak,
     isCompleted,
     breakDurationMinutes: a.breakDurationMinutes || a.breakMinutes || 0,
@@ -1870,8 +1937,12 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
     breakSecondsAtServerTime: typeof a.breakSecondsAtServerTime === 'number' ? a.breakSecondsAtServerTime : undefined,
     attendanceState: a.attendanceState || undefined,
     stateVersion: typeof a.stateVersion === 'number' ? a.stateVersion : undefined,
-    workingHours: a.workingHours || a.workHours || (typeof a.workedSecondsAtServerTime === 'number' ? Math.round((a.workedSecondsAtServerTime / 3600) * 100) / 100 : (a.totalMinutes ? Math.round((Number(a.totalMinutes) / 60) * 100) / 100 : 0)),
-    overtimeHours: a.overtimeHours || 0,
+    workingHours: typeof a.workingHours === 'number' ? a.workingHours : (typeof a.workHours === 'number' ? a.workHours : (typeof a.workedSecondsAtServerTime === 'number' ? Math.round((a.workedSecondsAtServerTime / 3600) * 100) / 100 : (a.totalMinutes ? Math.round((Number(a.totalMinutes) / 60) * 100) / 100 : 0))),
+    formattedWorkingHours: typeof a.workingHours === 'string' ? a.workingHours : undefined,
+    breakHours: typeof a.breakHours === 'string' ? a.breakHours : undefined,
+    lateHours: typeof a.lateHours === 'string' ? a.lateHours : undefined,
+    overtimeHours: typeof a.overtimeHours === 'number' ? a.overtimeHours : 0,
+    formattedOvertimeHours: typeof a.overtimeHours === 'string' ? a.overtimeHours : undefined,
     status: status,
     isWFH: Boolean(a.isWFH) || String(a.workMode || '').toLowerCase().includes('home'),
     remarks: a.note || a.remarks || '',
@@ -1900,6 +1971,23 @@ async function listAttendance(params?: {
   search?: string;
 }) {
   try {
+    if (isAttendanceSocketConnected() && !params?.search) {
+      try {
+        return await emitAttendanceSocket('attendance_list', {
+          page: params?.page,
+          limit: params?.limit,
+          date: params?.date,
+          startDate: params?.startDate,
+          endDate: params?.endDate,
+          month: params?.month,
+          year: params?.year,
+          employeeId: params?.userId,
+          all: params?.date === 'all',
+        });
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status === 403) throw socketErr;
+      }
+    }
     return await deduplicatedGet('/attendance', { params });
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -1914,6 +2002,13 @@ async function listAttendance(params?: {
 // 28. GET /attendance/:attendanceId (Get attendance)
 async function getAttendanceRecord(attendanceId: string) {
   try {
+    if (isAttendanceSocketConnected()) {
+      try {
+        return await emitAttendanceSocket('attendance_details', { id: attendanceId, attendanceId });
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status === 403) throw socketErr;
+      }
+    }
     return await deduplicatedGet(`/attendance/${attendanceId}`);
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -4410,19 +4505,6 @@ async function getCompanyPremium() {
   }
 }
 
-async function getCompanyFeatures() {
-  try {
-    return await deduplicatedGet('/plans/features', undefined, 30000);
-  } catch (error) {
-    const message = axios.isAxiosError(error)
-      ? error.response?.data?.message
-      : error instanceof Error
-        ? error.message
-        : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get company plan features.');
-  }
-}
-
 // 87. GET /plans/available (Plans for purchase)
 async function getPremiumPlans() {
   try {
@@ -4827,7 +4909,7 @@ async function listAttendancePaginated(params?: {
           : Array.isArray(res?.data)
             ? res.data
             : [];
-    const mapped = rawList.map(backendAttendanceToFrontend);
+    const mapped = rawList.map((row: any) => backendAttendanceToFrontend(row, res?.employee));
     const meta = extractPaginationMeta(res, mapped.length, page, limit);
     return { records: mapped, summary: res?.summary || null, ...meta };
   } catch {
@@ -5509,7 +5591,7 @@ async function getAttendance(params?: any) {
             : Array.isArray(res?.records)
               ? res.records
               : [];
-    return rawList.map(backendAttendanceToFrontend);
+    return rawList.map((row: any) => backendAttendanceToFrontend(row, res?.employee));
   } catch {
     return [];
   }
@@ -6191,7 +6273,6 @@ export const api = new Proxy({
 
   // Premium (7)
   getCompanyPremium,
-  getCompanyFeatures,
   getPremium: getCompanyPremium,
   getPremiumPlans,
   startPlanCheckout,

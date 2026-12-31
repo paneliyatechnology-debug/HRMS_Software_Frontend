@@ -909,15 +909,6 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
    * Action 2: Take Break
    */
   const takeBreak = useCallback(async (): Promise<boolean> => {
-    const roleUpper = String(user?.role || '').toUpperCase();
-    const requiresFaceOrGeo =
-      !wfhApprovedTodayRef.current &&
-      ((canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
-        (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence')));
-    if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
-      return false;
-    }
     setActionLoading(true);
     try {
       clearApiCache('/attendance');
@@ -995,15 +986,6 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
    * Action 3: Resume Work
    */
   const resumeWork = useCallback(async (): Promise<boolean> => {
-    const roleUpper = String(user?.role || '').toUpperCase();
-    const requiresFaceOrGeo =
-      !wfhApprovedTodayRef.current &&
-      ((canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
-        (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence')));
-    if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
-      if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
-      return false;
-    }
     setActionLoading(true);
     try {
       clearApiCache('/attendance');

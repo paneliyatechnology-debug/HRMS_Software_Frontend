@@ -308,22 +308,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
   useEffect(() => {
     if (isEmployeeView) return;
-    let active = true;
-    const loadSummary = () => {
-      void api
-        .listAttendance({ page: 1, limit: 20 })
-        .then((res: any) => {
-          if (!active || !res?.summary) return;
-          setAttendanceSummary({
-            punchedToday: Number(res.summary.punchedToday || 0),
-            workingNow: Number(res.summary.workingNow || 0),
-            onBreak: Number(res.summary.onBreak || 0),
-            shiftCompleted: Number(res.summary.shiftCompleted || 0),
-          });
-        })
-        .catch(() => {});
-    };
-    loadSummary();
 
     const handleSummaryLive = (event: Event) => {
       const detail = (event as CustomEvent).detail;
@@ -340,11 +324,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     };
 
     window.addEventListener('hrms_attendance_summary_live', handleSummaryLive);
-    window.addEventListener('hrms_socket_reconnected', loadSummary);
     return () => {
-      active = false;
       window.removeEventListener('hrms_attendance_summary_live', handleSummaryLive);
-      window.removeEventListener('hrms_socket_reconnected', loadSummary);
     };
   }, [isEmployeeView]);
   const [liveWorkedHMS, setLiveWorkedHMS] = useState('00:00:00');
@@ -456,6 +437,14 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       setDateRecords(inRange);
       setAttendanceTotal(typeof res?.total === 'number' ? res.total : inRange.length);
       setAttendanceTotalPages(Math.max(1, Number(res?.totalPages || 1)));
+      if (res?.summary && !isEmployeeView) {
+        setAttendanceSummary({
+          punchedToday: Number(res.summary.punchedToday || 0),
+          workingNow: Number(res.summary.workingNow || 0),
+          onBreak: Number(res.summary.onBreak || 0),
+          shiftCompleted: Number(res.summary.shiftCompleted || 0),
+        });
+      }
     } catch {
       setDateRecords([]);
       setAttendanceTotal(0);

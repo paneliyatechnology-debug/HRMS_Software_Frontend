@@ -8,6 +8,14 @@ import { Bell, CheckCircle2, AlertCircle, Info, X, MessageSquare } from 'lucide-
 import { getSocketBaseUrl } from '../lib/config';
 import { clearApiCache, api } from '../lib/api';
 import { bindActiveAttendanceSocket } from '../lib/attendanceSocket';
+import {
+  emitNotificationClearAll,
+  emitNotificationDelete,
+  emitNotificationList,
+  emitNotificationRead,
+  emitNotificationReadAll,
+  isNotificationSocketConnected,
+} from '../lib/notificationSocket';
 import { getCookie, removeCookie } from '../lib/cookies';
 import { useAuth } from './AuthContext';
 import {
@@ -40,9 +48,13 @@ import { ModalStackManager } from '../components/common/ModalStackManager';
 export interface AppNotice {
   id: string;
   kind: 'message' | 'leave' | 'task' | 'company' | 'order' | 'support' | string;
+  type?: string;
   title: string;
   message: string;
   module: string;
+  isRead?: boolean;
+  displayDate?: string;
+  displayTime?: string;
   createdAt: string;
 }
 
@@ -80,9 +92,13 @@ interface SocketContextType {
   noticesError: string | null;
   readNoticeIds: string[];
   unreadNoticesCount: number;
+  hasMoreNotices: boolean;
   markNoticeRead: (id: string) => void;
   markAllNoticesRead: () => void;
+  deleteNotice: (id: string) => void;
+  clearAllNotices: () => void;
   refreshNotices: () => Promise<void>;
+  loadMoreNotices: () => Promise<void>;
   fcmPermission: NotificationPermission | 'unsupported';
   fcmToken: string | null;
   fcmConfigured: boolean;
@@ -118,9 +134,13 @@ const SocketContext = createContext<SocketContextType>({
   noticesError: null,
   readNoticeIds: [],
   unreadNoticesCount: 0,
+  hasMoreNotices: false,
   markNoticeRead: () => { },
   markAllNoticesRead: () => { },
+  deleteNotice: () => { },
+  clearAllNotices: () => { },
   refreshNotices: async () => { },
+  loadMoreNotices: async () => { },
   fcmPermission: 'default',
   fcmToken: null,
   fcmConfigured: false,
@@ -162,6 +182,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
   const [noticesLoading, setNoticesLoading] = useState(false);
   const [noticesError, setNoticesError] = useState<string | null>(null);
   const [readNoticeIds, setReadNoticeIds] = useState<string[]>([]);
+  const [unreadNoticesCount, setUnreadNoticesCount] = useState(0);
+  const [hasMoreNotices, setHasMoreNotices] = useState(false);
+  const nextNoticesCursorRef = useRef<string | null>(null);
+  const hasLoadedNoticesRef = useRef(false);
+  const latestNoticeAtRef = useRef<string | null>(null);
+  const seenNotificationIdsRef = useRef<Set<string>>(new Set());
   const [fcmPermission, setFcmPermission] = useState<NotificationPermission | 'unsupported'>(() =>
     getNotificationPermissionState(),
   );
@@ -175,31 +201,102 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     setMounted(true);
   }, []);
 
-  const unreadNoticesCount = notices.filter((n) => !readNoticeIds.includes(n.id)).length;
-
   const markNoticeRead = (id: string) => {
     setReadNoticeIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
-    api.markNoticeRead(id).catch(() => { });
+    setNotices((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+    if (isNotificationSocketConnected()) {
+      void emitNotificationRead(id)
+        .then((res) => {
+          if (typeof res?.unreadCount === 'number') setUnreadNoticesCount(res.unreadCount);
+        })
+        .catch(() => { });
+    }
   };
 
   const markAllNoticesRead = () => {
     setReadNoticeIds(notices.map((n) => n.id));
-    api.markAllNoticesRead().catch(() => { });
+    setNotices((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    setUnreadNoticesCount(0);
+    if (isNotificationSocketConnected()) {
+      void emitNotificationReadAll()
+        .then((res) => {
+          if (typeof res?.unreadCount === 'number') setUnreadNoticesCount(res.unreadCount);
+        })
+        .catch(() => { });
+    }
+  };
+
+  const deleteNotice = (id: string) => {
+    setNotices((prev) => prev.filter((n) => n.id !== id));
+    setReadNoticeIds((prev) => prev.filter((rid) => rid !== id));
+    if (isNotificationSocketConnected()) {
+      void emitNotificationDelete(id)
+        .then((res) => {
+          if (typeof res?.unreadCount === 'number') setUnreadNoticesCount(res.unreadCount);
+        })
+        .catch(() => { });
+    }
+  };
+
+  const clearAllNotices = () => {
+    setNotices([]);
+    setReadNoticeIds([]);
+    setUnreadNoticesCount(0);
+    setHasMoreNotices(false);
+    nextNoticesCursorRef.current = null;
+    if (isNotificationSocketConnected()) {
+      void emitNotificationClearAll().catch(() => { });
+    }
   };
 
   const lastNoticesFetchRef = useRef<{ userId: string; at: number }>({ userId: '', at: 0 });
   const noticesPromiseRef = useRef<Promise<void> | null>(null);
 
+  const applyNoticeList = (list: AppNotice[], append: boolean) => {
+    const readIdsFromServer = list.filter((n) => n.isRead).map((n) => n.id);
+    if (readIdsFromServer.length > 0) {
+      setReadNoticeIds((prev) => Array.from(new Set([...prev, ...readIdsFromServer])));
+    }
+    setNotices((prev) => {
+      const base = append ? prev : [];
+      const merged = [...base];
+      const existingIds = new Set(merged.map((m) => m.id));
+      for (const item of list) {
+        seenNotificationIdsRef.current.add(item.id);
+        if (!existingIds.has(item.id)) {
+          merged.push(item);
+          existingIds.add(item.id);
+        }
+      }
+      if (!append) {
+        for (const item of prev) {
+          if (!existingIds.has(item.id)) {
+            merged.push(item);
+            existingIds.add(item.id);
+          }
+        }
+      }
+      merged.sort((a, b) => (Date.parse(b?.createdAt || '') || 0) - (Date.parse(a?.createdAt || '') || 0));
+      if (merged[0]?.createdAt) latestNoticeAtRef.current = merged[0].createdAt;
+      return merged.slice(0, 100);
+    });
+  };
+
   const refreshNotices = async (force = false) => {
     if (!isAuthenticated || !user?.id || (user as any)?.faceKioskOnly) {
       setNotices([]);
+      setUnreadNoticesCount(0);
       setNoticesError(null);
+      return;
+    }
+    if (!isNotificationSocketConnected()) {
       return;
     }
     if (
       !force &&
+      hasLoadedNoticesRef.current &&
       lastNoticesFetchRef.current.userId === user.id &&
-      Date.now() - lastNoticesFetchRef.current.at < 15_000
+      Date.now() - lastNoticesFetchRef.current.at < 5_000
     ) {
       return;
     }
@@ -210,20 +307,16 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     setNoticesError(null);
     const run = (async () => {
       try {
-        clearApiCache('/notifications');
-        const rows = await api.listNotices();
+        const res = await emitNotificationList({ limit: 20 });
         lastNoticesFetchRef.current = { userId: user.id, at: Date.now() };
-        setNotices((prev) => {
-          const list = Array.isArray(rows) ? rows : [];
-          const ids = new Set(list.map((row: any) => row.id));
-          const merged = [...list, ...prev.filter((item) => !ids.has(item.id))];
-          merged.sort((a: any, b: any) => {
-            const ta = Date.parse(a?.createdAt || '') || 0;
-            const tb = Date.parse(b?.createdAt || '') || 0;
-            return tb - ta;
-          });
-          return merged.slice(0, 40);
-        });
+        hasLoadedNoticesRef.current = true;
+        const list = Array.isArray(res?.data) ? res.data : [];
+        nextNoticesCursorRef.current = res?.nextCursor ?? null;
+        setHasMoreNotices(Boolean(res?.hasMore));
+        if (typeof res?.unreadCount === 'number') {
+          setUnreadNoticesCount(res.unreadCount);
+        }
+        applyNoticeList(list, false);
       } catch (err) {
         setNoticesError(err instanceof Error ? err.message : 'Could not load notifications.');
       } finally {
@@ -235,14 +328,40 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     return run;
   };
 
+  const loadMoreNotices = async () => {
+    if (!isAuthenticated || !user?.id || !isNotificationSocketConnected() || !hasMoreNotices || !nextNoticesCursorRef.current) {
+      return;
+    }
+    setNoticesLoading(true);
+    try {
+      const res = await emitNotificationList({ cursor: nextNoticesCursorRef.current, limit: 20 });
+      const list = Array.isArray(res?.data) ? res.data : [];
+      nextNoticesCursorRef.current = res?.nextCursor ?? null;
+      setHasMoreNotices(Boolean(res?.hasMore));
+      if (typeof res?.unreadCount === 'number') {
+        setUnreadNoticesCount(res.unreadCount);
+      }
+      applyNoticeList(list, true);
+    } catch {
+      // ignore load-more error
+    } finally {
+      setNoticesLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (!isAuthenticated || !user?.id) {
       setNotices([]);
+      setReadNoticeIds([]);
+      setUnreadNoticesCount(0);
+      setHasMoreNotices(false);
+      nextNoticesCursorRef.current = null;
+      hasLoadedNoticesRef.current = false;
+      latestNoticeAtRef.current = null;
+      seenNotificationIdsRef.current.clear();
       setNoticesError(null);
-      return;
     }
-    void refreshNotices();
-  }, [isAuthenticated, user?.id]);
+  }, [isAuthenticated, user?.id, (user as any)?.companyId]);
 
   useEffect(() => {
     const handleLogoutResetFcm = () => {
@@ -251,6 +370,12 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       setFcmEnabled(false);
       setNotices([]);
       setReadNoticeIds([]);
+      setUnreadNoticesCount(0);
+      setHasMoreNotices(false);
+      nextNoticesCursorRef.current = null;
+      hasLoadedNoticesRef.current = false;
+      latestNoticeAtRef.current = null;
+      seenNotificationIdsRef.current.clear();
       fcmAutoEnableInFlight = null;
       clearSessionFcmToken();
     };
@@ -391,11 +516,14 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       const title = payload.notification?.title || data.title || 'HRMS Notification';
       const message = payload.notification?.body || data.body || data.message || '';
       const id = data.id || payload.messageId || `fcm-${Date.now()}`;
+      if (seenNotificationIdsRef.current.has(id)) return;
+      seenNotificationIdsRef.current.add(id);
       const mod = data.module || 'notifications';
       setNotices((prev) => {
         if (prev.some((n) => n.id === id)) return prev;
-        return [{ id, kind: 'message' as const, title, message, module: mod, createdAt: new Date().toISOString() }, ...prev].slice(0, 40);
+        return [{ id, kind: 'message' as const, title, message, module: mod, createdAt: new Date().toISOString() }, ...prev].slice(0, 100);
       });
+      setUnreadNoticesCount((c) => c + 1);
       showToast({ title, message, type: 'info', module: mod });
     }).then((fn) => {
       if (!active) {
@@ -645,7 +773,15 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       // Gateway drops direct messages until this identity is stored on the socket.
       s.emit('register', registerPayload);
       s.emit('authenticate', registerPayload);
-      void refreshNotices(false);
+      if (hasLoadedNoticesRef.current && latestNoticeAtRef.current) {
+        void emitNotificationList({ after: latestNoticeAtRef.current, limit: 20 })
+          .then((res) => {
+            const list = Array.isArray(res?.data) ? res.data : [];
+            if (list.length > 0) applyNoticeList(list, false);
+            if (typeof res?.unreadCount === 'number') setUnreadNoticesCount(res.unreadCount);
+          })
+          .catch(() => { });
+      }
 
       // Join rooms for targeted updates
       if (currentUserId) {
@@ -924,9 +1060,17 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     const pushNotice = (notice: AppNotice) => {
       if (!notice?.id || !notice.title) return;
-      setNotices((prev) => (prev.some((item) => item.id === notice.id) ? prev : [notice, ...prev].slice(0, 40)));
-      showToast({ title: notice.title, message: notice.message, type: 'info', module: notice.module });
+      const alreadySeen = seenNotificationIdsRef.current.has(notice.id);
+      seenNotificationIdsRef.current.add(notice.id);
+      if (notice.createdAt && (!latestNoticeAtRef.current || notice.createdAt > latestNoticeAtRef.current)) {
+        latestNoticeAtRef.current = notice.createdAt;
+      }
+      setNotices((prev) => (prev.some((item) => item.id === notice.id) ? prev : [notice, ...prev].slice(0, 100)));
+      if (!alreadySeen) {
+        showToast({ title: notice.title, message: notice.message, type: 'info', module: notice.module });
+      }
       if (
+        !alreadySeen &&
         typeof document !== 'undefined' &&
         document.hidden &&
         typeof Notification !== 'undefined' &&
@@ -1035,6 +1179,59 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         window.dispatchEvent(new CustomEvent('hrms_meeting_event', { detail: { type: meetingEvent, ...payload } }));
       });
     }
+
+    s.on('notification_unread_count', (payload: { unreadCount?: number }) => {
+      if (typeof payload?.unreadCount === 'number') {
+        setUnreadNoticesCount(Math.max(0, payload.unreadCount));
+      }
+    });
+
+    s.on('notification_updated', (payload: { id?: string; isRead?: boolean; deleted?: boolean; allRead?: boolean; clearedAll?: boolean; unreadCount?: number }) => {
+      if (!payload || typeof payload !== 'object') return;
+      if (typeof payload.unreadCount === 'number') {
+        setUnreadNoticesCount(Math.max(0, payload.unreadCount));
+      }
+      if (payload.clearedAll) {
+        setNotices([]);
+        setReadNoticeIds([]);
+        setHasMoreNotices(false);
+        nextNoticesCursorRef.current = null;
+        return;
+      }
+      if (payload.allRead) {
+        setNotices((prev) => {
+          setReadNoticeIds(prev.map((n) => n.id));
+          return prev.map((n) => ({ ...n, isRead: true }));
+        });
+        return;
+      }
+      if (payload.deleted && payload.id) {
+        setNotices((prev) => prev.filter((n) => n.id !== payload.id));
+        setReadNoticeIds((prev) => prev.filter((rid) => rid !== payload.id));
+        return;
+      }
+      if (payload.isRead && payload.id) {
+        setReadNoticeIds((prev) => (prev.includes(payload.id!) ? prev : [...prev, payload.id!]));
+        setNotices((prev) => prev.map((n) => (n.id === payload.id ? { ...n, isRead: true } : n)));
+      }
+    });
+
+    s.on('notification_new', (payload: { notification?: AppNotice; unreadCount?: number }) => {
+      const notice = payload?.notification;
+      if (typeof payload?.unreadCount === 'number') {
+        setUnreadNoticesCount(Math.max(0, payload.unreadCount));
+      }
+      if (!notice) return;
+      clearApiCache('/dashboard');
+      if (notice.module === 'leaves') clearApiCache('/leave');
+      if (notice.module === 'tasks') clearApiCache('/tasks');
+      if (notice.module === 'companies') clearApiCache('/companies');
+      if (notice.module === 'orders') clearApiCache('/orders');
+      if (notice.module === 'support') clearApiCache('/support');
+      pushNotice(notice);
+      if (notice.module === 'leaves') window.dispatchEvent(new CustomEvent('hrms_leaves_updated', { detail: notice }));
+      if (notice.module === 'tasks') window.dispatchEvent(new CustomEvent('hrms_tasks_updated', { detail: notice }));
+    });
 
     s.on('app_notification', (payload: AppNotice) => {
       clearApiCache('/notices');
@@ -1297,9 +1494,13 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
         noticesError,
         readNoticeIds,
         unreadNoticesCount,
+        hasMoreNotices,
         markNoticeRead,
         markAllNoticesRead,
+        deleteNotice,
+        clearAllNotices,
         refreshNotices,
+        loadMoreNotices,
         fcmPermission,
         fcmToken,
         fcmConfigured,

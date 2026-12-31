@@ -121,6 +121,7 @@ export const Header: React.FC<HeaderProps> = ({
     unreadNoticesCount,
     markNoticeRead,
     markAllNoticesRead,
+    refreshNotices,
     showToast,
   } = useSocket();
   const {
@@ -881,7 +882,13 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             id="btn-header-notifications"
             type="button"
-            onClick={() => setNotificationsOpen((open) => !open)}
+            onClick={() => {
+              setNotificationsOpen((open) => {
+                const next = !open;
+                if (next) void refreshNotices();
+                return next;
+              });
+            }}
             className={`group relative inline-flex items-center justify-center active:scale-95 border shadow-2xs transition-all cursor-pointer shrink-0 ${
               portalMode === 'admin' ? 'p-2 rounded-[10px]' : 'w-9 h-9 rounded-full'
             } ${
@@ -950,9 +957,11 @@ export const Header: React.FC<HeaderProps> = ({
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-semibold text-[#212529] truncate">{notice.title}</p>
                         <p className="text-[12px] text-[#495057] line-clamp-2">{notice.message}</p>
-                        {notice.createdAt && (
+                        {(notice.displayDate || notice.createdAt) && (
                           <p className="text-[10px] text-[#868e96] mt-0.5">
-                            {new Date(notice.createdAt).toLocaleString()}
+                            {notice.displayDate && notice.displayTime
+                              ? `${notice.displayDate} · ${notice.displayTime}`
+                              : new Date(notice.createdAt).toLocaleString()}
                           </p>
                         )}
                       </div>

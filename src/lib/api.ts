@@ -1888,8 +1888,8 @@ function backendAttendanceToFrontend(
   return {
     id: a.id || `att-${Date.now()}`,
     companyId: a.companyId || sessionUser.companyId || '',
-    employeeId: rootEmployee?.id || a.userId || a.employeeId || sessionUser.id || '',
-    userId: rootEmployee?.id || a.userId || a.employeeId || sessionUser.id || '',
+    employeeId: rootEmployee?.id || a.userId || a.employeeId || '',
+    userId: rootEmployee?.id || a.userId || a.employeeId || '',
     employeeName: userName,
     avatarUrl:
       rootEmployee?.avatarUrl ||
@@ -1968,9 +1968,11 @@ async function listAttendance(params?: {
   month?: number | string;
   year?: number | string;
   userId?: string;
+  employeeId?: string;
   search?: string;
 }) {
   try {
+    const targetEmployeeId = params?.employeeId || params?.userId;
     if (isAttendanceSocketConnected() && !params?.search) {
       try {
         return await emitAttendanceSocket('attendance_list', {
@@ -1981,14 +1983,19 @@ async function listAttendance(params?: {
           endDate: params?.endDate,
           month: params?.month,
           year: params?.year,
-          employeeId: params?.userId,
+          employeeId: targetEmployeeId,
           all: params?.date === 'all',
         });
       } catch (socketErr) {
         if ((socketErr as Error & { status?: number })?.status === 403) throw socketErr;
       }
     }
-    return await deduplicatedGet('/attendance', { params });
+    return await deduplicatedGet('/attendance', {
+      params: {
+        ...params,
+        ...(targetEmployeeId ? { employeeId: targetEmployeeId } : {}),
+      },
+    });
   } catch (error) {
     const message = axios.isAxiosError(error)
       ? error.response?.data?.message
@@ -5591,10 +5598,35 @@ async function getAttendance(params?: any) {
             : Array.isArray(res?.records)
               ? res.records
               : [];
-    return rawList.map((row: any) => backendAttendanceToFrontend(row, res?.employee));
+    const targetEmployeeId = String(params?.employeeId || params?.userId || '').trim();
+    const mapped = rawList.map((row: any) => backendAttendanceToFrontend(row, res?.employee));
+    if (!targetEmployeeId) return mapped;
+    return mapped.filter((row: any) => String(row?.employeeId || row?.userId || '') === targetEmployeeId);
   } catch {
     return [];
   }
+}
+
+async function getEmployeeAttendancePage(params: {
+  employeeId: string;
+  month?: number | string;
+  year?: number | string;
+  limit?: number;
+  page?: number;
+}) {
+  const res = await listAttendance(params);
+  const rawList = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+  const targetId = String(params.employeeId).trim();
+  const rootEmp = res?.employee && String(res.employee.id) === targetId ? res.employee : { id: targetId };
+  const records = rawList
+    .map((row: any) => backendAttendanceToFrontend(row, rootEmp))
+    .filter((row: any) => String(row?.employeeId || row?.userId || '') === targetId);
+  return {
+    records,
+    employeeSummary: res?.employeeSummary || null,
+    employee: res?.employee || null,
+    serverTime: res?.serverTime || null,
+  };
 }
 
 // Leave aliases
@@ -6075,6 +6107,7 @@ export const api = new Proxy({
   listAttendance,
   listAttendancePaginated,
   getAttendance,
+  getEmployeeAttendancePage,
   getAttendanceRecord,
   updateAttendance,
   deleteAttendance,

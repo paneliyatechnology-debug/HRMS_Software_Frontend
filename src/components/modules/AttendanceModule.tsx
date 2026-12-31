@@ -6,7 +6,8 @@ import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
-import { computeRowDurationsFromSnapshot } from '../../lib/attendanceTimer';
+import { computeRowDurationsFromSnapshot, shouldAcceptCanonicalSnapshot } from '../../lib/attendanceTimer';
+import { subscribeAttendanceTimer } from '../../lib/attendanceSocket';
 import { exportAutoFitExcel } from '../../lib/excelExport';
 import {
   Calendar as CalendarIcon,
@@ -337,6 +338,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [detailModalTab, setDetailModalTab] = useState<'logs' | 'matrix'>('logs');
   const [detailEmpLoading, setDetailEmpLoading] = useState(false);
   const [detailEmpRecords, setDetailEmpRecords] = useState<AttendanceRecord[]>([]);
+  const [detailEmpSummary, setDetailEmpSummary] = useState<{
+    presentDays: number;
+    totalWorkingHours: string;
+    totalBreakHours: string;
+    dailyAverage: string;
+  } | null>(null);
   const [detailEmpStatusData, setDetailEmpStatusData] = useState<any | null>(null);
   const [expandedPunchId, setExpandedPunchId] = useState<string | null>(null);
   const [viewingLogDetail, setViewingLogDetail] = useState<{
@@ -849,51 +856,116 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const totalDaysInSelectedMonth = new Date(currentYearNum, currentMonthIdx + 1, 0).getDate();
 
   const detailEmpReqIdRef = React.useRef(0);
+  const detailEmpIdRef = React.useRef<string | null>(null);
 
   const fetchEmpWorkStatus = React.useCallback(async (empToLoad: Employee) => {
     if (!empToLoad) return;
     const reqId = ++detailEmpReqIdRef.current;
+    const targetEmpId = empToLoad.id;
     setDetailEmpLoading(true);
     try {
       const month = currentMonthIdx + 1;
       const year = currentYearNum;
-      const empMonthRecords = await api.getAttendance({
-        employeeId: empToLoad.id,
+      const pageRes = await api.getEmployeeAttendancePage({
+        employeeId: targetEmpId,
         month,
         year,
         limit: 100,
       });
-      if (reqId !== detailEmpReqIdRef.current) return;
+      if (reqId !== detailEmpReqIdRef.current || detailEmpIdRef.current !== targetEmpId) return;
       setDetailEmpStatusData(null);
-      setDetailEmpRecords(Array.isArray(empMonthRecords) ? empMonthRecords : []);
+      setDetailEmpSummary(pageRes.employeeSummary);
+      setDetailEmpRecords(Array.isArray(pageRes.records) ? pageRes.records : []);
     } catch (err) {
-      if (reqId !== detailEmpReqIdRef.current) return;
+      if (reqId !== detailEmpReqIdRef.current || detailEmpIdRef.current !== targetEmpId) return;
       console.warn('[AttendanceModule] Failed to fetch employee monthly attendance:', err);
     } finally {
-      if (reqId === detailEmpReqIdRef.current) {
+      if (reqId === detailEmpReqIdRef.current && detailEmpIdRef.current === targetEmpId) {
         setDetailEmpLoading(false);
       }
     }
   }, [currentMonthIdx, currentYearNum]);
 
   useEffect(() => {
-    if (detailEmp) {
-      fetchEmpWorkStatus(detailEmp);
-    } else {
-      setDetailEmpRecords([]);
+    detailEmpIdRef.current = detailEmp?.id || null;
+    setDetailEmpRecords([]);
+    setDetailEmpSummary(null);
+    setDetailEmpStatusData(null);
+    if (!detailEmp) {
       setDetailEmpLoading(false);
-      setDetailEmpStatusData(null);
+      return;
     }
+    fetchEmpWorkStatus(detailEmp);
+    return subscribeAttendanceTimer({ mode: 'detail', employeeId: detailEmp.id });
   }, [detailEmp?.id, fetchEmpWorkStatus]);
 
-  const [liveClockNowMs, setLiveClockNowMs] = useState<number>(() => Date.now());
-  const recSeenAtRef = useRef<Map<string, { sig: string; seenAtMs: number }>>(new Map());
   const [liveOfficeOverrides, setLiveOfficeOverrides] = useState<Record<string, any>>({});
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setLiveClockNowMs(Date.now());
-    }, 1000);
+    if (isEmployeeView || detailEmp) return;
+    const visibleIds = Array.from(
+      new Set(
+        [...records, ...dateRecords, ...liveRecords]
+          .map((r) => String((r as any)?.employeeId || (r as any)?.userId || '').trim())
+          .filter(Boolean),
+      ),
+    );
+    if (visibleIds.length === 0) return;
+    return subscribeAttendanceTimer({ mode: 'list', employeeIds: visibleIds });
+  }, [isEmployeeView, detailEmp, records, dateRecords, liveRecords]);
+
+  useEffect(() => {
+    const mergeTimerPayload = (t: any) => {
+      if (!t || typeof t !== 'object') return;
+      const empId = String(t.employeeId || '').trim();
+      if (!empId) return;
+      const incomingVersion = Number(t.stateVersion || 0);
+      const incomingServerMs = t.serverTime ? Date.parse(String(t.serverTime)) : Date.now();
+      setLiveOfficeOverrides((prev) => {
+        const cur = prev[empId];
+        if (
+          cur &&
+          !shouldAcceptCanonicalSnapshot(
+            { stateVersion: Number(cur.stateVersion || 0), serverTimeMs: Number(cur.serverTimeMs || 0) },
+            incomingVersion,
+            Number.isFinite(incomingServerMs) ? incomingServerMs : Date.now(),
+          )
+        ) {
+          return prev;
+        }
+        if (cur?.attendanceId && t.attendanceId && cur.attendanceId !== t.attendanceId && incomingVersion <= Number(cur.stateVersion || 0)) {
+          return prev;
+        }
+        const stateStr = String(t.attendanceState || cur?.attendanceState || '').toUpperCase();
+        return {
+          ...prev,
+          [empId]: {
+            ...(cur || {}),
+            attendanceId: t.attendanceId || cur?.attendanceId,
+            date: String(t.workDate || cur?.date || getTodayDateString()).slice(0, 10),
+            attendanceState: stateStr || undefined,
+            formattedWorkingHours: typeof t.workingHours === 'string' ? t.workingHours : cur?.formattedWorkingHours,
+            breakHours: typeof t.breakHours === 'string' ? t.breakHours : cur?.breakHours,
+            isCompleted: stateStr === 'CLOCKED_OUT' || cur?.isCompleted,
+            isOnBreak: stateStr === 'ON_BREAK',
+            stateVersion: incomingVersion,
+            serverTimeMs: Number.isFinite(incomingServerMs) ? incomingServerMs : Date.now(),
+          },
+        };
+      });
+    };
+
+    const handleTimerEvent = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (!detail || typeof detail !== 'object') return;
+      if (Array.isArray(detail.timers)) {
+        for (const t of detail.timers) {
+          mergeTimerPayload(t);
+        }
+      } else if (detail.employeeId) {
+        mergeTimerPayload(detail);
+      }
+    };
 
     const handleOfficeLive = (event: Event) => {
       const detail = (event as CustomEvent).detail;
@@ -904,50 +976,63 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
       if (!empId) return;
       const dateStr = String(detail.date || att?.workDate || getTodayDateString()).slice(0, 10);
       const stateStr = String(logic?.attendanceState || att?.attendanceState || '').toUpperCase();
-      const fmtSec = (secs: number) => {
-        const s = Math.max(0, Math.floor(secs));
-        const h = Math.floor(s / 3600);
-        const m = Math.floor((s % 3600) / 60);
-        const sec = s % 60;
-        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-      };
+      const incomingVersion = Number(logic?.stateVersion || att?.stateVersion || 0);
+      const incomingServerMs = detail.serverNow
+        ? Date.parse(String(detail.serverNow))
+        : logic?.serverTime
+          ? Date.parse(String(logic.serverTime))
+          : Date.now();
       const workedStr =
         typeof logic?.workingHours === 'string' && logic.workingHours
           ? logic.workingHours
           : typeof att?.workingHours === 'string' && att.workingHours
             ? att.workingHours
-            : typeof logic?.workedSecondsAtServerTime === 'number'
-              ? fmtSec(logic.workedSecondsAtServerTime)
-              : undefined;
+            : undefined;
       const breakStr =
         typeof logic?.breakHours === 'string' && logic.breakHours
           ? logic.breakHours
           : typeof att?.breakHours === 'string' && att.breakHours
             ? att.breakHours
-            : typeof logic?.breakSecondsAtServerTime === 'number'
-              ? fmtSec(logic.breakSecondsAtServerTime)
-              : undefined;
+            : undefined;
 
-      setLiveOfficeOverrides((prev) => ({
-        ...prev,
-        [empId]: {
-          date: dateStr,
-          attendanceState: stateStr || undefined,
-          status: att?.status || undefined,
-          checkIn: att?.checkInTime || att?.checkIn || undefined,
-          checkOut: att?.checkOutTime || att?.checkOut || undefined,
-          formattedWorkingHours: workedStr,
-          breakHours: breakStr,
-          isCompleted: stateStr === 'CLOCKED_OUT' || Boolean(att?.checkOutTime),
-          isOnBreak: stateStr === 'ON_BREAK',
-          punches: Array.isArray(detail.punches) ? detail.punches : undefined,
-        },
-      }));
+      setLiveOfficeOverrides((prev) => {
+        const cur = prev[empId];
+        if (
+          cur &&
+          !shouldAcceptCanonicalSnapshot(
+            { stateVersion: Number(cur.stateVersion || 0), serverTimeMs: Number(cur.serverTimeMs || 0) },
+            incomingVersion,
+            Number.isFinite(incomingServerMs) ? incomingServerMs : Date.now(),
+          )
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          [empId]: {
+            ...(cur || {}),
+            attendanceId: att?.id || cur?.attendanceId,
+            date: dateStr,
+            attendanceState: stateStr || undefined,
+            status: att?.status || undefined,
+            checkIn: att?.checkInTime || att?.checkIn || undefined,
+            checkOut: att?.checkOutTime || att?.checkOut || undefined,
+            formattedWorkingHours: workedStr ?? cur?.formattedWorkingHours,
+            breakHours: breakStr ?? cur?.breakHours,
+            isCompleted: stateStr === 'CLOCKED_OUT' || Boolean(att?.checkOutTime),
+            isOnBreak: stateStr === 'ON_BREAK',
+            punches: Array.isArray(detail.punches) ? detail.punches : undefined,
+            stateVersion: incomingVersion,
+            serverTimeMs: Number.isFinite(incomingServerMs) ? incomingServerMs : Date.now(),
+          },
+        };
+      });
     };
 
+    window.addEventListener('hrms_attendance_timer', handleTimerEvent);
     window.addEventListener('hrms_attendance_office_live', handleOfficeLive);
     return () => {
-      clearInterval(interval);
+      window.removeEventListener('hrms_attendance_timer', handleTimerEvent);
       window.removeEventListener('hrms_attendance_office_live', handleOfficeLive);
     };
   }, []);
@@ -1692,14 +1777,6 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     }
   };
 
-  const formatSecondsToColonHMS = (secs: number): string => {
-    const s = Math.max(0, Math.floor(secs));
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
-    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-  };
-
   const getLiveMergedRecord = (rec: AttendanceRecord): AttendanceRecord => {
     const empId = String((rec as any)?.employeeId || (rec as any)?.userId || '').trim();
     const override = empId ? liveOfficeOverrides[empId] : undefined;
@@ -1712,71 +1789,29 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     };
   };
 
-  const getLiveRowElapsed = (
-    effectiveRec: AttendanceRecord,
-    sig: string,
-  ): { isWorking: boolean; isOnBreak: boolean; elapsed: number } => {
-    const recDate = String(effectiveRec.date || (effectiveRec as any).workDate || '').slice(0, 10);
-    const isToday = !recDate || recDate === getTodayDateString();
-    const state = String((effectiveRec as any).attendanceState || '').toUpperCase();
-    const isCompleted =
-      state === 'CLOCKED_OUT' ||
-      Boolean(effectiveRec.isCompleted || (effectiveRec.checkOut && effectiveRec.checkOut !== '-') || (effectiveRec as any).status === 'Completed');
-    const isOnBreak = isToday && !isCompleted && (state === 'ON_BREAK' || Boolean(effectiveRec.isOnBreak));
-    const isWorking =
-      isToday &&
-      !isCompleted &&
-      !isOnBreak &&
-      (state === 'WORKING' || Boolean(effectiveRec.checkIn && effectiveRec.checkIn !== '-'));
-
-    if (!isWorking && !isOnBreak) {
-      return { isWorking: false, isOnBreak: false, elapsed: 0 };
-    }
-    const empId = String((effectiveRec as any)?.employeeId || (effectiveRec as any)?.userId || '').trim();
-    const key = String(effectiveRec.id || `${empId}:${recDate}`);
-    const existing = recSeenAtRef.current.get(key);
-    let firstSeen: number;
-    if (!existing || existing.sig !== sig) {
-      firstSeen = liveClockNowMs;
-      recSeenAtRef.current.set(key, { sig, seenAtMs: firstSeen });
-    } else {
-      firstSeen = existing.seenAtMs;
-    }
-    return {
-      isWorking,
-      isOnBreak,
-      elapsed: Math.max(0, Math.floor((liveClockNowMs - firstSeen) / 1000)),
-    };
-  };
-
   const getRecordBreakDisplay = (rec: AttendanceRecord) => {
     const effectiveRec = getLiveMergedRecord(rec);
-    const baseStr =
-      typeof effectiveRec.breakHours === 'string' && effectiveRec.breakHours
-        ? effectiveRec.breakHours
-        : effectiveRec.formattedTotalBreak && effectiveRec.formattedTotalBreak !== '0s' && effectiveRec.formattedTotalBreak !== '00h 00m 00s'
-          ? effectiveRec.formattedTotalBreak
-          : '00:00:00';
-    const stateSig = String((effectiveRec as any).attendanceState || effectiveRec.status || '');
-    const { isOnBreak, elapsed } = getLiveRowElapsed(effectiveRec, `${baseStr}|${stateSig}|brk`);
-    if (isOnBreak && elapsed > 0) {
-      return formatSecondsToColonHMS(parseColonTimeToSeconds(baseStr) + elapsed);
+    if (typeof effectiveRec.breakHours === 'string' && effectiveRec.breakHours) {
+      return effectiveRec.breakHours;
     }
-    return baseStr;
+    if (
+      effectiveRec.formattedTotalBreak &&
+      effectiveRec.formattedTotalBreak !== '0s' &&
+      effectiveRec.formattedTotalBreak !== '00h 00m 00s'
+    ) {
+      return effectiveRec.formattedTotalBreak;
+    }
+    return '00:00:00';
   };
 
   const getRecordActiveWorkedDisplay = (rec: AttendanceRecord) => {
     const effectiveRec = getLiveMergedRecord(rec);
-    const baseStr =
-      typeof effectiveRec.formattedWorkingHours === 'string' && effectiveRec.formattedWorkingHours
-        ? effectiveRec.formattedWorkingHours
-        : String((effectiveRec as any).durationFormatted || '') || '00:00:00';
-    const stateSig = String((effectiveRec as any).attendanceState || effectiveRec.status || '');
-    const { isWorking, elapsed } = getLiveRowElapsed(effectiveRec, `${baseStr}|${stateSig}|wrk`);
-    if (isWorking && elapsed > 0) {
-      return formatSecondsToColonHMS(parseColonTimeToSeconds(baseStr) + elapsed);
+    if (typeof effectiveRec.formattedWorkingHours === 'string' && effectiveRec.formattedWorkingHours) {
+      return effectiveRec.formattedWorkingHours;
     }
-    return baseStr;
+    const durFmt = String((effectiveRec as any).durationFormatted || '');
+    if (durFmt) return durFmt;
+    return '00:00:00';
   };
 
   const parseColonTimeToSeconds = (str?: string): number => {
@@ -4574,67 +4609,12 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                     </div>
                   </div>
 
-                  {/* Real Metrics KPI Strip */}
+                  {/* Real Metrics KPI Strip (Backend-Calculated employeeSummary) */}
                   {(() => {
-                    const todaySummary = detailEmpStatusData?.todaySummary;
-                    const basePresent = m.presentDays + m.halfDays * 0.5;
-                    const presentCount = todaySummary?.totalSessionsToday && todaySummary.totalSessionsToday > 0
-                      ? Math.max(1, basePresent)
-                      : basePresent;
-                    const totalWorkMins = Math.round(Number(m.totalHours || 0) * 60);
-                    const totalWorkHrsStr =
-                      totalWorkMins > 0
-                        ? `${Math.floor(totalWorkMins / 60)}h ${String(totalWorkMins % 60).padStart(2, '0')}m`
-                        : todaySummary?.totalDurationFormatted || '0h 00m';
-                    const formatMins = (mins: number) => {
-                      const mVal = Math.max(0, Math.round(mins));
-                      if (mVal >= 60) return `${Math.floor(mVal / 60)}h ${String(mVal % 60).padStart(2, '0')}m`;
-                      return `${mVal}m`;
-                    };
-                    const getBreakDetails = (rec: any) => {
-                      const punches = Array.isArray(rec?.punches)
-                        ? [...rec.punches].sort((a, b) => new Date(a.punchedAt).getTime() - new Date(b.punchedAt).getTime())
-                        : [];
-                      const sessions: Array<{ start: string; end: string | null; minutes: number; active: boolean }> = [];
-                      let openStart: Date | null = null;
-                      const fmtTime = (d: Date) => d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-                      for (const p of punches) {
-                        const t = String(p?.type || '').toUpperCase();
-                        const at = p?.punchedAt ? new Date(p.punchedAt) : null;
-                        if (!at || Number.isNaN(at.getTime())) continue;
-                        if (t === 'BREAK_START' || t === 'BREAK') {
-                          openStart = at;
-                        } else if ((t === 'BREAK_END' || t === 'OUT') && openStart) {
-                          const mins = Math.max(0, Math.round((at.getTime() - openStart.getTime()) / 60000));
-                          sessions.push({
-                            start: fmtTime(openStart),
-                            end: t === 'BREAK_END' ? fmtTime(at) : null,
-                            minutes: mins,
-                            active: false,
-                          });
-                          openStart = null;
-                        }
-                      }
-                      if (openStart) {
-                        const mins = Math.max(0, Math.round((Date.now() - openStart.getTime()) / 60000));
-                        sessions.push({ start: fmtTime(openStart), end: null, minutes: mins, active: true });
-                      }
-                      const punchMins = sessions.reduce((acc, s) => acc + s.minutes, 0);
-                      const totalMinutes = Math.max(Number(rec?.breakDurationMinutes || 0), punchMins);
-                      return { sessions, count: sessions.length, totalMinutes };
-                    };
-                    const breakTotals = m.allRecords.reduce(
-                      (acc, r) => {
-                        const d = getBreakDetails(r);
-                        return { minutes: acc.minutes + d.totalMinutes, count: acc.count + d.count };
-                      },
-                      { minutes: 0, count: 0 },
-                    );
-                    const totalBreakStr =
-                      breakTotals.minutes > 0 || breakTotals.count > 0
-                        ? formatMins(breakTotals.minutes)
-                        : todaySummary?.totalBreakFormatted || detailEmpStatusData?.formattedTotalBreak || '0m';
-                    const avgHrsStr = Number(m.avgDailyHours) > 0 ? `${m.avgDailyHours} h/day` : (todaySummary?.totalDurationFormatted ? `${todaySummary.totalDurationFormatted}/day` : '0.0 h/day');
+                    const presentCount = detailEmpSummary ? detailEmpSummary.presentDays : m.presentDays + m.halfDays * 0.5;
+                    const totalWorkHrsStr = detailEmpSummary?.totalWorkingHours || '00:00:00';
+                    const totalBreakStr = detailEmpSummary?.totalBreakHours || '00:00:00';
+                    const avgHrsStr = detailEmpSummary?.dailyAverage || '00:00:00';
 
                     return (
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
@@ -4644,22 +4624,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                         </div>
                         <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80">
                           <div className="text-[10px] font-semibold text-amber-700 uppercase tracking-wider">Total Break Taken</div>
-                          <div className="text-lg font-semibold tracking-tight text-amber-800 mt-0.5">
+                          <div className="text-lg font-semibold tracking-tight text-amber-800 font-mono mt-0.5">
                             {totalBreakStr}
-                            {breakTotals.count > 0 && (
-                              <span className="ml-1.5 text-xs font-semibold text-amber-700/90">
-                                ({breakTotals.count} {breakTotals.count === 1 ? 'time' : 'times'})
-                              </span>
-                            )}
                           </div>
                         </div>
                         <div className="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80">
                           <div className="text-[10px] font-semibold text-indigo-700 uppercase tracking-wider">Total Work Hours</div>
-                          <div className="text-lg font-semibold tracking-tight text-indigo-800 mt-0.5">{totalWorkHrsStr}</div>
+                          <div className="text-lg font-semibold tracking-tight text-indigo-800 font-mono mt-0.5">{totalWorkHrsStr}</div>
                         </div>
                         <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                           <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Daily Average</div>
-                          <div className="text-lg font-semibold tracking-tight text-slate-800 mt-0.5">{avgHrsStr}</div>
+                          <div className="text-lg font-semibold tracking-tight text-slate-800 font-mono mt-0.5">{avgHrsStr}</div>
                         </div>
                       </div>
                     );

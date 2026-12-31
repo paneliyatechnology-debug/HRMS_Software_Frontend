@@ -1,12 +1,53 @@
 import type { Socket } from 'socket.io-client';
 
+export type TimerSubscribeRequest =
+  | { mode: 'self' }
+  | { mode: 'detail'; employeeId: string }
+  | { mode: 'list'; employeeIds: string[] };
+
 let activeSocket: Socket | null = null;
-let desiredTimerMode: 'self' | 'list' | null = null;
+let nextSubId = 1;
+const activeSubs = new Map<number, TimerSubscribeRequest>();
+
+function syncTimerSubscriptionToSocket(): void {
+  if (!activeSocket || !activeSocket.connected) return;
+  if (activeSubs.size === 0) {
+    activeSocket.emit('attendance_timer_unsubscribe', {});
+    return;
+  }
+  const hasSelf = Array.from(activeSubs.values()).some((s) => s.mode === 'self');
+  const explicitIds = new Set<string>();
+  let detailOnlyId: string | null = null;
+
+  for (const sub of activeSubs.values()) {
+    if (sub.mode === 'detail' && sub.employeeId) {
+      explicitIds.add(sub.employeeId);
+      detailOnlyId = sub.employeeId;
+    } else if (sub.mode === 'list') {
+      for (const id of sub.employeeIds) {
+        if (id) explicitIds.add(id);
+      }
+    }
+  }
+
+  if (explicitIds.size === 0 && hasSelf) {
+    activeSocket.emit('attendance_timer_subscribe', { mode: 'self' });
+    return;
+  }
+  if (explicitIds.size === 1 && !hasSelf && detailOnlyId && activeSubs.size === 1) {
+    activeSocket.emit('attendance_timer_subscribe', { mode: 'detail', employeeId: detailOnlyId });
+    return;
+  }
+  activeSocket.emit('attendance_timer_subscribe', {
+    mode: 'list',
+    employeeIds: Array.from(explicitIds),
+  });
+}
 
 export function bindActiveAttendanceSocket(socket: Socket | null): void {
   activeSocket = socket;
-  if (socket && socket.connected && desiredTimerMode) {
-    socket.emit('attendance_timer_subscribe', { mode: desiredTimerMode });
+  if (socket && socket.connected && activeSubs.size > 0) {
+    syncTimerSubscriptionToSocket();
   }
 }
 
@@ -14,18 +55,21 @@ export function isAttendanceSocketConnected(): boolean {
   return Boolean(activeSocket && activeSocket.connected);
 }
 
-export function subscribeAttendanceTimer(mode: 'self' | 'list'): () => void {
-  desiredTimerMode = mode;
-  if (activeSocket && activeSocket.connected) {
-    activeSocket.emit('attendance_timer_subscribe', { mode });
-  }
+export function subscribeAttendanceTimer(
+  req: 'self' | 'list' | TimerSubscribeRequest,
+): () => void {
+  const normalized: TimerSubscribeRequest =
+    typeof req === 'string'
+      ? req === 'list'
+        ? { mode: 'list', employeeIds: [] }
+        : { mode: 'self' }
+      : req;
+  const id = nextSubId++;
+  activeSubs.set(id, normalized);
+  syncTimerSubscriptionToSocket();
   return () => {
-    if (desiredTimerMode === mode) {
-      desiredTimerMode = null;
-    }
-    if (activeSocket && activeSocket.connected) {
-      activeSocket.emit('attendance_timer_unsubscribe', { mode });
-    }
+    activeSubs.delete(id);
+    syncTimerSubscriptionToSocket();
   };
 }
 

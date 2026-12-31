@@ -12,6 +12,7 @@ import { useAuth } from './AuthContext';
 import { canUseFaceSelfie } from '../lib/rolePermissions';
 import { useSocket } from './SocketContext';
 import { api, clearApiCache } from '../lib/api';
+import { subscribeAttendanceTimer } from '../lib/attendanceSocket';
 import { getCurrentGPSLocation } from '../lib/geoService';
 import {
   computeLiveDurations,
@@ -737,11 +738,13 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
   // Master 1-second live chronometer tick (only active while working or on break)
   useEffect(() => {
     if (status !== 'working' && status !== 'on_break') return;
+    const unsubscribeTimer = subscribeAttendanceTimer('self');
     const interval = setInterval(() => {
       tick();
     }, 1000);
 
     return () => {
+      unsubscribeTimer();
       clearInterval(interval);
     };
   }, [status, tick]);

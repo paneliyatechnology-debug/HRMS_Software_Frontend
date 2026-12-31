@@ -7,6 +7,7 @@ import { io, Socket } from 'socket.io-client';
 import { Bell, CheckCircle2, AlertCircle, Info, X, MessageSquare } from 'lucide-react';
 import { getSocketBaseUrl } from '../lib/config';
 import { clearApiCache, api } from '../lib/api';
+import { bindActiveAttendanceSocket } from '../lib/attendanceSocket';
 import { getCookie, removeCookie } from '../lib/cookies';
 import { useAuth } from './AuthContext';
 import {
@@ -655,6 +656,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
     }
 
     const s = io(socketUrl, {
+      autoConnect: false,
       withCredentials: true,
       transports: ['websocket', 'polling'],
       auth: {
@@ -686,6 +688,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
 
     s.on('connect', () => {
       setIsConnected(true);
+      bindActiveAttendanceSocket(s);
 
       // Gateway drops direct messages until this identity is stored on the socket.
       s.emit('register', registerPayload);
@@ -895,6 +898,13 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       }
     };
     s.on('attendance_live', handleAttendanceLive);
+    s.on('plan_features', (payload: any) => {
+      if (!payload || typeof payload !== 'object') return;
+      window.dispatchEvent(new CustomEvent('hrms_plan_features_live', { detail: payload }));
+    });
+    s.on('attendance_timer', (payload: any) => {
+      window.dispatchEvent(new CustomEvent('hrms_attendance_timer', { detail: payload || null }));
+    });
     s.on('leave_updated', handleIncomingLeaveStatus);
     s.on('leave_approved', handleIncomingLeaveStatus);
     s.on('leave_rejected', handleIncomingLeaveStatus);
@@ -1275,6 +1285,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       }
     });
 
+    s.connect();
     setSocket(s);
 
     return () => {
@@ -1290,6 +1301,7 @@ export const SocketProvider: React.FC<{ children: ReactNode }> = ({ children }) 
       }
       setOnlineUserIds([]);
       setHasPresenceSnapshot(false);
+      bindActiveAttendanceSocket(null);
       if (s.connected) {
         s.disconnect();
       } else {

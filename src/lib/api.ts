@@ -2,6 +2,7 @@ import axios from 'axios';
 import { getApiBaseUrl, getHttpApiBaseUrl } from './config';
 import { getCookie, setCookie, removeCookie } from './cookies';
 import { getAttendanceDevicePayload } from './deviceDetector';
+import { emitAttendanceSocket, isAttendanceSocketConnected } from './attendanceSocket';
 import { LeaveRequest, AttendanceRecord, LeaveDayBreakdown, LeaveDaySession } from '../types/hrms';
 
 export const http = axios.create({
@@ -1388,6 +1389,31 @@ async function clock(data?: {
       photo: data?.photo,
       ...dev,
     };
+    const hasVerificationPayload =
+      data?.latitude !== undefined ||
+      data?.longitude !== undefined ||
+      (Array.isArray(data?.faceDescriptor) && data.faceDescriptor.length > 0) ||
+      Boolean(data?.photo);
+    if (!hasVerificationPayload && isAttendanceSocketConnected() && data?.flag) {
+      try {
+        const idempotencyKey =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const socketRes = await emitAttendanceSocket('attendance_action', {
+          type: data.flag,
+          workMode: payload.workMode,
+          note: payload.note,
+          idempotencyKey,
+        });
+        clearApiCache('/attendance');
+        return socketRes;
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status) {
+          throw socketErr;
+        }
+      }
+    }
     const response = await http.post('/attendance/clock', payload, {
       headers: { 'Content-Type': 'application/json' },
     });
@@ -1444,6 +1470,15 @@ async function listVerificationAudits(params?: { outcome?: string; userId?: stri
 // 19. GET /attendance?type=today-status (Today live attendance status & clock rules)
 async function getAttendanceLogic(options?: { view?: 'compact' | 'default' }) {
   try {
+    if (isAttendanceSocketConnected()) {
+      try {
+        return await emitAttendanceSocket('attendance_today', {
+          view: options?.view === 'compact' ? 'compact' : 'default',
+        });
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status === 403) throw socketErr;
+      }
+    }
     // Short 3s TTL prevents burst duplicate calls from simultaneous socket events
     const params: Record<string, string> = { type: 'today-status' };
     if (options?.view === 'compact') params.view = 'compact';
@@ -1460,6 +1495,15 @@ async function getAttendanceLogic(options?: { view?: 'compact' | 'default' }) {
 
 async function getMyAttendanceLogic(options?: { view?: 'compact' | 'default' }) {
   try {
+    if (isAttendanceSocketConnected()) {
+      try {
+        return await emitAttendanceSocket('attendance_today', {
+          view: options?.view === 'compact' ? 'compact' : 'default',
+        });
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status === 403) throw socketErr;
+      }
+    }
     const params: Record<string, string> = { type: 'today-status' };
     if (options?.view === 'compact') params.view = 'compact';
     return await deduplicatedGet('/attendance/my', { params }, 3000);
@@ -1484,6 +1528,13 @@ async function getMyAttendance(params?: {
 }
 
 async function getMyAttendanceCalendar(params?: { month?: number | string; year?: number | string }) {
+  if (isAttendanceSocketConnected()) {
+    try {
+      return await emitAttendanceSocket('attendance_calendar', { ...(params || {}) });
+    } catch {
+      // Fall back to REST when socket RPC fails
+    }
+  }
   return await deduplicatedGet('/attendance/my', { params: { type: 'calendar', ...(params || {}) } });
 }
 
@@ -1514,6 +1565,13 @@ async function getAdminAttendanceSummary(params?: { month?: number | string; yea
 // 20. GET /attendance?type=calendar (Attendance calendar)
 async function getAttendanceCalendar(params?: { month?: number | string; year?: number | string }) {
   try {
+    if (isAttendanceSocketConnected()) {
+      try {
+        return await emitAttendanceSocket('attendance_calendar', { ...(params || {}) });
+      } catch {
+        // Fall back to REST when socket RPC fails
+      }
+    }
     return await deduplicatedGet('/attendance', { params: { type: 'calendar', ...(params || {}) } });
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -1913,6 +1971,23 @@ async function listAttendance(params?: {
   search?: string;
 }) {
   try {
+    if (isAttendanceSocketConnected() && !params?.search) {
+      try {
+        return await emitAttendanceSocket('attendance_list', {
+          page: params?.page,
+          limit: params?.limit,
+          date: params?.date,
+          startDate: params?.startDate,
+          endDate: params?.endDate,
+          month: params?.month,
+          year: params?.year,
+          employeeId: params?.userId,
+          all: params?.date === 'all',
+        });
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status === 403) throw socketErr;
+      }
+    }
     return await deduplicatedGet('/attendance', { params });
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -1927,6 +2002,13 @@ async function listAttendance(params?: {
 // 28. GET /attendance/:attendanceId (Get attendance)
 async function getAttendanceRecord(attendanceId: string) {
   try {
+    if (isAttendanceSocketConnected()) {
+      try {
+        return await emitAttendanceSocket('attendance_details', { id: attendanceId, attendanceId });
+      } catch (socketErr) {
+        if ((socketErr as Error & { status?: number })?.status === 403) throw socketErr;
+      }
+    }
     return await deduplicatedGet(`/attendance/${attendanceId}`);
   } catch (error) {
     const message = axios.isAxiosError(error)
@@ -4423,19 +4505,6 @@ async function getCompanyPremium() {
   }
 }
 
-async function getCompanyFeatures() {
-  try {
-    return await deduplicatedGet('/plans/features', undefined, 30000);
-  } catch (error) {
-    const message = axios.isAxiosError(error)
-      ? error.response?.data?.message
-      : error instanceof Error
-        ? error.message
-        : undefined;
-    throw new Error(Array.isArray(message) ? message.join(' ') : message || 'Failed to get company plan features.');
-  }
-}
-
 // 87. GET /plans/available (Plans for purchase)
 async function getPremiumPlans() {
   try {
@@ -6201,7 +6270,6 @@ export const api = new Proxy({
 
   // Premium (7)
   getCompanyPremium,
-  getCompanyFeatures,
   getPremium: getCompanyPremium,
   getPremiumPlans,
   startPlanCheckout,

@@ -131,6 +131,68 @@ const formatLeaveDate = (dateStr?: string): string => {
   return `${match[3]}-${match[2]}-${match[1]}`;
 };
 
+const HoverFilterDropdown: React.FC<{
+  value: string;
+  onChange: (value: string) => void;
+  defaultLabel: string;
+  options: Array<{ value: string; label: string }>;
+  ariaLabel: string;
+  buttonClassName?: string;
+}> = ({ value, onChange, defaultLabel, options, ariaLabel, buttonClassName = 'h-8 rounded-[12px]' }) => {
+  const [open, setOpen] = useState(false);
+  const selectedLabel = options.find((o) => o.value === value)?.label || defaultLabel;
+
+  return (
+    <div
+      className="relative inline-block shrink-0"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        onClick={() => setOpen((prev) => !prev)}
+        className={`inline-flex items-center justify-between gap-2 px-3 border bg-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap ${
+          open || value
+            ? 'border-[#166534]/50 bg-[#F4FAF6] text-[#166534]'
+            : 'border-[#E2EAE5] text-[#111827] hover:bg-slate-50'
+        } ${buttonClassName}`}
+      >
+        <span>{selectedLabel}</span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-[#166534] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full pt-1 z-50 min-w-[140px]">
+          <div className="rounded-xl border border-[#DCE6E0] bg-white p-1 shadow-lg max-h-[260px] overflow-y-auto [scrollbar-width:thin] animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-150 origin-top-right">
+            {[{ value: '', label: defaultLabel }, ...options].map((opt) => {
+              const active = value === opt.value;
+              return (
+                <button
+                  key={opt.value || 'all'}
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    active ? 'bg-[#E8F7ED] text-[#166534]' : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {active && <Check className="w-3.5 h-3.5 text-[#166534] shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const getLeaveDayDetails = (leave: LeaveRequest): Array<{ date: string; label: string; isHalf: boolean }> => {
   if (Array.isArray(leave.days) && leave.days.length > 0) {
     return leave.days.map((d) => {
@@ -248,9 +310,10 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
   const [fetchedLeaves, setFetchedLeaves] = useState<LeaveRequest[] | null>(null);
   const [leavesListLoading, setLeavesListLoading] = useState<boolean>(false);
-  const [avatarByEmployee, setAvatarByEmployee] = useState<Record<string, string>>({});
+  const [showConfiguredTypes, setShowConfiguredTypes] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [pageSizeMenuOpen, setPageSizeMenuOpen] = useState(false);
   const [serverPageLeaves, setServerPageLeaves] = useState<LeaveRequest[] | null>(null);
   const [serverTotal, setServerTotal] = useState<number | null>(null);
   const [serverTotalPages, setServerTotalPages] = useState<number | null>(null);
@@ -283,7 +346,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     } finally {
       setLeavesListLoading(false);
     }
-  }, [currentPage, statusFilter, debouncedSearch, selectedYear, selectedMonth]);
+  }, [currentPage, itemsPerPage, statusFilter, debouncedSearch, selectedYear, selectedMonth]);
 
   useEffect(() => {
     void loadLeavesFromApi();
@@ -337,49 +400,15 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     return () => window.removeEventListener('hrms_module_home', onModuleHome);
   }, []);
 
-  useEffect(() => {
-    if (portalMode !== 'admin') return;
-    let active = true;
-    api
-      .getEmployees()
-      .then((emps) => {
-        if (!active || !Array.isArray(emps)) return;
-        const map: Record<string, string> = {};
-        emps.forEach((emp: any) => {
-          const pic = emp?.avatarUrl || emp?.profileImage || emp?.avatar;
-          if (!pic) return;
-          if (emp.id) map[String(emp.id)] = pic;
-          if (emp.userId) map[String(emp.userId)] = pic;
-          if (emp.employeeCode) map[String(emp.employeeCode).toLowerCase()] = pic;
-          if (emp.email) map[String(emp.email).toLowerCase()] = pic;
-          const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim().toLowerCase();
-          if (fullName) map[fullName] = pic;
-        });
-        setAvatarByEmployee(map);
-      })
-      .catch(() => { });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const [brokenAvatarUrls, setBrokenAvatarUrls] = useState<Record<string, boolean>>({});
 
   const getLeaveAvatar = (leave: LeaveRequest): string | undefined => {
     const anyLeave = leave as any;
-    let raw: string | undefined = anyLeave.avatarUrl || anyLeave.employeeAvatar || anyLeave.user?.avatarUrl;
-    if (!raw && leave.employeeId && avatarByEmployee[String(leave.employeeId)]) {
-      raw = avatarByEmployee[String(leave.employeeId)];
-    }
-    if (!raw && anyLeave.userId && avatarByEmployee[String(anyLeave.userId)]) {
-      raw = avatarByEmployee[String(anyLeave.userId)];
-    }
-    if (!raw) {
-      const nameKey = (leave.employeeName || '').trim().toLowerCase();
-      if (nameKey && avatarByEmployee[nameKey]) {
-        raw = avatarByEmployee[nameKey];
-      }
-    }
+    let raw: string | undefined =
+      anyLeave.avatarUrl ||
+      anyLeave.employeeAvatar ||
+      anyLeave.employee?.avatarUrl ||
+      anyLeave.user?.avatarUrl;
     if (!raw && user?.avatarUrl && myId && (leave.employeeId === myId || anyLeave.userId === myId)) {
       raw = user.avatarUrl;
     }
@@ -447,14 +476,15 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   }, [showToast, initialLeaveTypes, isAdminOrHr]);
 
   useEffect(() => {
+    if (portalMode === 'admin') return;
     loadLeaveTypes();
-  }, [loadLeaveTypes]);
+  }, [portalMode, loadLeaveTypes]);
 
   useEffect(() => {
-    if (isLeaveTypesModalOpen) {
-      loadLeaveTypes();
+    if (!isLeaveTypesModalOpen) {
+      setShowConfiguredTypes(false);
     }
-  }, [isLeaveTypesModalOpen, loadLeaveTypes]);
+  }, [isLeaveTypesModalOpen]);
 
   useEffect(() => {
     if (!isLeaveTypesModalOpen) return;
@@ -936,8 +966,21 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   const isEmployeePortalView = !canManageLeaves;
 
+  useEffect(() => {
+    if (!pageSizeMenuOpen) return;
+    const close = () => setPageSizeMenuOpen(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [pageSizeMenuOpen]);
+
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none">
+    <div
+      className={`${
+        !viewingLeave
+          ? 'h-[calc(100dvh-136px)] lg:h-[calc(100dvh-64px)] overflow-hidden'
+          : 'min-h-[calc(100dvh-64px)]'
+      } w-full bg-white flex flex-col select-none`}
+    >
       {viewingLeave ? (
         (() => {
           const dayDetails = getLeaveDayDetails(viewingLeave);
@@ -1441,42 +1484,50 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               {/* Search & Action Toolbar */}
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:justify-end min-w-0">
                 {isAdminOrHr && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsLeaveTypesModalOpen(true);
-                      loadLeaveTypes();
-                    }}
-                    className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Plus className="w-4 h-4 text-[#14532D]" />
-                    <span>Add Leave Type</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowConfiguredTypes(false);
+                        setIsLeaveTypesModalOpen(true);
+                      }}
+                      className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Plus className="w-4 h-4 text-[#14532D]" />
+                      <span>Add Leave Type</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowConfiguredTypes(true);
+                        setIsLeaveTypesModalOpen(true);
+                        void loadLeaveTypes();
+                      }}
+                      className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Edit2 className="w-3.5 h-3.5 text-[#166534]" />
+                      <span>Edit Leave</span>
+                    </button>
+                  </>
                 )}
 
-                <ThemedSelect
-                  aria-label="Filter by year"
+                <HoverFilterDropdown
+                  ariaLabel="Filter by year"
                   value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
-                  className="w-auto min-w-[110px] h-8 px-2.5 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
-                >
-                  <option value="">All Years</option>
-                  {yearOptions.map((y) => (
-                    <option key={y} value={String(y)}>{y}</option>
-                  ))}
-                </ThemedSelect>
+                  onChange={setSelectedYear}
+                  defaultLabel="All Years"
+                  options={yearOptions.map((y) => ({ value: String(y), label: String(y) }))}
+                  buttonClassName="h-8 rounded-[12px] min-w-[105px]"
+                />
 
-                <ThemedSelect
-                  aria-label="Filter by month"
+                <HoverFilterDropdown
+                  ariaLabel="Filter by month"
                   value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="w-auto min-w-[125px] h-8 px-2.5 rounded-[12px] border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] shadow-xs focus:outline-none focus:border-[#166534] cursor-pointer shrink-0"
-                >
-                  <option value="">All Months</option>
-                  {monthOptions.map((m) => (
-                    <option key={m.value} value={m.value}>{m.label}</option>
-                  ))}
-                </ThemedSelect>
+                  onChange={setSelectedMonth}
+                  defaultLabel="All Months"
+                  options={monthOptions}
+                  buttonClassName="h-8 rounded-[12px] min-w-[120px]"
+                />
 
                 <ExpandableSearchButton
                   value={search}
@@ -1602,17 +1653,14 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     <span>Add Leave Type</span>
                   </button>
                 )}
-                <ThemedSelect
-                  aria-label="Filter by month"
+                <HoverFilterDropdown
+                  ariaLabel="Filter by month"
                   value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="w-auto min-w-[125px] h-9 px-2.5 rounded-xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-700 shadow-2xs focus:outline-none focus:border-[#086B43]/50 cursor-pointer shrink-0"
-                >
-                  <option value="">All Months</option>
-                  {monthOptions.map((m) => (
-                    <option key={m.value} value={m.value}>{m.label}</option>
-                  ))}
-                </ThemedSelect>
+                  onChange={setSelectedMonth}
+                  defaultLabel="All Months"
+                  options={monthOptions}
+                  buttonClassName="h-9 rounded-xl min-w-[120px]"
+                />
                 <ExpandableSearchButton
                   value={search}
                   onChange={setSearch}
@@ -1649,12 +1697,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* ========================================================================= */}
           {/* LEAVES TABLE */}
           {/* ========================================================================= */}
-          <div className="flex-1 bg-white">
+          <div className="flex-1 min-h-0 flex flex-col bg-white overflow-hidden">
             {!isEmployeePortalView ? (
-              <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm sm:text-base font-bold text-[#111827] m-0">
-                  All Employee Leave Records ({displayedLeaves.length})
-                </h2>
+              <div className="shrink-0 px-3 sm:px-3 py-1.5 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-8 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                    <CalendarOff className="w-4 h-4" />
+                  </div>
+                  <h2 className="text-sm sm:text-base font-bold text-[#111827] m-0">
+                    All Employee Leave Records ({displayedLeaves.length})
+                  </h2>
+                </div>
                 {canManageLeaves && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E5F5EB] text-xs font-semibold text-[#166534]">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#166534]" />
@@ -1671,7 +1724,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
             )}
 
             {/* Mobile Leave Requests Cards (< md) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 [scrollbar-width:thin]">
               {loading && leaves.length === 0 ? (
                 <div className="divide-y divide-slate-100">
                   {Array.from({ length: 4 }).map((_, idx) => (
@@ -1875,31 +1928,26 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
             <div
               className={
                 !isEmployeePortalView
-                  ? 'hidden md:block overflow-x-auto rounded-[14px] border border-[#E2EAE5]'
-                  : 'hidden md:block flex-1 min-h-0 overflow-y-auto overflow-x-auto [scrollbar-width:thin]'
+                  ? 'hidden md:flex md:flex-col flex-1 min-h-0 pt-3'
+                  : 'hidden md:flex md:flex-col flex-1 min-h-0 pt-2'
               }
             >
-              <table className="w-full text-left border-collapse">
-                <thead className={!isEmployeePortalView ? 'bg-[#E8F5ED]' : 'sticky top-0 z-[5] bg-[#EAF6EF]'}>
-                  <tr
-                    className={
-                      !isEmployeePortalView
-                        ? 'border-b border-[#E2EAE5] bg-[#E8F5ED] text-[13px] font-bold uppercase tracking-wide text-[#166534]'
-                        : 'border-b border-[#D7EDE1] bg-[#EAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-800'
-                    }
-                  >
-                    <th className="py-1.5 px-2.5 font-bold">EMPLOYEE</th>
-                    <th className="py-1.5 px-2.5 font-bold">DEPARTMENT</th>
-                    <th className="py-1.5 px-2.5 font-bold">START DATE</th>
-                    <th className="py-1.5 px-2.5 font-bold">END DATE</th>
-                    <th className="py-1.5 px-2.5 font-bold">TYPE</th>
-                    <th className="py-1.5 px-2.5 font-bold">STATUS</th>
-                    <th className="py-1.5 px-2.5 font-bold text-right">
-                      {canManageLeaves ? 'ADMIN ACTION' : 'ACTION'}
+              <div className="flex-1 min-h-0 overflow-auto w-full px-4 pb-2 [scrollbar-width:thin]">
+              <table className="w-full text-left text-[14px] min-w-[780px] border-separate border-spacing-0">
+                <thead className="sticky top-0 z-20 bg-[#E5F5EB] text-[13px] font-semibold text-[#111827]">
+                  <tr className="bg-[#E5F5EB]">
+                    <th className="py-1.5 px-2.5 font-semibold rounded-l-xl bg-[#E5F5EB]">Employee</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Department</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Start Date</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">End Date</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Type</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Status</th>
+                    <th className="py-1.5 px-2.5 font-semibold text-right rounded-r-xl bg-[#E5F5EB]">
+                      {canManageLeaves ? 'Admin Action' : 'Action'}
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-[#EEF2F0]">
                   {loading && leaves.length === 0 ? (
                     Array.from({ length: 6 }).map((_, idx) => (
                       <tr key={`skel-lv-d-${idx}`} className="animate-pulse !bg-white hover:!bg-white">
@@ -2002,17 +2050,13 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       return (
                         <tr
                           key={leave.id}
-                          className={
-                            !isEmployeePortalView
-                              ? 'h-[64px] bg-white hover:bg-[#F0F9F4]/60 transition-colors text-[14px]'
-                              : 'hover:bg-slate-50/70 transition-colors'
-                          }
+                          className="hover:bg-slate-50/70 transition-colors"
                         >
                           <td className={`py-1.5 px-2.5 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-800'}`}>
                             <div className="flex items-center gap-3">
                               <div
                                 className={`${!isEmployeePortalView
-                                    ? 'w-9 h-9 bg-[#E5F5EB] text-[#166534] ring-[#E2EAE5] text-xs font-semibold'
+                                    ? 'w-9 h-8 bg-[#E5F5EB] text-[#166534] ring-[#E2EAE5] text-xs font-semibold'
                                     : 'w-7 h-7 bg-slate-100 text-slate-700 ring-slate-200 text-[11px] font-medium'
                                   } rounded-full flex items-center justify-center ring-1 shrink-0 overflow-hidden`}
                               >
@@ -2140,41 +2184,74 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   )}
                 </tbody>
               </table>
+              </div>
             </div>
 
             {/* Pagination Bar */}
             {totalItemsCount > 0 && (
-              <div
-                className={
-                  !isEmployeePortalView
-                    ? 'pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0'
-                    : 'px-2.5 py-1 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0'
-                }
-              >
-                <div className="flex items-center gap-3 text-slate-500 font-medium">
-                  <span>
-                    Showing <span className="font-bold text-slate-800">{totalItemsCount === 0 ? 0 : startIndex + 1}</span> to{' '}
-                    <span className="font-bold text-slate-800">{endIndex}</span> of{' '}
-                    <span className="font-bold text-slate-800">{totalItemsCount}</span> records
-                  </span>
-                  <span className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600">
-                    10 / page
-                  </span>
+              <div className="px-4 py-2.5 border-t border-[#EEF2F0] bg-[#FAFDFB]/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-medium text-slate-500">Rows per page</span>
+                  <div className="relative" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => setPageSizeMenuOpen((prev) => !prev)}
+                      aria-label="Rows per page"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition-all cursor-pointer ${
+                        pageSizeMenuOpen
+                          ? 'border-[#166534] bg-[#E8F7ED] text-[#166534] shadow-2xs'
+                          : 'border-[#DCE6E0] bg-white text-slate-700 hover:border-[#B6D4C2] hover:bg-[#F4FAF6]'
+                      }`}
+                    >
+                      <span className="tabular-nums">{itemsPerPage} / page</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-[#166534] transition-transform duration-150 ${
+                          pageSizeMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {pageSizeMenuOpen && (
+                      <div className="absolute left-0 bottom-full mb-1.5 z-50 min-w-[116px] rounded-xl border border-[#DCE6E0] bg-white p-1 shadow-lg animate-in fade-in slide-in-from-bottom-1 zoom-in-95 duration-150 origin-bottom-left">
+                        {[10, 20, 50].map((size) => {
+                          const active = itemsPerPage === size;
+                          return (
+                            <button
+                              key={size}
+                              type="button"
+                              onClick={() => {
+                                setItemsPerPage(size);
+                                setCurrentPage(1);
+                                setPageSizeMenuOpen(false);
+                              }}
+                              className={`w-full px-2.5 py-1.5 rounded-lg text-left text-[11px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                active ? 'bg-[#E8F7ED] text-[#166534]' : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span className="tabular-nums">{size} / page</span>
+                              {active && <Check className="w-3.5 h-3.5 text-[#166534]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={safeCurrentPage === 1}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
-                    title="Previous Page"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Previous</span>
-                  </button>
-
-                  <div className="flex items-center gap-1">
+                <div className="flex items-center gap-3">
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-[#E2EAE5] text-[11px] font-medium text-slate-600 tabular-nums">
+                    Showing <strong className="font-semibold text-slate-900">{totalItemsCount === 0 ? 0 : startIndex + 1}–{endIndex}</strong> of{' '}
+                    <strong className="font-semibold text-slate-900">{totalItemsCount}</strong>
+                  </span>
+                  <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white border border-[#E2EAE5]">
+                    <button
+                      type="button"
+                      disabled={safeCurrentPage <= 1 || leavesListLoading}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="w-7 h-7 rounded-lg text-slate-600 hover:bg-[#E8F7ED] hover:text-[#166534] flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-600 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
                     {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
                       if (
                         totalPages > 7 &&
@@ -2184,43 +2261,40 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       ) {
                         if (pageNum === 2 || pageNum === totalPages - 1) {
                           return (
-                            <span key={pageNum} className="px-1 text-slate-400 select-none">
+                            <span key={pageNum} className="px-1 text-slate-400 select-none text-[11px]">
                               ...
                             </span>
                           );
                         }
                         return null;
                       }
-
                       const isActive = pageNum === safeCurrentPage;
                       return (
                         <button
-                          type="button"
                           key={pageNum}
+                          type="button"
+                          disabled={leavesListLoading}
                           onClick={() => setCurrentPage(pageNum)}
-                          className={`w-7 h-7 rounded-lg text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${isActive
-                            ? !isEmployeePortalView
+                          className={`min-w-7 h-7 px-1.5 rounded-lg text-[11px] font-semibold tabular-nums flex items-center justify-center cursor-pointer transition-all ${
+                            isActive
                               ? 'bg-[#166534] text-white shadow-xs'
-                              : 'bg-[#2d6a4f] text-white shadow-xs'
-                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                            }`}
+                              : 'text-slate-700 hover:bg-[#E8F7ED] hover:text-[#166534]'
+                          }`}
                         >
                           {pageNum}
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      disabled={safeCurrentPage >= totalPages || leavesListLoading}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      className="w-7 h-7 rounded-lg text-slate-600 hover:bg-[#E8F7ED] hover:text-[#166534] flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-600 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Next page"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={safeCurrentPage === totalPages}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
-                    title="Next Page"
-                  >
-                    <span className="hidden sm:inline">Next</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               </div>
             )}
@@ -2525,7 +2599,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               )}
 
               {/* Add New Leave Type Form (Admin & HR only) */}
-              {isAdminOrHr && (
+              {isAdminOrHr && !showConfiguredTypes && (
                 <form onSubmit={handleCreateLeaveType} className="space-y-2 p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-2xl">
                   <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Add Leave Type</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2598,7 +2672,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     <button
                       type="submit"
                       disabled={isSubmittingLeaveType || !newLeaveTypeName.trim()}
-                      className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95"
+                      className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95"
                     >
                       {isSubmittingLeaveType ? (
                         <>
@@ -2616,21 +2690,37 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 </form>
               )}
 
-              {/* Leave Types List */}
-              <div className="space-y-2 pt-1">
-                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Configured Types</h4>
-                {leaveTypesLoading ? (
-                  <div className="py-8 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-                    <span>Loading leave types from server...</span>
+              {/* Configured Leave Types View (Opens only when Configured Types button is clicked) */}
+              {showConfiguredTypes && (
+                <div className="space-y-2.5 pt-1 animate-in fade-in duration-200">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      Configured Types{leaveTypesList.length > 0 ? ` (${leaveTypesList.length})` : ''}
+                    </h4>
+                    {isAdminOrHr && (
+                      <button
+                        type="button"
+                        onClick={() => setShowConfiguredTypes(false)}
+                        className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Add Leave Type</span>
+                      </button>
+                    )}
                   </div>
-                ) : leaveTypesList.length === 0 ? (
-                  <div className="py-6 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
-                    No leave types created yet. Add one above.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
-                    {leaveTypesList.map((lt) => (
+                  <div>
+                    {leaveTypesLoading ? (
+                      <div className="py-6 text-center text-slate-400 text-xs flex items-center justify-center gap-2 border border-slate-100 rounded-xl">
+                        <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
+                        <span>Loading leave types from server...</span>
+                      </div>
+                    ) : leaveTypesList.length === 0 ? (
+                      <div className="py-6 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
+                        No leave types created yet. Click &ldquo;Add Leave Type&rdquo; to create one.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
+                        {leaveTypesList.map((lt) => (
                       <div key={lt.id} className="p-3 flex items-center justify-between gap-2 hover:bg-slate-50/70">
                         {editingLeaveTypeId === lt.id ? (
                           <div className="flex-1 flex flex-col gap-2">
@@ -2772,7 +2862,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     ))}
                   </div>
                 )}
-              </div>
+                  </div>
+                </div>
+              )}
 
             </div>
 

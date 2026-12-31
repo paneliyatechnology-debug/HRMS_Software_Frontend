@@ -48,7 +48,7 @@ interface AttendanceModalProps {
 }
 
 export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClose, onRefresh }) => {
-  const { user, role, portalMode, updateUserProfile } = useAuth();
+  const { user, role, portalMode, planStatus, updateUserProfile } = useAuth();
   const { showToast } = useSocket();
   const notifyPunchError = (title: string, message: string) => {
     showToast({ type: 'error', title, message });
@@ -64,8 +64,8 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
   const currentEmpId = user.employeeId || user.id || '';
 
   const rawRole = (user?.role || role || '').toUpperCase();
-  const [hasFaceSelfie, setHasFaceSelfie] = useState(false);
-  const [hasGeofence, setHasGeofence] = useState(false);
+  const hasFaceSelfie = Boolean(planStatus?.premium && Array.isArray(planStatus?.features) && planStatus.features.includes('face_selfie'));
+  const hasGeofence = Boolean(planStatus?.premium && Array.isArray(planStatus?.features) && planStatus.features.includes('geofence'));
   const [ipCheckEnabled, setIpCheckEnabled] = useState(false);
   const [dynamicIpFallbackEnabled, setDynamicIpFallbackEnabled] = useState(false);
   const [faceVerificationRequired, setFaceVerificationRequired] = useState(false);
@@ -75,17 +75,10 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
     if (!isOpen) return;
     let active = true;
     Promise.all([
-      api.getCompanyFeatures().catch(() => null),
       api.getMyWfhToday().catch(() => ({ isWfhToday: false })),
       api.getGeofence().catch(() => null),
-    ]).then(([res, wfhRes, fenceRes]: any[]) => {
+    ]).then(([wfhRes, fenceRes]: any[]) => {
       if (!active) return;
-      const data = res?.data || res;
-      const feats = Array.isArray(data?.features) ? data.features : [];
-      const isActivePlan = Boolean(data?.premium);
-      const geoAllowed = isActivePlan && feats.includes('geofence');
-      setHasFaceSelfie(isActivePlan && feats.includes('face_selfie'));
-      setHasGeofence(geoAllowed);
       setWfhApprovedToday(Boolean(wfhRes?.isWfhToday));
       setIpCheckEnabled(Boolean(fenceRes?.ipCheckEnabled));
       setDynamicIpFallbackEnabled(Boolean(fenceRes?.dynamicIpFallbackEnabled));
@@ -614,6 +607,13 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       onRefresh();
       handleModalClose();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED') {
+        requestCameraNow();
+        setPunchNotice(null);
+        setCapturedPhoto(null);
+        setSelfieMode('check_in');
+        return;
+      }
       notifyPunchError('Clock in failed', err.message || 'Clock-in failed');
     } finally {
       setLoading(false);
@@ -697,6 +697,13 @@ export const AttendanceModal: React.FC<AttendanceModalProps> = ({ isOpen, onClos
       onRefresh();
       handleModalClose();
     } catch (err: any) {
+      if (err?.code === 'FACE_REQUIRED') {
+        requestCameraNow();
+        setPunchNotice(null);
+        setCapturedPhoto(null);
+        setSelfieMode('check_out');
+        return;
+      }
       notifyPunchError('Clock out failed', err.message || 'Clock-out failed');
     } finally {
       setLoading(false);

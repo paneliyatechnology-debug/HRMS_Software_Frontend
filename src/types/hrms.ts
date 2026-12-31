@@ -256,9 +256,15 @@ export interface AttendanceRecord {
   date: string;
   checkIn: string;
   checkOut?: string;
+  checkInTime?: string | null;
+  checkOutTime?: string | null;
   breakDurationMinutes: number;
   workingHours: number;
+  formattedWorkingHours?: string;
+  breakHours?: string;
+  lateHours?: string;
   overtimeHours: number;
+  formattedOvertimeHours?: string;
   status: AttendanceStatus;
   remarks?: string;
   lateReason?: string;

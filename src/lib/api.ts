@@ -1776,36 +1776,42 @@ function readSessionProfileFallback(): {
   }
 }
 
-function backendAttendanceToFrontend(a: any): AttendanceRecord {
+function backendAttendanceToFrontend(
+  a: any,
+  rootEmployee?: { id?: string; name?: string; avatarUrl?: string | null },
+): AttendanceRecord {
   if (!a) return a;
   const sessionUser =
-    !a.userName || !a.userId || !a.companyId
+    !rootEmployee && (!a.userName || !a.userId || !a.companyId)
       ? readSessionProfileFallback()
       : { id: '', companyId: '', name: '', avatarUrl: '' };
   const userName =
+    rootEmployee?.name ||
     a.userName ||
     (a.user ? `${a.user.firstName || ''} ${a.user.lastName || ''}`.trim() : '') ||
     a.employeeName ||
     sessionUser.name ||
     'Staff Member';
   const punches = Array.isArray(a.punches) ? a.punches : [];
-  let checkIn = a.checkIn || '';
-  let checkOut = a.checkOut || '';
+  let checkIn = a.checkInTime || a.checkIn || '';
+  let checkOut = a.checkOutTime || a.checkOut || '';
 
-  if (punches.length > 0) {
-    const inPunch = punches.find((p: any) => p.type === 'IN');
-    const outPunch = [...punches].reverse().find((p: any) => p.type === 'OUT');
-    if (inPunch && inPunch.punchedAt) {
-      checkIn = new Date(inPunch.punchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  if (!checkIn && !checkOut) {
+    if (punches.length > 0) {
+      const inPunch = punches.find((p: any) => p.type === 'IN');
+      const outPunch = [...punches].reverse().find((p: any) => p.type === 'OUT');
+      if (inPunch && inPunch.punchedAt) {
+        checkIn = new Date(inPunch.punchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      }
+      if (outPunch && outPunch.punchedAt) {
+        checkOut = new Date(outPunch.punchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      }
+    } else {
+      const rawIn = a.checkInAt || a.startTime;
+      const rawOut = a.checkOutAt || a.endTime;
+      if (rawIn) checkIn = new Date(rawIn).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      if (rawOut) checkOut = new Date(rawOut).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
     }
-    if (outPunch && outPunch.punchedAt) {
-      checkOut = new Date(outPunch.punchedAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    }
-  } else {
-    const rawIn = a.checkInAt || a.startTime;
-    const rawOut = a.checkOutAt || a.endTime;
-    if (rawIn) checkIn = new Date(rawIn).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-    if (rawOut) checkOut = new Date(rawOut).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
   }
 
   let status: 'Present' | 'Absent' | 'Late' | 'Half Day' | 'On Leave' = 'Present';
@@ -1824,10 +1830,11 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
   return {
     id: a.id || `att-${Date.now()}`,
     companyId: a.companyId || sessionUser.companyId || '',
-    employeeId: a.userId || a.employeeId || sessionUser.id || '',
-    userId: a.userId || a.employeeId || sessionUser.id || '',
+    employeeId: rootEmployee?.id || a.userId || a.employeeId || sessionUser.id || '',
+    userId: rootEmployee?.id || a.userId || a.employeeId || sessionUser.id || '',
     employeeName: userName,
     avatarUrl:
+      rootEmployee?.avatarUrl ||
       a.avatarUrl ||
       a.photoUrl ||
       a.avatar ||
@@ -1861,6 +1868,8 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
     })(),
     checkIn: checkIn && checkIn !== '--:--' ? checkIn : undefined,
     checkOut: checkOut && checkOut !== '--:--' ? checkOut : undefined,
+    checkInTime: a.checkInTime ?? (checkIn && checkIn !== '--:--' ? checkIn : null),
+    checkOutTime: a.checkOutTime ?? (checkOut && checkOut !== '--:--' ? checkOut : null),
     isOnBreak,
     isCompleted,
     breakDurationMinutes: a.breakDurationMinutes || a.breakMinutes || 0,
@@ -1870,8 +1879,12 @@ function backendAttendanceToFrontend(a: any): AttendanceRecord {
     breakSecondsAtServerTime: typeof a.breakSecondsAtServerTime === 'number' ? a.breakSecondsAtServerTime : undefined,
     attendanceState: a.attendanceState || undefined,
     stateVersion: typeof a.stateVersion === 'number' ? a.stateVersion : undefined,
-    workingHours: a.workingHours || a.workHours || (typeof a.workedSecondsAtServerTime === 'number' ? Math.round((a.workedSecondsAtServerTime / 3600) * 100) / 100 : (a.totalMinutes ? Math.round((Number(a.totalMinutes) / 60) * 100) / 100 : 0)),
-    overtimeHours: a.overtimeHours || 0,
+    workingHours: typeof a.workingHours === 'number' ? a.workingHours : (typeof a.workHours === 'number' ? a.workHours : (typeof a.workedSecondsAtServerTime === 'number' ? Math.round((a.workedSecondsAtServerTime / 3600) * 100) / 100 : (a.totalMinutes ? Math.round((Number(a.totalMinutes) / 60) * 100) / 100 : 0))),
+    formattedWorkingHours: typeof a.workingHours === 'string' ? a.workingHours : undefined,
+    breakHours: typeof a.breakHours === 'string' ? a.breakHours : undefined,
+    lateHours: typeof a.lateHours === 'string' ? a.lateHours : undefined,
+    overtimeHours: typeof a.overtimeHours === 'number' ? a.overtimeHours : 0,
+    formattedOvertimeHours: typeof a.overtimeHours === 'string' ? a.overtimeHours : undefined,
     status: status,
     isWFH: Boolean(a.isWFH) || String(a.workMode || '').toLowerCase().includes('home'),
     remarks: a.note || a.remarks || '',
@@ -4824,7 +4837,7 @@ async function listAttendancePaginated(params?: {
           : Array.isArray(res?.data)
             ? res.data
             : [];
-    const mapped = rawList.map(backendAttendanceToFrontend);
+    const mapped = rawList.map((row: any) => backendAttendanceToFrontend(row, res?.employee));
     const meta = extractPaginationMeta(res, mapped.length, page, limit);
     return { records: mapped, summary: res?.summary || null, ...meta };
   } catch {
@@ -5506,7 +5519,7 @@ async function getAttendance(params?: any) {
             : Array.isArray(res?.records)
               ? res.records
               : [];
-    return rawList.map(backendAttendanceToFrontend);
+    return rawList.map((row: any) => backendAttendanceToFrontend(row, res?.employee));
   } catch {
     return [];
   }

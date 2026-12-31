@@ -1527,23 +1527,17 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   const getRecordBreakDisplay = (rec: AttendanceRecord) => {
-    const authBreak = (rec as any).breakSecondsAtServerTime;
-    if (typeof authBreak === 'number' && authBreak >= 0) return formatSecondsToHMS(authBreak);
-    if (typeof rec.breakSeconds === 'number' && rec.breakSeconds > 0) return formatSecondsToHMS(rec.breakSeconds);
+    if (typeof rec.breakHours === 'string' && rec.breakHours) return rec.breakHours;
     if (rec.formattedTotalBreak && rec.formattedTotalBreak !== '0s' && rec.formattedTotalBreak !== '00h 00m 00s') {
       return rec.formattedTotalBreak;
     }
-    if (rec.breakDurationMinutes && rec.breakDurationMinutes > 0) return formatSecondsToHMS(rec.breakDurationMinutes * 60);
     return '00:00:00';
   };
 
   const getRecordActiveWorkedDisplay = (rec: AttendanceRecord) => {
-    const authWorked = (rec as any).workedSecondsAtServerTime;
-    if (typeof authWorked === 'number' && authWorked >= 0) return formatSecondsToHMS(authWorked);
-    if (rec.activeSeconds && rec.activeSeconds > 0) return formatSecondsToHMS(rec.activeSeconds);
+    if (typeof rec.formattedWorkingHours === 'string' && rec.formattedWorkingHours) return rec.formattedWorkingHours;
     const durFmt = String((rec as any).durationFormatted || '');
     if (durFmt && durFmt !== '00:00:00') return durFmt;
-    if (rec.workingHours && rec.workingHours > 0) return formatSecondsToHMS(Math.round(rec.workingHours * 3600));
     return '00:00:00';
   };
 
@@ -2896,7 +2890,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                   <div>
                                     <span className="text-[10px] text-slate-400 font-medium block">Punches (In → Out)</span>
                                     <span className="font-semibold text-slate-800 text-[11px]">
-                                      {rec.checkIn || '-'} → {rec.checkOut || (isWorking ? 'Active' : '-')}
+                                      {rec.checkInTime || rec.checkIn || '--'} → {rec.checkOutTime || rec.checkOut || (isWorking ? 'Active' : '--')}
                                     </span>
                                   </div>
                                   <div>

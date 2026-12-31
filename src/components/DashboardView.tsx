@@ -1643,52 +1643,55 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
 
           {/* Main Dashboard Grid */}
-          <div className="space-y-5">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
-                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                      <Megaphone className="w-4 h-4" />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <section className="relative overflow-hidden bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] p-4 shadow-2xs flex flex-col">
+                <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#E2EAE5]/70">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0">
+                      <Megaphone className="w-3.5 h-3.5" />
                     </div>
-                    <h3 className="text-sm font-bold text-[#111827] m-0">Announcements</h3>
+                    <h3 className="text-[13px] font-bold text-[#111827] m-0">Announcements</h3>
                   </div>
                   <button
                     onClick={() => onNavigateModule('announcements')}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
                   >
                     <span>View all</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
                 {announcements.length === 0 ? (
-                  <div className="py-6 flex flex-col items-center justify-center text-center gap-2.5 flex-1">
+                  <div className="py-4 flex flex-col items-center justify-center text-center gap-2 flex-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/images/admin-dashboard/announcements-empty.png"
                       alt="No announcements"
-                      className="w-[150px] max-w-full h-auto object-contain"
+                      className="w-[120px] max-w-full h-auto object-contain"
                     />
                     <p className="text-xs font-medium text-[#64748B]">
                       No company announcements published yet.
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
-                    {announcements.slice(0, 3).map((item) => (
-                      <div key={item.id} className="rounded-[14px] border border-[#E2EAE5] bg-[#F8FAF9] p-3.5">
+                  <div className="space-y-1">
+                    {announcements.slice(0, 5).map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-[#E2EAE5]/90 bg-white/85 px-2.5 py-1.5 hover:border-[#166534]/35 transition-colors"
+                      >
                         <div className="flex items-center justify-between gap-2">
-                          <strong className="text-xs font-semibold text-[#111827] truncate">{item.title}</strong>
+                          <strong className="text-[11.5px] font-semibold text-[#111827] truncate">{item.title}</strong>
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${item.priority === 'High' || item.priority === 'Urgent'
-                              ? 'bg-amber-50 text-amber-700'
+                            className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold shrink-0 ${item.priority === 'High' || item.priority === 'Urgent'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
                               : 'bg-[#E5F5EB] text-[#166534]'
                               }`}
                           >
                             {item.priority || 'Notice'}
                           </span>
                         </div>
-                        <div className="text-xs text-[#64748B] mt-1 leading-relaxed line-clamp-2">
+                        <div className="text-[10.5px] text-[#64748B] leading-tight line-clamp-1">
                           {item.content}
                         </div>
                       </div>
@@ -1698,60 +1701,60 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </section>
 
               {canApproveRejectLeave(user) && (
-                <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
-                  <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="w-4 h-4" />
+                <section className="relative overflow-hidden bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] p-4 shadow-2xs flex flex-col">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#E2EAE5]/70">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
                       </div>
-                      <h3 className="text-sm font-bold text-[#111827] m-0">
+                      <h3 className="text-[13px] font-bold text-[#111827] m-0">
                         Pending leave approvals ({pendingLeaves.length})
                       </h3>
                     </div>
                     <button
                       onClick={() => onNavigateModule('leaves')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
                     >
                       <span>Review all</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>
 
                   {pendingLeaves.length === 0 ? (
-                    <div className="py-6 flex flex-col items-center justify-center text-center gap-2.5 flex-1">
+                    <div className="py-4 flex flex-col items-center justify-center text-center gap-2 flex-1">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src="/images/admin-dashboard/leave-approvals-empty.png"
                         alt="No pending leave requests"
-                        className="w-[150px] max-w-full h-auto object-contain"
+                        className="w-[120px] max-w-full h-auto object-contain"
                       />
                       <p className="text-xs font-medium text-[#64748B]">
                         No leave requests currently pending review.
                       </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#E2EAE5]/70">
-                      {pendingLeaves.slice(0, 3).map((leave, leaveIdx) => {
+                    <div className="space-y-1">
+                      {pendingLeaves.slice(0, 5).map((leave, leaveIdx) => {
                         const isProcessing = processingLeaveId === leave.id;
                         return (
                           <div
                             key={leave.id ? `${leave.id}-${leaveIdx}` : leaveIdx}
-                            className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                            className="rounded-lg border border-[#E2EAE5]/90 bg-white/85 px-2.5 py-1.5 hover:border-[#166534]/35 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                           >
                             <div className="space-y-0.5 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <strong className="text-xs font-semibold text-[#111827]">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <strong className="text-[11.5px] font-semibold text-[#111827]">
                                   {leave.employeeName}
                                 </strong>
-                                <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">
+                                <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[9.5px] font-semibold">
                                   {leave.leaveType}
                                 </span>
-                                <span className="text-[11px] text-[#64748B]">
+                                <span className="text-[10.5px] text-[#64748B]">
                                   {formatDisplayDate(leave.startDate)} {leave.endDate !== leave.startDate ? `to ${formatDisplayDate(leave.endDate)}` : ''} ({leave.daysCount}d)
                                 </span>
                               </div>
                               {leave.reason && (
-                                <p className="text-[11px] text-[#64748B] truncate max-w-md">
+                                <p className="text-[10.5px] text-[#64748B] truncate max-w-md">
                                   Reason: <span className="text-[#111827] font-medium">&ldquo;{leave.reason}&rdquo;</span>
                                 </p>
                               )}
@@ -1763,14 +1766,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   <button
                                     onClick={() => handleDashboardOpenApproveModal(leave)}
                                     disabled={isProcessing}
-                                    className="px-2.5 py-1 rounded-[10px] bg-[#166534] hover:bg-[#14532D] text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
+                                    className="px-2.5 py-1 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
                                   >
                                     Approve
                                   </button>
                                   <button
                                     onClick={() => handleDashboardRejectLeave(leave.id, leave.employeeName, leave.employeeId)}
                                     disabled={isProcessing}
-                                    className="px-2.5 py-1 rounded-[10px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
+                                    className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
                                   >
                                     Reject
                                   </button>
@@ -1787,31 +1790,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             {/* Celebration Card */}
-            <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
-              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Cake className="w-4 h-4" />
+            <section className="relative overflow-hidden bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] p-3.5 shadow-2xs flex flex-col">
+              <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#E2EAE5]/70">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0">
+                    <Cake className="w-3.5 h-3.5" />
                   </div>
-                  <h3 className="text-sm font-bold text-[#111827] m-0">
+                  <h3 className="text-[13px] font-bold text-[#111827] m-0">
                     Celebrations, Holidays &amp; Events ({dashboardHighlights.length})
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigateModule('calendar')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
                 >
                   <span>View more</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
               {dashboardHighlights.length === 0 ? (
-                <p className="text-xs font-medium text-[#64748B] py-4 text-center">
+                <p className="text-xs font-medium text-[#64748B] py-2 text-center">
                   No celebrations, holidays, or events.
                 </p>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {dashboardHighlights.slice(0, 6).map((entry) => {
                     const item = entry.raw;
                     const busy = entry.kind === 'celebration' && wishingId === item?.id;
@@ -1822,34 +1825,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           ? 'bg-sky-50 text-sky-800 border border-sky-200/80'
                           : 'bg-[#E5F5EB] text-[#166534]';
                     return (
-                      <div key={entry.key} className="rounded-[14px] border border-[#E2EAE5] bg-[#F8FAF9] p-3.5 flex items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        key={entry.key}
+                        className="rounded-xl border border-[#E2EAE5]/90 bg-white/85 px-2.5 py-1.5 hover:border-[#166534]/35 transition-colors flex items-center justify-between gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
                           {entry.kind === 'celebration' && entry.avatarUrl ? (
                             <img
                               src={getSharpAvatarUrl(entry.avatarUrl)}
                               alt={entry.title}
-                              className="w-9 h-8 rounded-full object-cover object-top border border-[#E2EAE5] shrink-0"
+                              className="w-7 h-7 rounded-full object-cover object-top border border-[#E2EAE5] shrink-0"
                             />
                           ) : (
-                            <div className="w-9 h-8 rounded-xl border border-[#DCEAE1] bg-white text-[#166534] flex items-center justify-center shrink-0">
+                            <div className="w-7 h-7 rounded-lg border border-[#DCEAE1] bg-white text-[#166534] flex items-center justify-center shrink-0">
                               {entry.kind === 'holiday' ? (
-                                <CalendarCheck className="w-4 h-4 text-amber-700" />
+                                <CalendarCheck className="w-3.5 h-3.5 text-amber-700" />
                               ) : entry.kind === 'event' ? (
-                                <Calendar className="w-4 h-4 text-sky-700" />
+                                <Calendar className="w-3.5 h-3.5 text-sky-700" />
                               ) : (
-                                <Cake className="w-4 h-4" />
+                                <Cake className="w-3.5 h-3.5" />
                               )}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <strong className="text-xs font-semibold text-[#111827] truncate">{entry.title}</strong>
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${badgeStyle}`}>
+                            <div className="flex items-center gap-1.5">
+                              <strong className="text-[11.5px] font-semibold text-[#111827] truncate">{entry.title}</strong>
+                              <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold shrink-0 ${badgeStyle}`}>
                                 {entry.badge}
                               </span>
                             </div>
                             {entry.subtitle && (
-                              <p className="text-[11px] text-[#64748B] mt-0.5 truncate">{entry.subtitle}</p>
+                              <p className="text-[10px] text-[#64748B] truncate">{entry.subtitle}</p>
                             )}
                           </div>
                         </div>
@@ -1858,7 +1864,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             type="button"
                             disabled={busy || item.wishedToday}
                             onClick={() => handleSendCelebrationWish(item)}
-                            className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition cursor-pointer ${
+                            className={`h-6 px-2 rounded-lg text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 transition cursor-pointer ${
                               item.wishedToday
                                 ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
                                 : 'bg-[#086B43] hover:bg-[#065736] text-white disabled:opacity-60'
@@ -1885,41 +1891,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </section>
 
             {isModuleAllowedForUser('employees', user) && (
-              <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-8 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                      <Users className="w-4 h-4" />
+              <div className="relative overflow-hidden bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] p-4 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E2EAE5]/70">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0">
+                      <Users className="w-3.5 h-3.5" />
                     </div>
-                    <h3 className="text-sm font-bold text-[#111827] m-0">
+                    <h3 className="text-[13px] font-bold text-[#111827] m-0">
                       Staff Directory &amp; Live Time Tracking
                     </h3>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      onClick={() => onNavigateModule('attendance')}
-                      className="inline-flex items-center gap-1.5 px-3.5 h-[40px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] transition cursor-pointer"
-                    >
-                      <Clock className="w-3.5 h-3.5 text-[#166534]" />
-                      <span>Timesheets</span>
-                    </button>
-                    {canCreateUser(user) && (
-                      <button
-                        onClick={onOpenAddEmployeeModal}
-                        className="inline-flex items-center gap-1.5 px-4 h-[40px] rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        <span>Add Employee</span>
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateModule('attendance')}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
+                  >
+                    <span>View more</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
                 </div>
 
-                <div className="overflow-x-auto rounded-[14px] border border-[#E2EAE5]">
+                <div className="overflow-x-auto rounded-xl border border-[#E2EAE5]/90 bg-white/90">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#E5F5EB] text-[#166534] text-[11px] font-bold uppercase tracking-wider">
+                      <tr className="bg-[#E5F5EB]/90 text-[#166534] text-[10.5px] font-bold uppercase tracking-wider">
                         <th className="py-1.5 px-2.5">EMPLOYEE</th>
                         <th className="py-1.5 px-2.5">CLOCK IN</th>
                         <th className="py-1.5 px-2.5">CLOCK OUT</th>
@@ -1995,19 +1991,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               className="hover:bg-[#F0F9F4]/60 cursor-pointer transition-colors"
                             >
                               <td className="py-1.5 px-2.5 font-semibold text-[#111827]">
-                                <div className="flex items-center gap-2.5">
+                                <div className="flex items-center gap-2">
                                   {emp.avatarUrl ? (
                                     <img
                                       src={getSharpAvatarUrl(emp.avatarUrl, 80)}
                                       alt={`${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Employee'}
-                                      className="w-8 h-8 rounded-full object-cover border border-[#E2EAE5] shrink-0"
+                                      className="w-7 h-7 rounded-full object-cover border border-[#E2EAE5] shrink-0"
                                     />
                                   ) : (
-                                    <div className="w-8 h-8 rounded-full bg-[#DCFCE7] text-[#166534] font-bold text-xs flex items-center justify-center shrink-0">
+                                    <div className="w-7 h-7 rounded-full bg-[#DCFCE7] text-[#166534] font-bold text-[11px] flex items-center justify-center shrink-0">
                                       {emp.firstName?.[0] || 'E'}
                                     </div>
                                   )}
-                                  <span className="truncate">{emp.firstName} {emp.lastName}</span>
+                                  <span className="truncate text-[12.5px] font-medium">{emp.firstName} {emp.lastName}</span>
                                 </div>
                               </td>
                               <td className="py-1.5 px-2.5 text-[#64748B] font-mono text-xs whitespace-nowrap">
@@ -2054,7 +2050,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     id={`btn-dash-chat-${emp.id}`}
                                     onClick={() => onOpenChatWithEmployee?.(emp.id)}
                                     aria-label="Chat"
-                                    className="group relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
+                                    className="group relative inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-1.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                                   >
                                     <MessageSquare className="w-3.5 h-3.5 text-[#2d6a4f] shrink-0 transition-transform duration-200 group-hover:scale-110" />
                                     <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
@@ -2068,7 +2064,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     id={`btn-dash-notice-${emp.id}`}
                                     onClick={() => handleOpenNoticeModalDashboard(emp)}
                                     aria-label="Notice"
-                                    className="group relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
+                                    className="group relative inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-1.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                                   >
                                     <Bell className="w-3.5 h-3.5 text-[#2d6a4f] shrink-0 transition-transform duration-200 group-hover:scale-110" />
                                     <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
@@ -2083,7 +2079,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                       id={`btn-dash-remove-${emp.id}`}
                                       onClick={() => setRemovingEmpDashboard(emp)}
                                       aria-label="Remove"
-                                      className="group relative inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 hover:border-rose-300 text-xs font-semibold text-rose-600 hover:text-rose-700 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
+                                      className="group relative inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 hover:border-rose-300 text-xs font-semibold text-rose-600 hover:text-rose-700 p-1.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                                     >
                                       <Trash2 className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
                                       <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
@@ -3072,7 +3068,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </div>
                   ) : (
                     <div className="space-y-2.5">
-                      {announcements.slice(0, 3).map((item: any, idx: number) => {
+                      {announcements.slice(0, 5).map((item: any, idx: number) => {
                         const rawDate = item.createdAt || item.date || item.publishedAt || '';
                         const dObj = rawDate ? new Date(rawDate) : null;
                         const dateStr =

@@ -67,26 +67,53 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
 
   useEffect(() => {
     let active = true;
-    const syncTarget = async () => {
-      try {
-        const s: any = (attendanceLogic as any)?.settings || (await api.getAttendanceSettings());
-        const startStr = s?.shiftStart || s?.shiftStartTime;
-        const endStr = s?.shiftEnd || s?.shiftEndTime;
-        if (active && startStr && endStr) {
-          let diff = parseTimeToMinutes(String(endStr)) - parseTimeToMinutes(String(startStr));
-          if (diff <= 0) diff += 24 * 60;
-          const hrs = Math.round((diff / 60) * 10) / 10;
-          if (hrs > 0 && hrs <= 24) setTargetHours(hrs);
+    const applySettingsObj = (s: any) => {
+      const startStr = s?.shiftStart || s?.shiftStartTime;
+      const endStr = s?.shiftEnd || s?.shiftEndTime;
+      if (active && startStr && endStr) {
+        let diff = parseTimeToMinutes(String(endStr)) - parseTimeToMinutes(String(startStr));
+        if (diff <= 0) diff += 24 * 60;
+        const hrs = Math.round((diff / 60) * 10) / 10;
+        if (hrs > 0 && hrs <= 24) {
+          setTargetHours(hrs);
+          return true;
         }
+      }
+      return false;
+    };
+
+    const syncFromLogic = () => {
+      if (!attendanceLogic) return;
+      const directSettings =
+        (attendanceLogic as any)?.settings ||
+        (attendanceLogic as any)?.logic?.settings ||
+        (attendanceLogic as any)?.shiftSettings;
+      if (directSettings && applySettingsObj(directSettings)) return;
+      const targetMins = Number(
+        (attendanceLogic as any)?.logic?.targetMinutes ??
+          (attendanceLogic as any)?.targetMinutes ??
+          0,
+      );
+      if (Number.isFinite(targetMins) && targetMins > 0) {
+        const hrs = Math.round((targetMins / 60) * 10) / 10;
+        if (active && hrs > 0 && hrs <= 24) setTargetHours(hrs);
+      }
+    };
+
+    const onSettingsUpdated = async () => {
+      try {
+        const s = await api.getAttendanceSettings();
+        applySettingsObj(s);
       } catch {
         // ignore
       }
     };
-    syncTarget();
-    window.addEventListener('hrms_settings_updated', syncTarget);
+
+    syncFromLogic();
+    window.addEventListener('hrms_settings_updated', onSettingsUpdated);
     return () => {
       active = false;
-      window.removeEventListener('hrms_settings_updated', syncTarget);
+      window.removeEventListener('hrms_settings_updated', onSettingsUpdated);
     };
   }, [attendanceLogic]);
 

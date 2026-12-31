@@ -265,6 +265,10 @@ export interface AttendanceRecord {
   createdAt: string;
   activeSeconds?: number;
   breakSeconds?: number;
+  workedSecondsAtServerTime?: number;
+  breakSecondsAtServerTime?: number;
+  attendanceState?: string;
+  stateVersion?: number;
   totalBreakSeconds?: number;
   isLive?: boolean;
   sessionStartTime?: string | null;

@@ -298,6 +298,55 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   });
   const [selectedYear, setSelectedYear] = useState(() => String(new Date().getFullYear()));
   const [liveRecords, setLiveRecords] = useState<AttendanceRecord[]>([]);
+  const [attendanceSummary, setAttendanceSummary] = useState<{
+    punchedToday: number;
+    workingNow: number;
+    onBreak: number;
+    shiftCompleted: number;
+  } | null>(null);
+  const summaryRevisionRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (isEmployeeView) return;
+    let active = true;
+    const loadSummary = () => {
+      void api
+        .listAttendance({ page: 1, limit: 20 })
+        .then((res: any) => {
+          if (!active || !res?.summary) return;
+          setAttendanceSummary({
+            punchedToday: Number(res.summary.punchedToday || 0),
+            workingNow: Number(res.summary.workingNow || 0),
+            onBreak: Number(res.summary.onBreak || 0),
+            shiftCompleted: Number(res.summary.shiftCompleted || 0),
+          });
+        })
+        .catch(() => {});
+    };
+    loadSummary();
+
+    const handleSummaryLive = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (!detail?.summary) return;
+      const rev = Number(detail.summaryRevision || 0);
+      if (rev > 0 && rev <= summaryRevisionRef.current) return;
+      if (rev > 0) summaryRevisionRef.current = rev;
+      setAttendanceSummary({
+        punchedToday: Number(detail.summary.punchedToday || 0),
+        workingNow: Number(detail.summary.workingNow || 0),
+        onBreak: Number(detail.summary.onBreak || 0),
+        shiftCompleted: Number(detail.summary.shiftCompleted || 0),
+      });
+    };
+
+    window.addEventListener('hrms_attendance_summary_live', handleSummaryLive);
+    window.addEventListener('hrms_socket_reconnected', loadSummary);
+    return () => {
+      active = false;
+      window.removeEventListener('hrms_attendance_summary_live', handleSummaryLive);
+      window.removeEventListener('hrms_socket_reconnected', loadSummary);
+    };
+  }, [isEmployeeView]);
   const [liveWorkedHMS, setLiveWorkedHMS] = useState('00:00:00');
   const [liveBreakWords, setLiveBreakWords] = useState('0s');
   const [actionLoading, setActionLoading] = useState(false);
@@ -1565,77 +1614,47 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
     });
   }, [employeeDailyRecords, empStartDate, empEndDate]);
 
-  // Helper to reliably extract and format break time for any attendance record
-  const secondsFromPunches = (rec: AttendanceRecord) => {
-    const at = (punch: any) => parsePunchTimestamp(punch);
-    const punches = Array.isArray((rec as any).punches) ? [...(rec as any).punches].sort((a, b) => at(a) - at(b)) : [];
-    let work = 0;
-    let brk = 0;
-    let open: number | null = null;
-    let breakOpen: number | null = null;
-    const now = Date.now();
-    for (const punch of punches) {
-      const type = normalizePunchType(punch?.type);
-      const time = at(punch);
-      if (!Number.isFinite(time) || time <= 0) continue;
-      if (type === 'BREAK_END') {
-        if (breakOpen) brk += Math.max(0, time - breakOpen);
-        open = time;
-        breakOpen = null;
-      } else if (type === 'IN') {
-        if (open) work += Math.max(0, time - open);
-        if (breakOpen) {
-          brk += Math.max(0, time - breakOpen);
-          breakOpen = null;
-        }
-        open = time;
-      } else if (type === 'BREAK_START') {
-        if (open) {
-          work += Math.max(0, time - open);
-          open = null;
-        }
-        breakOpen = time;
-      } else if (type === 'OUT') {
-        if (open) {
-          work += Math.max(0, time - open);
-          open = null;
-        }
-        if (breakOpen) {
-          brk += Math.max(0, time - breakOpen);
-          breakOpen = null;
-        }
-      }
+  const openLogDetailModal = (
+    rec: AttendanceRecord,
+    punchesList: any[],
+    isWorking: boolean,
+    isOnBreak: boolean,
+    dateFormatted: string,
+  ) => {
+    setViewingLogDetail({ rec, punchesList, isWorking, isOnBreak, dateFormatted });
+    if (punchesList.length === 0 && rec?.id && isDeletableAttendanceId(rec.id)) {
+      void api
+        .getAttendanceRecord(rec.id)
+        .then((detail: any) => {
+          const fresh = Array.isArray(detail?.punches) ? detail.punches : [];
+          if (fresh.length > 0) {
+            setViewingLogDetail((prev) =>
+              prev && prev.rec.id === rec.id ? { ...prev, punchesList: fresh } : prev,
+            );
+          }
+        })
+        .catch(() => {});
     }
-    if (!punches.length) {
-      work = Number((rec as any).totalMinutes || 0) * 60000;
-    }
-    return { work: Math.floor(work / 1000), breakSeconds: Math.floor(brk / 1000) };
   };
 
   const getRecordBreakDisplay = (rec: AttendanceRecord) => {
+    const authBreak = (rec as any).breakSecondsAtServerTime;
+    if (typeof authBreak === 'number' && authBreak >= 0) return formatSecondsToHMS(authBreak);
+    if (typeof rec.breakSeconds === 'number' && rec.breakSeconds > 0) return formatSecondsToHMS(rec.breakSeconds);
     if (rec.formattedTotalBreak && rec.formattedTotalBreak !== '0s' && rec.formattedTotalBreak !== '00h 00m 00s') {
       return rec.formattedTotalBreak;
     }
-    if (rec.breakSeconds && rec.breakSeconds > 0) return formatSecondsToWords(rec.breakSeconds);
-    if (rec.breakDurationMinutes && rec.breakDurationMinutes > 0) return `${rec.breakDurationMinutes}m`;
-    const fromPunches = secondsFromPunches(rec).breakSeconds;
-    if (fromPunches > 0) return formatSecondsToWords(fromPunches);
-    return '00h 00m 00s';
+    if (rec.breakDurationMinutes && rec.breakDurationMinutes > 0) return formatSecondsToHMS(rec.breakDurationMinutes * 60);
+    return '00:00:00';
   };
 
   const getRecordActiveWorkedDisplay = (rec: AttendanceRecord) => {
-    const backendTotalMins = Number((rec as any).totalMinutes ?? 0);
-    if (backendTotalMins > 0) return formatSecondsToHMS(backendTotalMins * 60);
-    const hours = String((rec as any).totalHours || '');
-    if (hours && hours !== '00:00' && hours !== '0:00' && hours !== '00:00:00') {
-      return hours.length <= 5 ? `${hours.padStart(5, '0')}:00` : hours;
-    }
+    const authWorked = (rec as any).workedSecondsAtServerTime;
+    if (typeof authWorked === 'number' && authWorked >= 0) return formatSecondsToHMS(authWorked);
+    if (rec.activeSeconds && rec.activeSeconds > 0) return formatSecondsToHMS(rec.activeSeconds);
     const durFmt = String((rec as any).durationFormatted || '');
     if (durFmt && durFmt !== '00:00:00') return durFmt;
-    if (rec.activeSeconds && rec.activeSeconds > 0) return formatSecondsToHMS(rec.activeSeconds);
     if (rec.workingHours && rec.workingHours > 0) return formatSecondsToHMS(Math.round(rec.workingHours * 3600));
-    const seconds = secondsFromPunches(rec).work;
-    if (seconds > 0) return formatSecondsToHMS(seconds);
     return '00:00:00';
   };
 
@@ -2573,38 +2592,22 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
       {/* Attendance Statistics Strip (above Filter Toolbar) */}
       {resolvedTab === 'today' && !isEmployeeView && (() => {
-        const todayDate = selectedDate || getTodayDateString();
-        const mergedRecords = selectedDate !== getTodayDateString()
-          ? dateRecords
-          : (Array.isArray(records) && records.length > 0 ? records : liveRecords);
-        const employeeTodayRecords = effectiveEmployees
-          .map((emp) => getEmpTodayRecord(emp))
-          .filter(Boolean) as AttendanceRecord[];
-        const todayRecords = employeeTodayRecords.length > 0
-          ? employeeTodayRecords
-          : mergedRecords.filter((r) => r.date === todayDate);
-        const isTodayViewing = todayDate === getTodayDateString();
-        const isRecDone = (r: AttendanceRecord) =>
-          Boolean(r.isCompleted || (r.checkOut && r.checkOut.trim() !== '' && r.checkOut !== '-') || (r as any).status === 'Completed');
-        const isRecBreak = (r: AttendanceRecord) =>
-          Boolean(isTodayViewing && !isRecDone(r) && r.isOnBreak);
-        const isRecWorking = (r: AttendanceRecord) =>
-          Boolean(isTodayViewing && !isRecDone(r) && !r.isOnBreak && ((r.checkIn && r.checkIn !== '-') || (r as any).clock?.isLive));
-
-        const workingCount = todayRecords.filter(isRecWorking).length;
-        const onBreakCount = todayRecords.filter(isRecBreak).length;
-        const completedCount = todayRecords.filter(isRecDone).length;
+        const showSummarySkeleton = (isDataLoading || !attendanceSummary) && attendanceSummary === null;
+        const punchedTodayCount = attendanceSummary?.punchedToday ?? 0;
+        const workingCount = attendanceSummary?.workingNow ?? 0;
+        const onBreakCount = attendanceSummary?.onBreak ?? 0;
+        const completedCount = attendanceSummary?.shiftCompleted ?? 0;
 
         return (
           <div className="px-3 sm:px-4 py-2.5 border-b border-[#E2EAE5] grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white">
             <div className="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs flex items-center justify-between gap-2">
               <div>
                 <span className="text-[11px] font-semibold text-[#166534]">Punched Today</span>
-                {isDataLoading ? (
+                {showSummarySkeleton ? (
                   <div className="h-6 w-16 bg-emerald-200/70 animate-pulse rounded mt-1" />
                 ) : (
                   <p className="text-xl font-bold tracking-tight text-[#0F2A1D] tabular-nums">
-                    {todayRecords.length} / {effectiveEmployees.length}
+                    {punchedTodayCount} / {effectiveEmployees.length}
                   </p>
                 )}
               </div>
@@ -2616,7 +2619,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             <div className="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs flex items-center justify-between gap-2">
               <div>
                 <span className="text-[11px] font-semibold text-[#166534]">Working Now</span>
-                {isDataLoading ? (
+                {showSummarySkeleton ? (
                   <div className="h-6 w-10 bg-emerald-200/70 animate-pulse rounded mt-1" />
                 ) : (
                   <p className="text-xl font-bold tracking-tight text-[#0F2A1D] tabular-nums">
@@ -2632,7 +2635,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             <div className="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs flex items-center justify-between gap-2">
               <div>
                 <span className="text-[11px] font-semibold text-[#166534]">On Break</span>
-                {isDataLoading ? (
+                {showSummarySkeleton ? (
                   <div className="h-6 w-10 bg-emerald-200/70 animate-pulse rounded mt-1" />
                 ) : (
                   <p className="text-xl font-bold tracking-tight text-[#0F2A1D] tabular-nums">
@@ -2648,7 +2651,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
             <div className="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs flex items-center justify-between gap-2">
               <div>
                 <span className="text-[11px] font-semibold text-[#166534]">Shift Completed</span>
-                {isDataLoading ? (
+                {showSummarySkeleton ? (
                   <div className="h-6 w-10 bg-emerald-200/70 animate-pulse rounded mt-1" />
                 ) : (
                   <p className="text-xl font-bold tracking-tight text-[#0F2A1D] tabular-nums">
@@ -3029,13 +3032,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
 
                                 <div
                                   onClick={() =>
-                                    setViewingLogDetail({
+                                    openLogDetailModal(
                                       rec,
                                       punchesList,
-                                      isWorking: Boolean(isWorking),
-                                      isOnBreak: Boolean(isOnBreak),
-                                      dateFormatted: dateInfo.formatted,
-                                    })
+                                      Boolean(isWorking),
+                                      Boolean(isOnBreak),
+                                      dateInfo.formatted,
+                                    )
                                   }
                                   className="pt-2 border-t border-slate-100 flex items-center justify-between cursor-pointer group"
                                 >
@@ -3132,13 +3135,13 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       onClick={(e) => {
                                         e.stopPropagation();
                                         setSelectedRecordKey(rowKey);
-                                        setViewingLogDetail({
+                                        openLogDetailModal(
                                           rec,
                                           punchesList,
-                                          isWorking: Boolean(isWorking),
-                                          isOnBreak: Boolean(isOnBreak),
-                                          dateFormatted: dateInfo.formatted,
-                                        });
+                                          Boolean(isWorking),
+                                          Boolean(isOnBreak),
+                                          dateInfo.formatted,
+                                        );
                                       }}
                                       className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-[#E2EAE5] bg-white hover:bg-[#E8F7ED] hover:border-[#CFEAD8] text-[#166534] transition-colors cursor-pointer"
                                       title="View Logs"

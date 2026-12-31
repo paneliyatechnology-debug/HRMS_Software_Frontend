@@ -1558,6 +1558,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   const getRecordBreakSeconds = (rec: AttendanceRecord): number => {
+    if (typeof rec.breakHours === 'string' && rec.breakHours) {
+      const parsed = parseColonTimeToSeconds(rec.breakHours);
+      if (parsed > 0) return parsed;
+    }
     if (rec.breakSeconds && rec.breakSeconds > 0) {
       return rec.breakSeconds;
     }
@@ -1579,6 +1583,10 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   };
 
   const getRecordWorkedSeconds = (rec: AttendanceRecord): number => {
+    if (typeof rec.formattedWorkingHours === 'string' && rec.formattedWorkingHours) {
+      const parsed = parseColonTimeToSeconds(rec.formattedWorkingHours);
+      if (parsed > 0) return parsed;
+    }
     const backendTotalMins = Number((rec as any).totalMinutes ?? 0);
     if (backendTotalMins > 0) {
       return backendTotalMins * 60;
@@ -3341,11 +3349,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                               const isOnBreak = Boolean(rec && isRecToday && !isDone && (rec.isOnBreak || lastPunchType === 'BREAK' || lastPunchType === 'BREAK_START'));
                               const isWorking = Boolean(rec && isRecToday && !isDone && !isOnBreak && (lastPunchType === 'IN' || lastPunchType === 'CLOCK_IN' || lastPunchType === 'RESUME' || lastPunchType === 'BREAK_END' || (rec.checkIn && rec.checkIn !== '-')));
                               const isMissingOut = Boolean(rec && !isRecToday && !isDone && ((rec as any).missingPunch || (rec.checkIn && rec.checkIn !== '-')));
-                              const rawWorkTime = rec ? getRecordWorkedHhMm(rec) : '-';
-                              const backendWorkTime = rawWorkTime === '00h 00m' ? '-' : rawWorkTime;
-                              const breakSecsTotal = rec ? getRecordBreakSeconds(rec) : 0;
-                              const breakMinsTotal = Math.floor(breakSecsTotal / 60);
-                              const backendBreakTime = breakMinsTotal > 0 ? `${breakMinsTotal}m` : '0m';
+                              const backendWorkTime = rec ? getRecordActiveWorkedDisplay(rec) : '-';
+                              const backendBreakTime = rec ? getRecordBreakDisplay(rec) : '-';
                               const lateMins = Number((rec as any)?.lateMinutes || 0);
                               const overtimeMins = Number((rec as any)?.overtimeMinutes || 0);
                               const isWfhActive = Boolean(wfhMap[emp.id] || wfhMap[emp.id.toLowerCase()] || rec?.isWFH);
@@ -4599,10 +4604,15 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                                       const totalSecs = canonical
                                         ? canonical.breakSeconds
                                         : Math.max(Number(rec.breakDurationMinutes || 0) * 60, punchTotalSecs);
-                                      const totalLabel = totalSecs > 0 ? formatSecondsToWords(totalSecs) : '0s';
+                                      const totalLabel =
+                                        typeof rec.breakHours === 'string' && rec.breakHours
+                                          ? rec.breakHours
+                                          : totalSecs > 0
+                                            ? formatSecondsToWords(totalSecs)
+                                            : '00:00:00';
 
                                       if (sessions.length === 0) {
-                                        return <span>{(rec as any).formattedTotalBreak || totalLabel}</span>;
+                                        return <span className="font-mono">{getRecordBreakDisplay(rec)}</span>;
                                       }
 
                                       return (

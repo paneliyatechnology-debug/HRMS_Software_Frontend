@@ -372,6 +372,39 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
 
     let active = true;
     const fetchLeaveTypesOnly = async () => {
+      const preloaded = Array.isArray(availableLeaveTypes) && availableLeaveTypes.length > 0 ? availableLeaveTypes : null;
+      if (preloaded) {
+        const seen = new Set<string>();
+        const uniqueList = preloaded.filter((lt: any) => {
+          const key = (lt.name || '').trim().toLowerCase();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        const eligibleList = uniqueList.filter((lt: any) => {
+          if (typeof lt.remainingDays === 'number') return lt.remainingDays > 0;
+          if (typeof lt.daysPerYear === 'number') return Math.max(0, lt.daysPerYear - Number(lt.usedDays || 0)) > 0;
+          return true;
+        });
+        setBackendLeaveTypes(eligibleList);
+        const matchedInitial = initialLeaveType
+          ? eligibleList.find(
+              (lt: any) => lt.name?.trim().toLowerCase() === initialLeaveType.trim().toLowerCase(),
+            )
+          : null;
+        if (matchedInitial) {
+          setLeaveType(matchedInitial.name as LeaveType);
+        } else if (eligibleList.length > 0) {
+          setLeaveType((prev) => {
+            const exists = eligibleList.some(
+              (lt: any) => lt.name?.trim().toLowerCase() === String(prev || '').trim().toLowerCase(),
+            );
+            return (exists ? prev : eligibleList[0].name) as LeaveType;
+          });
+        }
+        setLeaveTypesLoading(false);
+        return;
+      }
       setLeaveTypesLoading(true);
       try {
         const userCompId = user?.companyId;
@@ -380,19 +413,19 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
         const myCode = ((user as any)?.employeeCode || '').toLowerCase();
         const myName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim().toLowerCase();
 
-        const [liveLeaveTypes, allLeaves, quotaPayload] = await Promise.all([
-          api.listLeaveTypes(userCompId ? { companyId: userCompId } : undefined).catch(() => []),
-          api.listLeaves({}).catch(() => []),
+        const [applyRes, quotaPayload] = await Promise.all([
+          api.listLeavesPaginated({ page: 1, limit: 10, year: new Date().getFullYear() }).catch(() => null),
           myId ? fetchLeaveQuotaData(myId).catch(() => null) : Promise.resolve(null),
         ]);
         if (!active) return;
 
         const candidates =
-          Array.isArray(liveLeaveTypes) && liveLeaveTypes.length > 0
-            ? liveLeaveTypes
+          Array.isArray(applyRes?.balance?.data) && applyRes.balance.data.length > 0
+            ? applyRes.balance.data
             : Array.isArray(availableLeaveTypes) && availableLeaveTypes.length > 0
             ? availableLeaveTypes
             : [];
+        const allLeaves = Array.isArray(applyRes?.leaves) ? applyRes.leaves : [];
 
         if (candidates.length > 0) {
           const seen = new Set<string>();

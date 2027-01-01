@@ -872,12 +872,19 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       }).catch(() => { });
     };
 
+    const handleLeaveTypesSync = (event: Event) => {
+      const list = (event as CustomEvent).detail;
+      if (Array.isArray(list)) setLeaveTypes(list);
+    };
+
     window.addEventListener('hrms_leaves_updated', handleRefreshEvent);
     window.addEventListener('hrms_leave_types_updated', handleLeaveTypesUpdate);
+    window.addEventListener('hrms_leave_balance_synced', handleLeaveTypesSync);
 
     return () => {
       window.removeEventListener('hrms_leaves_updated', handleRefreshEvent);
       window.removeEventListener('hrms_leave_types_updated', handleLeaveTypesUpdate);
+      window.removeEventListener('hrms_leave_balance_synced', handleLeaveTypesSync);
     };
   }, [isAuthenticated, scopeLeaves]);
 

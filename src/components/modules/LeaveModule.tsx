@@ -285,7 +285,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [statusDropdownOpen]);
   const currentYearNum = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState<string>('');
+  const [selectedYear, setSelectedYear] = useState<string>(() => (portalMode === 'employee' ? String(new Date().getFullYear()) : ''));
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const yearOptions = useMemo(() => [currentYearNum + 1, currentYearNum, currentYearNum - 1, currentYearNum - 2, currentYearNum - 3], [currentYearNum]);
   const monthOptions = useMemo(
@@ -328,11 +328,12 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     setLeavesListLoading(true);
     try {
       const searchVal = debouncedSearch.trim() || undefined;
+      const effectiveYear = selectedYear || (portalMode === 'employee' ? String(currentYearNum) : undefined);
       const res = await api.listLeavesPaginated({
         page: currentPage,
         limit: itemsPerPage,
         status: statusFilter !== 'All' ? statusFilter : undefined,
-        year: selectedYear || undefined,
+        year: effectiveYear,
         month: selectedMonth || undefined,
         search: searchVal,
       });
@@ -341,15 +342,18 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       setServerTotal(res.total);
       setServerTotalPages(res.totalPages);
       setFetchedLeaves(rows);
-      if (Array.isArray(res.leaveTypes) && res.leaveTypes.length > 0) {
-        setLeaveTypesList(res.leaveTypes);
+      if (Array.isArray(res.balance?.data)) {
+        setLeaveTypesList(res.balance.data);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('hrms_leave_balance_synced', { detail: res.balance.data }));
+        }
       }
     } catch {
       setServerPageLeaves(null);
     } finally {
       setLeavesListLoading(false);
     }
-  }, [currentPage, itemsPerPage, statusFilter, debouncedSearch, selectedYear, selectedMonth]);
+  }, [currentPage, itemsPerPage, statusFilter, debouncedSearch, selectedYear, selectedMonth, portalMode, currentYearNum]);
 
   useEffect(() => {
     void loadLeavesFromApi();
@@ -507,6 +511,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   const handleCreateLeaveType = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingLeaveType) return;
     if (!isAdminOrHr) {
       showToast({ type: 'error', title: 'Unauthorized', message: 'Only Admin and HR can configure leave types.' });
       return;
@@ -517,8 +522,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       return;
     }
     const parsedDays = Number(newLeaveTypeDays);
-    if (newLeaveTypeDays === '' || isNaN(parsedDays) || parsedDays < 0) {
-      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
+    if (newLeaveTypeDays === '' || !Number.isFinite(parsedDays) || parsedDays < 0 || parsedDays > 366) {
+      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a number between 0 and 366.' });
       return;
     }
     const parsedPreDays = newLeaveTypePreDays.trim() === '' ? null : Number(newLeaveTypePreDays);
@@ -534,12 +539,14 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
     setIsSubmittingLeaveType(true);
     try {
-      const created = await api.createLeaveType({
+      const payload: { name: string; daysPerYear: number; preDays?: number | null; postDays?: number | null } = {
         name: nameToAdd,
         daysPerYear: parsedDays,
-        preDays: parsedPreDays,
-        postDays: parsedPostDays,
-      });
+      };
+      if (parsedPreDays !== null) payload.preDays = parsedPreDays;
+      if (parsedPostDays !== null) payload.postDays = parsedPostDays;
+
+      const created = await api.createLeaveType(payload);
       showToast({
         type: 'success',
         title: 'Leave Type Created',
@@ -559,6 +566,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   };
 
   const handleUpdateLeaveType = async (id: string) => {
+    if (isSubmittingLeaveType) return;
     if (!isAdminOrHr) {
       showToast({ type: 'error', title: 'Unauthorized', message: 'Only Admin and HR can update leave types.' });
       return;
@@ -569,8 +577,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       return;
     }
     const parsedDays = Number(editingLeaveTypeDays);
-    if (editingLeaveTypeDays === '' || isNaN(parsedDays) || parsedDays < 0) {
-      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
+    if (editingLeaveTypeDays === '' || !Number.isFinite(parsedDays) || parsedDays < 0 || parsedDays > 366) {
+      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a number between 0 and 366.' });
       return;
     }
     const parsedPreDays = editingLeaveTypePreDays.trim() === '' ? null : Number(editingLeaveTypePreDays);

@@ -285,7 +285,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [statusDropdownOpen]);
   const currentYearNum = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState<string>('');
+  const [selectedYear, setSelectedYear] = useState<string>(() => (portalMode === 'employee' ? String(new Date().getFullYear()) : ''));
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const yearOptions = useMemo(() => [currentYearNum + 1, currentYearNum, currentYearNum - 1, currentYearNum - 2, currentYearNum - 3], [currentYearNum]);
   const monthOptions = useMemo(
@@ -328,11 +328,12 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     setLeavesListLoading(true);
     try {
       const searchVal = debouncedSearch.trim() || undefined;
+      const effectiveYear = selectedYear || (portalMode === 'employee' ? String(currentYearNum) : undefined);
       const res = await api.listLeavesPaginated({
         page: currentPage,
         limit: itemsPerPage,
         status: statusFilter !== 'All' ? statusFilter : undefined,
-        year: selectedYear || undefined,
+        year: effectiveYear,
         month: selectedMonth || undefined,
         search: searchVal,
       });
@@ -341,12 +342,18 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       setServerTotal(res.total);
       setServerTotalPages(res.totalPages);
       setFetchedLeaves(rows);
+      if (Array.isArray(res.balance?.data)) {
+        setLeaveTypesList(res.balance.data);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('hrms_leave_balance_synced', { detail: res.balance.data }));
+        }
+      }
     } catch {
       setServerPageLeaves(null);
     } finally {
       setLeavesListLoading(false);
     }
-  }, [currentPage, itemsPerPage, statusFilter, debouncedSearch, selectedYear, selectedMonth]);
+  }, [currentPage, itemsPerPage, statusFilter, debouncedSearch, selectedYear, selectedMonth, portalMode, currentYearNum]);
 
   useEffect(() => {
     void loadLeavesFromApi();
@@ -476,9 +483,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   }, [showToast, initialLeaveTypes, isAdminOrHr]);
 
   useEffect(() => {
-    if (portalMode === 'admin') return;
+    if (portalMode === 'admin' || !isAdminOrHr) return;
     loadLeaveTypes();
-  }, [portalMode, loadLeaveTypes]);
+  }, [portalMode, isAdminOrHr, loadLeaveTypes]);
 
   useEffect(() => {
     if (!isLeaveTypesModalOpen) {

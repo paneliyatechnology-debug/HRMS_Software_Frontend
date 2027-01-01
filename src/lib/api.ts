@@ -4886,9 +4886,9 @@ async function listLeavesPaginated(params?: {
           : [];
     const mapped = rawList.map(backendLeaveToFrontend);
     const meta = extractPaginationMeta(res, mapped.length, page, limit);
-    return { leaves: mapped, ...meta };
+    return { leaves: mapped, balance: res?.balance || null, ...meta };
   } catch {
-    return { leaves: [], total: 0, page, totalPages: 1 };
+    return { leaves: [], balance: null, total: 0, page, totalPages: 1 };
   }
 }
 

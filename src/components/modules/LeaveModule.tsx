@@ -506,6 +506,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   const handleCreateLeaveType = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingLeaveType) return;
     if (!isAdminOrHr) {
       showToast({ type: 'error', title: 'Unauthorized', message: 'Only Admin and HR can configure leave types.' });
       return;
@@ -516,8 +517,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       return;
     }
     const parsedDays = Number(newLeaveTypeDays);
-    if (newLeaveTypeDays === '' || isNaN(parsedDays) || parsedDays < 0) {
-      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
+    if (newLeaveTypeDays === '' || !Number.isFinite(parsedDays) || parsedDays < 0 || parsedDays > 366) {
+      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a number between 0 and 366.' });
       return;
     }
     const parsedPreDays = newLeaveTypePreDays.trim() === '' ? null : Number(newLeaveTypePreDays);
@@ -533,12 +534,14 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
     setIsSubmittingLeaveType(true);
     try {
-      const created = await api.createLeaveType({
+      const payload: { name: string; daysPerYear: number; preDays?: number | null; postDays?: number | null } = {
         name: nameToAdd,
         daysPerYear: parsedDays,
-        preDays: parsedPreDays,
-        postDays: parsedPostDays,
-      });
+      };
+      if (parsedPreDays !== null) payload.preDays = parsedPreDays;
+      if (parsedPostDays !== null) payload.postDays = parsedPostDays;
+
+      const created = await api.createLeaveType(payload);
       showToast({
         type: 'success',
         title: 'Leave Type Created',
@@ -558,6 +561,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   };
 
   const handleUpdateLeaveType = async (id: string) => {
+    if (isSubmittingLeaveType) return;
     if (!isAdminOrHr) {
       showToast({ type: 'error', title: 'Unauthorized', message: 'Only Admin and HR can update leave types.' });
       return;
@@ -568,8 +572,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       return;
     }
     const parsedDays = Number(editingLeaveTypeDays);
-    if (editingLeaveTypeDays === '' || isNaN(parsedDays) || parsedDays < 0) {
-      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
+    if (editingLeaveTypeDays === '' || !Number.isFinite(parsedDays) || parsedDays < 0 || parsedDays > 366) {
+      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a number between 0 and 366.' });
       return;
     }
     const parsedPreDays = editingLeaveTypePreDays.trim() === '' ? null : Number(editingLeaveTypePreDays);

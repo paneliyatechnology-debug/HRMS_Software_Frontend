@@ -4902,7 +4902,26 @@ async function listLeavesPaginated(params?: {
           : [];
     const mapped = rawList.map(backendLeaveToFrontend);
     const meta = extractPaginationMeta(res, mapped.length, page, limit);
-    return { leaves: mapped, balance: res?.balance || null, ...meta };
+    let balance = res?.balance || null;
+    if (balance && Array.isArray(balance.data) && Array.isArray(res?.applyOptions) && res.applyOptions.length > 0) {
+      const optionById = new Map<string, { preDays?: number | null; postDays?: number | null }>();
+      for (const opt of res.applyOptions) {
+        if (opt && opt.id) {
+          optionById.set(String(opt.id), {
+            preDays: opt.preDays ?? null,
+            postDays: opt.postDays ?? null,
+          });
+        }
+      }
+      balance = {
+        ...balance,
+        data: balance.data.map((item: any) => {
+          const opt = optionById.get(String(item?.id || ''));
+          return opt ? { ...item, ...opt } : item;
+        }),
+      };
+    }
+    return { leaves: mapped, balance, ...meta };
   } catch {
     return { leaves: [], balance: null, total: 0, page, totalPages: 1 };
   }

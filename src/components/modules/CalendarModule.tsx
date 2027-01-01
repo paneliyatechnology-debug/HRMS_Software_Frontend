@@ -616,6 +616,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           checkOut: clockLabel(day.checkOutAt) || undefined,
           breakDurationMinutes: 0,
           workingHours: Number(day.totalMinutes || 0) / 60,
+          formattedWorkingHours: typeof day.workingHours === 'string' ? day.workingHours : undefined,
           overtimeHours: Number(day.overtimeMinutes || 0) / 60,
           status: calendarAttendanceStatus(day.status),
           remarks: day.holidayName || '',

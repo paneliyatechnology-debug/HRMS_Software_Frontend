@@ -285,7 +285,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [statusDropdownOpen]);
   const currentYearNum = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState<string>(() => (portalMode === 'employee' ? String(new Date().getFullYear()) : ''));
+  const [selectedYear, setSelectedYear] = useState<string>('');
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const yearOptions = useMemo(() => [currentYearNum + 1, currentYearNum, currentYearNum - 1, currentYearNum - 2, currentYearNum - 3], [currentYearNum]);
   const monthOptions = useMemo(
@@ -328,7 +328,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     setLeavesListLoading(true);
     try {
       const searchVal = debouncedSearch.trim() || undefined;
-      const effectiveYear = selectedYear || (portalMode === 'employee' ? String(currentYearNum) : undefined);
+      const effectiveYear = selectedYear || undefined;
       const res = await api.listLeavesPaginated({
         page: currentPage,
         limit: itemsPerPage,
@@ -491,6 +491,15 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   // Leave types for Employee balance cards are populated from GET /apply-leave (balance.data);
   // GET /leave-types is only called when Admin/HR explicitly opens Edit Leave -> Configured Types.
+
+  useEffect(() => {
+    const handleOpenAddLeaveType = () => {
+      setShowConfiguredTypes(false);
+      setIsLeaveTypesModalOpen(true);
+    };
+    window.addEventListener('hrms_open_add_leave_type_modal', handleOpenAddLeaveType);
+    return () => window.removeEventListener('hrms_open_add_leave_type_modal', handleOpenAddLeaveType);
+  }, []);
 
   useEffect(() => {
     if (!isLeaveTypesModalOpen) {
@@ -1353,19 +1362,14 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           }
                         }}
                         title={`Apply for ${card.name} leave`}
-                        className="p-2.5 sm:p-3 rounded-xl bg-white border border-[#E2EAE5] hover:border-[#166534]/50 transition-colors cursor-pointer flex flex-col justify-between gap-1.5 min-w-0"
+                        className="p-2.5 sm:p-3 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs hover:border-[#166534]/50 transition-colors cursor-pointer flex flex-col justify-between gap-1.5 min-w-0"
                       >
-                        <div className="flex items-center justify-between gap-1.5 min-w-0">
-                          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                            <span className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg ${visual.iconBox} flex items-center justify-center shrink-0`}>
-                              <CardIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                            </span>
-                            <span className="text-[11px] sm:text-[13px] font-bold text-slate-900 truncate">
-                              {card.name}
-                            </span>
-                          </div>
-                          <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[8px] sm:text-[9px] font-bold tracking-wider uppercase shrink-0 ${visual.badge}`}>
-                            {visual.badgeLabel}
+                        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                          <span className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg ${visual.iconBox} flex items-center justify-center shrink-0`}>
+                            <CardIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                          </span>
+                          <span className="text-[11px] sm:text-[13px] font-bold text-slate-900 truncate">
+                            {card.name}
                           </span>
                         </div>
 
@@ -1419,132 +1423,9 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* FILTER BAR & STATUS TABS */}
           {/* ========================================================================= */}
           {!isEmployeePortalView ? (
-            <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
-              {/* Status Filter Dropdown Button */}
-              <div className="relative shrink-0" ref={statusDropdownRef}>
-                {(() => {
-                  const statusCounts: Record<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled', number> = {
-                    All: relevantLeaves.length,
-                    Pending: pendingLeaves.length,
-                    Approved: approvedLeaves.length,
-                    Rejected: rejectedLeaves.length,
-                    Cancelled: cancelledLeaves.length,
-                  };
-                  const activeCount = statusCounts[statusFilter];
-                  return (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setStatusDropdownOpen((prev) => !prev)}
-                        className={`h-8 inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
-                          statusDropdownOpen || statusFilter !== 'All'
-                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                            : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
-                        }`}
-                      >
-                        <Filter className="w-3.5 h-3.5" />
-                        <span>{statusFilter === 'All' ? 'Filter' : `Filter: ${statusFilter}`}</span>
-                        <span
-                          className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
-                            statusDropdownOpen || statusFilter !== 'All'
-                              ? 'bg-white text-[#166534]'
-                              : 'bg-slate-100 text-[#64748B]'
-                          }`}
-                        >
-                          {activeCount}
-                        </span>
-                        <ChevronDown
-                          className={`w-3.5 h-3.5 transition-transform duration-150 ${statusDropdownOpen ? 'rotate-180' : ''}`}
-                        />
-                      </button>
-
-                      {statusDropdownOpen && (
-                        <div className="absolute left-0 top-full mt-1.5 w-52 rounded-2xl border border-[#E2EAE5] bg-white shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] p-1.5 z-40 divide-y divide-slate-100/70">
-                          {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
-                            const count = statusCounts[tab];
-                            const isActive = statusFilter === tab;
-                            return (
-                              <button
-                                key={tab}
-                                type="button"
-                                onClick={() => {
-                                  setStatusFilter(tab);
-                                  setStatusDropdownOpen(false);
-                                }}
-                                className={`w-full px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                                  isActive
-                                    ? 'bg-[#166534] text-white'
-                                    : 'text-[#111827] hover:bg-[#E5F5EB]/70'
-                                }`}
-                              >
-                                <span>{tab}</span>
-                                <span
-                                  className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
-                                    isActive
-                                      ? 'bg-white text-[#166534]'
-                                      : 'bg-slate-100 text-[#64748B]'
-                                  }`}
-                                >
-                                  {count}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-
-              {/* Search & Action Toolbar */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:justify-end min-w-0">
-                {isAdminOrHr && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowConfiguredTypes(false);
-                        setIsLeaveTypesModalOpen(true);
-                      }}
-                      className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Plus className="w-4 h-4 text-[#14532D]" />
-                      <span>Add Leave Type</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowConfiguredTypes(true);
-                        setIsLeaveTypesModalOpen(true);
-                        void loadLeaveTypes();
-                      }}
-                      className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Edit2 className="w-3.5 h-3.5 text-[#166534]" />
-                      <span>Edit Leave</span>
-                    </button>
-                  </>
-                )}
-
-                <HoverFilterDropdown
-                  ariaLabel="Filter by year"
-                  value={selectedYear}
-                  onChange={setSelectedYear}
-                  defaultLabel="All Years"
-                  options={yearOptions.map((y) => ({ value: String(y), label: String(y) }))}
-                  buttonClassName="h-8 rounded-[12px] min-w-[105px]"
-                />
-
-                <HoverFilterDropdown
-                  ariaLabel="Filter by month"
-                  value={selectedMonth}
-                  onChange={setSelectedMonth}
-                  defaultLabel="All Months"
-                  options={monthOptions}
-                  buttonClassName="h-8 rounded-[12px] min-w-[120px]"
-                />
-
+            <div className="relative z-30 px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
+              {/* Left: Search */}
+              <div className="flex items-center gap-2 shrink-0">
                 <ExpandableSearchButton
                   value={search}
                   onChange={setSearch}
@@ -1552,6 +1433,35 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   buttonLabel="Search"
                   buttonClassName="h-8 rounded-[12px] border-[#E2EAE5] text-[#111827]"
                   inputClassName="h-8 rounded-[12px] border-[#E2EAE5]"
+                />
+              </div>
+
+              {/* Right: Edit Leave, Unified Filter, Export (far right) */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:justify-end min-w-0">
+                {isAdminOrHr && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowConfiguredTypes(true);
+                      setIsLeaveTypesModalOpen(true);
+                      void loadLeaveTypes();
+                    }}
+                    className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-[#166534]" />
+                    <span>Edit Leave</span>
+                  </button>
+                )}
+
+                <LeaveCombinedFilterDropdown
+                  statusFilter={statusFilter}
+                  onSelectStatus={setStatusFilter}
+                  selectedYear={selectedYear}
+                  onYearChange={setSelectedYear}
+                  selectedMonth={selectedMonth}
+                  onMonthChange={setSelectedMonth}
+                  years={yearOptions}
+                  months={monthOptions}
                 />
 
                 <button
@@ -1563,149 +1473,43 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <Download className="w-4 h-4 text-[#166534]" />
                   <span>Export</span>
                 </button>
-
-                {canApplyLeave && !adminHasNoLeave && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenApplyModal()}
-                    className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Plus className="w-4 h-4 stroke-[2.5]" />
-                    <span>Apply Leave</span>
-                  </button>
-                )}
               </div>
             </div>
           ) : (
-            <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
-              {/* Status Filter Dropdown Button */}
-              <div className="relative shrink-0" ref={statusDropdownRef}>
-                {(() => {
-                  const statusCounts: Record<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled', number> = {
-                    All: relevantLeaves.length,
-                    Pending: pendingLeaves.length,
-                    Approved: approvedLeaves.length,
-                    Rejected: rejectedLeaves.length,
-                    Cancelled: cancelledLeaves.length,
-                  };
-                  const activeCount = statusCounts[statusFilter];
-                  return (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setStatusDropdownOpen((prev) => !prev)}
-                        className={`h-8 inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
-                          statusDropdownOpen || statusFilter !== 'All'
-                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                            : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
-                        }`}
-                      >
-                        <Filter className="w-3.5 h-3.5" />
-                        <span>{statusFilter === 'All' ? 'Filter' : `Filter: ${statusFilter}`}</span>
-                        <span
-                          className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
-                            statusDropdownOpen || statusFilter !== 'All'
-                              ? 'bg-white text-[#166534]'
-                              : 'bg-slate-100 text-[#64748B]'
-                          }`}
-                        >
-                          {activeCount}
-                        </span>
-                        <ChevronDown
-                          className={`w-3.5 h-3.5 transition-transform duration-150 ${statusDropdownOpen ? 'rotate-180' : ''}`}
-                        />
-                      </button>
-
-                      {statusDropdownOpen && (
-                        <div className="absolute left-0 top-full mt-1.5 w-52 rounded-2xl border border-[#E2EAE5] bg-white shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] p-1.5 z-40 divide-y divide-slate-100/70">
-                          {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
-                            const count = statusCounts[tab];
-                            const isActive = statusFilter === tab;
-                            return (
-                              <button
-                                key={tab}
-                                type="button"
-                                onClick={() => {
-                                  setStatusFilter(tab);
-                                  setStatusDropdownOpen(false);
-                                }}
-                                className={`w-full px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                                  isActive
-                                    ? 'bg-[#166534] text-white'
-                                    : 'text-[#111827] hover:bg-[#E5F5EB]/70'
-                                }`}
-                              >
-                                <span>{tab}</span>
-                                <span
-                                  className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
-                                    isActive
-                                      ? 'bg-white text-[#166534]'
-                                      : 'bg-slate-100 text-[#64748B]'
-                                  }`}
-                                >
-                                  {count}
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
-              </div>
-
-              {/* Search & Actions */}
-              <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 w-full lg:flex-1 lg:justify-end min-w-0">
-                {isAdminOrHr && (
-                  <button
-                    onClick={() => {
-                      setIsLeaveTypesModalOpen(true);
-                      loadLeaveTypes();
-                    }}
-                    className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-[#14532D]" />
-                    <span>Add Leave Type</span>
-                  </button>
-                )}
-                <HoverFilterDropdown
-                  ariaLabel="Filter by month"
-                  value={selectedMonth}
-                  onChange={setSelectedMonth}
-                  defaultLabel="All Months"
-                  options={monthOptions}
-                  buttonClassName="h-9 rounded-xl min-w-[120px]"
-                />
+            <div className="relative z-30 px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
+              {/* Left: Search */}
+              <div className="flex items-center gap-2 shrink-0">
                 <ExpandableSearchButton
                   value={search}
                   onChange={setSearch}
-                  placeholder="Search..."
+                  placeholder="Search leave requests..."
                   buttonLabel="Search"
-                  buttonClassName="h-9"
-                  inputClassName="h-9"
+                  buttonClassName="h-8 rounded-[12px] border-[#E2EAE5] text-[#111827]"
+                  inputClassName="h-8 rounded-[12px] border-[#E2EAE5]"
+                />
+              </div>
+
+              {/* Right: Unified Filter, Export (far right) */}
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:flex-1 lg:justify-end min-w-0">
+                <LeaveCombinedFilterDropdown
+                  statusFilter={statusFilter}
+                  onSelectStatus={setStatusFilter}
+                  selectedYear={selectedYear}
+                  onYearChange={setSelectedYear}
+                  selectedMonth={selectedMonth}
+                  onMonthChange={setSelectedMonth}
+                  years={yearOptions}
+                  months={monthOptions}
                 />
 
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <button
-                    onClick={exportCSV}
-                    className="flex-1 sm:flex-initial h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
-                    title="Export CSV"
-                  >
-                    <Download className="w-3.5 h-3.5 text-slate-600" />
-                    <span>Export</span>
-                  </button>
-
-                  {canApplyLeave && !adminHasNoLeave && (
-                    <button
-                      onClick={() => onOpenApplyModal()}
-                      className="flex-1 sm:flex-initial h-9 flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      <Plus className="w-4 h-4 stroke-[2.5]" />
-                      <span>{portalMode === 'employee' ? 'Apply for Leave' : 'Apply Leave'}</span>
-                    </button>
-                  )}
-                </div>
+                <button
+                  onClick={exportCSV}
+                  className="h-8 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[#111827] hover:bg-[#E5F5EB]/60 font-semibold text-xs shadow-xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                  title="Export CSV"
+                >
+                  <Download className="w-4 h-4 text-[#166534]" />
+                  <span>Export</span>
+                </button>
               </div>
             </div>
           )}
@@ -2462,38 +2266,49 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default max-h-[88dvh] flex flex-col"
+            className="bg-white rounded-2xl max-w-[380px] w-full shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] border border-[#E2EAE5] overflow-hidden cursor-default flex flex-col animate-in zoom-in-95 duration-150"
           >
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">Cancel leave</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{cancellingLeave.leaveType} Â· {cancellingLeave.startDate} to {cancellingLeave.endDate}</p>
+            <div className="px-4 py-3 border-b border-[#EEF3F0] bg-[#F8FBF9] flex items-center justify-between gap-2.5 shrink-0">
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-[#111827]">Cancel Leave</h3>
+                <p className="text-[11px] text-slate-500 truncate mt-0.5">{cancellingLeave.leaveType} &middot; {cancellingLeave.startDate} to {cancellingLeave.endDate}</p>
               </div>
-              <button type="button" onClick={() => setCancellingLeave(null)} className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer">
-                <X className="w-5 h-5" />
+              <button
+                type="button"
+                onClick={() => setCancellingLeave(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-4 sm:p-6">
-              <label className="block text-xs font-bold text-slate-700 mb-1.5">Reason</label>
+            <div className="p-3.5">
+              <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                Reason <span className="text-rose-500">*</span>
+              </label>
               <textarea
-                rows={3}
+                rows={2}
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                className="w-full p-3 rounded-xl border border-slate-200 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-400/30 focus:border-slate-400"
+                required
+                className="w-full p-2.5 rounded-xl border border-[#DCE5DF] bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 focus:border-[#166534] transition-colors resize-none"
                 placeholder="Why are you cancelling this leave?"
               />
             </div>
-            <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
-              <button type="button" onClick={() => setCancellingLeave(null)} className="px-3 py-1 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer">
+            <div className="px-4 py-2.5 bg-[#F8FBF9] border-t border-[#EEF3F0] flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancellingLeave(null)}
+                className="px-3 py-1.5 rounded-lg border border-[#DCE5DF] bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+              >
                 Close
               </button>
               <button
                 type="button"
                 onClick={handleCancelLeave}
                 disabled={processingId === cancellingLeave.id || !cancelReason.trim()}
-                className="px-3 py-1 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50 transition-colors cursor-pointer"
               >
-                {processingId === cancellingLeave.id ? 'Cancelling...' : 'Confirm cancel'}
+                {processingId === cancellingLeave.id ? 'Cancelling...' : 'Confirm Cancel'}
               </button>
             </div>
           </div>
@@ -2948,3 +2763,315 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     </div>
   );
 };
+
+type LeaveStatusFilterOption = 'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled';
+
+function LeaveCombinedFilterDropdown({
+  statusFilter,
+  onSelectStatus,
+  selectedYear,
+  onYearChange,
+  selectedMonth,
+  onMonthChange,
+  years,
+  months,
+}: {
+  statusFilter: LeaveStatusFilterOption;
+  onSelectStatus: (status: LeaveStatusFilterOption) => void;
+  selectedYear: string;
+  onYearChange: (year: string) => void;
+  selectedMonth: string;
+  onMonthChange: (month: string) => void;
+  years: number[];
+  months: Array<{ value: string; label: string }>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [activeSubMenu, setActiveSubMenu] = useState<'status' | 'year' | 'month' | null>(null);
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const barRef = React.useRef<HTMLDivElement | null>(null);
+  const btnRefs = React.useRef<Record<'status' | 'year' | 'month', HTMLButtonElement | null>>({
+    status: null,
+    year: null,
+    month: null,
+  });
+  const closeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pill, setPill] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
+
+  const openMenu = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setOpen(true);
+  };
+
+  const scheduleClose = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
+      setOpen(false);
+      setActiveSubMenu(null);
+    }, 160);
+  };
+
+  const activePillKey: 'status' | 'year' | 'month' | null =
+    activeSubMenu ||
+    (statusFilter !== 'All' ? 'status' : selectedYear ? 'year' : selectedMonth ? 'month' : null);
+
+  const updatePill = React.useCallback(() => {
+    if (!activePillKey) {
+      setPill({ left: 0, width: 0 });
+      return;
+    }
+    const activeEl = btnRefs.current[activePillKey];
+    const parentEl = barRef.current;
+    if (!activeEl || !parentEl) return;
+    const elRect = activeEl.getBoundingClientRect();
+    const parentRect = parentEl.getBoundingClientRect();
+    setPill({
+      left: elRect.left - parentRect.left - parentEl.clientLeft,
+      width: elRect.width,
+    });
+  }, [activePillKey]);
+
+  React.useLayoutEffect(() => {
+    updatePill();
+  }, [updatePill, open, statusFilter, selectedYear, selectedMonth]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [updatePill]);
+
+  useEffect(() => {
+    if (!open) {
+      setActiveSubMenu(null);
+      return;
+    }
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setActiveSubMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [open]);
+
+  const hasFilter = statusFilter !== 'All' || Boolean(selectedYear || selectedMonth);
+  const monthLabel = selectedMonth
+    ? (months.find((m) => m.value === selectedMonth)?.label.slice(0, 3) || selectedMonth)
+    : 'All';
+
+  return (
+    <div
+      ref={containerRef}
+      onMouseEnter={openMenu}
+      onMouseLeave={scheduleClose}
+      className="relative flex items-center gap-1.5 shrink-0"
+    >
+      <div
+        className={`flex items-center gap-1.5 transition-all duration-300 ease-out origin-right ${
+          open
+            ? 'max-w-[540px] opacity-100 translate-x-0 overflow-visible'
+            : 'max-w-0 w-0 opacity-0 translate-x-3 overflow-hidden pointer-events-none'
+        }`}
+      >
+        <div
+          ref={barRef}
+          className="relative inline-flex items-center gap-1 p-1 rounded-2xl bg-[#EAF1ED] border border-[#DDE7E1] whitespace-nowrap"
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-xl bg-[#166534] shadow-sm transition-all duration-300 ease-out"
+            style={{
+              transform: `translateX(${pill.left}px)`,
+              width: `${pill.width}px`,
+              opacity: pill.width > 0 ? 1 : 0,
+            }}
+          />
+
+          {/* Status Field Pill */}
+          <div className="relative z-10">
+            <button
+              ref={(el) => {
+                btnRefs.current.status = el;
+              }}
+              type="button"
+              onClick={() => setActiveSubMenu((prev) => (prev === 'status' ? null : 'status'))}
+              className={`h-6 px-2.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                activePillKey === 'status'
+                  ? 'text-white'
+                  : statusFilter !== 'All'
+                    ? 'text-[#166534] bg-white/80'
+                    : 'text-[#334155] hover:text-[#166534]'
+              }`}
+            >
+              <span>{statusFilter === 'All' ? 'Status' : statusFilter}</span>
+            </button>
+            {activeSubMenu === 'status' && (
+              <div className="absolute left-0 top-full mt-2 w-36 p-1 rounded-xl bg-white border border-[#E2EAE5] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] z-50 flex flex-col gap-0.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
+                  const active = statusFilter === tab;
+                  return (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => {
+                        onSelectStatus(tab);
+                        setActiveSubMenu(null);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        active ? 'bg-[#166534] text-white' : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                      }`}
+                    >
+                      {tab}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Year Field Pill */}
+          <div className="relative z-10">
+            <button
+              ref={(el) => {
+                btnRefs.current.year = el;
+              }}
+              type="button"
+              onClick={() => setActiveSubMenu((prev) => (prev === 'year' ? null : 'year'))}
+              className={`h-6 px-2.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                activePillKey === 'year'
+                  ? 'text-white'
+                  : selectedYear
+                    ? 'text-[#166534] bg-white/80'
+                    : 'text-[#334155] hover:text-[#166534]'
+              }`}
+            >
+              <span>{selectedYear || 'Year'}</span>
+            </button>
+            {activeSubMenu === 'year' && (
+              <div className="absolute left-0 top-full mt-2 w-28 p-1 rounded-xl bg-white border border-[#E2EAE5] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] z-50 flex flex-col gap-0.5 max-h-56 overflow-y-auto animate-in fade-in slide-in-from-top-1 duration-150">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onYearChange('');
+                    setActiveSubMenu(null);
+                  }}
+                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    selectedYear === '' ? 'bg-[#166534] text-white' : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                  }`}
+                >
+                  All
+                </button>
+                {years.map((y) => {
+                  const val = String(y);
+                  const active = selectedYear === val;
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => {
+                        onYearChange(val);
+                        setActiveSubMenu(null);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        active ? 'bg-[#166534] text-white' : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                      }`}
+                    >
+                      {val}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Month Field Pill */}
+          <div className="relative z-10">
+            <button
+              ref={(el) => {
+                btnRefs.current.month = el;
+              }}
+              type="button"
+              onClick={() => setActiveSubMenu((prev) => (prev === 'month' ? null : 'month'))}
+              className={`h-6 px-2.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center gap-1 transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                activePillKey === 'month'
+                  ? 'text-white'
+                  : selectedMonth
+                    ? 'text-[#166534] bg-white/80'
+                    : 'text-[#334155] hover:text-[#166534]'
+              }`}
+            >
+              <span>{selectedMonth ? monthLabel : 'Month'}</span>
+            </button>
+            {activeSubMenu === 'month' && (
+              <div className="absolute right-0 top-full mt-2 w-36 p-1 rounded-xl bg-white border border-[#E2EAE5] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] z-50 flex flex-col gap-0.5 max-h-60 overflow-y-auto animate-in fade-in slide-in-from-top-1 duration-150">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onMonthChange('');
+                    setActiveSubMenu(null);
+                  }}
+                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    selectedMonth === '' ? 'bg-[#166534] text-white' : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                  }`}
+                >
+                  All
+                </button>
+                {months.map((m) => {
+                  const active = selectedMonth === m.value;
+                  return (
+                    <button
+                      key={m.value}
+                      type="button"
+                      onClick={() => {
+                        onMonthChange(m.value);
+                        setActiveSubMenu(null);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        active ? 'bg-[#166534] text-white' : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {hasFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelectStatus('All');
+                onYearChange('');
+                onMonthChange('');
+                setActiveSubMenu(null);
+              }}
+              title="Reset filters"
+              className="relative z-10 h-6 px-2 rounded-xl text-[11px] font-semibold text-[#166534] hover:bg-white transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        title="Filter by status, year and month"
+        aria-label="Filter by status, year and month"
+        className={`h-8 w-8 inline-flex items-center justify-center rounded-[12px] border transition-colors cursor-pointer shrink-0 ${
+          hasFilter || open
+            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+            : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
+        }`}
+      >
+        <Filter className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}

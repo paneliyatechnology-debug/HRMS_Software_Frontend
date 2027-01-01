@@ -48,7 +48,7 @@ import { useSocket } from '../context/SocketContext';
 import { useWorkSession } from '../context/WorkSessionContext';
 import { LiveClock } from './common/LiveClock';
 import { getAllCompanies, resolveCompanyBrandAvatar } from '../lib/companyService';
-import { isModuleAllowedForUser, canCreateUser, canManageTasks } from '../lib/rolePermissions';
+import { isModuleAllowedForUser, canCreateUser, canManageTasks, canManageLeaveTypes, canApplyOwnLeave } from '../lib/rolePermissions';
 import { api } from '../lib/api';
 import { getSharpAvatarUrl } from '../lib/imageUtils';
 
@@ -589,6 +589,31 @@ export const Header: React.FC<HeaderProps> = ({
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             <span className="hidden sm:inline">Add New Task</span>
           </button>
+        )}
+
+        {(activeModule === 'leaves' || activeModule === 'leave') && (
+          <>
+            {canManageLeaveTypes(user) && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('hrms_open_add_leave_type_modal'))}
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[10px] border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] text-xs font-bold shadow-2xs transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#14532D]" />
+                <span className="hidden sm:inline">Add Leave Type</span>
+              </button>
+            )}
+            {canApplyOwnLeave(user) && !['ADMIN', 'SUPER_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
+              <button
+                type="button"
+                onClick={onOpenLeaveModal}
+                className="h-8 inline-flex items-center gap-1.5 px-3 rounded-[10px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span className="hidden sm:inline">{portalMode === 'employee' ? 'Apply for Leave' : 'Apply Leave'}</span>
+              </button>
+            )}
+          </>
         )}
 
         {activeModule === 'payroll' && (

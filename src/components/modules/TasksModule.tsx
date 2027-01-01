@@ -19,6 +19,8 @@ import {
   Eye,
   Loader2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Layers,
   Sparkles,
   X,
@@ -141,6 +143,11 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [priorityFilter, setPriorityFilter] = useState<string>('ALL');
+  const [taskPage, setTaskPage] = useState(1);
+  const [taskPageSize, setTaskPageSize] = useState(10);
+  const [pageSizeMenuOpen, setPageSizeMenuOpen] = useState(false);
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
+  const [serverTotalPages, setServerTotalPages] = useState<number | null>(null);
 
   // Modals
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -178,9 +185,20 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     setError(null);
     try {
       const searchVal = searchQuery.trim();
-      const res = await api.listTasks(searchVal ? { search: searchVal } : undefined);
+      const res = await api.listTasks({
+        page: taskPage,
+        limit: taskPageSize,
+        ...(searchVal ? { search: searchVal } : {}),
+      });
       const list = Array.isArray(res) ? res : res?.data || [];
       setTasks(list);
+      if (!Array.isArray(res) && typeof res?.total === 'number') {
+        setServerTotal(res.total);
+        setServerTotalPages(typeof res.totalPages === 'number' ? res.totalPages : Math.max(1, Math.ceil(res.total / taskPageSize)));
+      } else {
+        setServerTotal(null);
+        setServerTotalPages(null);
+      }
       hasLoadedOnceRef.current = true;
     } catch (err: any) {
       console.warn('Could not fetch tasks:', err);
@@ -191,7 +209,11 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [searchQuery]);
+  }, [searchQuery, taskPage, taskPageSize]);
+
+  useEffect(() => {
+    setTaskPage(1);
+  }, [searchQuery, statusFilter, priorityFilter, taskPageSize]);
 
   // Fetch Teams
   useEffect(() => {
@@ -593,6 +615,21 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     });
   }, [tasks, statusFilter, priorityFilter]);
 
+  const effectiveTotal = serverTotal !== null && statusFilter === 'ALL' && priorityFilter === 'ALL'
+    ? serverTotal
+    : filteredTasks.length;
+  const effectiveTotalPages = serverTotalPages !== null && statusFilter === 'ALL' && priorityFilter === 'ALL'
+    ? Math.max(1, serverTotalPages)
+    : Math.max(1, Math.ceil(effectiveTotal / taskPageSize));
+  const safeTaskPage = Math.min(taskPage, effectiveTotalPages);
+  const paginatedTasks = useMemo(() => {
+    if (serverTotal !== null && statusFilter === 'ALL' && priorityFilter === 'ALL' && filteredTasks.length <= taskPageSize) {
+      return filteredTasks;
+    }
+    const startIdx = (safeTaskPage - 1) * taskPageSize;
+    return filteredTasks.slice(startIdx, startIdx + taskPageSize);
+  }, [filteredTasks, serverTotal, statusFilter, priorityFilter, taskPageSize, safeTaskPage]);
+
   // Statistics
   const stats = useMemo(() => {
     return {
@@ -605,79 +642,48 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   }, [tasks]);
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none overflow-x-hidden">
-      {/* â”€â”€ Flat Metric Strip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-        {/* Total Tasks */}
-        <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
-          <div>
-            <span className="text-[11px] font-semibold text-[#64748B]">Total Tasks</span>
-            <div className="text-xl font-bold text-[#111827] leading-tight">{stats.total}</div>
+    <div className="h-[calc(100dvh-136px)] lg:h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none overflow-hidden">
+      {/* ── KPI Metric Strip ───────────────────────────────────── */}
+      <div className="px-3 sm:px-4 py-2.5 border-b border-[#E2EAE5] grid grid-cols-2 lg:grid-cols-4 gap-3 bg-white shrink-0">
+        {[
+          { label: 'Total Tasks', value: stats.total, Icon: ClipboardList },
+          { label: 'In Progress', value: stats.inProgress, Icon: RefreshCw },
+          { label: 'Pending Review', value: stats.inReview + stats.todo, Icon: Clock },
+          { label: 'Completed', value: stats.completed, Icon: CheckCircle2 },
+        ].map(({ label, value, Icon }) => (
+          <div
+            key={label}
+            className="px-3.5 py-2.5 rounded-xl bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-white border border-[#CBEAD8] shadow-2xs flex items-center justify-between gap-2"
+          >
+            <div className="min-w-0">
+              <span className="text-[11px] font-semibold text-[#166534]">{label}</span>
+              <p className="text-xl font-bold tracking-tight text-[#0F2A1D] tabular-nums">{value}</p>
+            </div>
+            <div className="w-9 h-9 rounded-xl border border-[#166534]/30 text-[#166534] flex items-center justify-center shrink-0">
+              <Icon className="w-4 h-4" />
+            </div>
           </div>
-          <ClipboardList className="w-4 h-4 text-[#64748B] shrink-0" />
-        </div>
-
-        {/* In Progress */}
-        <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
-          <div>
-            <span className="text-[11px] font-semibold text-[#087C35]">In Progress</span>
-            <div className="text-xl font-bold text-[#087C35] leading-tight">{stats.inProgress}</div>
-          </div>
-          <RefreshCw className="w-4 h-4 text-[#087C35] shrink-0" />
-        </div>
-
-        {/* Pending Review */}
-        <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
-          <div>
-            <span className="text-[11px] font-semibold text-[#C28A08]">Pending Review</span>
-            <div className="text-xl font-bold text-[#C28A08] leading-tight">{stats.inReview + stats.todo}</div>
-          </div>
-          <Clock className="w-4 h-4 text-[#C28A08] shrink-0" />
-        </div>
-
-        {/* Completed */}
-        <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
-          <div>
-            <span className="text-[11px] font-semibold text-[#065D35]">Completed</span>
-            <div className="text-xl font-bold text-[#065D35] leading-tight">{stats.completed}</div>
-          </div>
-          <CheckCircle2 className="w-4 h-4 text-[#087C35] shrink-0" />
-        </div>
+        ))}
       </div>
 
-      {/* â”€â”€ Search & Filter Toolbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-white flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      {/* ── Search & Filter Toolbar ─────────────────────────── */}
+      <div className="relative z-30 px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-white flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shrink-0">
         <ExpandableSearchButton
           value={searchQuery}
           onChange={setSearchQuery}
           placeholder="Search task title or description..."
           buttonLabel="Search"
+          buttonClassName="h-8 rounded-[12px] border-[#E2EAE5] text-[#111827]"
+          inputClassName="h-8 rounded-[12px] border-[#E2EAE5]"
         />
 
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-          <ThemedSelect
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full sm:w-auto px-2.5 py-1 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="TODO">To Do</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="IN_REVIEW">In Review</option>
-            <option value="COMPLETED">Completed</option>
-          </ThemedSelect>
-
-          <ThemedSelect
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-            className="w-full sm:w-auto px-2.5 py-1 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
-          >
-            <option value="ALL">All Priorities</option>
-            <option value="LOW">Low</option>
-            <option value="MEDIUM">Medium</option>
-            <option value="HIGH">High</option>
-            <option value="URGENT">Urgent</option>
-          </ThemedSelect>
+        <div className="flex items-center justify-end shrink-0">
+          <TasksCombinedFilterDropdown
+            statusFilter={statusFilter}
+            onSelectStatus={setStatusFilter}
+            priorityFilter={priorityFilter}
+            onSelectPriority={setPriorityFilter}
+          />
         </div>
       </div>
 
@@ -698,14 +704,15 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         </div>
       )}
 
-      {/* â”€â”€ Tasks Table / Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      {/* ── Tasks Table / Cards ────────────────────────────── */}
+      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
       {loading ? (
         <div className="bg-white rounded-3xl border border-[#E1E8E4] p-12 text-center shadow-xs">
           <BouncingDotsLoader size="md" colorClass="bg-[#065D35]" className="mx-auto mb-2" />
           <p className="text-xs font-bold text-[#182820]">Loading tasks from backend database...</p>
         </div>
       ) : filteredTasks.length === 0 ? (
-        <div className="relative overflow-hidden bg-white rounded-3xl border border-[#E1E8E4] p-10 sm:p-16 text-center shadow-xs">
+        <div className="relative flex-1 overflow-hidden bg-white p-8 sm:p-12 text-center flex flex-col items-center justify-center">
           {/* Bottom-left & bottom-right decorative mint waves */}
           <img
             src="/images/task-assets/wave.svg"
@@ -724,7 +731,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             <img
               src="/images/task-assets/clipboard.svg"
               alt="No tasks illustration"
-              className="w-44 h-32 mx-auto mb-3 object-contain select-none"
+              className="w-40 h-28 mx-auto mb-3 object-contain select-none"
             />
             <p className="text-lg font-extrabold text-[#182820]">
               {tasks.length === 0 ? 'No Tasks Created Yet' : 'No tasks found'}
@@ -732,7 +739,9 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
             <p className="text-xs text-[#68766F] mt-1.5 max-w-sm mx-auto">
               {searchQuery || statusFilter !== 'ALL' || priorityFilter !== 'ALL'
                 ? 'Try adjusting your search query or filters to find what you are looking for.'
-                : 'Create the first task deliverable for your team using the button below.'}
+                : canManageTasks(user)
+                  ? 'Create the first task deliverable for your team using the button below.'
+                  : 'No tasks have been assigned to you yet.'}
             </p>
             {searchQuery || statusFilter !== 'ALL' || priorityFilter !== 'ALL' ? (
               <div className="mt-5">
@@ -774,7 +783,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
               dotCls: 'bg-amber-500',
               headerBg: 'bg-amber-50/70 border-amber-200/80 text-amber-900',
               cardBg: 'bg-white border-[#E2EAE5] border-l-[3px] border-l-amber-400 hover:border-[#cbd5e1] hover:border-l-amber-500',
-              items: filteredTasks.filter((t) => t.status !== 'IN_PROGRESS' && t.status !== 'IN_REVIEW' && t.status !== 'COMPLETED'),
+              items: paginatedTasks.filter((t) => t.status !== 'IN_PROGRESS' && t.status !== 'IN_REVIEW' && t.status !== 'COMPLETED'),
             },
             {
               key: 'IN_PROGRESS',
@@ -783,7 +792,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
               dotCls: 'bg-sky-500 animate-pulse',
               headerBg: 'bg-sky-50/70 border-sky-200/80 text-sky-900',
               cardBg: 'bg-white border-[#E2EAE5] border-l-[3px] border-l-sky-500 hover:border-[#cbd5e1] hover:border-l-sky-600',
-              items: filteredTasks.filter((t) => t.status === 'IN_PROGRESS'),
+              items: paginatedTasks.filter((t) => t.status === 'IN_PROGRESS'),
             },
             {
               key: 'IN_REVIEW',
@@ -792,7 +801,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
               dotCls: 'bg-violet-500',
               headerBg: 'bg-violet-50/70 border-violet-200/80 text-violet-900',
               cardBg: 'bg-white border-[#E2EAE5] border-l-[3px] border-l-violet-500 hover:border-[#cbd5e1] hover:border-l-violet-600',
-              items: filteredTasks.filter((t) => t.status === 'IN_REVIEW'),
+              items: paginatedTasks.filter((t) => t.status === 'IN_REVIEW'),
             },
             {
               key: 'COMPLETED',
@@ -801,7 +810,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
               dotCls: 'bg-emerald-600',
               headerBg: 'bg-emerald-50/70 border-emerald-200/80 text-emerald-900',
               cardBg: 'bg-white border-[#E2EAE5] border-l-[3px] border-l-emerald-500 hover:border-[#cbd5e1] hover:border-l-emerald-600',
-              items: filteredTasks.filter((t) => t.status === 'COMPLETED'),
+              items: paginatedTasks.filter((t) => t.status === 'COMPLETED'),
             },
           ] as const).map((lane) => {
             if (statusFilter !== 'ALL' && statusFilter !== lane.key) return null;
@@ -958,6 +967,75 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+      </div>
+
+      {/* Attendance-style Pagination Footer */}
+      {!loading && !error && effectiveTotal > 0 && (
+        <div className="shrink-0 px-3 sm:px-4 py-2 border-t border-[#E2EAE5] bg-white flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-[#475569]">Rows per page</span>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setPageSizeMenuOpen((prev) => !prev)}
+                className="h-7 px-2.5 rounded-lg border border-[#E2EAE5] bg-white hover:bg-[#F8FBF9] text-[#111827] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>{taskPageSize} / page</span>
+                <ChevronDown className="w-3.5 h-3.5 text-[#166534]" />
+              </button>
+              {pageSizeMenuOpen && (
+                <div className="absolute left-0 bottom-full mb-1.5 w-28 p-1 rounded-xl bg-white border border-[#E2EAE5] shadow-[0_12px_28px_-10px_rgba(15,23,42,0.18)] z-40 flex flex-col gap-0.5">
+                  {[10, 20, 50, 100].map((size) => (
+                    <button
+                      key={size}
+                      type="button"
+                      onClick={() => {
+                        setTaskPageSize(size);
+                        setTaskPage(1);
+                        setPageSizeMenuOpen(false);
+                      }}
+                      className={`w-full text-left px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                        taskPageSize === size ? 'bg-[#166534] text-white' : 'text-[#111827] hover:bg-[#E5F5EB]'
+                      }`}
+                    >
+                      {size} / page
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="font-medium text-[#475569] tabular-nums">
+              Showing {Math.min((safeTaskPage - 1) * taskPageSize + 1, effectiveTotal)}–{Math.min(safeTaskPage * taskPageSize, effectiveTotal)} of {effectiveTotal}
+            </span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={safeTaskPage <= 1}
+                onClick={() => setTaskPage((p) => Math.max(1, p - 1))}
+                className="h-7 w-7 rounded-lg border border-[#E2EAE5] bg-white hover:bg-[#F8FBF9] text-[#111827] inline-flex items-center justify-center disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Previous page"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <span className="h-7 min-w-[28px] px-2 rounded-lg bg-[#166534] text-white font-bold inline-flex items-center justify-center tabular-nums">
+                {safeTaskPage}
+              </span>
+              <button
+                type="button"
+                disabled={safeTaskPage >= effectiveTotalPages}
+                onClick={() => setTaskPage((p) => Math.min(effectiveTotalPages, p + 1))}
+                className="h-7 w-7 rounded-lg border border-[#E2EAE5] bg-white hover:bg-[#F8FBF9] text-[#111827] inline-flex items-center justify-center disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                aria-label="Next page"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1480,3 +1558,256 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     </div>
   );
 };
+
+const TASK_STATUS_OPTIONS = [
+  { value: 'ALL', label: 'All' },
+  { value: 'TODO', label: 'To Do' },
+  { value: 'IN_PROGRESS', label: 'In Progress' },
+  { value: 'IN_REVIEW', label: 'In Review' },
+  { value: 'COMPLETED', label: 'Completed' },
+] as const;
+
+const TASK_PRIORITY_OPTIONS = [
+  { value: 'ALL', label: 'All' },
+  { value: 'LOW', label: 'Low' },
+  { value: 'MEDIUM', label: 'Medium' },
+  { value: 'HIGH', label: 'High' },
+  { value: 'URGENT', label: 'Urgent' },
+] as const;
+
+function TasksCombinedFilterDropdown({
+  statusFilter,
+  onSelectStatus,
+  priorityFilter,
+  onSelectPriority,
+}: {
+  statusFilter: string;
+  onSelectStatus: (status: string) => void;
+  priorityFilter: string;
+  onSelectPriority: (priority: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [activeSubMenu, setActiveSubMenu] = useState<'status' | 'priority' | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const btnRefs = useRef<Record<'status' | 'priority', HTMLButtonElement | null>>({
+    status: null,
+    priority: null,
+  });
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pill, setPill] = useState<{ left: number; width: number }>({ left: 0, width: 0 });
+
+  const openMenu = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setOpen(true);
+  };
+
+  const scheduleClose = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => {
+      setOpen(false);
+      setActiveSubMenu(null);
+    }, 160);
+  };
+
+  const activePillKey: 'status' | 'priority' | null =
+    activeSubMenu || (statusFilter !== 'ALL' ? 'status' : priorityFilter !== 'ALL' ? 'priority' : null);
+
+  const updatePill = useCallback(() => {
+    if (!activePillKey) {
+      setPill({ left: 0, width: 0 });
+      return;
+    }
+    const activeEl = btnRefs.current[activePillKey];
+    const parentEl = barRef.current;
+    if (!activeEl || !parentEl) return;
+    const elRect = activeEl.getBoundingClientRect();
+    const parentRect = parentEl.getBoundingClientRect();
+    setPill({
+      left: elRect.left - parentRect.left - parentEl.clientLeft,
+      width: elRect.width,
+    });
+  }, [activePillKey]);
+
+  React.useLayoutEffect(() => {
+    updatePill();
+  }, [updatePill, open, statusFilter, priorityFilter]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updatePill);
+    return () => window.removeEventListener('resize', updatePill);
+  }, [updatePill]);
+
+  useEffect(() => {
+    if (!open) {
+      setActiveSubMenu(null);
+      return;
+    }
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setActiveSubMenu(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [open]);
+
+  const hasFilter = statusFilter !== 'ALL' || priorityFilter !== 'ALL';
+  const statusLabel =
+    statusFilter === 'ALL'
+      ? 'Status'
+      : TASK_STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label || statusFilter;
+  const priorityLabel =
+    priorityFilter === 'ALL'
+      ? 'Priority'
+      : TASK_PRIORITY_OPTIONS.find((o) => o.value === priorityFilter)?.label || priorityFilter;
+
+  return (
+    <div
+      ref={containerRef}
+      onMouseEnter={openMenu}
+      onMouseLeave={scheduleClose}
+      className="relative flex items-center gap-1.5 shrink-0"
+    >
+      <div
+        className={`flex items-center gap-1.5 transition-all duration-300 ease-out origin-right ${
+          open
+            ? 'max-w-[420px] opacity-100 translate-x-0 overflow-visible'
+            : 'max-w-0 w-0 opacity-0 translate-x-3 overflow-hidden pointer-events-none'
+        }`}
+      >
+        <div
+          ref={barRef}
+          className="relative inline-flex items-center gap-1 p-1 rounded-2xl bg-[#EAF1ED] border border-[#DDE7E1] whitespace-nowrap"
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1 bottom-1 left-0 rounded-xl bg-[#166534] shadow-sm transition-all duration-300 ease-out"
+            style={{
+              transform: `translateX(${pill.left}px)`,
+              width: `${pill.width}px`,
+              opacity: pill.width > 0 ? 1 : 0,
+            }}
+          />
+
+          {/* Status Field Pill */}
+          <div className="relative z-10">
+            <button
+              ref={(el) => {
+                btnRefs.current.status = el;
+              }}
+              type="button"
+              onClick={() => setActiveSubMenu((prev) => (prev === 'status' ? null : 'status'))}
+              className={`h-6 px-2.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                activePillKey === 'status'
+                  ? 'text-white'
+                  : statusFilter !== 'ALL'
+                    ? 'text-[#166534] bg-white/80'
+                    : 'text-[#334155] hover:text-[#166534]'
+              }`}
+            >
+              <span>{statusLabel}</span>
+            </button>
+            {activeSubMenu === 'status' && (
+              <div className="absolute left-0 top-full mt-2 w-36 p-1 rounded-xl bg-white border border-[#E2EAE5] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] z-50 flex flex-col gap-0.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                {TASK_STATUS_OPTIONS.map((opt) => {
+                  const active = statusFilter === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        onSelectStatus(opt.value);
+                        setActiveSubMenu(null);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        active ? 'bg-[#166534] text-white' : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Priority Field Pill */}
+          <div className="relative z-10">
+            <button
+              ref={(el) => {
+                btnRefs.current.priority = el;
+              }}
+              type="button"
+              onClick={() => setActiveSubMenu((prev) => (prev === 'priority' ? null : 'priority'))}
+              className={`h-6 px-2.5 rounded-xl text-[11.5px] font-semibold inline-flex items-center transition-colors duration-200 cursor-pointer whitespace-nowrap ${
+                activePillKey === 'priority'
+                  ? 'text-white'
+                  : priorityFilter !== 'ALL'
+                    ? 'text-[#166534] bg-white/80'
+                    : 'text-[#334155] hover:text-[#166534]'
+              }`}
+            >
+              <span>{priorityLabel}</span>
+            </button>
+            {activeSubMenu === 'priority' && (
+              <div className="absolute right-0 top-full mt-2 w-32 p-1 rounded-xl bg-white border border-[#E2EAE5] shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] z-50 flex flex-col gap-0.5 animate-in fade-in slide-in-from-top-1 duration-150">
+                {TASK_PRIORITY_OPTIONS.map((opt) => {
+                  const active = priorityFilter === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        onSelectPriority(opt.value);
+                        setActiveSubMenu(null);
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        active ? 'bg-[#166534] text-white' : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {hasFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                onSelectStatus('ALL');
+                onSelectPriority('ALL');
+                setActiveSubMenu(null);
+              }}
+              title="Reset filters"
+              className="relative z-10 h-6 px-2 rounded-xl text-[11px] font-semibold text-[#166534] hover:bg-white transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        title="Filter by status and priority"
+        aria-label="Filter by status and priority"
+        className={`h-8 w-8 inline-flex items-center justify-center rounded-[12px] border transition-colors cursor-pointer shrink-0 ${
+          hasFilter || open
+            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+            : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
+        }`}
+      >
+        <Filter className="w-3.5 h-3.5" />
+      </button>
+    </div>
+  );
+}

@@ -25,6 +25,7 @@ import {
   Pencil,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   MoreVertical,
 } from 'lucide-react';
 import { PayrollRecord, Employee } from '../../types/hrms';
@@ -220,8 +221,11 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
   const [selectedYear, setSelectedYear] = useState<string>('All');
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
   const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [pageSizeMenuOpen, setPageSizeMenuOpen] = useState(false);
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
+  const [serverTotalPages, setServerTotalPages] = useState<number | null>(null);
   const [downloadingAll, setDownloadingAll] = useState(false);
-  const pageSize = 10;
 
   // Find corresponding employee record for bank details and tax info
   const currentEmpId = user.employeeId || user.id || '';
@@ -266,8 +270,23 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
         let apiRecords: any[] = [];
         try {
           const searchVal = searchQuery.trim();
-          const res = await api.listPayslips(true, searchVal ? { search: searchVal } : undefined);
+          const res = await api.listPayslips(true, {
+            page: currentPage,
+            limit: pageSize,
+            ...(searchVal ? { search: searchVal } : {}),
+          });
           apiRecords = Array.isArray(res) ? res : (res as any)?.data || [];
+          if (!Array.isArray(res) && typeof (res as any)?.total === 'number') {
+            setServerTotal((res as any).total);
+            setServerTotalPages(
+              typeof (res as any).totalPages === 'number'
+                ? (res as any).totalPages
+                : Math.max(1, Math.ceil((res as any).total / pageSize)),
+            );
+          } else {
+            setServerTotal(null);
+            setServerTotalPages(null);
+          }
           const releaseDate = (res as any)?.date ? String((res as any).date).slice(0, 10) : null;
           const released = (res as any)?.released;
           setSalaryReleaseDate(releaseDate);
@@ -312,7 +331,11 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
       window.removeEventListener('hrms_payroll_updated', load);
       window.removeEventListener('hrms_employees_updated', load);
     };
-  }, [currentEmpId, currentEmpEmail, currentEmpCode, currentEmpName, reloadTick, searchQuery]);
+  }, [currentEmpId, currentEmpEmail, currentEmpCode, currentEmpName, reloadTick, searchQuery, currentPage, pageSize]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedYear, selectedStatus, pageSize]);
 
   // Available years from payslips
   const availableYears = useMemo(() => {
@@ -336,7 +359,22 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
     });
   }, [payslips, selectedYear, selectedStatus]);
 
-  const paginatedPayslips = filteredPayslips;
+  const effectiveTotal =
+    serverTotal !== null && selectedYear === 'All' && selectedStatus === 'All'
+      ? serverTotal
+      : filteredPayslips.length;
+  const effectiveTotalPages =
+    serverTotalPages !== null && selectedYear === 'All' && selectedStatus === 'All'
+      ? Math.max(1, serverTotalPages)
+      : Math.max(1, Math.ceil(effectiveTotal / pageSize));
+  const safePage = Math.min(currentPage, effectiveTotalPages);
+  const paginatedPayslips = useMemo(() => {
+    if (serverTotal !== null && selectedYear === 'All' && selectedStatus === 'All' && filteredPayslips.length <= pageSize) {
+      return filteredPayslips;
+    }
+    const start = (safePage - 1) * pageSize;
+    return filteredPayslips.slice(start, start + pageSize);
+  }, [filteredPayslips, serverTotal, selectedYear, selectedStatus, pageSize, safePage]);
 
   // KPI calculations
   const latestPayslip = payslips[0];
@@ -413,7 +451,7 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
   };
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col animate-in fade-in select-none">
+    <div className="h-[calc(100dvh-136px)] lg:h-[calc(100dvh-64px)] w-full bg-white flex flex-col animate-in fade-in select-none overflow-hidden">
       {loadError && (
         <div className="mx-4 sm:mx-6 mt-3 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">
           <span>{loadError}</span>
@@ -502,11 +540,11 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
       )}
 
       {/* Flat Payslips List / History */}
-      <div className="flex-1 bg-white">
+      <div className="flex-1 min-h-0 flex flex-col bg-white overflow-hidden">
         {/* Header, Search, Status Filter & Download All */}
-        <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="shrink-0 px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-[#111827]">
-            Salary Slips ({filteredPayslips.length})
+            Salary Slips ({effectiveTotal})
           </h2>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 w-full lg:w-auto">
@@ -541,6 +579,8 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
           </div>
         </div>
 
+        {/* Scrollable Payslips Content */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
         {/* Mobile Card View (< md) */}
         <div className="md:hidden divide-y divide-slate-100">
           {paginatedPayslips.length === 0 ? (
@@ -785,6 +825,75 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
             </tbody>
           </table>
         </div>
+        </div>
+
+        {/* Attendance-style Pagination Footer */}
+        {!loading && !loadError && effectiveTotal > 0 && (
+          <div className="shrink-0 px-3 sm:px-4 py-2 border-t border-[#E2EAE5] bg-white flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+            <div className="flex items-center gap-2">
+              <span className="font-medium text-[#475569]">Rows per page</span>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setPageSizeMenuOpen((prev) => !prev)}
+                  className="h-7 px-2.5 rounded-lg border border-[#E2EAE5] bg-white hover:bg-[#F8FBF9] text-[#111827] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>{pageSize} / page</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#166534]" />
+                </button>
+                {pageSizeMenuOpen && (
+                  <div className="absolute left-0 bottom-full mb-1.5 w-28 p-1 rounded-xl bg-white border border-[#E2EAE5] shadow-[0_12px_28px_-10px_rgba(15,23,42,0.18)] z-40 flex flex-col gap-0.5">
+                    {[10, 20, 50].map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => {
+                          setPageSize(size);
+                          setCurrentPage(1);
+                          setPageSizeMenuOpen(false);
+                        }}
+                        className={`w-full text-left px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
+                          pageSize === size ? 'bg-[#166534] text-white' : 'text-[#111827] hover:bg-[#E5F5EB]'
+                        }`}
+                      >
+                        {size} / page
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className="font-medium text-[#475569] tabular-nums">
+                Showing {Math.min((safePage - 1) * pageSize + 1, effectiveTotal)}–{Math.min(safePage * pageSize, effectiveTotal)} of {effectiveTotal}
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="h-7 w-7 rounded-lg border border-[#E2EAE5] bg-white hover:bg-[#F8FBF9] text-[#111827] inline-flex items-center justify-center disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <span className="h-7 min-w-[28px] px-2 rounded-lg bg-[#166534] text-white font-bold inline-flex items-center justify-center tabular-nums">
+                  {safePage}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= effectiveTotalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(effectiveTotalPages, p + 1))}
+                  className="h-7 w-7 rounded-lg border border-[#E2EAE5] bg-white hover:bg-[#F8FBF9] text-[#111827] inline-flex items-center justify-center disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Next page"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
       </div>
 

@@ -789,7 +789,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
           >
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <label htmlFor="leave-type-select" className="text-xs font-bold text-slate-800">
-                Type
+                Type <span className="text-rose-500">*</span>
               </label>
               {fieldErrors.leaveType && (
                 <span className="text-[11px] font-bold text-rose-600 flex items-center gap-1 animate-in fade-in">
@@ -1038,7 +1038,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             <div>
               <div className="flex items-center justify-between gap-2 mb-1.5">
                 <label htmlFor="leave-start-date" className="text-xs font-bold text-slate-800">
-                  From
+                  From <span className="text-rose-500">*</span>
                 </label>
                 {fieldErrors.startDate && (
                   <span className="text-[10px] font-bold text-rose-600 flex items-center gap-1 animate-in fade-in">
@@ -1060,7 +1060,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label htmlFor="leave-end-date" className="text-xs font-bold text-slate-800">
-                  To
+                  To <span className="text-rose-500">*</span>
                 </label>
                 {fieldErrors.endDate && (
                   <span className="text-[10px] font-bold text-rose-600 flex items-center gap-1 animate-in fade-in">
@@ -1169,7 +1169,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label htmlFor="leave-reason-textarea" className="text-xs font-bold text-slate-800">
-                Reason
+                Reason <span className="text-rose-500">*</span>
               </label>
               {fieldErrors.reason && (
                 <span className="text-[11px] font-bold text-rose-600 flex items-center gap-1 animate-in fade-in">

@@ -2162,3 +2162,11 @@ table tbody td,
 table tbody td * {
   font-weight: 400 !important;
 }
+
+/* Global popup/modal styling: green border line + elevated shadow across entire UI */
+div.fixed.inset-0.flex > div.bg-white[class*="rounded-"],
+div.fixed.inset-0.flex > form.bg-white[class*="rounded-"],
+[role="dialog"].fixed.inset-0 > div.bg-white[class*="rounded-"] {
+  border: 1.5px solid #166534 !important;
+  box-shadow: 0 24px 56px -12px rgba(22, 101, 52, 0.25), 0 12px 28px -8px rgba(15, 23, 42, 0.16) !important;
+}

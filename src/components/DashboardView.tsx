@@ -2884,6 +2884,46 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           ? 'bg-sky-50 text-sky-800 border border-sky-200/80'
                           : 'bg-[#DDF3E5] text-[#087A4B]';
 
+                    const nextOffLabel = (() => {
+                      const shiftCfg = dashPayload?.shiftSettings;
+                      const weeklyOffs: number[] = Array.isArray(shiftCfg?.weeklyOffs) ? shiftCfg.weeklyOffs.map(Number) : [0];
+                      const satRule = String(shiftCfg?.saturdayRule || 'none').toLowerCase();
+                      const todayIso = getTodayDateString();
+                      const futureHoliday = (Array.isArray(holidays) ? holidays : [])
+                        .filter((h: any) => String(h?.date || '').slice(0, 10) > todayIso)
+                        .sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)))[0];
+                      let nextOffDate: Date | null = null;
+                      let nextOffReason = '';
+                      for (let offset = 1; offset <= 14; offset++) {
+                        const d = new Date();
+                        d.setDate(d.getDate() + offset);
+                        const dow = d.getDay();
+                        const nthSat = Math.ceil(d.getDate() / 7);
+                        const isSatOff =
+                          dow === 6 &&
+                          (satRule === 'all' ||
+                            (satRule === 'alternate_1_3' && (nthSat === 1 || nthSat === 3)) ||
+                            (satRule === 'alternate_2_4' && (nthSat === 2 || nthSat === 4)));
+                        if (weeklyOffs.includes(dow) || isSatOff) {
+                          nextOffDate = d;
+                          nextOffReason = isSatOff ? `${nthSat === 1 ? '1st' : nthSat === 2 ? '2nd' : nthSat === 3 ? '3rd' : '4th'} Sat Off` : 'Weekly Off';
+                          break;
+                        }
+                      }
+                      if (futureHoliday) {
+                        const hDate = new Date(`${String(futureHoliday.date).slice(0, 10)}T00:00:00`);
+                        if (!Number.isNaN(hDate.getTime()) && (!nextOffDate || hDate <= nextOffDate)) {
+                          const label = hDate.toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' });
+                          return `Next Holiday: ${label} (${futureHoliday.name || futureHoliday.title || 'Holiday'})`;
+                        }
+                      }
+                      if (nextOffDate) {
+                        const label = nextOffDate.toLocaleDateString('en-US', { weekday: 'short', day: '2-digit', month: 'short' });
+                        return `Next Off: ${label} (${nextOffReason})`;
+                      }
+                      return '';
+                    })();
+
                     return (
                       <>
                         {/* Celebration / Holiday / Event highlight (flat inside card, no inner card border) */}
@@ -2921,6 +2961,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               <p className="text-xs text-[#64736B] mt-0.5 leading-snug break-words">
                                 {firstSub}
                               </p>
+                              {nextOffLabel && (
+                                <p className="mt-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F1F8F4] border border-[#DCEAE1] text-[10.5px] font-semibold text-[#166534]">
+                                  <Calendar className="w-3 h-3 shrink-0" />
+                                  <span>{nextOffLabel}</span>
+                                </p>
+                              )}
                               {firstCel?.userId && !firstCel?.isSelf && (
                                 <button
                                   type="button"
@@ -3049,8 +3095,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            {/* Row 2: Announcements (& Upcoming Meetings if present) */}
-            <div className={`${empMeetings.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} flex flex-col min-w-0`}>
+            {/* Row 2: Announcements (& My Leave Requests / My Pending Tasks / Meetings) */}
+            {(() => {
+              const myPendingTaskItems = empTasks.filter((t: any) => {
+                const st = String(t?.status || '').toLowerCase();
+                return st !== 'completed' && st !== 'done' && st !== 'cancelled';
+              });
+              const myRecentLeaveItems = (Array.isArray(leaves) ? leaves : []).slice(0, 3);
+              return (
+                <>
+                  <div className="lg:col-span-7 flex flex-col min-w-0">
               <div className="bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] shadow-2xs p-4 flex flex-col justify-between h-full">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#eef3ef]">
                   <div className="flex items-center gap-2 min-w-0">
@@ -3164,52 +3218,165 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            {empMeetings.length > 0 && (
-              <div className="lg:col-span-5 flex flex-col min-w-0">
-                <div className="bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] shadow-2xs p-4 flex flex-col justify-between h-full">
+              <div className="lg:col-span-5 flex flex-col gap-3 min-w-0 h-full">
+                <div className="flex-1 bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] shadow-2xs p-4 flex flex-col justify-between">
                   <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#087A4B] flex items-center justify-center shrink-0">
-                        <Calendar className="w-4 h-4" />
+                        <CalendarCheck className="w-4 h-4" />
                       </span>
                       <h3 className="text-[14px] font-bold text-[#17221D] tracking-tight leading-snug truncate">
-                        Upcoming Meetings ({empMeetings.length})
+                        My Leave Requests ({leaves.length})
                       </h3>
                     </div>
                     <button
                       type="button"
-                      onClick={() => onNavigateModule('calendar')}
+                      onClick={() => onNavigateModule('leaves')}
                       className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer shrink-0"
                     >
                       <span>View all</span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>
-                  <div className="mt-2.5 space-y-1.5 flex-1">
-                    {empMeetings.slice(0, 5).map((m: any, mIdx: number) => (
-                      <div
-                        key={m?.id || mIdx}
-                        className="p-2.5 rounded-xl border border-[#e7efe9] bg-white/85 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-[12px] font-bold text-[#17221D] truncate">
-                            {m?.title || m?.subject || 'Team Meeting'}
-                          </p>
-                          {(m?.date || m?.startTime || m?.time) && (
-                            <p className="text-[10.5px] text-[#5c6b63] truncate">
-                              {[m?.date ? formatDisplayDate(m.date) : '', m?.startTime || m?.time].filter(Boolean).join(' • ')}
-                            </p>
-                          )}
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0">
-                          Meeting
-                        </span>
+                  <div className="mt-2.5 flex-1 flex flex-col justify-start space-y-1.5">
+                    {myRecentLeaveItems.length === 0 ? (
+                      <div className="flex-1 flex items-center justify-center py-4 px-3 rounded-xl bg-[#f7faf8] border border-[#e6efe9] text-center text-xs text-[#64736B]">
+                        No leave requests recorded.
                       </div>
-                    ))}
+                    ) : (
+                      myRecentLeaveItems.map((lv: any, lvIdx: number) => {
+                        const st = String(lv?.status || 'Pending');
+                        const stCls =
+                          st === 'Approved'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : st === 'Rejected' || st === 'Cancelled'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : 'bg-amber-50 text-amber-700 border border-amber-200';
+                        return (
+                          <button
+                            key={lv?.id || lvIdx}
+                            type="button"
+                            onClick={() => onNavigateModule('leaves')}
+                            className="w-full text-left p-2.5 rounded-xl border border-[#e7efe9] bg-white/85 hover:border-[#166534]/35 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-[12px] font-bold text-[#17221D] truncate">
+                                {lv?.leaveType || 'Leave'}
+                              </p>
+                              <p className="text-[10.5px] text-[#5c6b63] truncate">
+                                {lv?.startDate ? formatDisplayDate(lv.startDate) : ''}
+                                {lv?.endDate && lv.endDate !== lv.startDate ? ` - ${formatDisplayDate(lv.endDate)}` : ''}
+                              </p>
+                            </div>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${stCls}`}>
+                              {st}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
+
+                <div className="flex-1 bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] shadow-2xs p-4 flex flex-col justify-between">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#087A4B] flex items-center justify-center shrink-0">
+                        <ListChecks className="w-4 h-4" />
+                      </span>
+                      <h3 className="text-[14px] font-bold text-[#17221D] tracking-tight leading-snug truncate">
+                        My Pending Tasks ({myPendingTaskItems.length})
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateModule('tasks')}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer shrink-0"
+                    >
+                      <span>View all</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="mt-2.5 flex-1 flex flex-col justify-start space-y-1.5">
+                    {myPendingTaskItems.length === 0 ? (
+                      <div className="flex-1 flex items-center justify-center py-4 px-3 rounded-xl bg-[#f7faf8] border border-[#e6efe9] text-center text-xs text-[#64736B]">
+                        No pending tasks right now.
+                      </div>
+                    ) : (
+                      myPendingTaskItems.slice(0, 3).map((t: any, tIdx: number) => (
+                        <button
+                          key={t?.id || tIdx}
+                          type="button"
+                          onClick={() => onNavigateModule('tasks')}
+                          className="w-full text-left p-2.5 rounded-xl border border-[#e7efe9] bg-white/85 hover:border-[#166534]/35 flex items-center justify-between gap-2 cursor-pointer transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[12px] font-bold text-[#17221D] truncate">
+                              {t?.title || t?.name || 'Task'}
+                            </p>
+                            {t?.dueDate && (
+                              <p className="text-[10.5px] text-[#5c6b63] truncate">
+                                Due: {formatDisplayDate(t.dueDate)}
+                              </p>
+                            )}
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-semibold shrink-0">
+                            {t?.priority || t?.status || 'Pending'}
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {empMeetings.length > 0 && (
+                  <div className="bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] shadow-2xs p-4 flex flex-col justify-between">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#087A4B] flex items-center justify-center shrink-0">
+                          <Calendar className="w-4 h-4" />
+                        </span>
+                        <h3 className="text-[14px] font-bold text-[#17221D] tracking-tight leading-snug truncate">
+                          Upcoming Meetings ({empMeetings.length})
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onNavigateModule('calendar')}
+                        className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer shrink-0"
+                      >
+                        <span>View all</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </button>
+                    </div>
+                    <div className="mt-2.5 space-y-1.5">
+                      {empMeetings.slice(0, 5).map((m: any, mIdx: number) => (
+                        <div
+                          key={m?.id || mIdx}
+                          className="p-2.5 rounded-xl border border-[#e7efe9] bg-white/85 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[12px] font-bold text-[#17221D] truncate">
+                              {m?.title || m?.subject || 'Team Meeting'}
+                            </p>
+                            {(m?.date || m?.startTime || m?.time) && (
+                              <p className="text-[10.5px] text-[#5c6b63] truncate">
+                                {[m?.date ? formatDisplayDate(m.date) : '', m?.startTime || m?.time].filter(Boolean).join(' • ')}
+                              </p>
+                            )}
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0">
+                            Meeting
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

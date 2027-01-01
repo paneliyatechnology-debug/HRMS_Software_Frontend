@@ -4119,7 +4119,7 @@ async function getPayrollDashboard(year: number, month: number) {
 }
 
 // 78. GET /payroll?type=payslips (List payslips)
-async function listPayslips(mine = false, params?: { year?: number; month?: number; status?: string; search?: string }) {
+async function listPayslips(mine = false, params?: { year?: number; month?: number; status?: string; search?: string; page?: number; limit?: number }) {
   try {
     const query: Record<string, unknown> = { type: 'payslips', ...(params || {}) };
     if (mine) query.mine = 1;

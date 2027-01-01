@@ -385,44 +385,12 @@ function invalidateCacheForUrl(reqUrl: string) {
   clearApiCache();
 }
 
-export interface StandardApiResponse<T = any> {
-  success: boolean;
-  message: string;
-  data: T;
-  errorCode?: string;
-  errors?: Record<string, string>;
-}
-
-export function unwrapStandardApiResponse<T = any>(payload: any): T {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-    return payload;
-  }
-  if (typeof payload.success === 'boolean' && 'data' in payload && typeof payload.message === 'string') {
-    const inner = payload.data;
-    if (inner === null || inner === undefined) {
-      return { success: payload.success, message: payload.message, data: null } as unknown as T;
-    }
-    if (Array.isArray(inner) || typeof inner !== 'object') {
-      return inner as T;
-    }
-    if (!('message' in inner) && payload.message) {
-      return { ...inner, message: payload.message } as T;
-    }
-    return inner as T;
-  }
-  return payload;
-}
-
 // Interceptor: handle transient backend restart errors (GET auto-retry) & 401 token refresh
 http.interceptors.response.use(
   (response) => {
     const method = String(response?.config?.method || 'get').toLowerCase();
     if (method === 'post' || method === 'put' || method === 'patch' || method === 'delete') {
       invalidateCacheForUrl(String(response?.config?.url || ''));
-    }
-    const responseType = String(response?.config?.responseType || '').toLowerCase();
-    if (responseType !== 'blob' && responseType !== 'arraybuffer' && typeof response.data === 'object' && response.data !== null) {
-      response.data = unwrapStandardApiResponse(response.data);
     }
     return response;
   },
@@ -4904,15 +4872,7 @@ async function listUsersPaginated(params?: {
       return { employees: [], total: 0, page: 1, totalPages: 1 };
     }
     const res = await listUsers({ ...params, page, limit });
-    const users = Array.isArray(res?.employees)
-      ? res.employees
-      : Array.isArray(res?.data)
-        ? res.data
-        : Array.isArray(res?.users)
-          ? res.users
-          : Array.isArray(res)
-            ? res
-            : [];
+    const users = Array.isArray(res?.data) ? res.data : Array.isArray(res?.users) ? res.users : Array.isArray(res) ? res : [];
     const mapped = users.map((u: any) => userToEmployee(u, res?.company));
     const meta = extractPaginationMeta(res, mapped.length, page, limit);
     return { employees: mapped, ...meta };

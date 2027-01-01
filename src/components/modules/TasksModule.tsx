@@ -168,6 +168,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   const [formTeamId, setFormTeamId] = useState('');
   const [formStartDate, setFormStartDate] = useState('');
   const [formEndDate, setFormEndDate] = useState('');
+  const [teamCandidates, setTeamCandidates] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const hasLoadedOnceRef = useRef(false);
@@ -235,6 +236,17 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
 
+  const loadTeamCandidates = useCallback(async () => {
+    try {
+      const list = await api.getTeamCandidates();
+      if (Array.isArray(list)) {
+        setTeamCandidates(list);
+      }
+    } catch {
+      // Fall back to selected team members if candidates request fails
+    }
+  }, []);
+
   // Open Create Modal
   const handleOpenCreateModal = () => {
     setFormTitle('');
@@ -246,6 +258,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     setFormStartDate(getTodayLocalDate());
     setFormEndDate('');
     setCreateModalOpen(true);
+    void loadTeamCandidates();
   };
 
   useEffect(() => {
@@ -291,6 +304,9 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     setFormTeamId(task.teamId || (task.team as any)?.id || '');
     setFormStartDate(task.startDate ? task.startDate.split('T')[0] : '');
     setFormEndDate(task.endDate ? task.endDate.split('T')[0] : (task.dueDate ? task.dueDate.split('T')[0] : ''));
+    if (teamCandidates.length === 0) {
+      void loadTeamCandidates();
+    }
   };
 
   // Open View Modal (calls GET /tasks/:id)
@@ -309,7 +325,13 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
 
   // Team Leader presence check for task submission (Prevents 400 Bad Request)
   const selectedFormTeam = teams.find((t) => String(t.id) === String(formTeamId));
-  const assigneeOptions = (Array.isArray(selectedFormTeam?.members) ? selectedFormTeam.members : []).filter(
+  const rawAssigneeSource =
+    teamCandidates.length > 0
+      ? teamCandidates
+      : Array.isArray(selectedFormTeam?.members)
+        ? selectedFormTeam.members
+        : [];
+  const assigneeOptions = rawAssigneeSource.filter(
     (member: any) => String(member.status || 'Active') === 'Active',
   );
   const teamHasLeader = selectedFormTeam

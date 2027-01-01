@@ -294,6 +294,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
   const [approverTotal, setApproverTotal] = useState(0);
   const [approverTotalPages, setApproverTotalPages] = useState(1);
   const [approversLoading, setApproversLoading] = useState(false);
+  const [approversRequested, setApproversRequested] = useState(false);
   const [autoSelectedLeader, setAutoSelectedLeader] = useState(false);
   const [typeDropdownOpen, setTypeDropdownOpen] = useState(false);
   const typeDropdownRef = useRef<HTMLDivElement>(null);
@@ -363,6 +364,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     setApproverSearch('');
     setApproverPage(1);
     setAutoSelectedLeader(false);
+    setApproversRequested(false);
     setFieldErrors({});
     setError('');
     setTypeDropdownOpen(false);
@@ -494,7 +496,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
   }, [isOpen, availableLeaveTypes, user?.companyId, initialLeaveType]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || (!approversRequested && !approverSearch.trim())) return;
     let active = true;
     const timer = setTimeout(() => {
       setApproversLoading(true);
@@ -532,7 +534,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       active = false;
       clearTimeout(timer);
     };
-  }, [isOpen, approverPage, approverSearch, autoSelectedLeader]);
+  }, [isOpen, approversRequested, approverPage, approverSearch, autoSelectedLeader]);
 
   const clearFieldError = (f: string) => {
     setFieldErrors((prev) => {
@@ -880,14 +882,19 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             )}
           </div>
 
-          {(approverTotal > 0 || approverSearch.trim() !== '' || approversLoading) && (
-            <div>
+          <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-bold text-slate-800">
                   Approvers
                 </label>
-                <span className="text-[11px] text-slate-400">
-                  {assignedToIds.length > 0 ? `${assignedToIds.length} selected` : 'Auto (HR / Admin)'}
+                <span
+                  className={
+                    assignedToIds.length > 0
+                      ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#e8f5ed] text-[#166534] border border-[#b7e4c7]'
+                      : 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#f0fdf4] text-[#166534] border border-[#bbf7d0]'
+                  }
+                >
+                  {assignedToIds.length > 0 ? `${assignedToIds.length} selected` : 'Default: HR & Admin'}
                 </span>
               </div>
 
@@ -919,7 +926,9 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                 <input
                   type="text"
                   value={approverSearch}
+                  onFocus={() => setApproversRequested(true)}
                   onChange={(e) => {
+                    setApproversRequested(true);
                     setApproverSearch(e.target.value);
                     setApproverPage(1);
                   }}
@@ -1023,8 +1032,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                   )}
                 </div>
               )}
-            </div>
-          )}
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>

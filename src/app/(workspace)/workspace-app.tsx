@@ -320,16 +320,9 @@ const loadData = async (targetModule: string = activeModuleRef.current) => {
       needStats ? api.getDashboardStats().catch(() => null) : Promise.resolve(null),
       needEmployees
         ? api.getEmployees()
-            .then((list) => {
-              if (Array.isArray(list) && list.length > 0) return list;
-              return canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : [];
-            })
-            .catch(() => {
-              return canManageTeamOrTasks ? api.getTeamCandidates().catch(() => []) : [];
-            })
-        : (targetModule === 'organization' || targetModule === 'tasks') && canManageTeamOrTasks && employeesRef.current.length === 0
-          ? api.getTeamCandidates().catch(() => [])
-          : Promise.resolve(null),
+            .then((list) => (Array.isArray(list) ? list : []))
+            .catch(() => [])
+        : Promise.resolve(null),
       needDepartments ? api.getDepartments().catch(() => []) : Promise.resolve(null),
       needDesignations ? api.getDesignations().catch(() => []) : Promise.resolve(null),
       needLeaves ? api.getLeaves().catch(() => []) : Promise.resolve(null),

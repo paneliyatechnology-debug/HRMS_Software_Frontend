@@ -104,6 +104,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   const canCreateOrEditTeams = canManageOrg && !isTeamLeaderOnly;
   const canManageMembers = canManageOrg || isTeamLeaderOnly;
   const [localCandidates, setLocalCandidates] = useState<Employee[]>([]);
+  const loadingCandidatesRef = React.useRef(false);
   const employees = propEmployees.length > 0 ? propEmployees : localCandidates;
   const [departments, setDepartments] = useState<Department[]>(propDepartments || []);
   const [loadingDepartments, setLoadingDepartments] = useState(false);
@@ -114,19 +115,21 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
     return 'departments';
   });
 
-  useEffect(() => {
+  const loadTeamCandidates = useCallback(async () => {
     if (propEmployees.length > 0 || !canManageMembers) return;
-    if (activeTab !== 'teams' && activeTab !== 'hierarchy') return;
-    let active = true;
-    void api.getTeamCandidates().then((list) => {
-      if (active && Array.isArray(list) && list.length > 0) {
+    if (localCandidates.length > 0 || loadingCandidatesRef.current) return;
+    loadingCandidatesRef.current = true;
+    try {
+      const list = await api.getTeamCandidates();
+      if (Array.isArray(list) && list.length > 0) {
         setLocalCandidates(list as Employee[]);
       }
-    }).catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [propEmployees.length, canManageMembers, activeTab]);
+    } catch {
+      // ignore
+    } finally {
+      loadingCandidatesRef.current = false;
+    }
+  }, [propEmployees.length, canManageMembers, localCandidates.length]);
 
   const loadDepartments = useCallback(async () => {
     setLoadingDepartments(true);
@@ -607,10 +610,16 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (isAddTeamOpen || Boolean(editingTeam) || Boolean(managingMembersTeam) || activeTab === 'hierarchy') {
+      void loadTeamCandidates();
+    }
+  }, [isAddTeamOpen, editingTeam, managingMembersTeam, activeTab, loadTeamCandidates]);
+
   // Team Action Handlers
   const handleCreateTeam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!teamName.trim()) return;
+    if (submittingTeam || !teamName.trim()) return;
     setSubmittingTeam(true);
     try {
       const created = await api.createTeam({
@@ -746,7 +755,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
 
   const handleSaveEditTeam = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingTeam || !editTeamName.trim()) return;
+    if (submittingEditTeam || !editingTeam || !editTeamName.trim()) return;
     setSubmittingEditTeam(true);
     try {
       await api.editTeam(editingTeam.id, {
@@ -789,7 +798,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   };
 
   const handleDeleteTeam = async () => {
-    if (!deletingTeam) return;
+    if (submittingDeleteTeam || !deletingTeam) return;
     setSubmittingDeleteTeam(true);
     try {
       await api.deleteTeam(deletingTeam.id);

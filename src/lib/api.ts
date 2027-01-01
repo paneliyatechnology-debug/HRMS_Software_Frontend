@@ -22,11 +22,12 @@ export function clearApiCache(endpointPrefix?: string) {
     pendingRequests.clear();
     return;
   }
+  const prefixes = endpointPrefix === '/users' ? ['/users', '/teams/candidates'] : [endpointPrefix];
   for (const key of Array.from(cacheStore.keys())) {
-    if (key.includes(endpointPrefix)) cacheStore.delete(key);
+    if (prefixes.some((p) => key.includes(p))) cacheStore.delete(key);
   }
   for (const key of Array.from(pendingRequests.keys())) {
-    if (key.includes(endpointPrefix)) pendingRequests.delete(key);
+    if (prefixes.some((p) => key.includes(p))) pendingRequests.delete(key);
   }
 }
 
@@ -3457,16 +3458,16 @@ async function getTeamCandidates() {
       employeeCode: '',
       firstName: String(u.firstName || ''),
       lastName: String(u.lastName || ''),
-      email: String(u.email || ''),
+      email: '',
       phone: '',
       avatarUrl: u.avatarUrl || '',
-      role: u.role || 'EMPLOYEE',
-      roles: Array.isArray(u.roles) ? u.roles : [u.role || 'EMPLOYEE'],
-      departmentId: u.departmentId || '',
+      role: 'EMPLOYEE',
+      roles: ['EMPLOYEE'],
+      departmentId: '',
       departmentName: u.departmentName || 'General',
       designationId: '',
       designationTitle: '',
-      status: u.status || 'Active',
+      status: 'Active',
       joiningDate: '',
     }));
   } catch {

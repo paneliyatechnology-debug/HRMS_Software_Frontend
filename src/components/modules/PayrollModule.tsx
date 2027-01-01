@@ -25,7 +25,13 @@ import {
   BarChart3,
   Wallet,
   Search,
+  Lock,
+  Unlock,
+  FileSpreadsheet,
+  Archive,
+  Send,
 } from 'lucide-react';
+import { PayrollEnterpriseAdminBar } from './PayrollEnterprisePanels';
 import { PayrollRecord } from '../../types/hrms';
 import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
@@ -672,6 +678,20 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
         </div>
       )}
 
+      {/* Enterprise Payroll Operations */}
+      {canManage && activeTab !== 'my-payslips' && (
+        <PayrollEnterpriseAdminBar
+          year={yearNum}
+          month={monthNum}
+          staffOptions={staffOptions}
+          showToast={showToast}
+          onRefresh={() => {
+            void loadRunsAndDashboard();
+            onRefresh();
+          }}
+        />
+      )}
+
       {/* TAB 1: PAYROLL RUNS */}
       {activeTab === 'runs' && (
         <div className="space-y-4">
@@ -778,6 +798,40 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => api.exportBankTransferExcel(yearNum, monthNum)}
+                  className="px-2.5 py-1 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800 font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Bank Excel</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => api.downloadBulkPayslipsZip(yearNum, monthNum)}
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  <span>Bulk ZIP</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const ids = records.map((r) => r.id).filter(Boolean);
+                      if (!ids.length) return;
+                      await api.publishPayrolls(ids, true);
+                      await loadRunsAndDashboard();
+                      showToast({ title: 'Published', message: `Published ${ids.length} payslip(s).`, type: 'success' });
+                    } catch (err: any) {
+                      showToast({ title: 'Publish Failed', message: err.message, type: 'error' });
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-xl bg-[#086B43] hover:bg-emerald-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Publish</span>
                 </button>
               </div>
             )}
@@ -906,6 +960,29 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                                 title={rec.isHeld ? 'Release Hold' : 'Put On Hold'}
                               >
                                 {rec.isHeld ? <PlayCircle className="w-3.5 h-3.5" /> : <PauseCircle className="w-3.5 h-3.5" />}
+                              </button>
+                            )}
+                            {canManage && rec.status !== 'Paid' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    if ((rec as any).lockStatus === 'LOCKED') {
+                                      await api.unlockPayroll(rec.id);
+                                      showToast({ title: 'Unlocked', message: 'Payroll record unlocked.', type: 'success' });
+                                    } else {
+                                      await api.lockPayroll(rec.id);
+                                      showToast({ title: 'Locked', message: 'Payroll record locked.', type: 'success' });
+                                    }
+                                    await loadRunsAndDashboard();
+                                  } catch (err: any) {
+                                    showToast({ title: 'Lock Failed', message: err.message, type: 'error' });
+                                  }
+                                }}
+                                className="p-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer"
+                                title={(rec as any).lockStatus === 'LOCKED' ? 'Unlock Payroll' : 'Lock Payroll'}
+                              >
+                                {(rec as any).lockStatus === 'LOCKED' ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                               </button>
                             )}
                             {canManage && (rec.status === 'Approved' || rec.status === 'Pending') && !rec.isHeld && (

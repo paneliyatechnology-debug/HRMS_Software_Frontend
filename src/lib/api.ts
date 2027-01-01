@@ -4452,6 +4452,326 @@ async function getPayslip(payslipId: string) {
   }
 }
 
+function payrollError(error: unknown, fallback: string): Error {
+  const message = axios.isAxiosError(error)
+    ? error.response?.data?.message
+    : error instanceof Error
+      ? error.message
+      : undefined;
+  return new Error(Array.isArray(message) ? message.join(' ') : message || fallback);
+}
+
+async function getPayrollSettings() {
+  try {
+    return await deduplicatedGet('/payroll/settings');
+  } catch (error) {
+    throw payrollError(error, 'Failed to load payroll settings.');
+  }
+}
+
+async function savePayrollSettings(payload: Record<string, any>) {
+  try {
+    const res = await http.put('/payroll/settings', payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to save payroll settings.');
+  }
+}
+
+async function listPayrollComponents() {
+  try {
+    const res = await deduplicatedGet('/payroll/components');
+    return Array.isArray(res) ? res : res?.data || [];
+  } catch (error) {
+    throw payrollError(error, 'Failed to load salary components.');
+  }
+}
+
+async function savePayrollComponent(payload: Record<string, any>) {
+  try {
+    const res = await http.post('/payroll/components', payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/components');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to save salary component.');
+  }
+}
+
+async function deletePayrollComponent(id: string) {
+  try {
+    const res = await http.delete(`/payroll/components/${id}`);
+    clearApiCache('/payroll/components');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to delete salary component.');
+  }
+}
+
+async function listPayrollTemplates() {
+  try {
+    const res = await deduplicatedGet('/payroll/templates');
+    return Array.isArray(res) ? res : res?.data || [];
+  } catch (error) {
+    throw payrollError(error, 'Failed to load salary templates.');
+  }
+}
+
+async function savePayrollTemplate(payload: Record<string, any>) {
+  try {
+    const res = await http.post('/payroll/templates', payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/templates');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to save salary template.');
+  }
+}
+
+async function listPayrollLoans(userId?: string) {
+  try {
+    const res = await deduplicatedGet('/payroll/loans', userId ? { params: { userId } } : undefined);
+    return Array.isArray(res) ? res : res?.data || [];
+  } catch (error) {
+    throw payrollError(error, 'Failed to load payroll loans.');
+  }
+}
+
+async function requestPayrollLoan(payload: Record<string, any>) {
+  try {
+    const res = await http.post('/payroll/loans', payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/loans');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to submit loan request.');
+  }
+}
+
+async function decidePayrollLoan(id: string, action: 'APPROVE' | 'REJECT' | 'RECOVER', amount?: number) {
+  try {
+    const res = await http.post(`/payroll/loans/${id}/action`, { action, amount }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/loans');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to update loan.');
+  }
+}
+
+async function listPayrollReimbursements(userId?: string) {
+  try {
+    const res = await deduplicatedGet('/payroll/reimbursements', userId ? { params: { userId } } : undefined);
+    return Array.isArray(res) ? res : res?.data || [];
+  } catch (error) {
+    throw payrollError(error, 'Failed to load reimbursements.');
+  }
+}
+
+async function submitPayrollReimbursement(payload: Record<string, any>) {
+  try {
+    const res = await http.post('/payroll/reimbursements', payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/reimbursements');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to submit reimbursement.');
+  }
+}
+
+async function decidePayrollReimbursement(id: string, status: 'APPROVED' | 'REJECTED') {
+  try {
+    const res = await http.post(`/payroll/reimbursements/${id}/action`, { status }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/reimbursements');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to update reimbursement.');
+  }
+}
+
+async function listPayrollSettlements(userId?: string) {
+  try {
+    const res = await deduplicatedGet('/payroll/settlements', userId ? { params: { userId } } : undefined);
+    return Array.isArray(res) ? res : res?.data || [];
+  } catch (error) {
+    throw payrollError(error, 'Failed to load settlements.');
+  }
+}
+
+async function createPayrollSettlement(payload: Record<string, any>) {
+  try {
+    const res = await http.post('/payroll/settlements', payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/settlements');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to create settlement.');
+  }
+}
+
+async function decidePayrollSettlement(id: string, status: 'APPROVED' | 'PAID') {
+  try {
+    const res = await http.post(`/payroll/settlements/${id}/action`, { status }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/settlements');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to update settlement.');
+  }
+}
+
+async function listPayrollDisputes(userId?: string) {
+  try {
+    const res = await deduplicatedGet('/payroll/disputes', userId ? { params: { userId } } : undefined);
+    return Array.isArray(res) ? res : res?.data || [];
+  } catch (error) {
+    throw payrollError(error, 'Failed to load payroll disputes.');
+  }
+}
+
+async function createPayrollDispute(payload: { payrollRecordId: string; category?: string; reason: string }) {
+  try {
+    const res = await http.post('/payroll/disputes', payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/disputes');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to submit payroll dispute.');
+  }
+}
+
+async function resolvePayrollDispute(id: string, status: 'UNDER_REVIEW' | 'RESOLVED' | 'REJECTED', resolutionNote?: string) {
+  try {
+    const res = await http.post(`/payroll/disputes/${id}/resolve`, { status, resolutionNote }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/disputes');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to resolve payroll dispute.');
+  }
+}
+
+async function listPayrollIncrementRequests(userId?: string) {
+  try {
+    const res = await deduplicatedGet('/payroll/increment-requests', userId ? { params: { userId } } : undefined);
+    return Array.isArray(res) ? res : res?.data || [];
+  } catch (error) {
+    throw payrollError(error, 'Failed to load increment requests.');
+  }
+}
+
+async function createPayrollIncrementRequest(payload: Record<string, any>) {
+  try {
+    const res = await http.post('/payroll/increment-requests', payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/increment-requests');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to submit increment request.');
+  }
+}
+
+async function decidePayrollIncrementRequest(id: string, status: 'APPROVED' | 'REJECTED') {
+  try {
+    const res = await http.post(`/payroll/increment-requests/${id}/action`, { status }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll/increment-requests');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to update increment request.');
+  }
+}
+
+async function getPayrollExceptions(year: number, month: number) {
+  try {
+    const res = await deduplicatedGet('/payroll/exceptions', { params: { year, month } });
+    return Array.isArray(res) ? res : res?.data || [];
+  } catch (error) {
+    throw payrollError(error, 'Failed to load payroll exceptions.');
+  }
+}
+
+async function comparePayrollMonth(year: number, month: number, userId?: string) {
+  try {
+    return await deduplicatedGet('/payroll/compare', { params: { year, month, ...(userId ? { userId } : {}) } });
+  } catch (error) {
+    throw payrollError(error, 'Failed to compare payroll month.');
+  }
+}
+
+async function simulatePayroll(payload: Record<string, any>) {
+  try {
+    const res = await http.post('/payroll/simulate', payload, { headers: { 'Content-Type': 'application/json' } });
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to simulate payroll.');
+  }
+}
+
+async function publishPayrolls(payrollIds: string[], published = true) {
+  try {
+    const res = await http.post('/payroll/publish', { payrollIds, published }, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to publish payslips.');
+  }
+}
+
+async function lockPayroll(id: string) {
+  try {
+    const res = await http.post(`/payroll/${id}/lock`);
+    clearApiCache('/payroll');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to lock payroll.');
+  }
+}
+
+async function unlockPayroll(id: string) {
+  try {
+    const res = await http.post(`/payroll/${id}/unlock`);
+    clearApiCache('/payroll');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to unlock payroll.');
+  }
+}
+
+async function recordPartialPayment(id: string, payload: { amount: number; paymentMethod?: string; referenceNo?: string; note?: string }) {
+  try {
+    const res = await http.post(`/payroll/${id}/partial-payment`, payload, { headers: { 'Content-Type': 'application/json' } });
+    clearApiCache('/payroll');
+    return res.data;
+  } catch (error) {
+    throw payrollError(error, 'Failed to record partial payment.');
+  }
+}
+
+async function exportBankTransferExcel(year: number, month: number) {
+  try {
+    const response = await http.get('/payroll/bank-transfer/export', { params: { year, month }, responseType: 'blob' });
+    const blob = response.data as Blob;
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.download = `bank-transfer-${year}-${String(month).padStart(2, '0')}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    throw payrollError(error, 'Failed to export bank transfer Excel.');
+  }
+}
+
+async function downloadBulkPayslipsZip(year: number, month: number) {
+  try {
+    const response = await http.get('/payroll/payslips/bulk-zip', { params: { year, month }, responseType: 'blob' });
+    const blob = response.data as Blob;
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.download = `payslips-${year}-${String(month).padStart(2, '0')}.zip`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    throw payrollError(error, 'Failed to download bulk payslips ZIP.');
+  }
+}
+
 /* ==========================================================================
    MODULE 15: PLANS (5 ENDPOINTS)
    ========================================================================== */
@@ -6365,6 +6685,37 @@ export const api = new Proxy({
   getBankDetails,
   saveBankDetails,
   saveBankFormDate,
+  getPayrollSettings,
+  savePayrollSettings,
+  listPayrollComponents,
+  savePayrollComponent,
+  deletePayrollComponent,
+  listPayrollTemplates,
+  savePayrollTemplate,
+  listPayrollLoans,
+  requestPayrollLoan,
+  decidePayrollLoan,
+  listPayrollReimbursements,
+  submitPayrollReimbursement,
+  decidePayrollReimbursement,
+  listPayrollSettlements,
+  createPayrollSettlement,
+  decidePayrollSettlement,
+  listPayrollDisputes,
+  createPayrollDispute,
+  resolvePayrollDispute,
+  listPayrollIncrementRequests,
+  createPayrollIncrementRequest,
+  decidePayrollIncrementRequest,
+  getPayrollExceptions,
+  comparePayrollMonth,
+  simulatePayroll,
+  publishPayrolls,
+  lockPayroll,
+  unlockPayroll,
+  recordPartialPayment,
+  exportBankTransferExcel,
+  downloadBulkPayslipsZip,
 
   // Plans (5)
   createPlan,

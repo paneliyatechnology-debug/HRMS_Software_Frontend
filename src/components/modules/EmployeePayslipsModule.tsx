@@ -45,6 +45,7 @@ import { api } from '../../lib/api';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { SalarySlipDocument } from '../common/SalarySlipDocument';
 import { ThemedSelect } from '../common/ThemedControls';
+import { EmployeeEnterpriseRequestsPanel } from './PayrollEnterprisePanels';
 
 function amount(value: unknown) {
   const parsed = Number(value);
@@ -787,6 +788,11 @@ export const EmployeePayslipsModule: React.FC<EmployeePayslipsModuleProps> = ({ 
         </div>
 
       </div>
+
+      <EmployeeEnterpriseRequestsPanel
+        payslips={payslips.map((p) => ({ id: p.id, payrollMonth: p.payrollMonth }))}
+        showToast={showToast}
+      />
 
       {/* ========================================================================= */}
       {/* DETAILED PRINTABLE PAYSLIP MODAL */}

@@ -39,7 +39,7 @@ import { ConfirmDialog } from '../common/ConfirmDialog';
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
-import { getAllLeaves, setLiveLeaves } from '../../lib/leaveService';
+import { getAllLeaves } from '../../lib/leaveService';
 import { getAllEmployees } from '../../lib/employeeService';
 import {
   WorkScheduleConfig,
@@ -107,33 +107,21 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
     }
   }, [leavesProp]);
 
-  // Real-time synchronization & fallback fetch for leaves
+  // Sync with in-memory leaves store without calling /apply-leave on Calendar page
   useEffect(() => {
-    let active = true;
-    const loadLeaves = async () => {
-      try {
-        const data = await api.getLeaves();
-        if (!active) return;
-        if (Array.isArray(data)) {
-          setLeavesList(data);
-          setLiveLeaves(data);
-        }
-      } catch (err) {
-        console.error('Failed to load leaves for calendar:', err);
-      }
-    };
-
-    if (!leavesProp || leavesProp.length === 0) {
-      loadLeaves();
-    }
-
     const handleLeavesUpdate = () => {
-      loadLeaves();
+      if (Array.isArray(leavesProp) && leavesProp.length > 0) {
+        setLeavesList(leavesProp);
+        return;
+      }
+      const cached = getAllLeaves();
+      if (Array.isArray(cached)) {
+        setLeavesList(cached);
+      }
     };
 
     window.addEventListener('hrms_leaves_updated', handleLeavesUpdate);
     return () => {
-      active = false;
       window.removeEventListener('hrms_leaves_updated', handleLeavesUpdate);
     };
   }, [leavesProp]);

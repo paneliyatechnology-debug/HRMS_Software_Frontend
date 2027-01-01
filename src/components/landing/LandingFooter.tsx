@@ -8,7 +8,7 @@ export const LandingFooter: React.FC = () => {
     <footer className="py-7 sm:py-8 bg-gradient-to-r from-[#e8f4ec] via-[#f4faf6] to-[#e8f4ec] border-t border-[#95d5b2]/70 text-xs text-slate-600 shadow-[0_-4px_20px_-6px_rgba(27,67,50,0.08)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-white border border-[#95d5b2]/80 flex items-center justify-center p-1 shadow-xs">
+          <div className="w-8 h-8 rounded-xl flex items-center justify-center p-0.5">
             <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
           </div>
           <div className="flex flex-col">

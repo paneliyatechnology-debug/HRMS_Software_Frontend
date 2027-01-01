@@ -28,14 +28,12 @@ export const LandingNav: React.FC<LandingNavProps> = ({ activePage = 'home', onO
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between gap-2">
           {/* Brand Logo */}
           <Link href="/" className="flex items-center gap-2 sm:gap-3 group min-w-0 shrink">
-            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-[#95d5b2]/70 flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform duration-200 p-1 shrink-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center group-hover:scale-105 transition-transform duration-200 p-0.5 shrink-0">
               <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0">
               <img src="/brand-name.png" alt="myown hrms" className="h-4 min-[380px]:h-5 sm:h-6 w-auto object-contain mb-0.5" />
-              <span className="hidden min-[400px]:block text-[9px] sm:text-[10px] font-bold text-[#2d6a4f] uppercase tracking-wider truncate">
-                Workforce Platform
-              </span>
+              
             </div>
           </Link>
 

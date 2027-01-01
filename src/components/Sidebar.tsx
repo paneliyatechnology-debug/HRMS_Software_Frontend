@@ -27,8 +27,8 @@ import {
   Layers,
   FileText,
   User,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronsLeft,
+  ChevronsRight,
   Receipt,
   CheckSquare,
   Bell,
@@ -72,32 +72,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   employees = [],
   onOpenProfile,
 }) => {
-  const { user } = useAuth();
+  const { user, planStatus } = useAuth();
   const { unreadNoticesCount } = useSocket();
   const resigned = Boolean(user?.resigned);
   const [internalCollapsed, setInternalCollapsed] = useState(false);
-  const [hasPremium, setHasPremium] = useState(false);
+  const hasPremium =
+    String(user?.role || '').toUpperCase() !== 'SUPER_ADMIN' &&
+    Boolean(planStatus?.premium) &&
+    Array.isArray(planStatus?.features) &&
+    planStatus.features.includes('face_clock');
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     people: true,
   });
-
-  useEffect(() => {
-    const role = String(user?.role || '').toUpperCase();
-    if (!role || role === 'SUPER_ADMIN') return;
-    let active = true;
-    api.getCompanyFeatures()
-      .then((res: any) => {
-        if (!active) return;
-        const data = res?.data || res;
-        const isPrem = Boolean(data?.premium);
-        const feats = Array.isArray(data?.features) ? (data.features as string[]) : [];
-        setHasPremium(isPrem && feats.includes('face_clock'));
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [user?.role]);
 
   // Dynamic White-label Company Branding
   const [companyInfo, setCompanyInfo] = useState<{ name: string; logoUrl?: string }>({
@@ -108,10 +94,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
   useEffect(() => {
     let isMounted = true;
 
-    if (company && company.name) {
+    const cachedProfileCompany = (user as { companyProfile?: { name?: string; logoUrl?: string; adminAvatarUrl?: string; avatarUrl?: string; logo?: string } } | null)?.companyProfile;
+    const resolvedCompany = company?.name ? company : cachedProfileCompany?.name ? cachedProfileCompany : null;
+    if (resolvedCompany && resolvedCompany.name) {
       setCompanyInfo({
-        name: company.name.replace(/\s+Inc\.?$/i, '').trim(),
-        logoUrl: company.logoUrl,
+        name: resolvedCompany.name.replace(/\s+Inc\.?$/i, '').trim(),
+        logoUrl:
+          resolvedCompany.logoUrl ||
+          (resolvedCompany as any).adminAvatarUrl ||
+          (resolvedCompany as any).avatarUrl ||
+          (resolvedCompany as any).logo,
       });
       return;
     }
@@ -212,15 +204,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const isCollapsed = propIsCollapsed !== undefined ? propIsCollapsed : internalCollapsed;
   const [isDesktop, setIsDesktop] = useState(true);
+  const [isTabletRail, setIsTabletRail] = useState(false);
 
   useEffect(() => {
-    const check = () => setIsDesktop(window.innerWidth >= 1024);
+    const check = () => {
+      const w = window.innerWidth;
+      setIsDesktop(w >= 768);
+      setIsTabletRail(w >= 768 && w < 1024);
+    };
     check();
     window.addEventListener('resize', check);
     return () => window.removeEventListener('resize', check);
   }, []);
 
-  const effectiveCollapsed = isCollapsed && isDesktop;
+  const effectiveCollapsed = (isCollapsed || isTabletRail) && isDesktop;
 
   const [hoverFlyout, setHoverFlyout] = useState<{
     key: string;
@@ -283,7 +280,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     if (onSelectSubTab && (moduleId === 'organization' || subTab)) {
       onSelectSubTab(subTab || '');
     }
-    if (window.innerWidth < 1024) {
+    if (window.innerWidth < 768) {
       setIsOpen(false);
     }
   };
@@ -367,15 +364,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 bg-slate-900/15 backdrop-blur-xs z-40 lg:hidden"
+          data-no-stack="true"
+          style={{ backgroundColor: 'rgba(15, 23, 42, 0.35)' }}
+          className="fixed inset-0 z-[45] md:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}
 
       <aside
         id="sidebar"
-        className={`fixed lg:relative top-0 left-0 bottom-0 z-50 lg:z-30 h-screen lg:h-full w-[260px] max-w-[85vw] ${isCollapsed ? 'lg:w-[68px]' : 'lg:w-[214px]'
-          } bg-white text-[#212529] flex flex-col shrink-0 select-none transition-all duration-200 ease-in-out border-r border-[#e9ecef] shadow-xs ${isOpen ? 'translate-x-0 shadow-2xl lg:shadow-none' : '-translate-x-full lg:translate-x-0'
+        className={`fixed md:relative top-0 left-0 bottom-0 z-50 md:z-30 h-[100dvh] md:h-full w-[260px] max-w-[85vw] ${effectiveCollapsed ? 'md:w-[68px]' : 'md:w-[214px]'
+          } bg-white text-[#212529] flex flex-col shrink-0 select-none transition-all duration-200 ease-in-out border-r border-[#e9ecef] shadow-xs ${isOpen ? 'translate-x-0 shadow-2xl md:shadow-none' : '-translate-x-full md:translate-x-0'
           }`}
       >
         {/* Brand Header */}
@@ -390,20 +389,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 id="btn-sidebar-logo-expand"
                 onClick={toggleCollapse}
-                className="w-[38px] h-[38px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs hover:scale-105 active:scale-95 transition-transform cursor-pointer overflow-hidden p-1"
-                title="Expand sidebar — MyOwn HRMS"
+                className="relative w-[42px] h-[42px] rounded-[12px] flex items-center justify-center hover:scale-105 active:scale-95 transition-transform cursor-pointer p-0.5"
+                title="Expand sidebar - MyOwn HRMS"
               >
                 <img
                   src="/logo.png"
                   alt="MyOwn HRMS"
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-contain rounded-[8px]"
                 />
+                <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#E5F5EB] border border-[#95D5B2] text-[#166534] flex items-center justify-center shadow-2xs">
+                  <ChevronsRight className="w-2.5 h-2.5" />
+                </span>
               </button>
             </div>
           ) : (
             <>
               <div className="flex items-center gap-2.5 min-w-0 pr-1">
-                <div className="w-[38px] h-[38px] rounded-[12px] bg-white border border-slate-200 flex items-center justify-center shadow-xs shrink-0 overflow-hidden p-1">
+                <div className="w-[42px] h-[42px] rounded-[12px] flex items-center justify-center shrink-0 overflow-hidden p-0.5">
                   <img
                     src="/logo.png"
                     alt="MyOwn HRMS"
@@ -420,15 +422,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   id="btn-sidebar-toggle-collapse"
                   onClick={toggleCollapse}
-                  className="hidden lg:flex p-1.5 rounded-lg text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] transition-colors cursor-pointer"
+                  className="hidden lg:flex p-1.5 rounded-lg text-[#166534] hover:text-[#14532D] hover:bg-[#E5F5EB] transition-colors cursor-pointer"
                   title="Collapse sidebar (icons only)"
                 >
-                  <PanelLeftClose className="w-4 h-4" />
+                  <ChevronsLeft className="w-4 h-4" />
                 </button>
                 {/* Close button for mobile */}
                 <button
                   onClick={() => setIsOpen(false)}
-                  className="p-1.5 rounded-lg text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] lg:hidden cursor-pointer"
+                  className="p-1.5 rounded-lg text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] md:hidden cursor-pointer"
                   title="Close navigation"
                 >
                   <X className="w-5 h-5" />
@@ -730,6 +732,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
               {navItem('documents', 'Documents', <FolderLock className="w-4 h-4" />)}
               {navItem('announcements', 'Notice Board', <Award className="w-4 h-4" />)}
               {renderProfileNavItem()}
+              {portalMode === 'admin' && isModuleAllowedForUser('audit-logs', user) && (
+                <>
+                  {!effectiveCollapsed && (
+                    <p className="px-3 pb-1 text-[10px] font-extrabold text-[#343a40] uppercase tracking-[1.2px] pt-2">
+                      Security
+                    </p>
+                  )}
+                  {navItem('audit-logs', 'Activity Logs', <ShieldCheck className="w-4 h-4" />)}
+                </>
+              )}
               {portalMode === 'admin' && navItem('settings', 'Settings', <Settings className="w-4 h-4" />)}
             </div>
           )}

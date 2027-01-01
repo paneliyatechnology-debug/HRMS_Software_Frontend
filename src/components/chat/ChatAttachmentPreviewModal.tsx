@@ -142,7 +142,7 @@ export const ChatAttachmentPreviewModal: React.FC<ChatAttachmentPreviewModalProp
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -229,6 +229,16 @@ export const ChatAttachmentPreviewModal: React.FC<ChatAttachmentPreviewModalProp
               <AlertCircle className="w-8 h-8 mx-auto text-[#adb5bd]" />
               <p className="text-sm font-medium text-[#212529]">File unavailable</p>
               <p className="text-xs">This attachment does not have stored file data.</p>
+            </div>
+          ) : kind === 'video' ? (
+            <div className="w-full h-full flex items-center justify-center">
+              <video
+                controls
+                autoPlay
+                playsInline
+                src={blobPreviewUrl || resolvedUrl}
+                className="max-h-[75vh] max-w-full rounded-lg shadow-md bg-black"
+              />
             </div>
           ) : kind === 'image' ? (
             <div className={`w-full h-full flex items-center justify-center ${zoomed ? 'overflow-auto' : ''}`}>

@@ -12,6 +12,13 @@ import { useAuth } from './AuthContext';
 import { canUseFaceSelfie } from '../lib/rolePermissions';
 import { useSocket } from './SocketContext';
 import { api, clearApiCache } from '../lib/api';
+import { subscribeAttendanceTimer } from '../lib/attendanceSocket';
+import { getCurrentGPSLocation } from '../lib/geoService';
+import {
+  computeLiveDurations,
+  createCanonicalAnchor,
+  type CanonicalDurationAnchor,
+} from '../lib/attendanceTimer';
 import {
   formatSecondsToHMS,
   formatSecondsToWords,
@@ -247,6 +254,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const recentClockInAnchorMs = useRef<number | null>(null);
   const recentBreakAnchorMs = useRef<number | null>(null);
   const recentResumeAnchorMs = useRef<number | null>(null);
+  const canonicalAnchorRef = useRef<CanonicalDurationAnchor | null>(null);
 
   const liveClockRef = useRef<LiveShiftClockState>({
     status: 'not_started',
@@ -270,6 +278,24 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
    * Master Clock Painter: Executes each second to render real-time UI without drift
    */
   const tick = useCallback(() => {
+    const anchor = canonicalAnchorRef.current;
+    if (anchor) {
+      const { workedSeconds: totalWorked, breakSeconds: totalBreak, isActive } = computeLiveDurations(anchor);
+      const isCompletedOrOff = !isActive;
+
+      setElapsedSeconds(isCompletedOrOff ? 0 : totalWorked);
+      setLiveWorkedHMS(isCompletedOrOff ? '00:00:00' : formatSecondsToHMS(totalWorked));
+      setBreakSeconds(isCompletedOrOff ? 0 : totalBreak);
+      setLiveBreakWords(isCompletedOrOff ? '0s' : formatSecondsToWords(totalBreak));
+      setLiveBreakHMS(isCompletedOrOff ? '00:00:00' : formatSecondsToHMS(totalBreak));
+
+      setTotalWorkedSeconds(totalWorked);
+      setTotalWorkedHMS(formatSecondsToHMS(totalWorked));
+      setTotalBreakSeconds(totalBreak);
+      setTotalBreakHMS(formatSecondsToHMS(totalBreak));
+      return;
+    }
+
     const clock = liveClockRef.current;
     const offset = serverOffsetRef.current || getServerOffsetMs();
     const nowMs = Date.now() - offset;
@@ -378,7 +404,28 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       punchesList.some((p: any) => normalizePunchType(p?.type) === 'OUT');
     let resolved: WorkPunchStatus = 'not_started';
 
-    if (onBreak) {
+    const backendHasCanonical =
+      typeof logic.accumulatedWorkSeconds === 'number' &&
+      typeof logic.accumulatedBreakSeconds === 'number' &&
+      Boolean(logic.attendanceState);
+
+    if (backendHasCanonical) {
+      canonicalAnchorRef.current = createCanonicalAnchor({
+        attendanceState: logic.attendanceState,
+        workedSecondsAtServerTime: logic.workedSecondsAtServerTime,
+        breakSecondsAtServerTime: logic.breakSecondsAtServerTime,
+        serverTime: logic.serverTime || serverNowStr,
+        stateVersion: logic.stateVersion,
+      });
+      resolved =
+        logic.attendanceState === 'ON_BREAK'
+          ? 'on_break'
+          : logic.attendanceState === 'WORKING'
+            ? 'working'
+            : logic.attendanceState === 'CLOCKED_OUT'
+              ? 'completed'
+              : 'not_started';
+    } else if (onBreak) {
       resolved = 'on_break';
     } else if (logic.next === 'check-out' || logic.next === 'clock-out' || segmented.activeSession) {
       resolved = 'working';
@@ -391,12 +438,47 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setStatus(resolved);
     statusRef.current = resolved;
 
-    const backendTotalWorkedSecs = Number(logic.totalMinutes || 0) * 60;
-    const backendTotalBreakSecs = Number(logic.breakMinutes || 0) * 60;
+    const backendTotalWorkedSecs =
+      typeof logic.accumulatedWorkSeconds === 'number'
+        ? logic.accumulatedWorkSeconds
+        : Number(data?.attendance?.totalMinutes ?? logic.totalMinutes ?? 0) * 60;
+    const backendTotalBreakSecs =
+      typeof logic.accumulatedBreakSeconds === 'number'
+        ? logic.accumulatedBreakSeconds
+        : Number(logic.breakMinutes || 0) * 60;
     const priorWorkedSecs = segmented.priorWorkedSeconds;
     const priorBreakSecs = segmented.priorBreakSeconds;
 
-    if (resolved === 'working') {
+    if (resolved === 'working' && backendHasCanonical && logic.activeWorkStartedAt) {
+      let startMs = Date.parse(logic.activeWorkStartedAt);
+      if (recentClockInAnchorMs.current && Date.now() - recentClockInAnchorMs.current < 45000 && Number(logic.accumulatedWorkSeconds || 0) === 0) {
+        startMs = recentClockInAnchorMs.current - offset;
+      }
+      liveClockRef.current = {
+        status: 'working',
+        sessionStartTimeMs: Number.isFinite(startMs) ? startMs : nowMs,
+        sessionClosedBreaksSeconds: 0,
+        currentBreakStartTimeMs: null,
+        sessionFrozenWorkedSeconds: null,
+        priorSessionsWorkedSeconds: Number(logic.accumulatedWorkSeconds || 0),
+        priorSessionsBreakSeconds: Number(logic.accumulatedBreakSeconds || 0),
+        finalDayWorkedSeconds: 0,
+        finalDayBreakSeconds: 0,
+      };
+    } else if (resolved === 'on_break' && backendHasCanonical && logic.activeBreakStartedAt) {
+      const brkStartMs = Date.parse(logic.activeBreakStartedAt);
+      liveClockRef.current = {
+        status: 'on_break',
+        sessionStartTimeMs: null,
+        sessionClosedBreaksSeconds: 0,
+        currentBreakStartTimeMs: Number.isFinite(brkStartMs) ? brkStartMs : nowMs,
+        sessionFrozenWorkedSeconds: 0,
+        priorSessionsWorkedSeconds: Number(logic.accumulatedWorkSeconds || 0),
+        priorSessionsBreakSeconds: Number(logic.accumulatedBreakSeconds || 0),
+        finalDayWorkedSeconds: 0,
+        finalDayBreakSeconds: 0,
+      };
+    } else if (resolved === 'working') {
       let startMs =
         segmented.activeSession?.startTimeMs ||
         (data.attendance?.checkInAt ? parsePunchTimestamp(data.attendance.checkInAt) : nowMs);
@@ -559,20 +641,29 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     tick();
   }, [tick]);
 
+  const lastRefreshAtRef = useRef<number>(0);
+
   /**
    * Authoritative backend status synchronizer
    */
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (force = false) => {
     if (isFetchingRef.current) return;
+    const now = Date.now();
+    if (!force && now - lastRefreshAtRef.current < 2500) return;
     const role = String(user?.role || '').toUpperCase();
-    if ((role === 'SUPER_ADMIN' && !(user as any)?.companyId) || (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium))) {
+    const isAdminOrSa = role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'COMPANY_ADMIN' || role === 'ORG_ADMIN';
+    const isFaceKiosk = Boolean((user as any)?.faceKioskOnly);
+    const allowedMods = Array.isArray((user as any)?.allowedModules) ? ((user as any).allowedModules as string[]) : null;
+    const hasAttendanceAccess = !isAdminOrSa && !isFaceKiosk && (!allowedMods || allowedMods.includes('attendance'));
+    if (!hasAttendanceAccess || (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium))) {
       setInitialLoading(false);
       return;
     }
     isFetchingRef.current = true;
+    lastRefreshAtRef.current = now;
     try {
       const data: any = await api.getAttendanceLogic();
-      wfhApprovedTodayRef.current = Boolean(data?.wfhApprovedToday);
+      wfhApprovedTodayRef.current = Boolean(data?.verificationPolicy?.wfhApprovedToday ?? data?.wfhApprovedToday);
       if (data?.logic) {
         applyAttendanceLogic(data);
         return;
@@ -585,7 +676,12 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       isFetchingRef.current = false;
       setInitialLoading(false);
     }
-  }, [applyAttendanceLogic, user, planStatus.checked, planStatus.premium]);
+  }, [applyAttendanceLogic, user?.id, user?.role, (user as any)?.companyId, planStatus.checked, planStatus.premium]);
+
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   // Initial fetch on mount & listen to cross-component punch events
   useEffect(() => {
@@ -612,52 +708,64 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       tick();
       return;
     }
-    if (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium)) return;
-    refresh();
+    const isAdminOrSa = role === 'SUPER_ADMIN' || role === 'ADMIN' || role === 'COMPANY_ADMIN' || role === 'ORG_ADMIN';
+    const isFaceKiosk = Boolean((user as any)?.faceKioskOnly);
+    const allowedMods = Array.isArray((user as any)?.allowedModules) ? ((user as any).allowedModules as string[]) : null;
+    const hasAttendanceAccess = !isAdminOrSa && !isFaceKiosk && (!allowedMods || allowedMods.includes('attendance'));
+    if (!hasAttendanceAccess || (role !== 'SUPER_ADMIN' && (!planStatus.checked || !planStatus.premium))) return;
+    void refreshRef.current(true);
 
     const handleExternalUpdate = () => {
-      refresh();
+      void refreshRef.current(false);
     };
 
     window.addEventListener('hrms_work_status_updated', handleExternalUpdate);
-    window.addEventListener('hrms_attendance_updated', handleExternalUpdate);
-    const handleTick = (event: Event) => {
-      const serverNow = (event as CustomEvent).detail?.serverNow;
-      if (!serverNow) return;
-      syncServerClock(serverNow);
-      setServerTime(serverNow);
-    };
     const handleLive = (event: Event) => {
       const detail = (event as CustomEvent).detail;
       if (!detail?.logic) return;
       if (detail.employeeId && userIdRef.current && detail.employeeId !== userIdRef.current) return;
       if (detail.serverNow) syncServerClock(detail.serverNow);
+      if (detail.logic?.serverTime) syncServerClock(detail.logic.serverTime);
       applyAttendanceLogic(detail);
     };
     window.addEventListener('hrms_attendance_live', handleLive);
-    window.addEventListener('hrms_attendance_tick', handleTick);
     return () => {
       window.removeEventListener('hrms_work_status_updated', handleExternalUpdate);
-      window.removeEventListener('hrms_attendance_updated', handleExternalUpdate);
       window.removeEventListener('hrms_attendance_live', handleLive);
-      window.removeEventListener('hrms_attendance_tick', handleTick);
     };
-  }, [isAuthenticated, user?.id, user?.role, planStatus.checked, planStatus.premium, refresh, applyAttendanceLogic, tick]);
+  }, [isAuthenticated, user?.id, user?.role, planStatus.checked, planStatus.premium]);
 
-  // Master 1-second live chronometer tick
+  // Master 1-second live chronometer tick (only active while working or on break)
   useEffect(() => {
+    if (status !== 'working' && status !== 'on_break') return;
+    const unsubscribeTimer = subscribeAttendanceTimer('self');
     const interval = setInterval(() => {
       tick();
     }, 1000);
 
     return () => {
+      unsubscribeTimer();
       clearInterval(interval);
     };
-  }, [tick]);
+  }, [status, tick]);
 
   /**
    * Action 1: Check In (Start Work / Clock In Again)
    */
+  const tryQuickGpsCoords = async (): Promise<{ latitude: number; longitude: number; accuracy: number } | null> => {
+    if (wfhApprovedTodayRef.current) return null;
+    try {
+      const coords = await Promise.race([
+        getCurrentGPSLocation(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
+      ]);
+      if (!coords) return null;
+      return { latitude: coords.latitude, longitude: coords.longitude, accuracy: coords.accuracy };
+    } catch {
+      return null;
+    }
+  };
+
   const checkIn = useCallback(
     async (options?: { workMode?: 'Office' | 'Work From Home' | string; note?: string }): Promise<boolean> => {
       if (statusRef.current === 'completed') {
@@ -668,13 +776,8 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         });
         return false;
       }
-      const roleUpper = String(user?.role || '').toUpperCase();
-      const requiresFaceOrGeo =
-        !wfhApprovedTodayRef.current &&
-        ((canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
-          (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence')));
-      if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
-        if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
+      if (typeof window !== 'undefined' && !options?.workMode) {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
         return false;
       }
       setActionLoading(true);
@@ -736,9 +839,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setLiveBreakWords('0s');
         tick();
 
+        const gps = await tryQuickGpsCoords();
         const res = await api.clockIn({
           workMode: options?.workMode || (wfhApprovedTodayRef.current ? 'Work From Home' : 'Office'),
           note: options?.note ?? 'Work shift start',
+          ...(gps || {}),
         });
 
         clearApiCache('/attendance');
@@ -778,6 +883,10 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
             type: 'info',
           });
           return true;
+        }
+        await refresh();
+        if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('hrms_open_clock_modal'));
         }
         const isLeaveBlocked = /leave/i.test(message);
         console.warn('[WorkSessionContext] Check-in notice:', message);
@@ -832,18 +941,18 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setLiveBreakWords('0s');
       tick();
 
-      const res = await api.startBreak({});
+      const gps = await tryQuickGpsCoords();
+      const res = await api.startBreak({
+        workMode: wfhApprovedTodayRef.current ? 'Work From Home' : 'Office',
+        ...(gps || {}),
+      });
       clearApiCache('/attendance');
 
-      await refresh();
-
-      const empId = user?.employeeId || user?.id || '';
-      if (empId) {
-        performTakeBreak(empId);
+      if (res?.logic) {
+        applyAttendanceLogic(res);
+      } else {
+        await refresh();
       }
-
-      window.dispatchEvent(new CustomEvent('hrms_work_status_updated'));
-      window.dispatchEvent(new CustomEvent('hrms_attendance_updated'));
 
       showToast({
         title: 'Break Started',
@@ -853,6 +962,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return true;
     } catch (err: any) {
       recentBreakAnchorMs.current = null;
+      await refresh();
+      if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
+        return false;
+      }
       const message = String(err?.message || '');
       console.warn('[WorkSessionContext] Take break notice:', message);
       showToast({
@@ -864,7 +978,7 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     } finally {
       setActionLoading(false);
     }
-  }, [user, refresh, showToast, tick]);
+  }, [user, refresh, showToast, tick, planStatus.features]);
 
   /**
    * Action 3: Resume Work
@@ -898,18 +1012,18 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       statusRef.current = 'working';
       tick();
 
-      const res = await api.resumeBreak({});
+      const gps = await tryQuickGpsCoords();
+      const res = await api.resumeBreak({
+        workMode: wfhApprovedTodayRef.current ? 'Work From Home' : 'Office',
+        ...(gps || {}),
+      });
       clearApiCache('/attendance');
 
-      await refresh();
-
-      const empId = user?.employeeId || user?.id || '';
-      if (empId) {
-        performResumeWork(empId);
+      if (res?.logic) {
+        applyAttendanceLogic(res);
+      } else {
+        await refresh();
       }
-
-      window.dispatchEvent(new CustomEvent('hrms_work_status_updated'));
-      window.dispatchEvent(new CustomEvent('hrms_attendance_updated'));
 
       showToast({
         title: 'Work Resumed',
@@ -919,6 +1033,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
       return true;
     } catch (err: any) {
       recentResumeAnchorMs.current = null;
+      await refresh();
+      if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
+        return false;
+      }
       const message = String(err?.message || '');
       console.warn('[WorkSessionContext] Resume work notice:', message);
       showToast({
@@ -930,28 +1049,23 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
     } finally {
       setActionLoading(false);
     }
-  }, [user, refresh, showToast, tick]);
+  }, [user, refresh, showToast, tick, planStatus.features]);
 
   /**
    * Action 4: Check Out (End Day)
    */
   const checkOut = useCallback(
     async (options?: { workMode?: 'Office' | 'Work From Home' | string; note?: string }): Promise<boolean> => {
-      const roleUpper = String(user?.role || '').toUpperCase();
-      const requiresFaceOrGeo =
-        !wfhApprovedTodayRef.current &&
-        ((canUseFaceSelfie(user) && planStatus.features.includes('face_selfie')) ||
-          (roleUpper === 'EMPLOYEE' && planStatus.features.includes('geofence')));
-      if (requiresFaceOrGeo && ['EMPLOYEE', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR'].includes(roleUpper)) {
-        if (typeof window !== 'undefined') window.dispatchEvent(new Event('hrms_open_clock_modal'));
-        return false;
-      }
       if (statusRef.current === 'on_break') {
         showToast({
           title: 'Clock-Out Blocked',
           message: 'Cannot clock out while break is active. Please click "Resume Work" first.',
           type: 'warning',
         });
+        return false;
+      }
+      if (typeof window !== 'undefined' && !options?.workMode) {
+        window.dispatchEvent(new Event('hrms_open_clock_modal'));
         return false;
       }
       setActionLoading(true);
@@ -1002,9 +1116,11 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setTotalBreakHMS(formatSecondsToHMS(finalDayBreak));
         tick();
 
+        const gps = await tryQuickGpsCoords();
         const res = await api.clockOut({
           workMode: options?.workMode || (wfhApprovedTodayRef.current ? 'Work From Home' : 'Office'),
           note: options?.note ?? '',
+          ...(gps || {}),
         });
 
         clearApiCache('/attendance');
@@ -1027,6 +1143,10 @@ export const WorkSessionProvider: React.FC<{ children: React.ReactNode }> = ({ c
         return true;
       } catch (err: any) {
         recentClockInAnchorMs.current = null;
+        await refresh();
+        if (err?.code === 'FACE_REQUIRED' && typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('hrms_open_clock_modal'));
+        }
         const message = String(err?.message || '');
         console.warn('[WorkSessionContext] Check out notice:', message);
         showToast({

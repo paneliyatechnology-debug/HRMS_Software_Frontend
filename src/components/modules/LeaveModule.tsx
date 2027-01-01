@@ -43,6 +43,8 @@ import {
 } from 'lucide-react';
 import { LeaveRequest } from '../../types/hrms';
 import { api } from '../../lib/api';
+import { getSharpAvatarUrl } from '../../lib/imageUtils';
+import { exportAutoFitExcel } from '../../lib/excelExport';
 import { ThemedSelect } from '../common/ThemedControls';
 import {
   fetchLeaveQuotaData,
@@ -54,6 +56,7 @@ import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { canApplyOwnLeave, canApproveRejectLeave, canManageLeaveTypes } from '../../lib/rolePermissions';
 import { useCompanyLive } from '../../lib/useCompanyLive';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 
 interface LeaveModuleProps {
   leaves: LeaveRequest[];
@@ -128,6 +131,68 @@ const formatLeaveDate = (dateStr?: string): string => {
   return `${match[3]}-${match[2]}-${match[1]}`;
 };
 
+const HoverFilterDropdown: React.FC<{
+  value: string;
+  onChange: (value: string) => void;
+  defaultLabel: string;
+  options: Array<{ value: string; label: string }>;
+  ariaLabel: string;
+  buttonClassName?: string;
+}> = ({ value, onChange, defaultLabel, options, ariaLabel, buttonClassName = 'h-8 rounded-[12px]' }) => {
+  const [open, setOpen] = useState(false);
+  const selectedLabel = options.find((o) => o.value === value)?.label || defaultLabel;
+
+  return (
+    <div
+      className="relative inline-block shrink-0"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        onClick={() => setOpen((prev) => !prev)}
+        className={`inline-flex items-center justify-between gap-2 px-3 border bg-white text-xs font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap ${
+          open || value
+            ? 'border-[#166534]/50 bg-[#F4FAF6] text-[#166534]'
+            : 'border-[#E2EAE5] text-[#111827] hover:bg-slate-50'
+        } ${buttonClassName}`}
+      >
+        <span>{selectedLabel}</span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-[#166534] transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full pt-1 z-50 min-w-[140px]">
+          <div className="rounded-xl border border-[#DCE6E0] bg-white p-1 shadow-lg max-h-[260px] overflow-y-auto [scrollbar-width:thin] animate-in fade-in slide-in-from-top-1 zoom-in-95 duration-150 origin-top-right">
+            {[{ value: '', label: defaultLabel }, ...options].map((opt) => {
+              const active = value === opt.value;
+              return (
+                <button
+                  key={opt.value || 'all'}
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    active ? 'bg-[#E8F7ED] text-[#166534]' : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {active && <Check className="w-3.5 h-3.5 text-[#166534] shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const getLeaveDayDetails = (leave: LeaveRequest): Array<{ date: string; label: string; isHalf: boolean }> => {
   if (Array.isArray(leave.days) && leave.days.length > 0) {
     return leave.days.map((d) => {
@@ -200,15 +265,55 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   const [duration, setDuration] = useState('');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled'>('All');
+  const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
+  const statusDropdownRef = React.useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!statusDropdownOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (statusDropdownRef.current && !statusDropdownRef.current.contains(e.target as Node)) {
+        setStatusDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [statusDropdownOpen]);
+  const currentYearNum = new Date().getFullYear();
+  const [selectedYear, setSelectedYear] = useState<string>(() => (portalMode === 'employee' ? String(new Date().getFullYear()) : ''));
+  const [selectedMonth, setSelectedMonth] = useState<string>('');
+  const yearOptions = useMemo(() => [currentYearNum + 1, currentYearNum, currentYearNum - 1, currentYearNum - 2, currentYearNum - 3], [currentYearNum]);
+  const monthOptions = useMemo(
+    () => [
+      { value: '1', label: 'January' },
+      { value: '2', label: 'February' },
+      { value: '3', label: 'March' },
+      { value: '4', label: 'April' },
+      { value: '5', label: 'May' },
+      { value: '6', label: 'June' },
+      { value: '7', label: 'July' },
+      { value: '8', label: 'August' },
+      { value: '9', label: 'September' },
+      { value: '10', label: 'October' },
+      { value: '11', label: 'November' },
+      { value: '12', label: 'December' },
+    ],
+    [],
+  );
   const [selectedRows, setSelectedRows] = useState<string[]>([]);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [viewingLeave, setViewingLeave] = useState<LeaveRequest | null>(null);
   const [fetchedLeaves, setFetchedLeaves] = useState<LeaveRequest[] | null>(null);
   const [leavesListLoading, setLeavesListLoading] = useState<boolean>(false);
-  const [avatarByEmployee, setAvatarByEmployee] = useState<Record<string, string>>({});
+  const [showConfiguredTypes, setShowConfiguredTypes] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 10;
+  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [pageSizeMenuOpen, setPageSizeMenuOpen] = useState(false);
   const [serverPageLeaves, setServerPageLeaves] = useState<LeaveRequest[] | null>(null);
   const [serverTotal, setServerTotal] = useState<number | null>(null);
   const [serverTotalPages, setServerTotalPages] = useState<number | null>(null);
@@ -222,30 +327,33 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   const loadLeavesFromApi = React.useCallback(async () => {
     setLeavesListLoading(true);
     try {
-      if (search.trim()) {
-        const list = await api.listLeaves();
-        setFetchedLeaves(Array.isArray(list) ? list : []);
-        setServerPageLeaves(null);
-        setServerTotal(null);
-        setServerTotalPages(null);
-      } else {
-        const res = await api.listLeavesPaginated({
-          page: currentPage,
-          limit: itemsPerPage,
-          status: statusFilter !== 'All' ? statusFilter : undefined,
-        });
-        const rows = Array.isArray(res.leaves) ? res.leaves : [];
-        setServerPageLeaves(rows);
-        setServerTotal(res.total);
-        setServerTotalPages(res.totalPages);
-        setFetchedLeaves(rows);
+      const searchVal = debouncedSearch.trim() || undefined;
+      const effectiveYear = selectedYear || (portalMode === 'employee' ? String(currentYearNum) : undefined);
+      const res = await api.listLeavesPaginated({
+        page: currentPage,
+        limit: itemsPerPage,
+        status: statusFilter !== 'All' ? statusFilter : undefined,
+        year: effectiveYear,
+        month: selectedMonth || undefined,
+        search: searchVal,
+      });
+      const rows = Array.isArray(res.leaves) ? res.leaves : [];
+      setServerPageLeaves(rows);
+      setServerTotal(res.total);
+      setServerTotalPages(res.totalPages);
+      setFetchedLeaves(rows);
+      if (Array.isArray(res.balance?.data)) {
+        setLeaveTypesList(res.balance.data);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('hrms_leave_balance_synced', { detail: res.balance.data }));
+        }
       }
     } catch {
       setServerPageLeaves(null);
     } finally {
       setLeavesListLoading(false);
     }
-  }, [currentPage, statusFilter, search, canManageLeaves]);
+  }, [currentPage, itemsPerPage, statusFilter, debouncedSearch, selectedYear, selectedMonth, portalMode, currentYearNum]);
 
   useEffect(() => {
     void loadLeavesFromApi();
@@ -289,54 +397,37 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   }, [viewingLeave]);
 
   useEffect(() => {
-    if (portalMode !== 'admin') return;
-    let active = true;
-    api
-      .getEmployees()
-      .then((emps) => {
-        if (!active || !Array.isArray(emps)) return;
-        const map: Record<string, string> = {};
-        emps.forEach((emp: any) => {
-          const pic = emp?.avatarUrl || emp?.profileImage || emp?.avatar;
-          if (!pic) return;
-          if (emp.id) map[String(emp.id)] = pic;
-          if (emp.userId) map[String(emp.userId)] = pic;
-          if (emp.employeeCode) map[String(emp.employeeCode).toLowerCase()] = pic;
-          if (emp.email) map[String(emp.email).toLowerCase()] = pic;
-          const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim().toLowerCase();
-          if (fullName) map[fullName] = pic;
-        });
-        setAvatarByEmployee(map);
-      })
-      .catch(() => { });
-    return () => {
-      active = false;
+    const onModuleHome = (e: Event) => {
+      const detail = (e as CustomEvent<{ module?: string }>).detail;
+      if (!detail?.module || detail.module === 'leave') {
+        setViewingLeave(null);
+      }
     };
+    window.addEventListener('hrms_module_home', onModuleHome);
+    return () => window.removeEventListener('hrms_module_home', onModuleHome);
   }, []);
+
+  const [brokenAvatarUrls, setBrokenAvatarUrls] = useState<Record<string, boolean>>({});
 
   const getLeaveAvatar = (leave: LeaveRequest): string | undefined => {
     const anyLeave = leave as any;
-    const direct = anyLeave.avatarUrl || anyLeave.employeeAvatar || anyLeave.user?.avatarUrl;
-    if (direct) return direct;
-    if (leave.employeeId && avatarByEmployee[String(leave.employeeId)]) {
-      return avatarByEmployee[String(leave.employeeId)];
+    let raw: string | undefined =
+      anyLeave.avatarUrl ||
+      anyLeave.employeeAvatar ||
+      anyLeave.employee?.avatarUrl ||
+      anyLeave.user?.avatarUrl;
+    if (!raw && user?.avatarUrl && myId && (leave.employeeId === myId || anyLeave.userId === myId)) {
+      raw = user.avatarUrl;
     }
-    if (anyLeave.userId && avatarByEmployee[String(anyLeave.userId)]) {
-      return avatarByEmployee[String(anyLeave.userId)];
-    }
-    const nameKey = (leave.employeeName || '').trim().toLowerCase();
-    if (nameKey && avatarByEmployee[nameKey]) {
-      return avatarByEmployee[nameKey];
-    }
-    if (user?.avatarUrl && myId && (leave.employeeId === myId || anyLeave.userId === myId)) {
-      return user.avatarUrl;
-    }
-    return undefined;
+    if (!raw) return undefined;
+    const sharp = getSharpAvatarUrl(raw, 96);
+    if (!sharp || brokenAvatarUrls[sharp]) return undefined;
+    return sharp;
   };
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, statusFilter]);
+  }, [search, statusFilter, selectedYear, selectedMonth]);
 
   // Approval modal state
   const [approvingLeave, setApprovingLeave] = useState<LeaveRequest | null>(null);
@@ -350,13 +441,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   // Leave Types Modal State (Admin, HR, Employee, Manager)
   const [isLeaveTypesModalOpen, setIsLeaveTypesModalOpen] = useState(false);
-  const [leaveTypesList, setLeaveTypesList] = useState<Array<{ id: string; name: string; daysPerYear?: number; daysAllowed?: number; code?: string; color?: string; isPaid?: boolean; usedDays?: number; remainingDays?: number }>>(initialLeaveTypes || []);
+  const [leaveTypesList, setLeaveTypesList] = useState<Array<{ id: string; name: string; daysPerYear?: number; daysAllowed?: number; preDays?: number | null; postDays?: number | null; code?: string; color?: string; isPaid?: boolean; usedDays?: number; remainingDays?: number }>>(initialLeaveTypes || []);
   const [leaveTypesLoading, setLeaveTypesLoading] = useState(false);
   const [newLeaveTypeName, setNewLeaveTypeName] = useState('');
   const [newLeaveTypeDays, setNewLeaveTypeDays] = useState<string>('12');
+  const [newLeaveTypePreDays, setNewLeaveTypePreDays] = useState<string>('');
+  const [newLeaveTypePostDays, setNewLeaveTypePostDays] = useState<string>('');
   const [editingLeaveTypeId, setEditingLeaveTypeId] = useState<string | null>(null);
   const [editingLeaveTypeName, setEditingLeaveTypeName] = useState('');
   const [editingLeaveTypeDays, setEditingLeaveTypeDays] = useState<string>('12');
+  const [editingLeaveTypePreDays, setEditingLeaveTypePreDays] = useState<string>('');
+  const [editingLeaveTypePostDays, setEditingLeaveTypePostDays] = useState<string>('');
   const [isSubmittingLeaveType, setIsSubmittingLeaveType] = useState(false);
   const [deletingLeaveTypeId, setDeletingLeaveTypeId] = useState<string | null>(null);
   const [deletingLeaveTypeTarget, setDeletingLeaveTypeTarget] = useState<{ id: string; name?: string; rawLt?: any } | null>(null);
@@ -367,36 +462,41 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     }
   }, [initialLeaveTypes]);
 
+  const initialLeaveTypesRef = React.useRef(initialLeaveTypes);
+  initialLeaveTypesRef.current = initialLeaveTypes;
+  const showToastRef = React.useRef(showToast);
+  showToastRef.current = showToast;
+  const isAdminOrHrRef = React.useRef(isAdminOrHr);
+  isAdminOrHrRef.current = isAdminOrHr;
+
   const loadLeaveTypes = React.useCallback(async () => {
     setLeaveTypesLoading(true);
     try {
-      const userCompId = user?.companyId;
-      const list = await api.listLeaveTypes(userCompId ? { companyId: userCompId } : undefined);
+      const list = await api.listLeaveTypes();
       if (Array.isArray(list) && list.length > 0) {
         setLeaveTypesList(list);
-      } else if (Array.isArray(initialLeaveTypes) && initialLeaveTypes.length > 0) {
-        setLeaveTypesList(initialLeaveTypes);
+      } else if (Array.isArray(initialLeaveTypesRef.current) && initialLeaveTypesRef.current.length > 0) {
+        setLeaveTypesList(initialLeaveTypesRef.current);
       } else {
         setLeaveTypesList([]);
       }
     } catch (err: any) {
-      if (isAdminOrHr) {
-        showToast({ type: 'error', title: 'Failed to load leave types', message: err.message || 'Error' });
+      if (isAdminOrHrRef.current) {
+        showToastRef.current({ type: 'error', title: 'Failed to load leave types', message: err.message || 'Error' });
       }
     } finally {
       setLeaveTypesLoading(false);
     }
-  }, [showToast, user?.companyId, initialLeaveTypes, isAdminOrHr]);
+  }, []);
+
+  // Leave types for Employee balance cards are populated from GET /apply-leave (balance.data);
+  // GET /leave-types is only called when Admin/HR explicitly opens Edit Leave -> Configured Types.
 
   useEffect(() => {
-    loadLeaveTypes();
-  }, [loadLeaveTypes]);
-
-  useEffect(() => {
-    if (isLeaveTypesModalOpen) {
-      loadLeaveTypes();
+    if (!isLeaveTypesModalOpen) {
+      setShowConfiguredTypes(false);
     }
-  }, [isLeaveTypesModalOpen, loadLeaveTypes]);
+  }, [isLeaveTypesModalOpen]);
 
   useEffect(() => {
     if (!isLeaveTypesModalOpen) return;
@@ -411,6 +511,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
   const handleCreateLeaveType = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingLeaveType) return;
     if (!isAdminOrHr) {
       showToast({ type: 'error', title: 'Unauthorized', message: 'Only Admin and HR can configure leave types.' });
       return;
@@ -421,14 +522,31 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       return;
     }
     const parsedDays = Number(newLeaveTypeDays);
-    if (newLeaveTypeDays === '' || isNaN(parsedDays) || parsedDays < 0) {
-      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
+    if (newLeaveTypeDays === '' || !Number.isFinite(parsedDays) || parsedDays < 0 || parsedDays > 366) {
+      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a number between 0 and 366.' });
+      return;
+    }
+    const parsedPreDays = newLeaveTypePreDays.trim() === '' ? null : Number(newLeaveTypePreDays);
+    if (parsedPreDays !== null && (!Number.isInteger(parsedPreDays) || parsedPreDays < 0 || parsedPreDays > 366)) {
+      showToast({ type: 'warning', title: 'Invalid Pre Days', message: 'Pre days must be a whole number between 0 and 366.' });
+      return;
+    }
+    const parsedPostDays = newLeaveTypePostDays.trim() === '' ? null : Number(newLeaveTypePostDays);
+    if (parsedPostDays !== null && (!Number.isInteger(parsedPostDays) || parsedPostDays < 0 || parsedPostDays > 366)) {
+      showToast({ type: 'warning', title: 'Invalid Post Days', message: 'Post days must be a whole number between 0 and 366.' });
       return;
     }
 
     setIsSubmittingLeaveType(true);
     try {
-      const created = await api.createLeaveType({ name: nameToAdd, daysPerYear: parsedDays });
+      const payload: { name: string; daysPerYear: number; preDays?: number | null; postDays?: number | null } = {
+        name: nameToAdd,
+        daysPerYear: parsedDays,
+      };
+      if (parsedPreDays !== null) payload.preDays = parsedPreDays;
+      if (parsedPostDays !== null) payload.postDays = parsedPostDays;
+
+      const created = await api.createLeaveType(payload);
       showToast({
         type: 'success',
         title: 'Leave Type Created',
@@ -436,6 +554,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       });
       setNewLeaveTypeName('');
       setNewLeaveTypeDays('12');
+      setNewLeaveTypePreDays('');
+      setNewLeaveTypePostDays('');
       await loadLeaveTypes();
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('hrms_leave_types_updated'));
     } catch (err: any) {
@@ -446,6 +566,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   };
 
   const handleUpdateLeaveType = async (id: string) => {
+    if (isSubmittingLeaveType) return;
     if (!isAdminOrHr) {
       showToast({ type: 'error', title: 'Unauthorized', message: 'Only Admin and HR can update leave types.' });
       return;
@@ -456,14 +577,29 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       return;
     }
     const parsedDays = Number(editingLeaveTypeDays);
-    if (editingLeaveTypeDays === '' || isNaN(parsedDays) || parsedDays < 0) {
-      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a valid positive number.' });
+    if (editingLeaveTypeDays === '' || !Number.isFinite(parsedDays) || parsedDays < 0 || parsedDays > 366) {
+      showToast({ type: 'warning', title: 'Invalid Days', message: 'Days per year must be a number between 0 and 366.' });
+      return;
+    }
+    const parsedPreDays = editingLeaveTypePreDays.trim() === '' ? null : Number(editingLeaveTypePreDays);
+    if (parsedPreDays !== null && (!Number.isInteger(parsedPreDays) || parsedPreDays < 0 || parsedPreDays > 366)) {
+      showToast({ type: 'warning', title: 'Invalid Pre Days', message: 'Pre days must be a whole number between 0 and 366.' });
+      return;
+    }
+    const parsedPostDays = editingLeaveTypePostDays.trim() === '' ? null : Number(editingLeaveTypePostDays);
+    if (parsedPostDays !== null && (!Number.isInteger(parsedPostDays) || parsedPostDays < 0 || parsedPostDays > 366)) {
+      showToast({ type: 'warning', title: 'Invalid Post Days', message: 'Post days must be a whole number between 0 and 366.' });
       return;
     }
 
     setIsSubmittingLeaveType(true);
     try {
-      const updated = await api.updateLeaveType(id, { name: nameToUpdate, daysPerYear: parsedDays });
+      const updated = await api.updateLeaveType(id, {
+        name: nameToUpdate,
+        daysPerYear: parsedDays,
+        preDays: parsedPreDays,
+        postDays: parsedPostDays,
+      });
       showToast({
         type: 'success',
         title: 'Leave Type Updated',
@@ -472,6 +608,8 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       setEditingLeaveTypeId(null);
       setEditingLeaveTypeName('');
       setEditingLeaveTypeDays('12');
+      setEditingLeaveTypePreDays('');
+      setEditingLeaveTypePostDays('');
       await loadLeaveTypes();
       if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('hrms_leave_types_updated'));
     } catch (err: any) {
@@ -495,8 +633,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     const nameStr = name ? ` "${name}"` : '';
     setDeletingLeaveTypeId(id);
     try {
-      const deleteIdentifier = rawLt?.slug || rawLt?._id || rawLt?.id || id;
-      await api.deleteLeaveType(deleteIdentifier);
+      await api.deleteLeaveType(rawLt || id);
       showToast({ type: 'success', title: 'Leave Type Deleted', message: `Leave type${nameStr} removed successfully.` });
       setDeletingLeaveTypeTarget(null);
       await loadLeaveTypes();
@@ -626,7 +763,21 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     const matchesStatus =
       statusFilter === 'All' || (l.status || '').toLowerCase() === statusFilter.toLowerCase();
 
-    return matchesSearch && matchesStatus;
+    const matchesYearMonth = (() => {
+      if (!selectedYear && !selectedMonth) return true;
+      const dates = Array.isArray(l.days) && l.days.length > 0
+        ? l.days.map((d) => String(d.date || ''))
+        : [String(l.startDate || ''), String(l.endDate || '')].filter(Boolean);
+      return dates.some((ds) => {
+        const m = ds.match(/^(\d{4})-(\d{2})/);
+        if (!m) return false;
+        const yOk = !selectedYear || m[1] === selectedYear;
+        const moOk = !selectedMonth || Number(m[2]) === Number(selectedMonth);
+        return yOk && moOk;
+      });
+    })();
+
+    return matchesSearch && matchesStatus && matchesYearMonth;
   });
 
   const isBackendPaginated =
@@ -644,6 +795,16 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
     ? Math.min(startIndex + paginatedLeaves.length, totalItemsCount)
     : Math.min(startIndex + itemsPerPage, displayedLeaves.length);
 
+  const canDecideLeave = (leave: LeaveRequest) => {
+    if (leave.status !== 'Pending') return false;
+    if (myId && leave.employeeId === myId) return false;
+    if (Array.isArray(leave.approvers) && leave.approvers.length > 0) {
+      const mine = myId ? leave.approvers.find((a) => a.approverId === myId) : undefined;
+      return Boolean(mine && mine.status === 'Pending');
+    }
+    return canApproveRejectLeave(user);
+  };
+
   const handleOpenApproveModal = (leave: LeaveRequest) => {
     setApprovingLeave(leave);
     setApprovalRemarks('');
@@ -659,18 +820,35 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
     setProcessingId(id);
     try {
-      await api.acceptLeave(id, note);
+      const res = await api.acceptLeave(id, note);
+      const finalStatus: 'Approved' | 'Rejected' | 'Pending' =
+        res?.finalStatus === 'Pending' || res?.leave?.status === 'Pending'
+          ? 'Pending'
+          : res?.finalStatus === 'Rejected' || res?.leave?.status === 'Rejected'
+            ? 'Rejected'
+            : 'Approved';
       showToast({
-        type: 'success',
-        title: 'Leave Approved Successfully',
-        message: `${empName}'s ${leaveType} has been approved and leave balance deducted.`,
+        type: finalStatus === 'Rejected' ? 'warning' : 'success',
+        title:
+          finalStatus === 'Pending'
+            ? 'Approval Recorded'
+            : finalStatus === 'Rejected'
+              ? 'Leave Rejected by Majority'
+              : 'Leave Approved Successfully',
+        message:
+          res?.message ||
+          (finalStatus === 'Pending'
+            ? 'Your approval is recorded. Waiting for remaining approver(s).'
+            : finalStatus === 'Rejected'
+              ? `${empName}'s ${leaveType} was rejected by majority vote.`
+              : `${empName}'s ${leaveType} has been approved and leave balance deducted.`),
       });
       emitLeaveStatusUpdated({
         id,
         employeeId: empId,
         employeeName: empName,
         leaveType,
-        status: 'Approved',
+        status: finalStatus,
         reason: note,
       });
       setApprovingLeave(null);
@@ -679,7 +857,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('hrms_leaves_updated', {
-            detail: { id, employeeId: empId, status: 'Approved', response: note, comments: note },
+            detail: { id, employeeId: empId, status: finalStatus, response: note, comments: note },
           })
         );
       }
@@ -739,17 +917,30 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
     setProcessingId(leaveId);
     try {
-      await api.rejectLeave(leaveId, note);
+      const res = await api.rejectLeave(leaveId, note);
+      const finalStatus: 'Rejected' | 'Approved' | 'Pending' =
+        res?.finalStatus === 'Pending' || res?.leave?.status === 'Pending'
+          ? 'Pending'
+          : res?.finalStatus === 'Approved' || res?.leave?.status === 'Approved'
+            ? 'Approved'
+            : 'Rejected';
       showToast({
-        type: 'warning',
-        title: 'Leave Request Rejected',
-        message: `${empName}'s leave application was rejected with note: "${note}"`,
+        type: finalStatus === 'Approved' ? 'success' : 'warning',
+        title:
+          finalStatus === 'Pending'
+            ? 'Rejection Vote Recorded'
+            : finalStatus === 'Approved'
+              ? 'Leave Approved by Majority'
+              : 'Leave Request Rejected',
+        message:
+          res?.message ||
+          `${empName}'s leave application was rejected with note: "${note}"`,
       });
       emitLeaveStatusUpdated({
         id: leaveId,
         employeeId: empId,
         employeeName: empName,
-        status: 'Rejected',
+        status: finalStatus,
         reason: note,
       });
       setRejectingLeave(null);
@@ -758,7 +949,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       if (typeof window !== 'undefined') {
         window.dispatchEvent(
           new CustomEvent('hrms_leaves_updated', {
-            detail: { id: leaveId, employeeId: empId, status: 'Rejected', response: note, comments: note },
+            detail: { id: leaveId, employeeId: empId, status: finalStatus, response: note, comments: note },
           })
         );
       }
@@ -774,26 +965,38 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
   };
 
   const exportCSV = () => {
-    const csvContent =
-      'data:text/csv;charset=utf-8,Employee,Department,Leave Date,Duration,Status,Type,Reason\n' +
-      displayedLeaves
-        .map(
-          (l) =>
-            `"${l.employeeName}","${l.departmentName || '--'}","${l.startDate} to ${l.endDate}","${l.daysCount} days","${l.status}","${l.leaveType}","${l.reason?.replace(/"/g, '""') || ''}"`
-        )
-        .join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', 'leaves_export.csv');
-    document.body.appendChild(link);
-    link.click();
+    void api
+      .exportLeavesCsv({
+        ...(selectedYear ? { year: selectedYear } : {}),
+        ...(selectedMonth ? { month: selectedMonth } : {}),
+        ...(statusFilter !== 'All' ? { status: statusFilter } : {}),
+      })
+      .catch((err) => {
+        showToast({
+          type: 'error',
+          title: 'Export Failed',
+          message: err instanceof Error ? err.message : 'Unable to download leaves export.',
+        });
+      });
   };
 
   const isEmployeePortalView = !canManageLeaves;
 
+  useEffect(() => {
+    if (!pageSizeMenuOpen) return;
+    const close = () => setPageSizeMenuOpen(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [pageSizeMenuOpen]);
+
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none">
+    <div
+      className={`${
+        !viewingLeave
+          ? 'h-[calc(100dvh-136px)] lg:h-[calc(100dvh-64px)] overflow-hidden'
+          : 'min-h-[calc(100dvh-64px)]'
+      } w-full bg-white flex flex-col select-none`}
+    >
       {viewingLeave ? (
         (() => {
           const dayDetails = getLeaveDayDetails(viewingLeave);
@@ -806,7 +1009,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewingLeave(null)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Back to Leave List</span>
@@ -819,7 +1022,12 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <div className="flex items-center gap-3">
                     <div className="w-11 h-11 rounded-full bg-slate-100 flex items-center justify-center text-sm font-bold text-slate-700 ring-1 ring-slate-200 shrink-0 overflow-hidden">
                       {avatarUrl ? (
-                        <img src={avatarUrl} alt={viewingLeave.employeeName || 'Employee'} className="w-full h-full object-cover" />
+                        <img
+                          src={avatarUrl}
+                          alt={viewingLeave.employeeName || 'Employee'}
+                          onError={() => setBrokenAvatarUrls((prev) => ({ ...prev, [avatarUrl]: true }))}
+                          className="w-full h-full object-cover object-top"
+                        />
                       ) : (
                         viewingLeave.employeeName?.[0] || 'E'
                       )}
@@ -856,18 +1064,18 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             setCancelReason('');
                           }}
                           disabled={isProcessing}
-                          className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold text-xs transition cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold text-xs transition cursor-pointer disabled:opacity-50"
                         >
                           {isProcessing ? 'Cancelling...' : 'Cancel Leave'}
                         </button>
                       )}
-                    {canApproveRejectLeave(user) && (!myId || viewingLeave.employeeId !== myId) && viewingLeave.status === 'Pending' && (
+                    {canDecideLeave(viewingLeave) && (
                       <>
                         <button
                           type="button"
                           onClick={() => handleOpenApproveModal(viewingLeave)}
                           disabled={isProcessing}
-                          className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-50"
                         >
                           <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                           <span>Approve</span>
@@ -876,7 +1084,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           type="button"
                           onClick={() => handleOpenRejectModal(viewingLeave)}
                           disabled={isProcessing}
-                          className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
                         >
                           <X className="w-3.5 h-3.5 stroke-[2.5]" />
                           <span>Reject</span>
@@ -947,7 +1155,49 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         </span>
                       )}
                     </div>
-                    {viewingLeave.assignedToName && (
+                    {Array.isArray(viewingLeave.approvers) && viewingLeave.approvers.length > 0 ? (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[11px] font-semibold text-slate-500 block">
+                          Assigned Approvers (
+                          {viewingLeave.approvers.filter((a) => a.status === 'Approved').length} Approved ·{' '}
+                          {viewingLeave.approvers.filter((a) => a.status === 'Rejected').length} Rejected ·{' '}
+                          {viewingLeave.approvers.filter((a) => a.status === 'Pending').length} Pending)
+                        </span>
+                        <div className="space-y-1">
+                          {viewingLeave.approvers.map((ap) => {
+                            const roleLabel =
+                              ap.approverRole === 'TEAM_LEADER' || ap.approverRole === 'SUPERVISOR'
+                                ? 'Team Leader'
+                                : ap.approverRole === 'ADMIN'
+                                  ? 'Admin'
+                                  : ap.approverRole || '';
+                            const pillClass =
+                              ap.status === 'Approved'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : ap.status === 'Rejected'
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                  : 'bg-amber-50 text-amber-700 border-amber-200';
+                            return (
+                              <div
+                                key={ap.approverId}
+                                className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200/80 text-[11px]"
+                              >
+                                <span className="font-semibold text-slate-800">
+                                  {ap.approverName || 'Approver'}
+                                  {roleLabel ? <span className="text-slate-500 font-normal"> ({roleLabel})</span> : null}
+                                </span>
+                                <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${pillClass}`}>
+                                  {ap.status}
+                                </span>
+                                {ap.response && (
+                                  <span className="w-full text-[11px] text-slate-600">{ap.response}</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : viewingLeave.assignedToName ? (
                       <p className="text-[11px] text-slate-500">
                         Assigned to:{' '}
                         <span className="font-semibold text-slate-700">
@@ -962,7 +1212,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             : ''}
                         </span>
                       </p>
-                    )}
+                    ) : null}
                     <p
                       className={`text-xs sm:text-sm leading-relaxed ${viewingLeave.response || viewingLeave.comments
                         ? viewingLeave.status === 'Rejected'
@@ -1017,7 +1267,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* PERSONAL LEAVE BALANCES (Shown for Employee, Team Leader, HR, Manager) */}
           {/* ========================================================================= */}
           {canApplyLeave && !adminHasNoLeave && (
-            <div className="px-4 sm:px-6 py-3.5 border-b border-[#E2EAE5] bg-[#F8FBF9] space-y-3 shrink-0">
+            <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] space-y-3 shrink-0">
               {/* Error State */}
               {quotaError && (
                 <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-3">
@@ -1047,29 +1297,29 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
 
               {/* Dynamic Leave Balance & Consumption Cards */}
               {quotaLoading ? (
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
-                  {[0, 1, 2].map((idx) => (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
+                  {[0, 1, 2, 3].map((idx) => (
                     <div
                       key={idx}
-                      className="min-h-[110px] sm:min-h-[132px] h-full p-3 sm:p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2.5 sm:gap-3.5 animate-pulse"
+                      className="min-h-[82px] sm:min-h-[90px] h-full p-2.5 sm:p-3 rounded-xl bg-white border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2 animate-pulse"
                     >
-                      <div className="flex items-center justify-between gap-2.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="h-9 w-9 bg-slate-200 rounded-xl" />
-                          <div className="h-4 w-24 bg-slate-200 rounded" />
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="h-7 w-7 bg-slate-200 rounded-lg" />
+                          <div className="h-3.5 w-16 bg-slate-200 rounded" />
                         </div>
-                        <div className="h-5 w-16 bg-slate-200 rounded-full" />
+                        <div className="h-4 w-12 bg-slate-200 rounded-full" />
                       </div>
                       <div className="flex items-center justify-between">
-                        <div className="h-6 w-20 bg-slate-200 rounded" />
-                        <div className="h-4 w-20 bg-slate-200 rounded" />
+                        <div className="h-4 w-16 bg-slate-200 rounded" />
+                        <div className="h-3.5 w-14 bg-slate-200 rounded" />
                       </div>
-                      <div className="h-1.5 w-full bg-slate-200/70 rounded-full" />
+                      <div className="h-1 w-full bg-slate-200/70 rounded-full" />
                     </div>
                   ))}
                 </div>
               ) : dynamicLeaveCards.length > 0 ? (
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3">
                   {dynamicLeaveCards.map((card: any) => {
                     const visual = getLeaveCardStyle(card.name);
                     const CardIcon = visual.Icon;
@@ -1103,51 +1353,51 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           }
                         }}
                         title={`Apply for ${card.name} leave`}
-                        className="p-3 sm:p-3.5 rounded-xl bg-white border border-[#E2EAE5] hover:border-[#166534]/50 transition-colors cursor-pointer flex flex-col justify-between gap-2 min-w-0"
+                        className="p-2.5 sm:p-3 rounded-xl bg-white border border-[#E2EAE5] hover:border-[#166534]/50 transition-colors cursor-pointer flex flex-col justify-between gap-1.5 min-w-0"
                       >
-                        <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-w-0">
-                          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-                            <span className={`w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl ${visual.iconBox} flex items-center justify-center shrink-0`}>
-                              <CardIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                        <div className="flex items-center justify-between gap-1.5 min-w-0">
+                          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                            <span className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg ${visual.iconBox} flex items-center justify-center shrink-0`}>
+                              <CardIcon className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                             </span>
-                            <span className="text-xs sm:text-[14px] font-bold text-slate-900 truncate">
+                            <span className="text-[11px] sm:text-[13px] font-bold text-slate-900 truncate">
                               {card.name}
                             </span>
                           </div>
-                          <span className={`px-1.5 sm:px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wider uppercase shrink-0 ${visual.badge}`}>
+                          <span className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[8px] sm:text-[9px] font-bold tracking-wider uppercase shrink-0 ${visual.badge}`}>
                             {visual.badgeLabel}
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-baseline justify-between gap-1 sm:gap-2">
+                        <div className="flex flex-wrap items-baseline justify-between gap-1">
                           <div className="flex items-baseline gap-0.5 sm:gap-1">
-                            <span className="text-base sm:text-xl font-extrabold tracking-tight text-slate-900">{card.taken}</span>
-                            <span className="text-[11px] sm:text-xs font-semibold text-slate-500">/ {card.quota}</span>
-                            <span className="text-[10px] sm:text-xs font-medium text-slate-500 ml-0.5">Used</span>
+                            <span className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">{card.taken}</span>
+                            <span className="text-[10px] sm:text-[11px] font-semibold text-slate-500">/ {card.quota}</span>
+                            <span className="text-[9px] sm:text-[10px] font-medium text-slate-500 ml-0.5">Used</span>
                           </div>
-                          <div className="flex items-center gap-1.5 sm:gap-2">
+                          <div className="flex items-center gap-1 sm:gap-1.5">
                             {card.pending > 0 && (
-                              <span className="text-[9px] sm:text-[10px] font-semibold text-amber-600 flex items-center gap-0.5 sm:gap-1 whitespace-nowrap">
-                                <Clock className="w-2.5 h-2.5 sm:w-3 sm:h-3 shrink-0" />
+                              <span className="text-[9px] font-semibold text-amber-600 flex items-center gap-0.5 whitespace-nowrap">
+                                <Clock className="w-2.5 h-2.5 shrink-0" />
                                 <span>{card.pending} pending</span>
                               </span>
                             )}
-                            <span className="text-[10px] sm:text-xs font-bold text-[#086B43] whitespace-nowrap">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-[#086B43] whitespace-nowrap">
                               {card.available} Available
                             </span>
                           </div>
                         </div>
 
-                        <div className={`w-full ${visual.track} rounded-full h-1.5 overflow-hidden flex`}>
+                        <div className={`w-full ${visual.track} rounded-full h-1 overflow-hidden flex`}>
                           {approvedPct > 0 && (
                             <div
-                              className={`${visual.bar} h-1.5 transition-all duration-500`}
+                              className={`${visual.bar} h-1 transition-all duration-500`}
                               style={{ width: `${approvedPct}%` }}
                             />
                           )}
                           {pendingPct > 0 && (
                             <div
-                              className="bg-[#eab308] h-1.5 transition-all duration-500"
+                              className="bg-[#eab308] h-1 transition-all duration-500"
                               style={{ width: `${pendingPct}%` }}
                             />
                           )}
@@ -1169,87 +1419,145 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* FILTER BAR & STATUS TABS */}
           {/* ========================================================================= */}
           {!isEmployeePortalView ? (
-            <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
-              {/* Status Filter Tabs */}
-              <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
-                {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
-                  const count =
-                    tab === 'All'
-                      ? relevantLeaves.length
-                      : tab === 'Pending'
-                        ? pendingLeaves.length
-                        : tab === 'Approved'
-                          ? approvedLeaves.length
-                          : tab === 'Rejected'
-                            ? rejectedLeaves.length
-                            : cancelledLeaves.length;
-                  const isActive = statusFilter === tab;
-
+            <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
+              {/* Status Filter Dropdown Button */}
+              <div className="relative shrink-0" ref={statusDropdownRef}>
+                {(() => {
+                  const statusCounts: Record<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled', number> = {
+                    All: relevantLeaves.length,
+                    Pending: pendingLeaves.length,
+                    Approved: approvedLeaves.length,
+                    Rejected: rejectedLeaves.length,
+                    Cancelled: cancelledLeaves.length,
+                  };
+                  const activeCount = statusCounts[statusFilter];
                   return (
-                    <button
-                      key={tab}
-                      type="button"
-                      onClick={() => setStatusFilter(tab)}
-                      className={`h-[42px] inline-flex items-center gap-1.5 px-3 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive
-                          ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
-                          : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setStatusDropdownOpen((prev) => !prev)}
+                        className={`h-8 inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                          statusDropdownOpen || statusFilter !== 'All'
+                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                            : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
                         }`}
-                    >
-                      <span>{tab}</span>
-                      <span
-                        className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${isActive
-                            ? 'bg-white text-[#166534]'
-                            : 'bg-slate-100 text-[#64748B]'
-                          }`}
                       >
-                        {count}
-                      </span>
-                    </button>
+                        <Filter className="w-3.5 h-3.5" />
+                        <span>{statusFilter === 'All' ? 'Filter' : `Filter: ${statusFilter}`}</span>
+                        <span
+                          className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
+                            statusDropdownOpen || statusFilter !== 'All'
+                              ? 'bg-white text-[#166534]'
+                              : 'bg-slate-100 text-[#64748B]'
+                          }`}
+                        >
+                          {activeCount}
+                        </span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${statusDropdownOpen ? 'rotate-180' : ''}`}
+                        />
+                      </button>
+
+                      {statusDropdownOpen && (
+                        <div className="absolute left-0 top-full mt-1.5 w-52 rounded-2xl border border-[#E2EAE5] bg-white shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] p-1.5 z-40 divide-y divide-slate-100/70">
+                          {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
+                            const count = statusCounts[tab];
+                            const isActive = statusFilter === tab;
+                            return (
+                              <button
+                                key={tab}
+                                type="button"
+                                onClick={() => {
+                                  setStatusFilter(tab);
+                                  setStatusDropdownOpen(false);
+                                }}
+                                className={`w-full px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  isActive
+                                    ? 'bg-[#166534] text-white'
+                                    : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                                }`}
+                              >
+                                <span>{tab}</span>
+                                <span
+                                  className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
+                                    isActive
+                                      ? 'bg-white text-[#166534]'
+                                      : 'bg-slate-100 text-[#64748B]'
+                                  }`}
+                                >
+                                  {count}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
                   );
-                })}
+                })()}
               </div>
 
               {/* Search & Action Toolbar */}
               <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 lg:justify-end min-w-0">
                 {isAdminOrHr && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsLeaveTypesModalOpen(true);
-                      loadLeaveTypes();
-                    }}
-                    className="h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <List className="w-4 h-4 text-[#166534]" />
-                    <span>Leave Types</span>
-                  </button>
-                )}
-
-                <div className="relative flex-1 sm:w-[190px] xl:w-[220px] min-w-[140px]">
-                  <Search className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    placeholder="Search leave requests..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full h-[42px] pl-9 pr-7 rounded-[12px] bg-white border border-[#E2EAE5] text-xs text-[#111827] placeholder-[#64748B] focus:outline-none focus:border-[#166534] shadow-xs"
-                  />
-                  {search && (
+                  <>
                     <button
                       type="button"
-                      onClick={() => setSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
-                      title="Clear"
+                      onClick={() => {
+                        setShowConfiguredTypes(false);
+                        setIsLeaveTypesModalOpen(true);
+                      }}
+                      className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <Plus className="w-4 h-4 text-[#14532D]" />
+                      <span>Add Leave Type</span>
                     </button>
-                  )}
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowConfiguredTypes(true);
+                        setIsLeaveTypesModalOpen(true);
+                        void loadLeaveTypes();
+                      }}
+                      className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      <Edit2 className="w-3.5 h-3.5 text-[#166534]" />
+                      <span>Edit Leave</span>
+                    </button>
+                  </>
+                )}
+
+                <HoverFilterDropdown
+                  ariaLabel="Filter by year"
+                  value={selectedYear}
+                  onChange={setSelectedYear}
+                  defaultLabel="All Years"
+                  options={yearOptions.map((y) => ({ value: String(y), label: String(y) }))}
+                  buttonClassName="h-8 rounded-[12px] min-w-[105px]"
+                />
+
+                <HoverFilterDropdown
+                  ariaLabel="Filter by month"
+                  value={selectedMonth}
+                  onChange={setSelectedMonth}
+                  defaultLabel="All Months"
+                  options={monthOptions}
+                  buttonClassName="h-8 rounded-[12px] min-w-[120px]"
+                />
+
+                <ExpandableSearchButton
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search leave requests..."
+                  buttonLabel="Search"
+                  buttonClassName="h-8 rounded-[12px] border-[#E2EAE5] text-[#111827]"
+                  inputClassName="h-8 rounded-[12px] border-[#E2EAE5]"
+                />
 
                 <button
                   type="button"
                   onClick={exportCSV}
-                  className="h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[#111827] hover:bg-[#E5F5EB]/60 font-semibold text-xs shadow-xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                  className="h-8 inline-flex items-center justify-center gap-1.5 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[#111827] hover:bg-[#E5F5EB]/60 font-semibold text-xs shadow-xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
                   title="Export CSV"
                 >
                   <Download className="w-4 h-4 text-[#166534]" />
@@ -1260,7 +1568,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenApplyModal()}
-                    className="h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-8 inline-flex items-center gap-1.5 px-3.5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Plus className="w-4 h-4 stroke-[2.5]" />
                     <span>Apply Leave</span>
@@ -1269,45 +1577,82 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               </div>
             </div>
           ) : (
-            <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
-              {/* Status Segmented Tabs (Scrollable on mobile) */}
-              <div className="min-h-[42px] flex flex-wrap sm:flex-nowrap items-center gap-0.5 p-1 rounded-xl bg-white border border-slate-200/80 shadow-2xs shrink-0 max-w-full">
-                {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab, idx, arr) => {
-                  const count =
-                    tab === 'All'
-                      ? relevantLeaves.length
-                      : tab === 'Pending'
-                        ? pendingLeaves.length
-                        : tab === 'Approved'
-                          ? approvedLeaves.length
-                          : tab === 'Rejected'
-                            ? rejectedLeaves.length
-                            : cancelledLeaves.length;
-                  const isActive = statusFilter === tab;
-                  const nextTab = arr[idx + 1];
-                  const showDivider = nextTab && !isActive && statusFilter !== nextTab;
-
+            <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col lg:flex-row lg:flex-nowrap items-stretch lg:items-center justify-between gap-2 shrink-0">
+              {/* Status Filter Dropdown Button */}
+              <div className="relative shrink-0" ref={statusDropdownRef}>
+                {(() => {
+                  const statusCounts: Record<'All' | 'Pending' | 'Approved' | 'Rejected' | 'Cancelled', number> = {
+                    All: relevantLeaves.length,
+                    Pending: pendingLeaves.length,
+                    Approved: approvedLeaves.length,
+                    Rejected: rejectedLeaves.length,
+                    Cancelled: cancelledLeaves.length,
+                  };
+                  const activeCount = statusCounts[statusFilter];
                   return (
-                    <React.Fragment key={tab}>
+                    <>
                       <button
-                        onClick={() => setStatusFilter(tab)}
-                        className={`h-[34px] flex items-center gap-1 px-2.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${isActive
-                          ? 'bg-[#086B43] text-white shadow-xs'
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                          }`}
+                        type="button"
+                        onClick={() => setStatusDropdownOpen((prev) => !prev)}
+                        className={`h-8 inline-flex items-center gap-2 px-3.5 rounded-[12px] text-xs font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
+                          statusDropdownOpen || statusFilter !== 'All'
+                            ? 'bg-[#166534] text-white border-[#166534] shadow-xs'
+                            : 'bg-white text-[#111827] border-[#E2EAE5] hover:bg-[#E5F5EB]/60'
+                        }`}
                       >
-                        <span>{tab}</span>
+                        <Filter className="w-3.5 h-3.5" />
+                        <span>{statusFilter === 'All' ? 'Filter' : `Filter: ${statusFilter}`}</span>
                         <span
-                          className={`min-w-[18px] h-[18px] inline-flex items-center justify-center px-1 rounded-full text-[10px] font-bold leading-none ${isActive ? 'bg-white text-[#086B43]' : 'bg-slate-100 text-slate-600'
-                            }`}
+                          className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
+                            statusDropdownOpen || statusFilter !== 'All'
+                              ? 'bg-white text-[#166534]'
+                              : 'bg-slate-100 text-[#64748B]'
+                          }`}
                         >
-                          {count}
+                          {activeCount}
                         </span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${statusDropdownOpen ? 'rotate-180' : ''}`}
+                        />
                       </button>
-                      {showDivider && <span className="w-px h-4 bg-slate-200/90 shrink-0" aria-hidden="true" />}
-                    </React.Fragment>
+
+                      {statusDropdownOpen && (
+                        <div className="absolute left-0 top-full mt-1.5 w-52 rounded-2xl border border-[#E2EAE5] bg-white shadow-[0_14px_34px_-12px_rgba(15,23,42,0.18)] p-1.5 z-40 divide-y divide-slate-100/70">
+                          {(['All', 'Pending', 'Approved', 'Rejected', 'Cancelled'] as const).map((tab) => {
+                            const count = statusCounts[tab];
+                            const isActive = statusFilter === tab;
+                            return (
+                              <button
+                                key={tab}
+                                type="button"
+                                onClick={() => {
+                                  setStatusFilter(tab);
+                                  setStatusDropdownOpen(false);
+                                }}
+                                className={`w-full px-2.5 py-1 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  isActive
+                                    ? 'bg-[#166534] text-white'
+                                    : 'text-[#111827] hover:bg-[#E5F5EB]/70'
+                                }`}
+                              >
+                                <span>{tab}</span>
+                                <span
+                                  className={`min-w-[20px] h-[20px] inline-flex items-center justify-center px-1.5 rounded-full text-[11px] font-bold leading-none ${
+                                    isActive
+                                      ? 'bg-white text-[#166534]'
+                                      : 'bg-slate-100 text-[#64748B]'
+                                  }`}
+                                >
+                                  {count}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
                   );
-                })}
+                })()}
               </div>
 
               {/* Search & Actions */}
@@ -1318,36 +1663,33 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       setIsLeaveTypesModalOpen(true);
                       loadLeaveTypes();
                     }}
-                    className="h-[42px] flex items-center gap-1.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl border border-[#95D5B2] bg-[#E5F5EB] hover:bg-[#D1F0DC] text-[#14532D] font-bold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <List className="w-3.5 h-3.5 text-[#086B43]" />
-                    <span>Leave Types</span>
+                    <Plus className="w-3.5 h-3.5 text-[#14532D]" />
+                    <span>Add Leave Type</span>
                   </button>
                 )}
-                <div className="relative w-full sm:w-[220px] lg:w-[250px]">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    placeholder="Search..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full h-[42px] pl-8 pr-7 rounded-xl bg-white border border-slate-200/90 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#086B43]/50 shadow-2xs"
-                  />
-                  {search && (
-                    <button
-                      onClick={() => setSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      title="Clear"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                <HoverFilterDropdown
+                  ariaLabel="Filter by month"
+                  value={selectedMonth}
+                  onChange={setSelectedMonth}
+                  defaultLabel="All Months"
+                  options={monthOptions}
+                  buttonClassName="h-9 rounded-xl min-w-[120px]"
+                />
+                <ExpandableSearchButton
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search..."
+                  buttonLabel="Search"
+                  buttonClassName="h-9"
+                  inputClassName="h-9"
+                />
 
                 <div className="flex items-center gap-2 w-full sm:w-auto">
                   <button
                     onClick={exportCSV}
-                    className="flex-1 sm:flex-initial h-[42px] flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                    className="flex-1 sm:flex-initial h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 font-semibold text-xs shadow-2xs cursor-pointer transition-colors shrink-0 whitespace-nowrap"
                     title="Export CSV"
                   >
                     <Download className="w-3.5 h-3.5 text-slate-600" />
@@ -1357,7 +1699,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   {canApplyLeave && !adminHasNoLeave && (
                     <button
                       onClick={() => onOpenApplyModal()}
-                      className="flex-1 sm:flex-initial h-[42px] flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                      className="flex-1 sm:flex-initial h-9 flex items-center justify-center gap-1.5 px-3.5 rounded-xl bg-[#086B43] hover:bg-[#065736] text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <Plus className="w-4 h-4 stroke-[2.5]" />
                       <span>{portalMode === 'employee' ? 'Apply for Leave' : 'Apply Leave'}</span>
@@ -1371,12 +1713,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           {/* ========================================================================= */}
           {/* LEAVES TABLE */}
           {/* ========================================================================= */}
-          <div className="flex-1 bg-white">
+          <div className="flex-1 min-h-0 flex flex-col bg-white overflow-hidden">
             {!isEmployeePortalView ? (
-              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-sm sm:text-base font-bold text-[#111827] m-0">
-                  All Employee Leave Records ({displayedLeaves.length})
-                </h2>
+              <div className="shrink-0 px-3 sm:px-3 py-1.5 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-8 rounded-xl border border-[#CFEAD8] text-[#166534] flex items-center justify-center shrink-0">
+                    <CalendarOff className="w-4 h-4" />
+                  </div>
+                  <h2 className="text-sm sm:text-base font-bold text-[#111827] m-0">
+                    All Employee Leave Records ({displayedLeaves.length})
+                  </h2>
+                </div>
                 {canManageLeaves && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E5F5EB] text-xs font-semibold text-[#166534]">
                     <ShieldCheck className="w-3.5 h-3.5 text-[#166534]" />
@@ -1385,7 +1732,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 )}
               </div>
             ) : (
-              <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex items-center justify-between gap-2 shrink-0">
+              <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex items-center justify-between gap-2 shrink-0">
                 <span className="text-sm font-bold text-slate-900">
                   {canManageLeaves ? 'All Employee Leave Records' : 'My Leave Applications'} ({displayedLeaves.length})
                 </span>
@@ -1393,11 +1740,11 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
             )}
 
             {/* Mobile Leave Requests Cards (< md) */}
-            <div className="md:hidden divide-y divide-slate-100">
+            <div className="md:hidden flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100 [scrollbar-width:thin]">
               {loading && leaves.length === 0 ? (
                 <div className="divide-y divide-slate-100">
                   {Array.from({ length: 4 }).map((_, idx) => (
-                    <div key={`skel-lv-m-${idx}`} className="p-3.5 space-y-2.5 animate-pulse">
+                    <div key={`skel-lv-m-${idx}`} className="p-2.5 space-y-1.5 animate-pulse">
                       <div className="flex items-center justify-between gap-2">
                         <div className="space-y-1">
                           <div className="w-28 h-3.5 bg-slate-200 rounded" />
@@ -1427,7 +1774,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                           setSearch('');
                           setStatusFilter('All');
                         }}
-                        className="px-3.5 py-2 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-2.5 py-1 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>Clear Filters</span>
@@ -1451,7 +1798,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenApplyModal()}
-                        className="h-[42px] px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        className="h-9 px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                       >
                         <Plus className="w-4 h-4 stroke-[2.5]" />
                         <span>Apply Leave</span>
@@ -1487,12 +1834,17 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   const isProcessing = processingId === leave.id;
                   const avatarUrl = getLeaveAvatar(leave);
                   return (
-                    <div key={leave.id} className="p-3.5 space-y-2.5">
+                    <div key={leave.id} className="p-2.5 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-[11px] font-bold text-slate-700 ring-1 ring-slate-200 shrink-0 overflow-hidden">
                             {avatarUrl ? (
-                              <img src={avatarUrl} alt={leave.employeeName || 'Employee'} className="w-full h-full object-cover" />
+                              <img
+                                src={avatarUrl}
+                                alt={leave.employeeName || 'Employee'}
+                                onError={() => setBrokenAvatarUrls((prev) => ({ ...prev, [avatarUrl]: true }))}
+                                className="w-full h-full object-cover object-top"
+                              />
                             ) : (
                               leave.employeeName?.[0] || 'E'
                             )}
@@ -1541,10 +1893,13 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         <button
                           type="button"
                           onClick={() => setViewingLeave(leave)}
-                          className="flex-1 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                          className="group relative w-8 h-8 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 flex items-center justify-center transition-all cursor-pointer"
+                          aria-label="View"
                         >
                           <Eye className="w-3.5 h-3.5 text-[#2d6a4f]" />
-                          <span>View</span>
+                          <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100">
+                            View
+                          </span>
                         </button>
                         {(portalMode === 'employee' || (myId && leave.employeeId === myId)) && (leave.status === 'Pending' || leave.status === 'Approved') && leave.endDate >= todayKey && (
                           <button
@@ -1558,7 +1913,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             {isProcessing ? 'Cancelling...' : 'Cancel'}
                           </button>
                         )}
-                        {canApproveRejectLeave(user) && leave.status === 'Pending' && (
+                        {canDecideLeave(leave) && (
                           <>
                             <button
                               onClick={() => handleOpenApproveModal(leave)}
@@ -1589,41 +1944,36 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
             <div
               className={
                 !isEmployeePortalView
-                  ? 'hidden md:block overflow-x-auto rounded-[14px] border border-[#E2EAE5]'
-                  : 'hidden md:block flex-1 min-h-0 overflow-y-auto overflow-x-auto [scrollbar-width:thin]'
+                  ? 'hidden md:flex md:flex-col flex-1 min-h-0 pt-3'
+                  : 'hidden md:flex md:flex-col flex-1 min-h-0 pt-2'
               }
             >
-              <table className="w-full text-left border-collapse">
-                <thead className={!isEmployeePortalView ? 'bg-[#E8F5ED]' : 'sticky top-0 z-[5] bg-[#EAF6EF]'}>
-                  <tr
-                    className={
-                      !isEmployeePortalView
-                        ? 'border-b border-[#E2EAE5] bg-[#E8F5ED] text-[13px] font-semibold uppercase tracking-wide text-[#166534]'
-                        : 'border-b border-[#D7EDE1] bg-[#EAF6EF] text-[11px] font-bold uppercase tracking-wider text-slate-800'
-                    }
-                  >
-                    <th className="py-3.5 px-4 font-bold">EMPLOYEE</th>
-                    <th className="py-3.5 px-4 font-bold">DEPARTMENT</th>
-                    <th className="py-3.5 px-4 font-bold">START DATE</th>
-                    <th className="py-3.5 px-4 font-bold">END DATE</th>
-                    <th className="py-3.5 px-4 font-bold">TYPE</th>
-                    <th className="py-3.5 px-4 font-bold">STATUS</th>
-                    <th className="py-3.5 px-4 font-bold text-right">
-                      {canManageLeaves ? 'ADMIN ACTION' : 'ACTION'}
+              <div className="flex-1 min-h-0 overflow-auto w-full px-4 pb-2 [scrollbar-width:thin]">
+              <table className="w-full text-left text-[14px] min-w-[780px] border-separate border-spacing-0">
+                <thead className="sticky top-0 z-20 bg-[#E5F5EB] text-[13px] font-semibold text-[#111827]">
+                  <tr className="bg-[#E5F5EB]">
+                    <th className="py-1.5 px-2.5 font-semibold rounded-l-xl bg-[#E5F5EB]">Employee</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Department</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Start Date</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">End Date</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Type</th>
+                    <th className="py-1.5 px-2.5 font-semibold bg-[#E5F5EB]">Status</th>
+                    <th className="py-1.5 px-2.5 font-semibold text-right rounded-r-xl bg-[#E5F5EB]">
+                      {canManageLeaves ? 'Admin Action' : 'Action'}
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-[#EEF2F0]">
                   {loading && leaves.length === 0 ? (
                     Array.from({ length: 6 }).map((_, idx) => (
                       <tr key={`skel-lv-d-${idx}`} className="animate-pulse !bg-white hover:!bg-white">
-                        <td className="py-3.5 px-4"><div className="w-24 h-3.5 bg-slate-200 rounded" /></td>
-                        <td className="py-3.5 px-4"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
-                        <td className="py-3.5 px-4"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
-                        <td className="py-3.5 px-4"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
-                        <td className="py-3.5 px-4"><div className="w-16 h-5 bg-slate-100 rounded-full" /></td>
-                        <td className="py-3.5 px-4"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
-                        <td className="py-3.5 px-4 text-right"><div className="w-14 h-6 bg-slate-100 rounded-lg ml-auto" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-24 h-3.5 bg-slate-200 rounded" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-24 h-3.5 bg-slate-100 rounded" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-16 h-5 bg-slate-100 rounded-full" /></td>
+                        <td className="py-1.5 px-2.5"><div className="w-20 h-3.5 bg-slate-100 rounded" /></td>
+                        <td className="py-1.5 px-2.5 text-right"><div className="w-14 h-6 bg-slate-100 rounded-lg ml-auto" /></td>
                       </tr>
                     ))
                   ) : displayedLeaves.length === 0 ? (
@@ -1650,7 +2000,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   setSearch('');
                                   setStatusFilter('All');
                                 }}
-                                className="px-4 py-2 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
+                                className="px-3 py-1 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] hover:bg-[#DCFCE7] transition inline-flex items-center gap-1.5 cursor-pointer"
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
                                 <span>Clear Filters</span>
@@ -1674,7 +2024,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onOpenApplyModal()}
-                                className="h-[42px] px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                                className="h-9 px-5 rounded-xl text-xs font-semibold text-white bg-[#086B43] hover:bg-[#065736] transition-colors inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
                               >
                                 <Plus className="w-4 h-4 stroke-[2.5]" />
                                 <span>Apply Leave</span>
@@ -1698,7 +2048,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                 setSearch('');
                                 setStatusFilter('All');
                               }}
-                              className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                              className="px-2.5 py-1 rounded-lg text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
                               <span>Clear Filters</span>
@@ -1716,46 +2066,47 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       return (
                         <tr
                           key={leave.id}
-                          className={
-                            !isEmployeePortalView
-                              ? 'h-[64px] bg-white hover:bg-[#F0F9F4]/60 transition-colors text-[14px]'
-                              : 'hover:bg-slate-50/70 transition-colors'
-                          }
+                          className="hover:bg-slate-50/70 transition-colors"
                         >
-                          <td className={`py-3 px-4 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-800'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-800'}`}>
                             <div className="flex items-center gap-3">
                               <div
                                 className={`${!isEmployeePortalView
-                                    ? 'w-9 h-9 bg-[#E5F5EB] text-[#166534] ring-[#E2EAE5] text-xs font-semibold'
+                                    ? 'w-9 h-8 bg-[#E5F5EB] text-[#166534] ring-[#E2EAE5] text-xs font-semibold'
                                     : 'w-7 h-7 bg-slate-100 text-slate-700 ring-slate-200 text-[11px] font-medium'
                                   } rounded-full flex items-center justify-center ring-1 shrink-0 overflow-hidden`}
                               >
                                 {avatarUrl ? (
-                                  <img src={avatarUrl} alt={leave.employeeName || 'Employee'} className="w-full h-full object-cover" />
+                                  <img
+                                src={avatarUrl}
+                                alt={leave.employeeName || 'Employee'}
+                                onError={() => setBrokenAvatarUrls((prev) => ({ ...prev, [avatarUrl]: true }))}
+                                className="w-full h-full object-cover object-top"
+                              />
                                 ) : (
                                   leave.employeeName?.[0] || 'E'
                                 )}
                               </div>
-                              <span className={!isEmployeePortalView ? 'font-semibold text-[#111827]' : ''}>
+                              <span className={!isEmployeePortalView ? 'font-normal text-[#111827]' : 'font-normal'}>
                                 {leave.employeeName}
                               </span>
                             </div>
                           </td>
-                          <td className={`py-3 px-4 font-normal ${!isEmployeePortalView ? 'text-[#64748B]' : 'text-slate-700'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal ${!isEmployeePortalView ? 'text-[#64748B]' : 'text-slate-700'}`}>
                             {leave.departmentName || '--'}
                           </td>
-                          <td className={`py-3 px-4 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
                             {formatLeaveDate(leave.startDate)}
                           </td>
-                          <td className={`py-3 px-4 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal whitespace-nowrap ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
                             {formatLeaveDate(leave.endDate)}
                           </td>
-                          <td className={`py-3 px-4 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
+                          <td className={`py-1.5 px-2.5 font-normal ${!isEmployeePortalView ? 'text-[#111827]' : 'text-slate-700'}`}>
                             {leave.leaveType}
                           </td>
-                          <td className="py-3 px-4 font-normal">
+                          <td className="py-1.5 px-2.5 font-normal">
                             <span
-                              className={`inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${leave.status === 'Approved'
+                              className={`inline-flex items-center gap-1.5 text-xs font-normal whitespace-nowrap ${leave.status === 'Approved'
                                 ? 'text-emerald-700'
                                 : leave.status === 'Pending'
                                   ? 'text-amber-700'
@@ -1774,7 +2125,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                             </span>
                           </td>
                           {/* Action Column */}
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-1.5 px-2.5 text-right">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
@@ -1810,7 +2161,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   </span>
                                 </button>
                               )}
-                              {canApproveRejectLeave(user) && (!myId || leave.employeeId !== myId) && leave.status === 'Pending' && (
+                              {canDecideLeave(leave) && (
                                 <>
                                   <button
                                     type="button"
@@ -1849,41 +2200,74 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                   )}
                 </tbody>
               </table>
+              </div>
             </div>
 
             {/* Pagination Bar */}
             {totalItemsCount > 0 && (
-              <div
-                className={
-                  !isEmployeePortalView
-                    ? 'pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0'
-                    : 'px-4 py-2.5 border-t border-slate-100 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs shrink-0'
-                }
-              >
-                <div className="flex items-center gap-3 text-slate-500 font-medium">
-                  <span>
-                    Showing <span className="font-bold text-slate-800">{totalItemsCount === 0 ? 0 : startIndex + 1}</span> to{' '}
-                    <span className="font-bold text-slate-800">{endIndex}</span> of{' '}
-                    <span className="font-bold text-slate-800">{totalItemsCount}</span> records
-                  </span>
-                  <span className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-600">
-                    10 / page
-                  </span>
+              <div className="px-4 py-2.5 border-t border-[#EEF2F0] bg-[#FAFDFB]/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 shrink-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-medium text-slate-500">Rows per page</span>
+                  <div className="relative" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => setPageSizeMenuOpen((prev) => !prev)}
+                      aria-label="Rows per page"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-semibold transition-all cursor-pointer ${
+                        pageSizeMenuOpen
+                          ? 'border-[#166534] bg-[#E8F7ED] text-[#166534] shadow-2xs'
+                          : 'border-[#DCE6E0] bg-white text-slate-700 hover:border-[#B6D4C2] hover:bg-[#F4FAF6]'
+                      }`}
+                    >
+                      <span className="tabular-nums">{itemsPerPage} / page</span>
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 text-[#166534] transition-transform duration-150 ${
+                          pageSizeMenuOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                    {pageSizeMenuOpen && (
+                      <div className="absolute left-0 bottom-full mb-1.5 z-50 min-w-[116px] rounded-xl border border-[#DCE6E0] bg-white p-1 shadow-lg animate-in fade-in slide-in-from-bottom-1 zoom-in-95 duration-150 origin-bottom-left">
+                        {[10, 20, 50].map((size) => {
+                          const active = itemsPerPage === size;
+                          return (
+                            <button
+                              key={size}
+                              type="button"
+                              onClick={() => {
+                                setItemsPerPage(size);
+                                setCurrentPage(1);
+                                setPageSizeMenuOpen(false);
+                              }}
+                              className={`w-full px-2.5 py-1.5 rounded-lg text-left text-[11px] font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                active ? 'bg-[#E8F7ED] text-[#166534]' : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span className="tabular-nums">{size} / page</span>
+                              {active && <Check className="w-3.5 h-3.5 text-[#166534]" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    disabled={safeCurrentPage === 1}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
-                    title="Previous Page"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Previous</span>
-                  </button>
-
-                  <div className="flex items-center gap-1">
+                <div className="flex items-center gap-3">
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-[#E2EAE5] text-[11px] font-medium text-slate-600 tabular-nums">
+                    Showing <strong className="font-semibold text-slate-900">{totalItemsCount === 0 ? 0 : startIndex + 1}–{endIndex}</strong> of{' '}
+                    <strong className="font-semibold text-slate-900">{totalItemsCount}</strong>
+                  </span>
+                  <div className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white border border-[#E2EAE5]">
+                    <button
+                      type="button"
+                      disabled={safeCurrentPage <= 1 || leavesListLoading}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      className="w-7 h-7 rounded-lg text-slate-600 hover:bg-[#E8F7ED] hover:text-[#166534] flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-600 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                    </button>
                     {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
                       if (
                         totalPages > 7 &&
@@ -1893,43 +2277,40 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                       ) {
                         if (pageNum === 2 || pageNum === totalPages - 1) {
                           return (
-                            <span key={pageNum} className="px-1 text-slate-400 select-none">
+                            <span key={pageNum} className="px-1 text-slate-400 select-none text-[11px]">
                               ...
                             </span>
                           );
                         }
                         return null;
                       }
-
                       const isActive = pageNum === safeCurrentPage;
                       return (
                         <button
-                          type="button"
                           key={pageNum}
+                          type="button"
+                          disabled={leavesListLoading}
                           onClick={() => setCurrentPage(pageNum)}
-                          className={`w-7 h-7 rounded-lg text-xs font-bold transition-all flex items-center justify-center cursor-pointer ${isActive
-                            ? !isEmployeePortalView
+                          className={`min-w-7 h-7 px-1.5 rounded-lg text-[11px] font-semibold tabular-nums flex items-center justify-center cursor-pointer transition-all ${
+                            isActive
                               ? 'bg-[#166534] text-white shadow-xs'
-                              : 'bg-[#2d6a4f] text-white shadow-xs'
-                            : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-                            }`}
+                              : 'text-slate-700 hover:bg-[#E8F7ED] hover:text-[#166534]'
+                          }`}
                         >
                           {pageNum}
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      disabled={safeCurrentPage >= totalPages || leavesListLoading}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      className="w-7 h-7 rounded-lg text-slate-600 hover:bg-[#E8F7ED] hover:text-[#166534] flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-slate-600 disabled:cursor-not-allowed transition-colors"
+                      aria-label="Next page"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                    disabled={safeCurrentPage === totalPages}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed font-medium flex items-center gap-1 transition-all shadow-2xs cursor-pointer"
-                    title="Next Page"
-                  >
-                    <span className="hidden sm:inline">Next</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
                 </div>
               </div>
             )}
@@ -1943,7 +2324,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setApprovingLeave(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -2044,7 +2425,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setApprovingLeave(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -2052,7 +2433,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 type="button"
                 onClick={handleConfirmApprove}
                 disabled={processingId === approvingLeave.id}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
               >
                 {processingId === approvingLeave.id ? (
                   <>
@@ -2077,7 +2458,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setCancellingLeave(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -2086,7 +2467,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
               <div>
                 <h3 className="text-base font-bold text-slate-900">Cancel leave</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{cancellingLeave.leaveType} · {cancellingLeave.startDate} to {cancellingLeave.endDate}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{cancellingLeave.leaveType} Â· {cancellingLeave.startDate} to {cancellingLeave.endDate}</p>
               </div>
               <button type="button" onClick={() => setCancellingLeave(null)} className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 cursor-pointer">
                 <X className="w-5 h-5" />
@@ -2103,14 +2484,14 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               />
             </div>
             <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
-              <button type="button" onClick={() => setCancellingLeave(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer">
+              <button type="button" onClick={() => setCancellingLeave(null)} className="px-3 py-1 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200 cursor-pointer">
                 Close
               </button>
               <button
                 type="button"
                 onClick={handleCancelLeave}
                 disabled={processingId === cancellingLeave.id || !cancelReason.trim()}
-                className="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-800 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
               >
                 {processingId === cancellingLeave.id ? 'Cancelling...' : 'Confirm cancel'}
               </button>
@@ -2126,7 +2507,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRejectingLeave(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -2180,7 +2561,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setRejectingLeave(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -2188,7 +2569,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 type="button"
                 onClick={handleConfirmReject}
                 disabled={processingId === rejectingLeave.id}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-xs transition-all disabled:opacity-50 cursor-pointer"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs sm:text-sm font-bold shadow-xs transition-all disabled:opacity-50 cursor-pointer"
               >
                 {processingId === rejectingLeave.id ? 'Rejecting...' : 'Confirm Rejection'}
               </button>
@@ -2201,59 +2582,61 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
       {isLeaveTypesModalOpen && typeof document !== 'undefined' && createPortal(
         <div
           onClick={() => setIsLeaveTypesModalOpen(false)}
-          className="fixed inset-0 z-[300] flex items-center justify-center p-4 bg-slate-900/30 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[300] flex items-center justify-center p-3 bg-slate-900/35 animate-in fade-in duration-150 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col"
+            className="bg-white rounded-2xl max-w-[420px] w-full shadow-[0_20px_50px_-12px_rgba(15,23,42,0.22)] border border-[#E2EAE5] overflow-hidden cursor-default transition-all my-auto max-h-[85vh] flex flex-col"
           >
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold shrink-0">
-                  <List className="w-5 h-5" />
+            <div className="px-4 py-3 border-b border-[#EBF2EE] bg-gradient-to-r from-[#F4F9F6] to-white flex items-center justify-between gap-2.5 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-emerald-50 text-[#166534] border border-emerald-200/80 flex items-center justify-center shrink-0">
+                  <List className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="text-base font-bold text-slate-900 truncate">Manage Leave Types</h3>
-                  <p className="text-xs text-slate-500 truncate mt-0.5">
-                    Configure company leave categories.
-                  </p>
-                </div>
+                <h3 className="text-sm font-bold text-[#111827] truncate">Manage Leave Types</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setIsLeaveTypesModalOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                title="Close"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 flex-1 overflow-y-auto space-y-4">
+            <div className="p-3.5 flex-1 overflow-y-auto space-y-3">
               {/* Role restriction banner for non-admin/hr */}
               {!isAdminOrHr && (
-                <div className="p-3 bg-emerald-50/70 border border-emerald-200 text-emerald-900 rounded-xl text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-emerald-700 shrink-0" />
+                <div className="px-2.5 py-2 bg-emerald-50/70 border border-emerald-200 text-emerald-900 rounded-xl text-[11px] flex items-center gap-2">
+                  <AlertCircle className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                   <span>Company leave categories and annual allowances. (View only)</span>
                 </div>
               )}
 
               {/* Add New Leave Type Form (Admin & HR only) */}
-              {isAdminOrHr && (
-                <form onSubmit={handleCreateLeaveType} className="space-y-2 p-3.5 bg-slate-50/70 border border-slate-200/80 rounded-2xl">
-                  <div className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Add Leave Type</div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {isAdminOrHr && !showConfiguredTypes && (
+                <form onSubmit={handleCreateLeaveType} className="space-y-2.5 p-3 bg-[#F8FBF9] border border-[#E2EAE5] rounded-xl">
+                  <div className="text-[11px] font-bold text-[#166534] uppercase tracking-wider">Add Leave Type</div>
+                  <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[10px] font-semibold text-slate-600 mb-1">Leave Type Name</label>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Leave Type Name
+                      </label>
                       <input
                         type="text"
                         value={newLeaveTypeName}
                         onChange={(e) => setNewLeaveTypeName(e.target.value)}
                         placeholder="e.g. Privilege, Sick..."
                         disabled={isSubmittingLeaveType}
-                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#DCE5DF] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 disabled:bg-slate-50 disabled:text-slate-400"
                         required
                       />
                     </div>
                     <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Days / Year
+                      </label>
                       <input
                         type="number"
                         min="0"
@@ -2262,16 +2645,50 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         onChange={(e) => setNewLeaveTypeDays(e.target.value)}
                         placeholder="Days / Year"
                         disabled={isSubmittingLeaveType}
-                        className="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:bg-slate-50 disabled:text-slate-400"
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#DCE5DF] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 disabled:bg-slate-50 disabled:text-slate-400"
                         required
                       />
                     </div>
                   </div>
-                  <div className="flex justify-end pt-1">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Pre Apply (Days)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="366"
+                        step="1"
+                        value={newLeaveTypePreDays}
+                        onChange={(e) => setNewLeaveTypePreDays(e.target.value)}
+                        placeholder="Optional (e.g. 2)"
+                        disabled={isSubmittingLeaveType}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#DCE5DF] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 disabled:bg-slate-50 disabled:text-slate-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-semibold text-slate-500 uppercase tracking-wider mb-1">
+                        Post Apply (Days)
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="366"
+                        step="1"
+                        value={newLeaveTypePostDays}
+                        onChange={(e) => setNewLeaveTypePostDays(e.target.value)}
+                        placeholder="Optional (e.g. 3)"
+                        disabled={isSubmittingLeaveType}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-[#DCE5DF] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 disabled:bg-slate-50 disabled:text-slate-400"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end pt-0.5">
                     <button
                       type="submit"
                       disabled={isSubmittingLeaveType || !newLeaveTypeName.trim()}
-                      className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95"
+                      className="px-3 py-1.5 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed transition-all active:scale-95"
                     >
                       {isSubmittingLeaveType ? (
                         <>
@@ -2280,7 +2697,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                         </>
                       ) : (
                         <>
-                          <Plus className="w-4 h-4" />
+                          <Plus className="w-3.5 h-3.5" />
                           <span>Add Leave Type</span>
                         </>
                       )}
@@ -2289,93 +2706,153 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 </form>
               )}
 
-              {/* Leave Types List */}
-              <div className="space-y-2 pt-1">
-                <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Configured Types</h4>
-                {leaveTypesLoading ? (
-                  <div className="py-8 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-                    <span>Loading leave types from server...</span>
+              {/* Configured Leave Types View (Opens only when Configured Types button is clicked) */}
+              {showConfiguredTypes && (
+                <div className="space-y-2 animate-in fade-in duration-150">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                      Configured Types{leaveTypesList.length > 0 ? ` (${leaveTypesList.length})` : ''}
+                    </h4>
+                    {isAdminOrHr && (
+                      <button
+                        type="button"
+                        onClick={() => setShowConfiguredTypes(false)}
+                        className="px-2.5 py-1 rounded-lg border border-[#DCE5DF] bg-white hover:bg-[#F4F9F6] text-[#166534] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>Add Leave Type</span>
+                      </button>
+                    )}
                   </div>
-                ) : leaveTypesList.length === 0 ? (
-                  <div className="py-6 text-center text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">
-                    No leave types created yet. Add one above.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
-                    {leaveTypesList.map((lt) => (
-                      <div key={lt.id} className="p-3 flex items-center justify-between gap-2 hover:bg-slate-50/70">
+                  <div>
+                    {leaveTypesLoading ? (
+                      <div className="py-5 text-center text-slate-400 text-xs flex items-center justify-center gap-2 border border-[#E2EAE5] rounded-xl">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                        <span>Loading leave types...</span>
+                      </div>
+                    ) : leaveTypesList.length === 0 ? (
+                      <div className="py-5 text-center text-slate-400 text-xs border border-dashed border-[#DCE5DF] rounded-xl">
+                        No leave types created yet.
+                      </div>
+                    ) : (
+                      <div className="divide-y divide-[#EEF3F0] border border-[#E2EAE5] rounded-xl overflow-hidden bg-white">
+                        {leaveTypesList.map((lt) => (
+                      <div key={lt.id} className="px-3 py-2 flex items-center justify-between gap-2 hover:bg-[#F8FBF9] transition-colors">
                         {editingLeaveTypeId === lt.id ? (
-                          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                            <input
-                              type="text"
-                              value={editingLeaveTypeName}
-                              onChange={(e) => setEditingLeaveTypeName(e.target.value)}
-                              placeholder="Leave type name"
-                              className="flex-1 px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
-                              autoFocus
-                            />
+                          <div className="flex-1 flex flex-col gap-1.5 py-0.5">
                             <div className="flex items-center gap-1.5">
                               <input
-                                type="number"
-                                min="0"
-                                max="365"
-                                value={editingLeaveTypeDays}
-                                onChange={(e) => setEditingLeaveTypeDays(e.target.value)}
-                                placeholder="Days/Yr"
-                                className="w-20 px-2 py-1.5 text-xs rounded-lg border border-slate-200 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                type="text"
+                                value={editingLeaveTypeName}
+                                onChange={(e) => setEditingLeaveTypeName(e.target.value)}
+                                placeholder="Leave type name"
+                                className="flex-1 min-w-0 px-2 py-1 text-xs rounded-md border border-[#DCE5DF] bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                autoFocus
                               />
-                              <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">Days/Yr</span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  max="365"
+                                  value={editingLeaveTypeDays}
+                                  onChange={(e) => setEditingLeaveTypeDays(e.target.value)}
+                                  placeholder="Days"
+                                  className="w-16 px-2 py-1 text-xs rounded-md border border-[#DCE5DF] bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                                <span className="text-[10px] text-slate-500 font-medium whitespace-nowrap">d/yr</span>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateLeaveType(lt.id)}
-                                disabled={isSubmittingLeaveType || !editingLeaveTypeName.trim()}
-                                className="px-3 py-1.5 bg-emerald-700 text-white text-xs font-semibold rounded-lg hover:bg-emerald-800 disabled:opacity-50 flex items-center gap-1 cursor-pointer transition-colors"
-                              >
-                                {isSubmittingLeaveType ? (
-                                  <>
-                                    <Loader2 className="w-3 h-3 animate-spin" />
-                                    <span>Saving...</span>
-                                  </>
-                                ) : (
-                                  <span>Save</span>
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingLeaveTypeId(null);
-                                  setEditingLeaveTypeName('');
-                                  setEditingLeaveTypeDays('12');
-                                }}
-                                disabled={isSubmittingLeaveType}
-                                className="px-2.5 py-1.5 border border-slate-200 text-slate-600 text-xs rounded-lg hover:bg-slate-100 disabled:opacity-50 cursor-pointer transition-colors"
-                              >
-                                Cancel
-                              </button>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1">
+                                  <span className="text-[10px] text-slate-500 font-medium">Pre:</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="366"
+                                    value={editingLeaveTypePreDays}
+                                    onChange={(e) => setEditingLeaveTypePreDays(e.target.value)}
+                                    placeholder="-"
+                                    className="w-12 px-1.5 py-0.5 text-xs rounded-md border border-[#DCE5DF] bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                  />
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <span className="text-[10px] text-slate-500 font-medium">Post:</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    max="366"
+                                    value={editingLeaveTypePostDays}
+                                    onChange={(e) => setEditingLeaveTypePostDays(e.target.value)}
+                                    placeholder="-"
+                                    className="w-12 px-1.5 py-0.5 text-xs rounded-md border border-[#DCE5DF] bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                  />
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateLeaveType(lt.id)}
+                                  disabled={isSubmittingLeaveType || !editingLeaveTypeName.trim()}
+                                  className="px-2 py-1 bg-[#166534] text-white text-[11px] font-semibold rounded-md hover:bg-[#14532D] disabled:opacity-50 flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  {isSubmittingLeaveType ? (
+                                    <>
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                      <span>Saving</span>
+                                    </>
+                                  ) : (
+                                    <span>Save</span>
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingLeaveTypeId(null);
+                                    setEditingLeaveTypeName('');
+                                    setEditingLeaveTypeDays('12');
+                                    setEditingLeaveTypePreDays('');
+                                    setEditingLeaveTypePostDays('');
+                                  }}
+                                  disabled={isSubmittingLeaveType}
+                                  className="px-2 py-1 border border-slate-200 text-slate-600 text-[11px] font-medium rounded-md hover:bg-slate-100 disabled:opacity-50 cursor-pointer transition-colors"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
                             </div>
                           </div>
                         ) : (
                           <>
-                            <div className="flex items-center gap-3">
-                              <span className="font-semibold text-xs text-slate-800">{lt.name}</span>
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                {lt.daysPerYear ?? lt.daysAllowed ?? 0} Days/Year
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              <span className="font-semibold text-xs text-[#111827] truncate">{lt.name}</span>
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-[#166534] border border-emerald-200/80">
+                                {lt.daysPerYear ?? lt.daysAllowed ?? 0} Days/Yr
                               </span>
+                              {lt.preDays !== undefined && lt.preDays !== null && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">
+                                  Pre: {lt.preDays}d
+                                </span>
+                              )}
+                              {lt.postDays !== undefined && lt.postDays !== null && (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">
+                                  Post: {lt.postDays}d
+                                </span>
+                              )}
                             </div>
                             {isAdminOrHr && (
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-0.5 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setEditingLeaveTypeId(lt.id);
                                     setEditingLeaveTypeName(lt.name);
                                     setEditingLeaveTypeDays(String(lt.daysPerYear ?? lt.daysAllowed ?? 12));
+                                    setEditingLeaveTypePreDays(lt.preDays !== undefined && lt.preDays !== null ? String(lt.preDays) : '');
+                                    setEditingLeaveTypePostDays(lt.postDays !== undefined && lt.postDays !== null ? String(lt.postDays) : '');
                                   }}
                                   disabled={isSubmittingLeaveType || deletingLeaveTypeId !== null}
-                                  className="p-1.5 rounded-md text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-40 cursor-pointer transition-colors"
+                                  className="p-1 rounded-md text-slate-400 hover:text-[#166534] hover:bg-emerald-50 disabled:opacity-40 cursor-pointer transition-colors"
                                   title="Edit leave type"
                                 >
                                   <Edit2 className="w-3.5 h-3.5" />
@@ -2384,7 +2861,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                                   type="button"
                                   onClick={() => requestDeleteLeaveType((lt as any).slug || lt.id, lt.name, lt)}
                                   disabled={isSubmittingLeaveType || deletingLeaveTypeId !== null}
-                                  className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 cursor-pointer transition-colors"
+                                  className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-40 cursor-pointer transition-colors"
                                   title="Delete leave type"
                                 >
                                   {deletingLeaveTypeId === lt.id || (Boolean((lt as any).slug) && deletingLeaveTypeId === (lt as any).slug) ? (
@@ -2401,18 +2878,10 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                     ))}
                   </div>
                 )}
-              </div>
+                  </div>
+                </div>
+              )}
 
-            </div>
-
-            <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex justify-end shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsLeaveTypesModalOpen(false)}
-                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
-              >
-                Close
-              </button>
             </div>
           </div>
         </div>,
@@ -2427,7 +2896,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
               setDeletingLeaveTypeTarget(null);
             }
           }}
-          className="fixed inset-0 z-[250] bg-slate-900/25 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in"
+          className="fixed inset-0 z-[400] bg-slate-900/25 flex items-center justify-center p-4 animate-in fade-in"
         >
           <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
             <div className="p-5 space-y-3">
@@ -2452,7 +2921,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 type="button"
                 disabled={Boolean(deletingLeaveTypeId)}
                 onClick={() => setDeletingLeaveTypeTarget(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                className="px-3 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -2460,7 +2929,7 @@ export const LeaveModule: React.FC<LeaveModuleProps> = ({
                 type="button"
                 disabled={Boolean(deletingLeaveTypeId)}
                 onClick={() => void confirmDeleteLeaveType()}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
               >
                 {deletingLeaveTypeId ? (
                   <>

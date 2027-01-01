@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { Employee } from '../../types/hrms';
 import { useAuth } from '../../context/AuthContext';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { api } from '../../lib/api';
 import { canManageNotices } from '../../lib/rolePermissions';
 import { ThemedSelect } from '../common/ThemedControls';
@@ -86,19 +87,18 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
   // Notice form
   const [noticeTitle, setNoticeTitle] = useState('');
   const [noticeContent, setNoticeContent] = useState('');
-  const [noticePriority, setNoticePriority] = useState<'NORMAL' | 'HIGH' | 'URGENT' | 'LOW'>('NORMAL');
-  const [targetAudience, setTargetAudience] = useState<'ALL' | 'DEPARTMENT' | 'SPECIFIC'>('ALL');
-  const [targetDepartment, setTargetDepartment] = useState('');
-  const [targetEmployeeId, setTargetEmployeeId] = useState('');
+  const [noticePriority, setNoticePriority] = useState<'Low' | 'Medium' | 'High' | 'Urgent'>('Medium');
+  const [targetAudience, setTargetAudience] = useState<'All' | 'Employees' | 'Managers' | 'HR'>('All');
 
   // Fetch real notices from backend
   const loadNotices = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
+      const searchParams = searchQuery.trim() ? { search: searchQuery.trim() } : undefined;
       const [boardRes, alertsRes] = await Promise.allSettled([
-        api.getAnnouncements(),
-        api.listNotices(),
+        api.getAnnouncements(undefined, searchParams),
+        api.listNotices(searchParams),
       ]);
 
       if (boardRes.status === 'fulfilled') {
@@ -131,7 +131,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, [userRole]);
+  }, [userRole, searchQuery]);
 
   useEffect(() => {
     loadNotices();
@@ -158,8 +158,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         content: noticeContent.trim(),
         priority: noticePriority,
         targetAudience,
-        departmentName: targetAudience === 'DEPARTMENT' ? targetDepartment : undefined,
-        targetEmployeeId: targetAudience === 'SPECIFIC' ? targetEmployeeId : undefined,
       });
 
       setSuccessToast('Notice published successfully to the company board!');
@@ -167,10 +165,8 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
       setIsCreateModalOpen(false);
       setNoticeTitle('');
       setNoticeContent('');
-      setNoticePriority('NORMAL');
-      setTargetAudience('ALL');
-      setTargetDepartment('');
-      setTargetEmployeeId('');
+      setNoticePriority('Medium');
+      setTargetAudience('All');
       await loadNotices();
     } catch (err: any) {
       setSubmitError(err?.message || 'Failed to publish notice. Please check your inputs.');
@@ -192,22 +188,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
     setConfirmAction({ type: 'delete-notice', id, title });
   };
 
-  // Handle Dismiss Personal Notice
-  const handleDismissNotice = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      await api.dismissNotice(id);
-      setUserAlerts((prev) => prev.filter((a) => a.id !== id));
-    } catch (err: any) {
-      setError(err?.message || 'Could not dismiss notice.');
-    }
-  };
-
-  // Handle Clear All Alerts (opens UI confirmation modal)
-  const handleClearAllAlerts = () => {
-    setConfirmAction({ type: 'clear-alerts' });
-  };
-
   const executeConfirmAction = async () => {
     if (!confirmAction) return;
     setConfirmBusy(true);
@@ -217,11 +197,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         await api.deleteAnnouncement(targetId);
         setBoardNotices((prev) => prev.filter((n) => n.id !== targetId));
         setSuccessToast('Notice removed from the board.');
-        setTimeout(() => setSuccessToast(null), 3000);
-      } else {
-        await api.clearNotices();
-        setUserAlerts([]);
-        setSuccessToast('All personal notices cleared.');
         setTimeout(() => setSuccessToast(null), 3000);
       }
       setConfirmAction(null);
@@ -233,42 +208,27 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
     }
   };
 
-  // Filtered Board Notices
+  // Filtered Board Notices (search handled via backend payload)
   const filteredBoardNotices = boardNotices.filter((notice) => {
-    const q = searchQuery.toLowerCase().trim();
-    const matchesSearch = !q || notice.title.toLowerCase().includes(q) || notice.content.toLowerCase().includes(q);
-    const matchesPriority = selectedPriority === 'ALL' || notice.priority === selectedPriority;
-    return matchesSearch && matchesPriority;
+    const matchesPriority =
+      selectedPriority === 'ALL' ||
+      notice.priority === selectedPriority ||
+      (selectedPriority === 'MEDIUM' && notice.priority === 'NORMAL');
+    return matchesPriority;
   });
 
   const getPriorityBadge = (priority?: string) => {
     const p = (priority || 'NORMAL').toUpperCase();
     if (p === 'URGENT') {
-      return (
-        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 inline-flex items-center gap-1">
-          Urgent
-        </span>
-      );
+      return <span className="text-[11px] font-bold text-rose-600">Urgent</span>;
     }
     if (p === 'HIGH') {
-      return (
-        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">
-          High Priority
-        </span>
-      );
+      return <span className="text-[11px] font-bold text-[#166534]">High Priority</span>;
     }
     if (p === 'LOW') {
-      return (
-        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-[#64748B]">
-          Low Priority
-        </span>
-      );
+      return <span className="text-[11px] font-semibold text-slate-500">Low Priority</span>;
     }
-    return (
-      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700">
-        Medium Priority
-      </span>
-    );
+    return <span className="text-[11px] font-bold text-amber-600">Medium Priority</span>;
   };
 
   const formatDate = (isoStr?: string) => {
@@ -299,14 +259,14 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
       )}
 
       {/* Flat Top Control Bar */}
-      <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] shrink-0">
+      <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] shrink-0">
         {/* Tabs + Search, Priority Filter & Publish Notice */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setActiveTab('board')}
-              className={`h-[40px] sm:h-[42px] px-2.5 sm:px-4 rounded-[12px] text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap min-w-0 ${
+              className={`h-[40px] sm:h-9 px-2.5 sm:px-4 rounded-[12px] text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap min-w-0 ${
                 activeTab === 'board'
                   ? 'bg-[#DCFCE7] text-[#166534] border border-[#BCEAD0]'
                   : 'bg-[#F3F4F6] text-[#4B5563] border border-transparent hover:bg-slate-200/70'
@@ -319,7 +279,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('alerts')}
-              className={`h-[40px] sm:h-[42px] px-2.5 sm:px-4 rounded-[12px] text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap min-w-0 ${
+              className={`h-[40px] sm:h-9 px-2.5 sm:px-4 rounded-[12px] text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap min-w-0 ${
                 activeTab === 'alerts'
                   ? 'bg-[#DCFCE7] text-[#166534] border border-[#BCEAD0]'
                   : 'bg-[#F3F4F6] text-[#4B5563] border border-transparent hover:bg-slate-200/70'
@@ -332,28 +292,19 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
 
           {activeTab === 'board' && (
             <div className="flex flex-nowrap items-center gap-2 w-full lg:w-auto">
-              <div className="relative flex-1 min-w-0 sm:w-64">
-                <Search className="w-4 h-4 text-[#64748B] absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search notices..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-[42px] pl-9 sm:pl-10 pr-3 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] text-[#111827] placeholder-[#64748B] focus:bg-white focus:outline-hidden focus:border-[#166534]"
-                />
-              </div>
+              <ExpandableSearchButton value={searchQuery} onChange={setSearchQuery} placeholder="Search notices..." buttonLabel="Search" buttonClassName="h-8 rounded-[12px] border-[#E2EAE5] text-[#111827]" inputClassName="h-8 rounded-[12px] border-[#E2EAE5]" />
 
               <div className="relative shrink-0">
                 <ThemedSelect
                   value={selectedPriority}
                   onChange={(e) => setSelectedPriority(e.target.value)}
-                  className="h-[42px] w-[128px] sm:w-[150px] pl-3 sm:pl-3.5 pr-7 sm:pr-8 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] font-medium text-[#111827] cursor-pointer"
+                  className="h-9 w-[128px] sm:w-[150px] pl-3 sm:pl-3.5 pr-7 sm:pr-8 text-xs rounded-[12px] border border-[#E2E8E5] bg-[#F6F8F7] font-medium text-[#111827] cursor-pointer"
                 >
                   <option value="ALL">All Priorities</option>
-                  <option value="URGENT">Urgent Only</option>
+                  <option value="MEDIUM">Standard Bulletin</option>
                   <option value="HIGH">High Priority</option>
-                  <option value="NORMAL">Medium Priority</option>
-                  <option value="LOW">Low Priority</option>
+                  <option value="URGENT">Urgent Action Required</option>
+                  <option value="LOW">Low / Information</option>
                 </ThemedSelect>
               </div>
 
@@ -361,7 +312,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(true)}
-                  className="h-[42px] px-3.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                  className="h-8 px-2.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4" />
                   <span className="hidden sm:inline">Publish Notice</span>
@@ -372,21 +323,11 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
 
           {activeTab === 'alerts' && (
             <div className="flex items-center gap-2.5">
-              {userAlerts.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleClearAllAlerts}
-                  className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Clear All Alerts</span>
-                </button>
-              )}
               {canPublish && (
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(true)}
-                  className="h-[42px] px-3.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                  className="h-8 px-2.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4" />
                   <span className="hidden sm:inline">Publish Notice</span>
@@ -412,7 +353,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
           <button
             type="button"
             onClick={loadNotices}
-            className="px-4 py-2 rounded-[12px] bg-rose-100 text-rose-800 text-xs font-bold hover:bg-rose-200 transition cursor-pointer"
+            className="px-3 py-1 rounded-[12px] bg-rose-100 text-rose-800 text-xs font-bold hover:bg-rose-200 transition cursor-pointer"
           >
             Retry Loading
           </button>
@@ -435,7 +376,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCreateModalOpen(true)}
-                className="mt-2 h-[42px] px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                className="mt-2 h-9 px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
                 <Plus className="w-4 h-4" />
                 <span>Post First Notice</span>
@@ -445,10 +386,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         ) : (
           <div className="divide-y divide-[#EEF2F0] bg-white">
             {filteredBoardNotices.map((notice) => {
-              const categoryLabel =
-                notice.departmentName ||
-                (notice.targetAudience && notice.targetAudience !== 'ALL' ? notice.targetAudience : 'Management');
-
               return (
                 <div
                   key={notice.id}
@@ -460,9 +397,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                         {notice.title}
                       </h3>
                       {getPriorityBadge(notice.priority)}
-                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#DCFCE7] text-[#166534]">
-                        {categoryLabel}
-                      </span>
                     </div>
                     {notice.content && (
                       <p className="text-xs text-[#64748B] whitespace-pre-wrap break-words leading-relaxed">
@@ -519,17 +453,12 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 className="p-4 sm:p-5 flex items-start justify-between gap-4 hover:bg-slate-50/70 transition-colors"
               >
                 <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl text-amber-700 border border-amber-200 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="w-9 h-8 rounded-xl text-amber-700 border border-amber-200 flex items-center justify-center shrink-0 mt-0.5">
                     <Bell className="w-4 h-4" />
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <h4 className="text-xs font-bold text-slate-900 truncate">{alert.title}</h4>
-                      {alert.module && (
-                        <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 text-slate-600 uppercase">
-                          {alert.module}
-                        </span>
-                      )}
                     </div>
                     <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap">
                       {alert.message}
@@ -541,15 +470,6 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                     )}
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={(e) => handleDismissNotice(alert.id, e)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer shrink-0"
-                  title="Dismiss notification"
-                >
-                  <X className="w-4 h-4" />
-                </button>
               </div>
             ))}
           </div>
@@ -559,14 +479,14 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
 
       {/* Publish Notice Modal */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl text-emerald-800 border border-emerald-200 flex items-center justify-center font-bold">
+                <div className="w-9 h-8 rounded-xl text-emerald-800 border border-emerald-200 flex items-center justify-center font-bold">
                   <Megaphone className="w-4 h-4" />
                 </div>
                 <div>
@@ -599,7 +519,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                   placeholder="e.g. Quarterly All-Hands Meeting or Office Maintenance Notice"
                   value={noticeTitle}
                   onChange={(e) => setNoticeTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                  className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
                 />
               </div>
 
@@ -611,76 +531,46 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                   placeholder="Enter the full announcement text, instructions, and meeting or deadline details..."
                   value={noticeContent}
                   onChange={(e) => setNoticeContent(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
+                  className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Priority Level</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Priority</label>
                   <ThemedSelect
                     value={noticePriority}
-                    onChange={(e) => setNoticePriority(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
+                    onChange={(e) => setNoticePriority(e.target.value as 'Low' | 'Medium' | 'High' | 'Urgent')}
+                    className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
                   >
-                    <option value="NORMAL">Standard Bulletin</option>
-                    <option value="HIGH">High Priority</option>
-                    <option value="URGENT">Urgent Action Required</option>
-                    <option value="LOW">Low / Information</option>
+                    <option value="Medium">Standard Bulletin</option>
+                    <option value="High">High Priority</option>
+                    <option value="Urgent">Urgent Action Required</option>
+                    <option value="Low">Low / Information</option>
                   </ThemedSelect>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Audience</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Target Audience</label>
                   <ThemedSelect
                     value={targetAudience}
-                    onChange={(e) => setTargetAudience(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
+                    onChange={(e) => setTargetAudience(e.target.value as 'All' | 'Employees' | 'Managers' | 'HR')}
+                    className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
                   >
-                    <option value="ALL">All Company Staff</option>
-                    <option value="DEPARTMENT">Specific Department</option>
-                    <option value="SPECIFIC">Single Employee</option>
+                    <option value="All">All</option>
+                    <option value="Employees">Employees</option>
+                    <option value="Managers">Managers</option>
+                    <option value="HR">HR</option>
                   </ThemedSelect>
                 </div>
               </div>
-
-              {targetAudience === 'DEPARTMENT' && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Target Department</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Engineering, Sales, Human Resources"
-                    value={targetDepartment}
-                    onChange={(e) => setTargetDepartment(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-emerald-600"
-                  />
-                </div>
-              )}
-
-              {targetAudience === 'SPECIFIC' && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Target Employee</label>
-                  <ThemedSelect
-                    value={targetEmployeeId}
-                    onChange={(e) => setTargetEmployeeId(e.target.value)}
-                    className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
-                  >
-                    <option value="">Select Employee...</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.firstName} {emp.lastName} ({emp.employeeCode || emp.id})
-                      </option>
-                    ))}
-                  </ThemedSelect>
-                </div>
-              )}
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -712,7 +602,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => !confirmBusy && setConfirmAction(null)}
         >
           <div
@@ -740,7 +630,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 type="button"
                 disabled={confirmBusy}
                 onClick={() => setConfirmAction(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
+                className="px-3 py-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -748,7 +638,7 @@ export const AnnouncementsModule: React.FC<AnnouncementsModuleProps> = ({
                 type="button"
                 disabled={confirmBusy}
                 onClick={executeConfirmAction}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
               >
                 {confirmBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>{confirmAction.type === 'delete-notice' ? 'Delete' : 'Clear All'}</span>

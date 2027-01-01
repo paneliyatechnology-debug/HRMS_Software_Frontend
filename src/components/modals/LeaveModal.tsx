@@ -6,6 +6,7 @@ import { api } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { LeaveType, LeaveRequest, LeaveDaySession, LeaveDayBreakdown } from '../../types/hrms';
+import { calculateEmployeeLeaveBalances, fetchLeaveQuotaData } from '../../lib/leaveQuotaUtils';
 import { useModalOverlay } from '../../lib/useModalOverlay';
 import { ThemedSelect } from '../common/ThemedControls';
 
@@ -282,7 +283,19 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     role: string;
     isMyTeamLeader: boolean;
   }>>([]);
-  const [assignedTo, setAssignedTo] = useState('');
+  const [assignedToIds, setAssignedToIds] = useState<string[]>([]);
+  const [selectedApprovers, setSelectedApprovers] = useState<Array<{
+    id: string;
+    fullName: string;
+    role: string;
+  }>>([]);
+  const [approverSearch, setApproverSearch] = useState('');
+  const [approverPage, setApproverPage] = useState(1);
+  const [approverTotal, setApproverTotal] = useState(0);
+  const [approverTotalPages, setApproverTotalPages] = useState(1);
+  const [approversLoading, setApproversLoading] = useState(false);
+  const [approversRequested, setApproversRequested] = useState(false);
+  const [autoSelectedLeader, setAutoSelectedLeader] = useState(false);
   const [typeDropdownOpen, setTypeDropdownOpen] = useState(false);
   const typeDropdownRef = useRef<HTMLDivElement>(null);
 
@@ -346,7 +359,12 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     setIsHalfDay(false);
     setDaySessions({});
     setReason('');
-    setAssignedTo('');
+    setAssignedToIds([]);
+    setSelectedApprovers([]);
+    setApproverSearch('');
+    setApproverPage(1);
+    setAutoSelectedLeader(false);
+    setApproversRequested(false);
     setFieldErrors({});
     setError('');
     setTypeDropdownOpen(false);
@@ -355,30 +373,61 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     }
 
     let active = true;
-    void api.listLeaveApprovers().then((list: Array<{
-      id: string;
-      fullName: string;
-      role: string;
-      isMyTeamLeader: boolean;
-    }>) => {
-      if (!active) return;
-      setApprovers(list);
-      const myLeader = list.find((item) => item.isMyTeamLeader) || list.find((item) => item.role === 'TEAM_LEADER');
-      if (myLeader) setAssignedTo(myLeader.id);
-    });
     const fetchLeaveTypesOnly = async () => {
+      const preloaded = Array.isArray(availableLeaveTypes) && availableLeaveTypes.length > 0 ? availableLeaveTypes : null;
+      if (preloaded) {
+        const seen = new Set<string>();
+        const uniqueList = preloaded.filter((lt: any) => {
+          const key = (lt.name || '').trim().toLowerCase();
+          if (!key || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        const eligibleList = uniqueList.filter((lt: any) => {
+          if (typeof lt.remainingDays === 'number') return lt.remainingDays > 0;
+          if (typeof lt.daysPerYear === 'number') return Math.max(0, lt.daysPerYear - Number(lt.usedDays || 0)) > 0;
+          return true;
+        });
+        setBackendLeaveTypes(eligibleList);
+        const matchedInitial = initialLeaveType
+          ? eligibleList.find(
+              (lt: any) => lt.name?.trim().toLowerCase() === initialLeaveType.trim().toLowerCase(),
+            )
+          : null;
+        if (matchedInitial) {
+          setLeaveType(matchedInitial.name as LeaveType);
+        } else if (eligibleList.length > 0) {
+          setLeaveType((prev) => {
+            const exists = eligibleList.some(
+              (lt: any) => lt.name?.trim().toLowerCase() === String(prev || '').trim().toLowerCase(),
+            );
+            return (exists ? prev : eligibleList[0].name) as LeaveType;
+          });
+        }
+        setLeaveTypesLoading(false);
+        return;
+      }
       setLeaveTypesLoading(true);
       try {
         const userCompId = user?.companyId;
-        const liveLeaveTypes = await api.listLeaveTypes(userCompId ? { companyId: userCompId } : undefined).catch(() => []);
+        const myId = user?.employeeId || user?.id || '';
+        const myEmail = user?.email?.toLowerCase() || '';
+        const myCode = ((user as any)?.employeeCode || '').toLowerCase();
+        const myName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim().toLowerCase();
+
+        const [applyRes, quotaPayload] = await Promise.all([
+          api.listLeavesPaginated({ page: 1, limit: 10, year: new Date().getFullYear() }).catch(() => null),
+          myId ? fetchLeaveQuotaData(myId).catch(() => null) : Promise.resolve(null),
+        ]);
         if (!active) return;
 
         const candidates =
-          Array.isArray(liveLeaveTypes) && liveLeaveTypes.length > 0
-            ? liveLeaveTypes
+          Array.isArray(applyRes?.balance?.data) && applyRes.balance.data.length > 0
+            ? applyRes.balance.data
             : Array.isArray(availableLeaveTypes) && availableLeaveTypes.length > 0
             ? availableLeaveTypes
             : [];
+        const allLeaves = Array.isArray(applyRes?.leaves) ? applyRes.leaves : [];
 
         if (candidates.length > 0) {
           const seen = new Set<string>();
@@ -388,19 +437,44 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             seen.add(key);
             return true;
           });
-          setBackendLeaveTypes(uniqueList);
+
+          const myOwnLeaves = (Array.isArray(allLeaves) ? allLeaves : []).filter((l: any) => {
+            if (myId && l.employeeId === myId) return true;
+            if (myEmail && l.employeeEmail?.toLowerCase() === myEmail) return true;
+            if (myCode && l.employeeCode?.toLowerCase() === myCode) return true;
+            if (myName && l.employeeName?.toLowerCase() === myName) return true;
+            return false;
+          });
+
+          const balanceResult = calculateEmployeeLeaveBalances(
+            uniqueList,
+            myOwnLeaves,
+            quotaPayload?.settings ?? null,
+            quotaPayload?.balances ?? null
+          );
+          const availableByName = new Map<string, number>();
+          balanceResult.cards.forEach((card) => {
+            availableByName.set(card.name.trim().toLowerCase(), card.available);
+          });
+
+          const eligibleList = uniqueList.filter((lt: any) => {
+            const key = (lt.name || '').trim().toLowerCase();
+            return (availableByName.get(key) ?? 0) > 0;
+          });
+
+          setBackendLeaveTypes(eligibleList);
           const matchedInitial = initialLeaveType
-            ? uniqueList.find(
+            ? eligibleList.find(
                 (lt: any) =>
                   String(lt.name || '').trim().toLowerCase() === initialLeaveType.trim().toLowerCase()
               )
             : null;
           if (matchedInitial?.name) {
             setLeaveType(matchedInitial.name as LeaveType);
-          } else if (initialLeaveType) {
-            setLeaveType(initialLeaveType as LeaveType);
-          } else if (uniqueList[0]?.name) {
-            setLeaveType(uniqueList[0].name as LeaveType);
+          } else if (eligibleList[0]?.name) {
+            setLeaveType(eligibleList[0].name as LeaveType);
+          } else {
+            setLeaveType('' as LeaveType);
           }
         } else {
           setBackendLeaveTypes([]);
@@ -420,6 +494,47 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       active = false;
     };
   }, [isOpen, availableLeaveTypes, user?.companyId, initialLeaveType]);
+
+  useEffect(() => {
+    if (!isOpen || (!approversRequested && !approverSearch.trim())) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      setApproversLoading(true);
+      void api
+        .listLeaveApproversPaginated({
+          page: approverPage,
+          limit: 10,
+          search: approverSearch.trim() || undefined,
+        })
+        .then((res) => {
+          if (!active) return;
+          setApprovers(res.approvers);
+          setApproverTotal(res.total);
+          setApproverTotalPages(res.totalPages);
+          if (!autoSelectedLeader && approverPage === 1 && !approverSearch.trim()) {
+            const myLeader =
+              res.approvers.find((item: { id: string; role: string; isMyTeamLeader: boolean }) => item.isMyTeamLeader) ||
+              res.approvers.find((item: { id: string; role: string; isMyTeamLeader: boolean }) => item.role === 'TEAM_LEADER');
+            if (myLeader) {
+              setAssignedToIds((prev) => (prev.length === 0 ? [myLeader.id] : prev));
+              setSelectedApprovers((prev) =>
+                prev.length === 0
+                  ? [{ id: myLeader.id, fullName: myLeader.fullName, role: myLeader.role }]
+                  : prev,
+              );
+            }
+            setAutoSelectedLeader(true);
+          }
+        })
+        .finally(() => {
+          if (active) setApproversLoading(false);
+        });
+    }, approverSearch.trim() ? 250 : 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isOpen, approversRequested, approverPage, approverSearch, autoSelectedLeader]);
 
   const clearFieldError = (f: string) => {
     setFieldErrors((prev) => {
@@ -478,13 +593,43 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       const dt = new Date(Date.UTC(y, m - 1, d + delta));
       return dt.toISOString().slice(0, 10);
     };
-    if (postDays !== null) {
-      if (postDays > 0) return shiftYmd(todayStr, -postDays);
-      if (preDays !== null && preDays > 0) return shiftYmd(todayStr, preDays);
-      return todayStr;
+    if (postDays !== null && postDays > 0) {
+      return shiftYmd(todayStr, -postDays);
+    }
+    if (preDays !== null && preDays > 0) {
+      return shiftYmd(todayStr, preDays);
+    }
+    return todayStr;
+  }, [selectedLeaveTypeObj]);
+
+  const dynamicMaxDate = useMemo(() => {
+    const preDays = selectedLeaveTypeObj?.preDays != null ? Number(selectedLeaveTypeObj.preDays) : null;
+    if (preDays === 0) {
+      return getTodayDate();
     }
     return undefined;
   }, [selectedLeaveTypeObj]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let nextStart = startDate;
+    if (dynamicMinStartDate && nextStart < dynamicMinStartDate) {
+      nextStart = dynamicMinStartDate;
+    }
+    if (dynamicMaxDate && nextStart > dynamicMaxDate) {
+      nextStart = dynamicMaxDate;
+    }
+    if (nextStart !== startDate) {
+      setStartDate(nextStart);
+    }
+    let nextEnd = endDate < nextStart ? nextStart : endDate;
+    if (dynamicMaxDate && nextEnd > dynamicMaxDate) {
+      nextEnd = dynamicMaxDate;
+    }
+    if (nextEnd !== endDate) {
+      setEndDate(nextEnd);
+    }
+  }, [isOpen, dynamicMinStartDate, dynamicMaxDate, startDate, endDate]);
 
   if (!isOpen) return null;
 
@@ -506,15 +651,18 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
     const preDays = selectedLeaveTypeObj?.preDays != null ? Number(selectedLeaveTypeObj.preDays) : null;
     if (diffDays < 0) {
       const daysAgo = Math.abs(diffDays);
-      if (postDays !== null) {
-        if (postDays === 0) {
-          errors.startDate = `${leaveType || 'This'} leave cannot be applied for past dates.`;
-        } else if (daysAgo > postDays) {
-          errors.startDate = `${leaveType || 'This'} leave can only be applied up to ${postDays} day(s) after the leave date.`;
-        }
+      if (postDays === null || postDays === 0) {
+        errors.startDate = `${leaveType || 'This'} leave cannot be applied for past dates.`;
+      } else if (daysAgo > postDays) {
+        errors.startDate = `${leaveType || 'This'} leave can only be applied up to ${postDays} day(s) after the leave date.`;
       }
+    } else if (diffDays > 0 && preDays === 0) {
+      errors.startDate = `${leaveType || 'This'} leave cannot be pre-applied for future dates.`;
     } else if (preDays !== null && preDays > 0 && diffDays < preDays) {
       errors.startDate = `${leaveType || 'This'} leave must be applied at least ${preDays} day(s) in advance.`;
+    }
+    if (dynamicMaxDate && endDate > dynamicMaxDate) {
+      errors.endDate = `${leaveType || 'This'} leave cannot be pre-applied for future dates.`;
     }
     if (endDate < startDate) {
       errors.endDate = 'End date cannot be earlier than start date.';
@@ -566,7 +714,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
           : {}),
         dayBreakdown,
         days: formattedDays,
-        assignedTo: assignedTo || undefined,
+        assignedTo: assignedToIds[0] || undefined,
+        assignedToIds: assignedToIds.length ? assignedToIds : undefined,
         reason: reason.trim(),
       };
 
@@ -606,7 +755,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -638,9 +787,17 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             ref={typeDropdownRef}
             className="relative"
           >
-            <label htmlFor="leave-type-select" className="block text-xs font-bold text-slate-800 mb-1.5">
-              Type
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label htmlFor="leave-type-select" className="text-xs font-bold text-slate-800">
+                Type
+              </label>
+              {fieldErrors.leaveType && (
+                <span className="text-[11px] font-bold text-rose-600 flex items-center gap-1 animate-in fade-in">
+                  <AlertCircle className="w-3 h-3 shrink-0" />
+                  {fieldErrors.leaveType}
+                </span>
+              )}
+            </div>
             <button
               id="leave-type-select"
               type="button"
@@ -677,7 +834,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                     </div>
                   ) : backendLeaveTypes.length === 0 ? (
                     <div className="px-3 py-2.5 text-xs text-slate-400 text-center">
-                      No leave types configured by company
+                      No leave types with available balance
                     </div>
                   ) : (
                     backendLeaveTypes.map((lt) => {
@@ -709,17 +866,11 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
               </div>
             )}
 
-            {fieldErrors.leaveType && (
-              <span className="text-[11px] font-bold text-rose-600 flex items-center gap-1 mt-1 animate-in fade-in">
-                <AlertCircle className="w-3 h-3 shrink-0" />
-                {fieldErrors.leaveType}
-              </span>
-            )}
             {selectedLeaveTypeObj && (selectedLeaveTypeObj.preDays != null || selectedLeaveTypeObj.postDays != null) && (
               <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px]">
                 {selectedLeaveTypeObj.preDays != null && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 font-semibold">
-                    Pre-apply: {selectedLeaveTypeObj.preDays === 0 ? 'Same day OK' : `${selectedLeaveTypeObj.preDays}d advance`}
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                    Pre-apply: {selectedLeaveTypeObj.preDays === 0 ? 'Same day or past only' : `At least ${selectedLeaveTypeObj.preDays}d before`}
                   </span>
                 )}
                 {selectedLeaveTypeObj.postDays != null && (
@@ -731,47 +882,180 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             )}
           </div>
 
-          {approvers.length > 0 && (
-            <div>
-              <label htmlFor="leave-approver-select" className="block text-xs font-bold text-slate-800 mb-1.5">
-                Assign to Team Leader / Approver
-              </label>
-              <ThemedSelect
-                id="leave-approver-select"
-                value={assignedTo}
-                onChange={(e) => setAssignedTo(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] text-xs font-medium text-slate-800 hover:border-[#2d6a4f]/50 cursor-pointer"
-              >
-                <option value="">Auto / HR &amp; Admin</option>
-                {approvers.map((ap) => (
-                  <option key={ap.id} value={ap.id}>
-                    {ap.fullName} ({ap.role === 'TEAM_LEADER' ? 'Team Leader' : ap.role})
-                    {ap.isMyTeamLeader ? ' — Your Team Leader' : ''}
-                  </option>
-                ))}
-              </ThemedSelect>
-            </div>
-          )}
+          <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-slate-800">
+                  Approvers
+                </label>
+                <span
+                  className={
+                    assignedToIds.length > 0
+                      ? 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#e8f5ed] text-[#166534] border border-[#b7e4c7]'
+                      : 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#f0fdf4] text-[#166534] border border-[#bbf7d0]'
+                  }
+                >
+                  {assignedToIds.length > 0 ? `${assignedToIds.length} selected` : 'Default: HR & Admin'}
+                </span>
+              </div>
 
-          <div className="grid grid-cols-2 gap-3">
+              {selectedApprovers.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {selectedApprovers.map((sp) => (
+                    <span
+                      key={sp.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#e8f5ed] text-[#166534] text-[11px] font-medium border border-[#b7e4c7]"
+                    >
+                      <span>{sp.fullName}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAssignedToIds((prev) => prev.filter((id) => id !== sp.id));
+                          setSelectedApprovers((prev) => prev.filter((item) => item.id !== sp.id));
+                        }}
+                        className="text-[#166534]/70 hover:text-[#166534] cursor-pointer"
+                        aria-label={`Remove ${sp.fullName}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="relative">
+                <input
+                  type="text"
+                  value={approverSearch}
+                  onFocus={() => setApproversRequested(true)}
+                  onChange={(e) => {
+                    setApproversRequested(true);
+                    setApproverSearch(e.target.value);
+                    setApproverPage(1);
+                  }}
+                  placeholder="Search employee or role..."
+                  className="w-full h-9 px-3 pr-8 rounded-xl border border-[#dee2e6] bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2d6a4f]"
+                />
+                {approverSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setApproverSearch('');
+                      setApproverPage(1);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {approverSearch.trim() !== '' && (
+                <div className="mt-1.5 rounded-xl border border-[#dee2e6] bg-white overflow-hidden">
+                  <div className="max-h-36 overflow-y-auto divide-y divide-slate-100">
+                    {approversLoading ? (
+                      <div className="py-3 text-center text-[11px] text-slate-400">Searching...</div>
+                    ) : approvers.length === 0 ? (
+                      <div className="py-3 text-center text-[11px] text-slate-400">No employees found</div>
+                    ) : (
+                      approvers.map((ap) => {
+                        const checked = assignedToIds.includes(ap.id);
+                        const roleLabel =
+                          ap.role === 'TEAM_LEADER'
+                            ? 'Team Leader'
+                            : ap.role === 'EMPLOYEE'
+                              ? 'Employee'
+                              : ap.role;
+                        return (
+                          <button
+                            key={ap.id}
+                            type="button"
+                            onClick={() => {
+                              if (checked) {
+                                setAssignedToIds((prev) => prev.filter((id) => id !== ap.id));
+                                setSelectedApprovers((prev) => prev.filter((item) => item.id !== ap.id));
+                              } else {
+                                setAssignedToIds((prev) => [...prev, ap.id]);
+                                setSelectedApprovers((prev) =>
+                                  prev.some((item) => item.id === ap.id)
+                                    ? prev
+                                    : [...prev, { id: ap.id, fullName: ap.fullName, role: ap.role }],
+                                );
+                              }
+                            }}
+                            className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer ${
+                              checked
+                                ? 'bg-[#f0fdf4] text-[#166534] font-medium'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {ap.fullName}{' '}
+                              <span className="text-[11px] text-slate-400 font-normal">({roleLabel})</span>
+                            </span>
+                            <span
+                              className={`w-4 h-4 rounded flex items-center justify-center border shrink-0 ${
+                                checked ? 'bg-[#2d6a4f] border-[#2d6a4f] text-white' : 'border-slate-300 bg-white'
+                              }`}
+                            >
+                              {checked && <Check className="w-3 h-3 stroke-[3]" />}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                  {approverTotalPages > 1 && (
+                    <div className="px-3 py-1.5 border-t border-slate-100 bg-slate-50/70 flex items-center justify-between text-[11px] text-slate-500">
+                      <span>
+                        {approverPage} / {approverTotalPages}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={approverPage <= 1 || approversLoading}
+                          onClick={() => setApproverPage((p) => Math.max(1, p - 1))}
+                          className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          Prev
+                        </button>
+                        <button
+                          type="button"
+                          disabled={approverPage >= approverTotalPages || approversLoading}
+                          onClick={() => setApproverPage((p) => Math.min(approverTotalPages, p + 1))}
+                          className="px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 cursor-pointer"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="leave-start-date" className="block text-xs font-bold text-slate-800 mb-1.5">
-                From
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label htmlFor="leave-start-date" className="text-xs font-bold text-slate-800">
+                  From
+                </label>
+                {fieldErrors.startDate && (
+                  <span className="text-[10px] font-bold text-rose-600 flex items-center gap-1 animate-in fade-in">
+                    <AlertCircle className="w-3 h-3 shrink-0" />
+                    {fieldErrors.startDate}
+                  </span>
+                )}
+              </div>
               <ThemedDatePicker
                 id="leave-start-date"
                 value={startDate}
                 minDate={dynamicMinStartDate}
+                maxDate={dynamicMaxDate}
                 onChange={handleStartDateChange}
                 hasError={Boolean(fieldErrors.startDate)}
                 align="left"
               />
-              {fieldErrors.startDate && (
-                <span className="text-[10px] font-bold text-rose-600 flex items-center gap-1 mt-1 animate-in fade-in">
-                  <AlertCircle className="w-3 h-3 shrink-0" />
-                  {fieldErrors.startDate}
-                </span>
-              )}
             </div>
             <div>
               <div className="flex items-center justify-between mb-1.5">
@@ -789,6 +1073,7 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
                 id="leave-end-date"
                 value={endDate}
                 minDate={startDate}
+                maxDate={dynamicMaxDate}
                 onChange={handleEndDateChange}
                 hasError={Boolean(fieldErrors.endDate)}
                 align="right"
@@ -830,13 +1115,8 @@ export const LeaveModal: React.FC<LeaveModalProps> = ({ isOpen, onClose, onRefre
             {isHalfDay && (
               <div className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-200 space-y-2 animate-in fade-in duration-150">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1.5">
-                    <CalendarDays className="w-3.5 h-3.5 text-[#2d6a4f]" />
-                    <span>Day-Wise Session Selection</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-[#1b4332]">
-                    Total: {totalDaysCount} {totalDaysCount === 1 ? 'day' : 'days'}
-                  </span>
+                 
+                 
                 </div>
 
                 <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5 [scrollbar-width:thin]">

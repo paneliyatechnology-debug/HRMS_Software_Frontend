@@ -294,6 +294,25 @@ export const ChatCallOverlay: React.FC<{
     setCall(null);
   }, [socket, cleanupMedia]);
 
+  // Auto-end ringing call (both outgoing & incoming) after 30 seconds if not answered
+  useEffect(() => {
+    if (!call || call.status !== 'ringing') return;
+    const timer = window.setTimeout(() => {
+      if (call.direction === 'outgoing') {
+        onToast({
+          title: 'No Answer',
+          message: `${call.peerName} did not answer. Call ended.`,
+          type: 'info',
+        });
+        endCall();
+      } else {
+        cleanupMedia();
+        setCall(null);
+      }
+    }, 30000);
+    return () => window.clearTimeout(timer);
+  }, [call?.callId, call?.direction, call?.status, call?.peerName, endCall, cleanupMedia, onToast]);
+
   const getUserMediaSafe = useCallback(async (callType: 'audio' | 'video'): Promise<MediaStream> => {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       throw new Error('Camera/Mic requires HTTPS (or localhost). HTTP LAN IP is blocked by browser.');
@@ -624,7 +643,7 @@ export const ChatCallOverlay: React.FC<{
 
   // Full Active / Outgoing Call Modal
   return (
-    <div className="fixed inset-0 z-[300] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[300] bg-slate-950/80 flex items-center justify-center p-4">
       <audio ref={remoteAudioRef} autoPlay playsInline />
       <div className="relative w-full max-w-2xl rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-2xl overflow-hidden flex flex-col">
         {/* Top bar */}
@@ -691,7 +710,7 @@ export const ChatCallOverlay: React.FC<{
               )}
               <h3 className="text-lg font-bold">{call.peerName}</h3>
               <p className="text-xs text-emerald-300 mt-1">
-                {call.status === 'connected' ? `Voice Call · ${fmtDuration(elapsedSec)}` : 'Ringing...'}
+                {call.status === 'connected' ? `Voice Call Â· ${fmtDuration(elapsedSec)}` : 'Ringing...'}
               </p>
             </div>
           )}

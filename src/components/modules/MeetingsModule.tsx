@@ -28,6 +28,7 @@ import { useSocket } from '../../context/SocketContext';
 import { Employee } from '../../types/hrms';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { ThemedDateInput, ThemedSelect } from '../common/ThemedControls';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 const MEETING_TIME_SLOTS = Array.from({ length: 24 * 4 }, (_, idx) => {
   const totalMins = idx * 15;
@@ -104,7 +105,7 @@ function formatTimeRange(startIso: string, endIso: string, tz: string): string {
       minute: '2-digit',
       hour12: true,
     });
-    return `${fmt.format(new Date(startIso))} – ${fmt.format(new Date(endIso))}`;
+    return `${fmt.format(new Date(startIso))} - ${fmt.format(new Date(endIso))}`;
   } catch {
     return '';
   }
@@ -131,6 +132,13 @@ export const MeetingsModule: React.FC = () => {
   const [typeFilter, setTypeFilter] = useState<'ALL' | 'INSTANT' | 'SCHEDULED' | 'RECURRING'>('ALL');
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const newMenuRef = useRef<HTMLDivElement | null>(null);
+  const [meetingConfirm, setMeetingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [meetingConfirmBusy, setMeetingConfirmBusy] = useState(false);
 
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -160,6 +168,9 @@ export const MeetingsModule: React.FC = () => {
   const [detailData, setDetailData] = useState<any | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
+
   const loadMeetings = useCallback(async () => {
     setLoading(true);
     try {
@@ -170,7 +181,7 @@ export const MeetingsModule: React.FC = () => {
       setMeetings(Array.isArray(mRes?.meetings) ? mRes.meetings : []);
       if (Array.isArray(empRes)) setEmployees(empRes);
     } catch (err: any) {
-      showToast({
+      showToastRef.current({
         title: 'Meetings',
         message: err?.response?.data?.message || err?.message || 'Could not load meetings.',
         type: 'error',
@@ -178,7 +189,7 @@ export const MeetingsModule: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => {
     loadMeetings();
@@ -468,9 +479,9 @@ export const MeetingsModule: React.FC = () => {
           {/* 3. Meeting Actions */}
           <div className="space-y-4">
             <img
-              src="/images/meetings/video-meeting-illustration.png"
+              src="/images/meetings/team-meeting-illustration.jpg"
               alt="Video Meeting"
-              className="w-full max-w-[340px] h-auto object-contain mx-auto select-none pointer-events-none"
+              className="w-full max-w-[340px] h-auto object-contain mx-auto rounded-2xl select-none pointer-events-none"
             />
 
             <div className="space-y-2.5">
@@ -562,7 +573,7 @@ export const MeetingsModule: React.FC = () => {
           </div>
         </div>
 
-        {/* Right Section (70%) — 5. Meetings Dashboard */}
+        {/* Right Section (70%) - 5. Meetings Dashboard */}
         <div className="lg:col-span-7 p-4 sm:p-6 bg-white space-y-4 border-t lg:border-t-0 border-[#E2EAE5]">
           {/* Status Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#EEF2F0]">
@@ -635,7 +646,7 @@ export const MeetingsModule: React.FC = () => {
               <ThemedSelect
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value as any)}
-                className="h-[38px] px-3.5 rounded-xl border border-[#E2E8E5] bg-white text-xs font-semibold text-[#111827] hover:border-[#166534]/40 cursor-pointer"
+                className="h-8 px-2.5 rounded-xl border border-[#E2E8E5] bg-white text-xs font-semibold text-[#111827] hover:border-[#166534]/40 cursor-pointer"
               >
                 <option value="ALL">All Meetings</option>
                 <option value="INSTANT">Instant</option>
@@ -782,9 +793,16 @@ export const MeetingsModule: React.FC = () => {
                           {m.effectiveStatus === 'LIVE' && (
                             <button
                               type="button"
-                              onClick={async () => {
-                                await api.endMeeting(m.id);
-                                await loadMeetings();
+                              onClick={() => {
+                                setMeetingConfirm({
+                                  title: 'End Meeting',
+                                  message: `Are you sure you want to end "${m.title}" for everyone?`,
+                                  confirmLabel: 'End Meeting',
+                                  onConfirm: async () => {
+                                    await api.endMeeting(m.id);
+                                    await loadMeetings();
+                                  },
+                                });
                               }}
                               className="h-[38px] px-3 rounded-[12px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 inline-flex items-center gap-1 cursor-pointer"
                               title="End meeting for everyone"
@@ -796,9 +814,16 @@ export const MeetingsModule: React.FC = () => {
 
                           <button
                             type="button"
-                            onClick={async () => {
-                              await api.cancelMeeting(m.id);
-                              await loadMeetings();
+                            onClick={() => {
+                              setMeetingConfirm({
+                                title: 'Cancel Meeting',
+                                message: `Are you sure you want to cancel "${m.title}"?`,
+                                confirmLabel: 'Cancel Meeting',
+                                onConfirm: async () => {
+                                  await api.cancelMeeting(m.id);
+                                  await loadMeetings();
+                                },
+                              });
                             }}
                             className="h-[38px] w-[38px] rounded-[12px] border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer"
                             title="Cancel Meeting"
@@ -849,7 +874,7 @@ export const MeetingsModule: React.FC = () => {
 
       {/* Create / Reschedule Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[200] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[200] bg-slate-900/40 flex items-center justify-center p-4">
           <form
             onSubmit={handleSubmitForm}
             className="bg-white rounded-[20px] border border-[#E2E8E5] shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4"
@@ -868,7 +893,7 @@ export const MeetingsModule: React.FC = () => {
             </div>
 
             {!editingMeeting && (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-2">
                 {(['INSTANT', 'SCHEDULED', 'RECURRING'] as const).map((t) => (
                   <button
                     key={t}
@@ -1092,7 +1117,7 @@ export const MeetingsModule: React.FC = () => {
 
       {/* Details, Attendance & Host Approval Modal */}
       {detailData && (
-        <div className="fixed inset-0 z-[200] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[200] bg-slate-900/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-[20px] border border-[#E2E8E5] shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#EEF2F0]">
               <div>
@@ -1123,8 +1148,8 @@ export const MeetingsModule: React.FC = () => {
                       <div className="min-w-0">
                         <p className="font-bold text-[#111827] truncate">{p.userName}</p>
                         <p className="text-[11px] text-[#64748B]">
-                          {p.role} · {p.approvalStatus}
-                          {p.durationSec > 0 ? ` · ${Math.round(p.durationSec / 60)}m` : ''}
+                          {p.role} Â· {p.approvalStatus}
+                          {p.durationSec > 0 ? ` Â· ${Math.round(p.durationSec / 60)}m` : ''}
                         </p>
                       </div>
                       {detailData.access?.isHost && p.role !== 'HOST' && (
@@ -1168,7 +1193,7 @@ export const MeetingsModule: React.FC = () => {
                   {detailData.occurrences.map((o: any) => (
                     <div key={o.id} className="p-3 flex items-center justify-between text-xs">
                       <span className="font-semibold text-[#111827]">
-                        #{o.occurrenceIndex + 1} · {o.occurrenceDate}
+                        #{o.occurrenceIndex + 1} Â· {o.occurrenceDate}
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#F6F8F7] text-[#64748B]">
                         {o.status}
@@ -1183,10 +1208,30 @@ export const MeetingsModule: React.FC = () => {
       )}
 
       {loadingDetail && (
-        <div className="fixed bottom-5 right-5 z-50 px-4 py-2 rounded-xl bg-[#111827] text-white text-xs shadow-lg">
+        <div className="fixed bottom-5 right-5 z-50 px-3 py-1 rounded-xl bg-[#111827] text-white text-xs shadow-lg">
           Loading meeting details...
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(meetingConfirm)}
+        title={meetingConfirm?.title || 'Confirm Action'}
+        message={meetingConfirm?.message || 'Are you sure?'}
+        confirmLabel={meetingConfirm?.confirmLabel || 'Confirm'}
+        variant="danger"
+        busy={meetingConfirmBusy}
+        onCancel={() => setMeetingConfirm(null)}
+        onConfirm={async () => {
+          if (!meetingConfirm) return;
+          setMeetingConfirmBusy(true);
+          try {
+            await meetingConfirm.onConfirm();
+          } finally {
+            setMeetingConfirmBusy(false);
+            setMeetingConfirm(null);
+          }
+        }}
+      />
     </div>
   );
 };

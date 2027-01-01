@@ -28,6 +28,7 @@ import { api } from '../../lib/api';
 import { getSharpAvatarUrl } from '../../lib/imageUtils';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { ThemedSelect } from '../common/ThemedControls';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 
 interface TeamDirectoryModuleProps {
   employees?: Employee[];
@@ -93,6 +94,17 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
     }
   }, [selectedPerson]);
 
+  useEffect(() => {
+    const onModuleHome = (e: Event) => {
+      const detail = (e as CustomEvent<{ module?: string }>).detail;
+      if (!detail?.module || detail.module === 'directory') {
+        setSelectedPerson(null);
+      }
+    };
+    window.addEventListener('hrms_module_home', onModuleHome);
+    return () => window.removeEventListener('hrms_module_home', onModuleHome);
+  }, []);
+
   const PAGE_SIZE = 10;
 
   const normalizeRoleLabel = (rawRole?: string) => {
@@ -108,14 +120,11 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const [myTeamsRes, allTeamsRes, deptsRes, desigsRes, directRes, staffRes, dashRes, companyRes, directoryUsersRes] = await Promise.all([
+      const [myTeamsRes, allTeamsRes, deptsRes, desigsRes, companyRes, directoryUsersRes] = await Promise.all([
         api.listMyTeams().catch(() => null),
         api.listTeams().catch(() => null),
         api.getDepartments().catch(() => []),
         api.getDesignations().catch(() => []),
-        api.listDirectChats().catch(() => null),
-        api.listStaffThreads().catch(() => null),
-        api.getDashboard().catch(() => null),
         api.getMyCompany().catch(() => null),
         api.listCompanyDirectory().catch(() => []),
       ]);
@@ -219,9 +228,9 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         .filter(Boolean);
       setDesignationsMeta(Array.from(new Set(rawDesigs)));
 
-      const directList = extractList(directRes);
-      const staffList = extractList(staffRes, 'staff');
-      const dashStaff = Array.isArray((dashRes as any)?.employees) ? (dashRes as any).employees : [];
+      const directList: any[] = [];
+      const staffList: any[] = [];
+      const dashStaff: any[] = [];
       const userCompId = String((user as any)?.companyId || '').trim();
       const directoryUsers = (Array.isArray(directoryUsersRes) ? directoryUsersRes : []).filter((u: any) =>
         !userCompId || !u?.companyId || String(u.companyId) === userCompId
@@ -512,25 +521,11 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
   }, [teamOptions, teamsMeta, people]);
 
   const handleExportCsv = () => {
-    const headers = ['Name', 'Designation', 'Department', 'Team', 'Reports To', 'Status'];
-    const rows = filteredPeople.map((p) => [
-      p.name,
-      p.designation,
-      p.department,
-      p.teamName,
-      p.reportingManagerName,
-      p.status,
-    ]);
-    const csv = [headers, ...rows]
-      .map((row) => row.map((cell) => `"${String(cell || '').replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'company-directory.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    void api
+      .exportUsersCsv({
+        ...(appliedSearch.trim() ? { search: appliedSearch.trim() } : {}),
+      })
+      .catch(() => {});
   };
 
   const applySearchNow = (e?: React.FormEvent) => {
@@ -589,7 +584,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
           <button
             type="button"
             onClick={() => setSelectedPerson(null)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-emerald-200/90 text-xs font-semibold text-[#1b4332] hover:bg-emerald-50 shadow-2xs transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200/90 text-xs font-semibold text-[#1b4332] hover:bg-emerald-50 shadow-2xs transition cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Directory</span>
@@ -646,7 +641,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                     <a
                       href={`mailto:${selectedPerson.email}`}
                       title={`Email ${selectedPerson.email}`}
-                      className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200 text-[#1b4332] hover:bg-emerald-50 hover:border-emerald-300 flex items-center justify-center transition"
+                      className="w-9 h-8 rounded-full bg-slate-50 border border-slate-200 text-[#1b4332] hover:bg-emerald-50 hover:border-emerald-300 flex items-center justify-center transition"
                     >
                       <Mail className="w-4 h-4" />
                     </a>
@@ -655,7 +650,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                     <a
                       href={`tel:${selectedPerson.phone}`}
                       title={`Call ${selectedPerson.phone}`}
-                      className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200 text-[#1b4332] hover:bg-emerald-50 hover:border-emerald-300 flex items-center justify-center transition"
+                      className="w-9 h-8 rounded-full bg-slate-50 border border-slate-200 text-[#1b4332] hover:bg-emerald-50 hover:border-emerald-300 flex items-center justify-center transition"
                     >
                       <Phone className="w-4 h-4" />
                     </a>
@@ -670,7 +665,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                         })
                       }
                       title={`Chat with ${selectedPerson.name}`}
-                      className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200 text-[#1b4332] hover:bg-emerald-50 hover:border-emerald-300 flex items-center justify-center transition cursor-pointer"
+                      className="w-9 h-8 rounded-full bg-slate-50 border border-slate-200 text-[#1b4332] hover:bg-emerald-50 hover:border-emerald-300 flex items-center justify-center transition cursor-pointer"
                     >
                       <MessageSquare className="w-4 h-4" />
                     </button>
@@ -684,7 +679,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                       setTimeout(() => setCopiedId(false), 1800);
                     }}
                     title="Copy details"
-                    className="w-9 h-9 rounded-full bg-slate-50 border border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-[#1b4332] hover:border-emerald-300 flex items-center justify-center transition cursor-pointer"
+                    className="w-9 h-8 rounded-full bg-slate-50 border border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-[#1b4332] hover:border-emerald-300 flex items-center justify-center transition cursor-pointer"
                   >
                     {copiedId ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
                   </button>
@@ -782,7 +777,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 text-xs">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                         <Briefcase className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -792,7 +787,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                         <Building2 className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -802,7 +797,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                         <Users className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -812,7 +807,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                         <Calendar className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -824,7 +819,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                         <Mail className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -836,7 +831,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                     </div>
 
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                         <Phone className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -888,7 +883,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                         <button
                           type="button"
                           onClick={() => openProfile(managerPerson)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 hover:text-[#1b4332] text-xs font-semibold text-slate-700 transition shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 hover:text-[#1b4332] text-xs font-semibold text-slate-700 transition shrink-0 cursor-pointer"
                         >
                           <span>View Profile</span>
                           <span>&rarr;</span>
@@ -926,10 +921,10 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                               <img
                                 src={getSharpAvatarUrl(peer.avatarUrl, 128)}
                                 alt={peer.name}
-                                className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                                className="w-9 h-8 rounded-full object-cover border border-slate-200 shrink-0"
                               />
                             ) : (
-                              <div className="w-9 h-9 rounded-full bg-[#d8f3dc] text-[#1b4332] text-xs font-bold flex items-center justify-center shrink-0">
+                              <div className="w-9 h-8 rounded-full bg-[#d8f3dc] text-[#1b4332] text-xs font-bold flex items-center justify-center shrink-0">
                                 {pInit}
                               </div>
                             )}
@@ -993,7 +988,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
             setDesigFilter('All');
             setTeamFilter('All');
           }}
-          className="text-left bg-white rounded-[14px] border border-[#E2EAE5] px-4 py-3 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-3.5"
+          className="text-left bg-white rounded-[14px] border border-[#E2EAE5] px-2.5 py-1 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-3.5"
         >
           <div className="w-10 h-10 rounded-xl bg-[#EAF6EE] border border-[#D4ECDC] flex items-center justify-center shrink-0">
             <img src="/images/team-directory/assets/employee.svg" alt="" aria-hidden="true" className="w-5 h-5 object-contain" />
@@ -1007,7 +1002,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('department')}
-          className="text-left bg-white rounded-[14px] border border-[#E2EAE5] px-4 py-3 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-3.5"
+          className="text-left bg-white rounded-[14px] border border-[#E2EAE5] px-2.5 py-1 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-3.5"
         >
           <div className="w-10 h-10 rounded-xl bg-[#EAF6EE] border border-[#D4ECDC] flex items-center justify-center shrink-0">
             <img src="/images/team-directory/assets/department.svg" alt="" aria-hidden="true" className="w-5 h-5 object-contain" />
@@ -1021,7 +1016,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
         <button
           type="button"
           onClick={() => setActiveTab('team')}
-          className="text-left bg-white rounded-[14px] border border-[#E2EAE5] px-4 py-3 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-3.5"
+          className="text-left bg-white rounded-[14px] border border-[#E2EAE5] px-2.5 py-1 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-3.5"
         >
           <div className="w-10 h-10 rounded-xl bg-[#EAF6EE] border border-[#D4ECDC] flex items-center justify-center shrink-0">
             <img src="/images/team-directory/assets/team.svg" alt="" aria-hidden="true" className="w-5 h-5 object-contain" />
@@ -1066,25 +1061,26 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
       {/* 4. Single Horizontal Search & Filter Row */}
       <form onSubmit={applySearchNow} className="relative z-10 flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="flex items-center gap-2 flex-1 min-w-0">
-          <div className="relative flex-1 min-w-0">
-            <Search className="w-[18px] h-[18px] text-[#64748B] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => {
-                setSearchInput(e.target.value);
-                setAppliedSearch(e.target.value);
-              }}
-              placeholder="Search employees by name..."
-              className="w-full h-[46px] xl:h-[50px] pl-11 pr-4 rounded-[12px] border border-[#E2EAE5] bg-white text-[14px] text-[#111827] placeholder:text-[#64748B] focus:outline-none focus:border-[#166534]"
-            />
-          </div>
+          <ExpandableSearchButton
+            value={searchInput}
+            onChange={(val) => {
+              setSearchInput(val);
+              setAppliedSearch(val);
+              const q = val.trim();
+              void api.listUsers({ search: q || undefined, limit: 100 }).catch(() => null);
+              void api.listTeams(q ? { search: q } : undefined).catch(() => null);
+            }}
+            placeholder="Search employees by name..."
+            buttonLabel="Search"
+            buttonClassName="h-9 xl:h-10 rounded-[12px] border-[#E2EAE5] text-[#111827]"
+            inputClassName="h-9 xl:h-10 rounded-[12px] border-[#E2EAE5]"
+          />
 
           <button
             type="button"
             onClick={handleExportCsv}
             disabled={filteredPeople.length === 0}
-            className="sm:hidden shrink-0 inline-flex items-center gap-1.5 px-3.5 h-[46px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] shadow-xs transition cursor-pointer disabled:opacity-50"
+            className="sm:hidden shrink-0 inline-flex items-center gap-1.5 px-3.5 h-8 rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] shadow-xs transition cursor-pointer disabled:opacity-50"
           >
             <Download className="w-4 h-4 text-[#166534]" />
             <span>Export</span>
@@ -1099,7 +1095,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 setDeptFilter(e.target.value);
                 setActiveTab('all');
               }}
-              className="w-full h-[46px] xl:h-[50px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
+              className="w-full h-9 xl:h-10 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
             >
               <option value="All">All Departments</option>
               {departmentOptions.map((d) => (
@@ -1117,7 +1113,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 setTeamFilter(e.target.value);
                 setActiveTab('all');
               }}
-              className="w-full h-[46px] xl:h-[50px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
+              className="w-full h-9 xl:h-10 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
             >
               <option value="All">All Teams</option>
               {teamOptions.map((t) => (
@@ -1135,7 +1131,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 setStatusFilter(e.target.value);
                 setActiveTab('all');
               }}
-              className="w-full h-[46px] xl:h-[50px] px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
+              className="w-full h-9 xl:h-10 px-3.5 rounded-[12px] border border-[#E2EAE5] bg-white text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#166534] cursor-pointer"
             >
               <option value="All">All Status</option>
               <option value="Active">Active</option>
@@ -1145,7 +1141,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
 
           <button
             type="submit"
-            className="sm:col-span-3 lg:w-auto h-[46px] xl:h-[50px] px-5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer shadow-xs shrink-0 whitespace-nowrap"
+            className="sm:col-span-3 lg:w-auto h-9 xl:h-10 px-5 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition cursor-pointer shadow-xs shrink-0 whitespace-nowrap"
           >
             <Search className="w-4 h-4 shrink-0" />
             <span>Search</span>
@@ -1244,7 +1240,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                 setTeamFilter('All');
                 setStatusFilter('All');
               }}
-              className="mt-2 px-4 py-2 rounded-[12px] bg-[#E5F5EB] text-[#166534] text-xs font-semibold cursor-pointer"
+              className="mt-2 px-3 py-1 rounded-[12px] bg-[#E5F5EB] text-[#166534] text-xs font-semibold cursor-pointer"
             >
               Reset Filters
             </button>
@@ -1323,7 +1319,7 @@ export const TeamDirectoryModule: React.FC<TeamDirectoryModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => openProfile(person)}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full border border-[#CBEAD8] bg-[#F2FBF5] hover:bg-[#166534] hover:border-[#166534] hover:text-white text-[13px] xl:text-[14px] font-semibold text-[#166534] transition shrink-0 cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full border border-[#CBEAD8] bg-[#F2FBF5] hover:bg-[#166534] hover:border-[#166534] hover:text-white text-[13px] xl:text-[14px] font-semibold text-[#166534] transition shrink-0 cursor-pointer"
                     >
                       <span>View Profile</span>
                       <ArrowRight className="w-3.5 h-3.5" />

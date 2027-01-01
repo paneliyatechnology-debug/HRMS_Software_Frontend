@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
+import { ConfirmDialog } from './common/ConfirmDialog';
 import {
   Menu,
   Bell,
@@ -120,7 +121,7 @@ export const Header: React.FC<HeaderProps> = ({
     unreadNoticesCount,
     markNoticeRead,
     markAllNoticesRead,
-    clearNotices,
+    refreshNotices,
     showToast,
   } = useSocket();
   const {
@@ -133,7 +134,19 @@ export const Header: React.FC<HeaderProps> = ({
   } = useWorkSession();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [breakConfirmAction, setBreakConfirmAction] = useState<'start_break' | 'resume_work' | null>(null);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [logoutLoading, setLogoutLoading] = useState(false);
   const [subRoute, setSubRoute] = useState<{ title: string; onBack?: () => void } | null>(null);
+  const [wfhPendingCount, setWfhPendingCount] = useState(0);
+
+  useEffect(() => {
+    const onWfhCount = (e: Event) => {
+      const count = Number((e as CustomEvent).detail || 0);
+      setWfhPendingCount(Number.isFinite(count) ? count : 0);
+    };
+    window.addEventListener('hrms_wfh_pending_count', onWfhCount);
+    return () => window.removeEventListener('hrms_wfh_pending_count', onWfhCount);
+  }, []);
 
   useEffect(() => {
     setSubRoute(null);
@@ -225,10 +238,16 @@ export const Header: React.FC<HeaderProps> = ({
   useEffect(() => {
     let isMounted = true;
 
-    if (company && company.name) {
+    const cachedProfileCompany = (user as { companyProfile?: { name?: string; logoUrl?: string; adminAvatarUrl?: string; avatarUrl?: string; logo?: string } } | null)?.companyProfile;
+    const resolvedCompany = company?.name ? company : cachedProfileCompany?.name ? cachedProfileCompany : null;
+    if (resolvedCompany && resolvedCompany.name) {
       setCompanyInfo({
-        name: company.name.replace(/\s+Inc\.?$/i, '').trim(),
-        logoUrl: company.logoUrl,
+        name: resolvedCompany.name.replace(/\s+Inc\.?$/i, '').trim(),
+        logoUrl:
+          resolvedCompany.logoUrl ||
+          (resolvedCompany as any).adminAvatarUrl ||
+          (resolvedCompany as any).avatarUrl ||
+          (resolvedCompany as any).logo,
       });
       return;
     }
@@ -423,8 +442,8 @@ export const Header: React.FC<HeaderProps> = ({
       case 'organization':
         return {
           title:
-            activeSubTab === 'departments'
-              ? 'Departments & Roles'
+            activeSubTab === 'departments' || activeSubTab === 'teams'
+              ? 'Employees'
               : activeSubTab === 'designations'
                 ? 'Designations'
                 : 'About Organisation',
@@ -468,18 +487,18 @@ export const Header: React.FC<HeaderProps> = ({
   }, [activeModule, activeSubTab, portalMode, user?.firstName, pageTitle]);
 
   return (
-    <header className="min-h-[56px] sm:min-h-[66px] pt-[env(safe-area-inset-top)] bg-white border-b border-[#e9ecef] px-2 sm:px-6 flex items-center justify-between sticky top-0 z-30 select-none shadow-2xs">
+    <header className="min-h-[56px] sm:min-h-[66px] pt-[env(safe-area-inset-top)] bg-white border-b border-[#e9ecef] px-2 sm:px-6 flex items-center justify-between sticky top-0 z-40 select-none shadow-2xs">
       {/* Left: Mobile Toggle, Back Button (nested pages), Brand Logo & Page Heading */}
       <div className="flex items-center gap-1.5 sm:gap-4 shrink-0 min-w-0">
         <button
           onClick={onOpenSidebar}
-          className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-[10px] text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] lg:hidden transition-colors cursor-pointer shrink-0 active:scale-95"
+          className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-[10px] text-[#343a40] hover:text-[#212529] hover:bg-[#f8f9fa] md:hidden transition-colors cursor-pointer shrink-0 active:scale-95"
           title="Toggle navigation drawer"
           aria-label="Toggle navigation drawer"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div className={`flex items-center gap-2 lg:hidden min-w-0 transition-all duration-300 ${isScrolled ? 'max-w-[32px]' : 'max-w-[140px] min-[400px]:max-w-[190px] sm:max-w-none'}`}>
+        <div className={`flex items-center gap-2 md:hidden min-w-0 transition-all duration-300 ${isScrolled ? 'max-w-[32px]' : 'max-w-[140px] min-[400px]:max-w-[190px] sm:max-w-none'}`}>
           <div className={`w-7 h-7 rounded-[8px] bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800 text-xs shadow-xs shrink-0 overflow-hidden ${companyLogo ? '' : 'p-0.5'}`}>
             {companyLogo ? (
               <img
@@ -542,6 +561,25 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right: Actions, Notifications, Profile */}
       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {activeModule === 'attendance' && (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('hrms_open_wfh_modal'))}
+            className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-[10px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-[#111827] text-xs font-semibold shadow-2xs transition-colors cursor-pointer shrink-0"
+          >
+            <Home className="w-3.5 h-3.5 text-[#166534]" />
+            <span className="hidden sm:inline">
+              {portalMode === 'employee' && !['ADMIN', 'HR', 'MANAGER', 'TEAM_LEADER', 'SUPERVISOR', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase())
+                ? 'Request WFH'
+                : 'WFH Requests'}
+            </span>
+            {wfhPendingCount > 0 && portalMode === 'admin' && (
+              <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold inline-flex items-center justify-center">
+                {wfhPendingCount}
+              </span>
+            )}
+          </button>
+        )}
         {activeModule === 'tasks' && canManageTasks(user) && (
           <button
             type="button"
@@ -844,7 +882,13 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             id="btn-header-notifications"
             type="button"
-            onClick={() => setNotificationsOpen((open) => !open)}
+            onClick={() => {
+              setNotificationsOpen((open) => {
+                const next = !open;
+                if (next) void refreshNotices();
+                return next;
+              });
+            }}
             className={`group relative inline-flex items-center justify-center active:scale-95 border shadow-2xs transition-all cursor-pointer shrink-0 ${
               portalMode === 'admin' ? 'p-2 rounded-[10px]' : 'w-9 h-9 rounded-full'
             } ${
@@ -870,7 +914,7 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </button>
           {notificationsOpen && (
-            <div className="absolute right-0 top-11 z-50 w-[320px] max-w-[80vw] rounded-2xl border border-[#dee2e6] bg-white shadow-xl overflow-hidden">
+            <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[62px] sm:top-11 z-50 sm:w-[340px] max-w-[calc(100vw-24px)] rounded-2xl border border-[#dee2e6] bg-white shadow-xl overflow-hidden">
               <div className="px-3 py-2 border-b border-[#e9ecef] flex items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-[#212529]">Notifications</p>
                 {notices.length > 0 && (
@@ -880,9 +924,6 @@ export const Header: React.FC<HeaderProps> = ({
                         Mark all read
                       </button>
                     )}
-                    <button type="button" onClick={clearNotices} className="text-[11px] font-semibold text-[#2d6a4f] cursor-pointer">
-                      Clear
-                    </button>
                   </div>
                 )}
               </div>
@@ -916,9 +957,11 @@ export const Header: React.FC<HeaderProps> = ({
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-semibold text-[#212529] truncate">{notice.title}</p>
                         <p className="text-[12px] text-[#495057] line-clamp-2">{notice.message}</p>
-                        {notice.createdAt && (
+                        {(notice.displayDate || notice.createdAt) && (
                           <p className="text-[10px] text-[#868e96] mt-0.5">
-                            {new Date(notice.createdAt).toLocaleString()}
+                            {notice.displayDate && notice.displayTime
+                              ? `${notice.displayDate} · ${notice.displayTime}`
+                              : new Date(notice.createdAt).toLocaleString()}
                           </p>
                         )}
                       </div>
@@ -942,7 +985,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <img
                   src={getSharpAvatarUrl(user.avatarUrl, 128)}
                   alt={user.firstName || 'User'}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-cover object-top"
                 />
               ) : (
                 <>{readableInitials(user.firstName, user.lastName, user.email)}</>
@@ -960,11 +1003,11 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {profileMenuOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-[13px] bg-white border border-[#e9ecef] shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute right-0 mt-2 w-56 max-w-[calc(100vw-24px)] rounded-[13px] bg-white border border-[#e9ecef] shadow-xl py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
               <div className="px-3.5 py-2.5 border-b border-[#f8f9fa] flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-full bg-[#f8f9fa] text-[#343a40] font-bold text-xs flex items-center justify-center shrink-0 border border-[#dee2e6] overflow-hidden">
                   {user.avatarUrl ? (
-                    <img src={getSharpAvatarUrl(user.avatarUrl, 128)} alt="Avatar" className="w-full h-full object-cover" />
+                    <img src={getSharpAvatarUrl(user.avatarUrl, 128)} alt="Avatar" className="w-full h-full object-cover object-top" />
                   ) : (
                     <>{readableInitials(user.firstName, user.lastName, user.email)}</>
                   )}
@@ -1027,8 +1070,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={() => {
                   setProfileMenuOpen(false);
-                  logout();
-                  router.push('/login');
+                  setLogoutConfirmOpen(true);
                 }}
                 className="w-full px-3.5 py-2 text-left text-xs font-semibold text-[#ef4444] hover:bg-[#fee2e2] flex items-center gap-2 transition-colors cursor-pointer"
               >
@@ -1040,6 +1082,32 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
+      <ConfirmDialog
+        isOpen={logoutConfirmOpen}
+        title="Sign Out"
+        message="Are you sure you want to sign out of your account?"
+        confirmLabel={logoutLoading ? 'Signing Out...' : 'Sign Out'}
+        cancelLabel="Cancel"
+        variant="danger"
+        onCancel={() => {
+          if (!logoutLoading) setLogoutConfirmOpen(false);
+        }}
+        onConfirm={async () => {
+          setLogoutLoading(true);
+          try {
+            await logout();
+            if (typeof window !== 'undefined') {
+              window.location.replace('/login');
+            } else {
+              router.replace('/login');
+            }
+          } finally {
+            setLogoutLoading(false);
+            setLogoutConfirmOpen(false);
+          }
+        }}
+      />
+
       {typeof document !== 'undefined' &&
         breakConfirmAction &&
         createPortal(
@@ -1047,7 +1115,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => {
               if (!punchActionLoading) setBreakConfirmAction(null);
             }}
-            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/25 backdrop-blur-sm animate-in fade-in duration-150"
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/25 animate-in fade-in duration-150"
           >
             <div
               onClick={(e) => e.stopPropagation()}

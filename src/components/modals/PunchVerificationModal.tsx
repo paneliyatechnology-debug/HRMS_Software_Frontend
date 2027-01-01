@@ -105,7 +105,7 @@ export const PunchVerificationModal: React.FC<PunchVerificationModalProps> = ({
               </span>
             </div>
             <span className="font-mono text-xs font-bold bg-white px-2 py-0.5 rounded-lg border border-slate-200 shadow-2xs inline-flex items-center gap-1 text-slate-700">
-              <Clock className="w-3 h-3 text-slate-400" /> {time || '—'}
+              <Clock className="w-3 h-3 text-slate-400" /> {time || '-'}
             </span>
           </div>
 
@@ -196,7 +196,7 @@ export const PunchVerificationModal: React.FC<PunchVerificationModalProps> = ({
                   <div className="flex items-center justify-between">
                     <span className="text-slate-500 font-medium">Accuracy Radius:</span>
                     <span className="font-mono text-slate-600 text-[11px]">
-                      ±{coords.accuracy} m
+                      Â±{coords.accuracy} m
                     </span>
                   </div>
                 )}
@@ -273,7 +273,7 @@ export const PunchVerificationModal: React.FC<PunchVerificationModalProps> = ({
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
-        className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+        className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
       >
         <div
           onClick={(e) => e.stopPropagation()}
@@ -405,7 +405,7 @@ export const PunchVerificationModal: React.FC<PunchVerificationModalProps> = ({
       {expandedPhoto && (
         <div
           onClick={() => setExpandedPhoto(null)}
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in cursor-zoom-out"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-900/15 animate-in fade-in cursor-zoom-out"
         >
           <div className="relative max-w-2xl max-h-[90vh] bg-slate-950 rounded-2xl border border-slate-700 overflow-hidden shadow-2xl">
             <button

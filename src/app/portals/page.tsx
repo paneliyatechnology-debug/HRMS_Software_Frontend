@@ -341,7 +341,7 @@ export default function PortalsPage() {
                     <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-[0_28px_56px_-14px_rgba(27,67,50,0.2)] space-y-5">
                       <div className="flex items-center justify-between pb-4 border-b border-slate-100">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-1 shadow-2xs">
+                          <div className="w-10 h-10 rounded-xl flex items-center justify-center p-0.5">
                             <img src="/logo.png" alt="Logo" className="w-full h-full object-contain" />
                           </div>
                           <div>

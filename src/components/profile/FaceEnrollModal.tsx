@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, Loader2, RotateCcw, ScanFace, ShieldAlert, X } from 'lucide-react';
@@ -53,7 +53,7 @@ export const FaceEnrollModal: React.FC<{
     setSamples([]);
     setError(null);
     setDone(false);
-    setStatus('Starting camera…');
+    setStatus('Starting cameraâ€¦');
 
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
@@ -91,7 +91,7 @@ export const FaceEnrollModal: React.FC<{
     try {
       const blob = await captureBlob(videoRef.current);
       if (!blob) throw new Error('Camera frame not ready.');
-      setStatus('Checking face quality & liveness…');
+      setStatus('Checking face quality & livenessâ€¦');
       const analysis = await api.analyzeFaceFrame(blob, true);
       if (!analysis.ok) {
         setError(analysis.message || 'Face quality check failed.');
@@ -122,7 +122,7 @@ export const FaceEnrollModal: React.FC<{
         setStepIdx(nextIdx);
         setStatus(STEPS[nextIdx].hint);
       } else {
-        setStatus('Encrypting & saving biometric profile…');
+        setStatus('Encrypting & saving biometric profileâ€¦');
         await api.enrollFaceBiometrics(nextSamples, employeeId);
         setDone(true);
         setStatus('Face biometrics enrolled successfully!');
@@ -137,7 +137,7 @@ export const FaceEnrollModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/50">
       <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-[#D6ECE0] overflow-hidden">
         <div className="px-5 py-3.5 bg-gradient-to-r from-[#065D35] to-[#087C35] text-white flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -222,7 +222,7 @@ export const FaceEnrollModal: React.FC<{
                 className="px-4 py-2 rounded-xl bg-[#087C35] hover:bg-[#065D35] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
-                {busy ? 'Checking…' : `Capture ${currentStep.label}`}
+                {busy ? 'Checkingâ€¦' : `Capture ${currentStep.label}`}
               </button>
             </div>
           )}

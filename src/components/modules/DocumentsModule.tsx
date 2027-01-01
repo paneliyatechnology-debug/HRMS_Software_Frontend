@@ -28,8 +28,10 @@ import {
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { EmployeeDocument, Employee } from '../../types/hrms';
 import { ThemedSelect } from '../common/ThemedControls';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 
 interface DocumentsModuleProps {
   portalMode?: 'employee' | 'admin';
@@ -92,13 +94,13 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       return;
     }
     loadData();
-  }, [portalMode, myEmpId, user?.id]);
+  }, [portalMode, myEmpId, user?.id, searchTerm]);
 
   const loadData = async () => {
     setLoading(true);
     try {
       const [docs, emps] = await Promise.all([
-        api.getDocuments(portalMode === 'employee' ? myEmpId : undefined),
+        api.getDocuments(portalMode === 'employee' ? myEmpId : undefined, searchTerm.trim() || undefined),
         portalMode === 'admin' ? api.getEmployees().catch(() => []) : Promise.resolve([]),
       ]);
       setDocuments(Array.isArray(docs) ? docs : []);
@@ -125,7 +127,12 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
   const handleFileUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFile) {
-      alert('Please select a file to upload');
+      showToast({
+        title: 'File Required',
+        message: 'Please select a file to upload.',
+        type: 'error',
+        module: 'documents',
+      });
       return;
     }
 
@@ -133,6 +140,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
     try {
       const formData = new FormData();
       formData.append('title', (docTitle || selectedFile.name).trim());
+      formData.append('category', docCategory || 'Other');
       formData.append('userId', selectedEmployeeId || (portalMode === 'employee' ? myEmpId : '') || '');
       formData.append('companyId', user?.companyId || '');
       formData.append('file', selectedFile);
@@ -160,9 +168,15 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
 
       setIsUploadOpen(false);
       setDocTitle('');
+      setDocCategory('Identity');
       setSelectedFile(null);
     } catch (err: any) {
-      alert(err.message || 'Failed to upload document');
+      showToast({
+        title: 'Upload Failed',
+        message: err?.message || 'Failed to upload document.',
+        type: 'error',
+        module: 'documents',
+      });
     } finally {
       setUploading(false);
     }
@@ -185,19 +199,35 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
     }
   };
 
-  const handleDelete = async (id: string, title: string) => {
-    if (!window.confirm(`Are you sure you want to delete "${title}"?`)) return;
+  const [deletingDoc, setDeletingDoc] = useState<{ id: string; title: string } | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+
+  const handleDelete = (id: string, title: string) => {
+    setDeletingDoc({ id, title });
+  };
+
+  const confirmDeleteDocument = async () => {
+    if (!deletingDoc) return;
+    setDeletingBusy(true);
     try {
-      await api.deleteDocument(id);
-      setDocuments((prev) => prev.filter((d) => d.id !== id));
+      await api.deleteDocument(deletingDoc.id);
+      setDocuments((prev) => prev.filter((d) => d.id !== deletingDoc.id));
       showToast({
         title: 'Document Deleted',
-        message: `"${title}" has been deleted.`,
+        message: `"${deletingDoc.title}" has been deleted.`,
         type: 'success',
         module: 'documents',
       });
+      setDeletingDoc(null);
     } catch (err: any) {
-      alert(err.message || 'Failed to delete document');
+      showToast({
+        title: 'Delete Failed',
+        message: err?.message || 'Failed to delete document',
+        type: 'error',
+        module: 'documents',
+      });
+    } finally {
+      setDeletingBusy(false);
     }
   };
 
@@ -220,16 +250,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       (doc.fileType || '').toLowerCase() === catLower ||
       (doc.title || '').toLowerCase().includes(catLower);
 
-    const matchesSearch =
-      !docQ ||
-      (doc.title || '').toLowerCase().includes(docQ) ||
-      (doc.fileName || '').toLowerCase().includes(docQ) ||
-      (doc.userName || '').toLowerCase().includes(docQ) ||
-      (doc.employeeName || '').toLowerCase().includes(docQ) ||
-      (doc.uploadedByName || '').toLowerCase().includes(docQ) ||
-      (doc.companyName || '').toLowerCase().includes(docQ);
-
-    return matchesCat && matchesSearch;
+    return matchesCat;
   });
 
   return (
@@ -331,14 +352,14 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
       {/* 3. Main Documents Container */}
       <div className="flex-1 bg-white">
         {/* Filters & Search */}
-        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-center gap-1 p-1 rounded-[14px] bg-[#F6F8F7] border border-[#E2EAE5] overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {['ALL', 'Identity', 'Tax', 'Offer Letter', 'Education', 'Other'].map((cat) => (
+            {['ALL', 'Identity', 'Tax', 'Offer Letter', 'Education', 'Medical', 'Other'].map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategory(cat)}
-                className={`px-3 py-1.5 rounded-[10px] font-semibold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-[10px] font-semibold text-xs whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   category === cat
                     ? 'bg-white text-[#166534] shadow-2xs border border-[#DCEBE2]'
                     : 'text-[#64748B] hover:text-[#111827]'
@@ -350,32 +371,20 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5 w-full md:w-auto">
-            <div className="relative flex-1 min-w-0 md:w-64">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#64748B]" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search by title or employee..."
-                className="w-full h-[42px] pl-10 pr-8 text-xs rounded-[12px] border border-[#E2EAE5] bg-[#F6F8F7] focus:bg-white text-[#111827] placeholder-[#64748B] focus:outline-hidden focus:border-[#166534]"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#111827]"
-                  title="Clear"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            <ExpandableSearchButton
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Search by title or employee..."
+              buttonLabel="Search"
+              buttonClassName="h-8 rounded-[12px] border-[#E2EAE5] text-[#111827]"
+              inputClassName="h-8 rounded-[12px] border-[#E2EAE5]"
+            />
 
             <button
               id="btn-add-document"
               type="button"
               onClick={() => setIsUploadOpen(true)}
-              className="h-[42px] shrink-0 flex items-center gap-2 px-3.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+              className="h-9 shrink-0 flex items-center gap-2 px-3.5 sm:px-4 rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white font-semibold text-xs shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
             >
               <UploadCloud className="w-4 h-4" />
               <span>Add Document</span>
@@ -402,7 +411,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsUploadOpen(true)}
-                  className="mt-1 h-[42px] px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
+                  className="mt-1 h-9 px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
                 >
                   <UploadCloud className="w-4 h-4" />
                   <span>Upload Document</span>
@@ -425,7 +434,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                     <div className="min-w-0">
                       <p className="font-bold text-slate-900 text-sm truncate">{doc.title}</p>
                       <p className="text-[11px] text-slate-400 truncate">
-                        {doc.userName || doc.employeeName || '—'} • {doc.uploadDate}
+                        {doc.category && <span>{doc.category} • </span>}{doc.userName || doc.employeeName || '-'} • {doc.uploadDate}
                       </p>
                     </div>
                   </div>
@@ -450,10 +459,13 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                       href={doc.fileUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1"
+                      className="group relative w-8 h-8 rounded-lg border border-slate-200 text-slate-700 flex items-center justify-center"
+                      aria-label="View"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>View</span>
+                      <span className="pointer-events-none absolute top-full left-1/2 -translate-x-1/2 mt-1.5 z-50 whitespace-nowrap rounded-md bg-slate-900 px-2 py-0.5 text-[10px] font-medium text-white opacity-0 shadow-md transition-opacity duration-150 group-hover:opacity-100">
+                        View
+                      </span>
                     </a>
                     <a
                       href={doc.fileUrl}
@@ -514,7 +526,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                         <button
                           type="button"
                           onClick={() => setIsUploadOpen(true)}
-                          className="mt-1 h-[42px] px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
+                          className="mt-1 h-9 px-5 rounded-[12px] text-xs font-semibold text-white bg-[#166534] hover:bg-[#14532D] transition-colors inline-flex items-center gap-2 cursor-pointer shadow-2xs"
                         >
                           <UploadCloud className="w-4 h-4" />
                           <span>Upload Document</span>
@@ -533,7 +545,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                             setSearchTerm('');
                             setCategory('ALL');
                           }}
-                          className="px-3.5 py-1.5 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] border border-[#CFEAD9] hover:bg-[#d7efe0] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+                          className="px-2.5 py-1 rounded-[12px] text-xs font-semibold text-[#166534] bg-[#E5F5EB] border border-[#CFEAD9] hover:bg-[#d7efe0] transition-colors inline-flex items-center gap-1.5 cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
                           <span>Clear Filters</span>
@@ -551,7 +563,14 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                           <FileText className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <span className="block font-bold text-slate-900 leading-tight truncate">{doc.title}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-slate-900 leading-tight truncate">{doc.title}</span>
+                            {doc.category && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 text-[#166534] border border-emerald-200/70 text-[10px] font-semibold shrink-0">
+                                {doc.category}
+                              </span>
+                            )}
+                          </div>
                           <span className="text-[11px] font-normal text-slate-400 font-mono truncate block" title={doc.fileName || doc.id}>
                             {doc.fileName || doc.id}
                           </span>
@@ -559,7 +578,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                       </div>
                     </td>
                     <td className="py-3 px-3 font-medium text-slate-700">
-                      <span className="block font-semibold text-slate-900">{doc.userName || doc.employeeName || '—'}</span>
+                      <span className="block font-semibold text-slate-900">{doc.userName || doc.employeeName || '-'}</span>
                       {doc.companyName && (
                         <span className="text-[10px] text-slate-400 block">{doc.companyName}</span>
                       )}
@@ -645,7 +664,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
             onClick={(e) => {
               if (e.target === e.currentTarget) setIsUploadOpen(false);
             }}
-            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4 bg-slate-900/25 animate-in fade-in duration-200 cursor-pointer"
           >
             <div
               onClick={(e) => e.stopPropagation()}
@@ -756,7 +775,7 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                         {selectedFile.name}
                       </span>
                       <span className="text-[10px] text-slate-500">
-                        {(selectedFile.size / 1024).toFixed(1)} KB — Click to change file
+                        {(selectedFile.size / 1024).toFixed(1)} KB - Click to change file
                       </span>
                     </div>
                   ) : (
@@ -775,14 +794,14 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsUploadOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={uploading || !selectedFile}
-                  className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
                 >
                   {uploading ? 'Uploading to Server...' : 'Confirm Upload'}
                 </button>
@@ -792,6 +811,17 @@ export const DocumentsModule: React.FC<DocumentsModuleProps> = ({
         </div>,
           document.body
         )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deletingDoc)}
+        title="Delete Document"
+        message={`Are you sure you want to delete "${deletingDoc?.title || 'this document'}"? This action cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+        busy={deletingBusy}
+        onCancel={() => setDeletingDoc(null)}
+        onConfirm={confirmDeleteDocument}
+      />
     </div>
   );
 };

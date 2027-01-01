@@ -33,6 +33,7 @@ import { useSocket } from '../../context/SocketContext';
 import { useCompanyLive } from '../../lib/useCompanyLive';
 import { EmployeePayslipsModule } from './EmployeePayslipsModule';
 import { SalarySlipDocument } from '../common/SalarySlipDocument';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 import { formatDisplayDate } from '../../lib/dateUtils';
 
@@ -215,8 +216,13 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
   const loadRunsAndDashboard = async () => {
     try {
+      const searchVal = searchQuery.trim();
       const [payslipsRes, dashRes] = await Promise.all([
-        api.listPayslips(false, { year: yearNum, month: monthNum }),
+        api.listPayslips(false, {
+          year: yearNum,
+          month: monthNum,
+          ...(searchVal ? { search: searchVal } : {}),
+        }),
         canManage ? api.getPayrollDashboard(yearNum, monthNum).catch(() => null) : Promise.resolve(null),
       ]);
       const list = Array.isArray(payslipsRes) ? payslipsRes : (payslipsRes as any)?.data || [];
@@ -278,25 +284,31 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   useEffect(() => {
     loadRunsAndDashboard();
     if (activeTab === 'reports') fetchReports();
-  }, [yearNum, monthNum]);
+  }, [yearNum, monthNum, searchQuery]);
 
   useEffect(() => {
     if (!canManage) return;
-    api.getBankDetails().then((data) => setBankDate(data?.salaryDate || data?.date || '')).catch(() => undefined);
-    api.getEmployees().then((list) => {
-      if (Array.isArray(list)) {
-        setStaffOptions(
-          list
-            .filter((e: any) => String(e.role || '').toUpperCase() !== 'ADMIN')
-            .map((e: any) => ({
-              id: e.id,
-              name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email,
-              avatarUrl: e.avatarUrl || '',
-            })),
-        );
-      }
-    }).catch(() => undefined);
-  }, [canManage]);
+    if (activeTab === 'runs') {
+      api.getBankDetails().then((data) => setBankDate(data?.salaryDate || data?.date || '')).catch(() => undefined);
+    }
+    if ((activeTab === 'salaries' || activeTab === 'advances') && staffOptions.length === 0) {
+      api.getEmployees()
+        .then((list) => (Array.isArray(list) && list.length > 0 ? list : api.getPayrollStaff()))
+        .then((list) => {
+        if (Array.isArray(list)) {
+          setStaffOptions(
+            list
+              .filter((e: any) => String(e.role || '').toUpperCase() !== 'ADMIN')
+              .map((e: any) => ({
+                id: e.id,
+                name: `${e.firstName || ''} ${e.lastName || ''}`.trim() || e.email,
+                avatarUrl: e.avatarUrl || '',
+              })),
+          );
+        }
+      }).catch(() => undefined);
+    }
+  }, [canManage, activeTab, staffOptions.length]);
 
   useEffect(() => {
     if (activeTab === 'salaries') fetchSalaries();
@@ -311,18 +323,12 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
   });
 
   const filteredRecords = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     return records.filter((r) => {
       const st = String(r.status || '');
       if (statusFilter !== 'All' && st !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        String(r.userName || '').toLowerCase().includes(q) ||
-        String(r.departmentName || '').toLowerCase().includes(q) ||
-        String(r.userEmail || '').toLowerCase().includes(q)
-      );
+      return true;
     });
-  }, [records, searchQuery, statusFilter]);
+  }, [records, statusFilter]);
 
   useEffect(() => setPage(1), [searchQuery, statusFilter, selectedMonth]);
 
@@ -633,7 +639,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
     <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-6">
       {/* Dashboard KPIs */}
       {canManage && dashboard && activeTab !== 'my-payslips' && (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <div className="bg-white border border-slate-200 rounded-2xl p-4">
             <p className="text-[11px] font-semibold text-slate-500">Total Net Payroll</p>
             <p className="text-lg font-black text-slate-900 mt-1">{inr(dashboard.totalNetSalary)}</p>
@@ -679,7 +685,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                   setPeriodStart('');
                   setPeriodEnd('');
                 }}
-                className="w-[155px] px-3 py-2 rounded-xl border border-slate-200 font-semibold text-slate-800 bg-white"
+                className="w-[155px] px-2.5 py-1 rounded-xl border border-slate-200 font-semibold text-slate-800 bg-white"
               />
               <ThemedDateInput
                 value={periodStart}
@@ -701,20 +707,16 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 title="Custom Period End (Optional)"
                 className="w-[145px] shrink-0 px-2.5 py-2 rounded-xl border border-slate-200 text-slate-700"
               />
-              <div className="relative w-44 sm:w-52">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search employee..."
-                  className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-slate-700 bg-white"
-                />
-              </div>
+              <ExpandableSearchButton
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Search employee..."
+                buttonLabel="Search"
+              />
               <ThemedSelect
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-[135px] shrink-0 px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700"
+                className="w-[135px] shrink-0 px-2.5 py-1 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700"
               >
                 <option value="All">All Status</option>
                 <option value="Pending">Pending</option>
@@ -755,7 +757,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                   type="button"
                   onClick={() => handlePreviewPayroll()}
                   disabled={previewLoading}
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   <span>{previewLoading ? 'Previewing...' : 'Preview'}</span>
@@ -764,7 +766,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                   type="button"
                   onClick={handleGeneratePayroll}
                   disabled={loading || parentLoading}
-                  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Play className="w-3.5 h-3.5" />
                   <span>{loading ? 'Generating...' : selectedUserIds.length ? `Generate (${selectedUserIds.length})` : 'Generate Payroll'}</span>
@@ -772,7 +774,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => api.exportPayrollCsv(yearNum, monthNum)}
-                  className="px-3.5 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export CSV</span>
@@ -787,14 +789,14 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px]">
                   <tr>
-                    <th className="py-3 px-4">Employee</th>
+                    <th className="py-1.5 px-2.5">Employee</th>
                     <th className="py-3 px-3">Worked / OT</th>
                     <th className="py-3 px-3">Gross</th>
                     <th className="py-3 px-3">PF (Emp/Er)</th>
                     <th className="py-3 px-3">Advance</th>
                     <th className="py-3 px-3">Net Pay</th>
                     <th className="py-3 px-3">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-1.5 px-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -807,7 +809,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                   ) : (
                     pagedRecords.map((rec) => (
                       <tr key={rec.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4">
+                        <td className="py-1.5 px-2.5">
                           <div className="flex items-center gap-2.5">
                             {(() => {
                               const av = staffOptions.find((x: any) => x.id === rec.userId)?.avatarUrl;
@@ -858,7 +860,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                             {rec.status}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-1.5 px-2.5 text-right">
                           <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
@@ -942,7 +944,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 type="button"
                 onClick={saveBankDate}
                 disabled={savingBankDate}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 text-white font-semibold cursor-pointer"
+                className="px-2.5 py-1 rounded-xl bg-slate-800 text-white font-semibold cursor-pointer"
               >
                 {savingBankDate ? 'Saving...' : 'Save Date'}
               </button>
@@ -950,7 +952,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
             <button
               type="button"
               onClick={() => openConfigureSalary()}
-              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Add Salary Structure</span>
@@ -962,13 +964,13 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
               <table className="w-full text-left border-collapse text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px]">
                   <tr>
-                    <th className="py-3 px-4">Select</th>
-                    <th className="py-3 px-4">Employee</th>
+                    <th className="py-1.5 px-2.5">Select</th>
+                    <th className="py-1.5 px-2.5">Employee</th>
                     <th className="py-3 px-3">Monthly CTC</th>
                     <th className="py-3 px-3">Basic / HRA</th>
                     <th className="py-3 px-3">PF Config</th>
                     <th className="py-3 px-3">Hold Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-1.5 px-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -979,7 +981,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                   ) : (
                     salaries.map((s) => (
                       <tr key={s.id} className="hover:bg-slate-50/70">
-                        <td className="py-3 px-4">
+                        <td className="py-1.5 px-2.5">
                           <input
                             type="checkbox"
                             checked={selectedUserIds.includes(s.userId)}
@@ -990,7 +992,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                             }
                           />
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="py-1.5 px-2.5">
                           <div className="flex items-center gap-2.5">
                             {(() => {
                               const av = staffOptions.find((x: any) => x.id === s.userId)?.avatarUrl;
@@ -1032,7 +1034,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                             <span className="text-emerald-700 font-semibold">Active</span>
                           )}
                         </td>
-                        <td className="py-3 px-4 text-right space-x-1">
+                        <td className="py-1.5 px-2.5 text-right space-x-1">
                           <button
                             type="button"
                             onClick={() => openConfigureSalary(s)}
@@ -1080,7 +1082,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                   setAdvForm((f) => ({ ...f, userId: staffOptions[0]?.id || '' }));
                   setIsAdvanceModalOpen(true);
                 }}
-                className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Issue Advance</span>
@@ -1089,17 +1091,18 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
           </div>
 
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-            <table className="w-full text-left border-collapse text-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[680px] text-left border-collapse text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase text-[11px]">
                 <tr>
-                  <th className="py-3 px-4">Employee</th>
+                  <th className="py-1.5 px-2.5">Employee</th>
                   <th className="py-3 px-3">Date</th>
                   <th className="py-3 px-3">Amount</th>
                   <th className="py-3 px-3">Recovered</th>
                   <th className="py-3 px-3">Pending</th>
                   <th className="py-3 px-3">Monthly Recovery</th>
                   <th className="py-3 px-3">Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
+                  <th className="py-1.5 px-2.5 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1110,7 +1113,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 ) : (
                   advances.map((a) => (
                     <tr key={a.id} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-bold text-slate-900">
+                      <td className="py-1.5 px-2.5 font-bold text-slate-900">
                         <div className="flex items-center gap-2.5">
                           {(() => {
                             const av = staffOptions.find((x: any) => x.id === a.userId)?.avatarUrl;
@@ -1135,7 +1138,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                       <td className="py-3 px-3 font-bold text-rose-700">{inr(a.pendingAmount)}</td>
                       <td className="py-3 px-3">{inr(a.recoveryPerMonth)}</td>
                       <td className="py-3 px-3 font-semibold">{a.status}</td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-1.5 px-2.5 text-right">
                         {canManage && a.pendingAmount > 0 && (
                           <button
                             type="button"
@@ -1151,6 +1154,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 )}
               </tbody>
             </table>
+            </div>
           </div>
 
           {recoveries.length > 0 && (
@@ -1179,7 +1183,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
             <button
               type="button"
               onClick={() => api.exportPayrollCsv(yearNum, monthNum)}
-              className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Export Excel / CSV</span>
@@ -1255,10 +1259,10 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: PREVIEW PAYROLL */}
       {mounted && previewItems && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setPreviewItems(null)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setPreviewItems(null)}>
           <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="p-4 border-b border-slate-100 flex flex-wrap justify-between items-center gap-3">
-              <h3 className="text-base font-bold text-slate-900">Payroll Preview — {selectedMonth}</h3>
+              <h3 className="text-base font-bold text-slate-900">Payroll Preview - {selectedMonth}</h3>
               <div className="flex items-center gap-2">
                 <div className="inline-flex items-center p-0.5 rounded-xl border border-slate-200 bg-slate-50 text-xs">
                   <button
@@ -1297,24 +1301,24 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-500">
                   <tr>
-                    <th className="py-2 px-3">Employee</th>
-                    <th className="py-2 px-3">Days</th>
-                    <th className="py-2 px-3">Worked / Payable Hrs</th>
-                    <th className="py-2 px-3">Gross</th>
-                    <th className="py-2 px-3">PF (Emp/Er)</th>
-                    <th className="py-2 px-3">Advance</th>
-                    <th className="py-2 px-3">Net Pay</th>
+                    <th className="py-1.5 px-2.5">Employee</th>
+                    <th className="py-1.5 px-2.5">Days</th>
+                    <th className="py-1.5 px-2.5">Worked / Payable Hrs</th>
+                    <th className="py-1.5 px-2.5">Gross</th>
+                    <th className="py-1.5 px-2.5">PF (Emp/Er)</th>
+                    <th className="py-1.5 px-2.5">Advance</th>
+                    <th className="py-1.5 px-2.5">Net Pay</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {previewItems.map((item) => (
                     <tr key={item.userId}>
-                      <td className="py-2 px-3 font-semibold">{item.userName}</td>
-                      <td className="py-2 px-3 text-slate-700">
+                      <td className="py-1.5 px-2.5 font-semibold">{item.userName}</td>
+                      <td className="py-1.5 px-2.5 text-slate-700">
                         <span className="font-semibold">{item.presentDays ?? 0}d</span>
                         <span className="text-slate-400"> / {item.workingDays ?? 30}d</span>
                       </td>
-                      <td className="py-2 px-3">
+                      <td className="py-1.5 px-2.5">
                         <div className="font-semibold text-slate-800">{fmtHoursMin(item.actualWorkingHours)}</div>
                         <div className="text-[10px] text-slate-500">
                           Payable: {fmtHoursMin(item.payableHours)}
@@ -1325,18 +1329,18 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                           </div>
                         )}
                       </td>
-                      <td className="py-2 px-3">{inr(item.grossSalary)}</td>
-                      <td className="py-2 px-3">{inr(item.employeePfAmount)} / {inr(item.employerPfAmount)}</td>
-                      <td className="py-2 px-3 text-amber-700">{inr(item.advanceSalaryDeduction)}</td>
-                      <td className="py-2 px-3 font-bold text-emerald-700">{inr(item.netSalary)}</td>
+                      <td className="py-1.5 px-2.5">{inr(item.grossSalary)}</td>
+                      <td className="py-1.5 px-2.5">{inr(item.employeePfAmount)} / {inr(item.employerPfAmount)}</td>
+                      <td className="py-1.5 px-2.5 text-amber-700">{inr(item.advanceSalaryDeduction)}</td>
+                      <td className="py-1.5 px-2.5 font-bold text-emerald-700">{inr(item.netSalary)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <div className="p-4 border-t border-slate-100 flex justify-end gap-2">
-              <button onClick={() => setPreviewItems(null)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">Close</button>
-              <button onClick={handleGeneratePayroll} className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold cursor-pointer">Confirm &amp; Generate</button>
+              <button onClick={() => setPreviewItems(null)} className="px-3 py-1 rounded-xl border border-slate-200 text-xs font-semibold cursor-pointer">Close</button>
+              <button onClick={handleGeneratePayroll} className="px-3 py-1 rounded-xl bg-emerald-700 text-white text-xs font-semibold cursor-pointer">Confirm &amp; Generate</button>
             </div>
           </div>
         </div>,
@@ -1345,10 +1349,10 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: MARK PAID */}
       {mounted && payingRecord && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setPayingRecord(null)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setPayingRecord(null)}>
           <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-bold text-slate-900">Record Payment — {payingRecord.userName}</h3>
+              <h3 className="text-base font-bold text-slate-900">Record Payment - {payingRecord.userName}</h3>
               <button onClick={() => setPayingRecord(null)} className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleConfirmPay} className="space-y-3 text-xs">
@@ -1374,7 +1378,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Payment Method</label>
-                <ThemedSelect value={payMethod} onChange={(e) => setPayMethod(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <ThemedSelect value={payMethod} onChange={(e) => setPayMethod(e.target.value)} className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-white">
                   <option value="Bank Transfer">Bank Transfer (NEFT/IMPS/RTGS)</option>
                   <option value="UPI">UPI</option>
                   <option value="Cheque">Cheque</option>
@@ -1383,19 +1387,19 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Transaction Reference / UTR</label>
-                <input type="text" value={payReference} onChange={(e) => setPayReference(e.target.value)} placeholder="e.g. UTR123456789" className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <input type="text" value={payReference} onChange={(e) => setPayReference(e.target.value)} placeholder="e.g. UTR123456789" className="w-full px-2.5 py-1 rounded-xl border border-slate-200" />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Payment Date</label>
-                <ThemedDateInput value={payDate} onChange={(e) => setPayDate(e.target.value)} required className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <ThemedDateInput value={payDate} onChange={(e) => setPayDate(e.target.value)} required className="w-full px-2.5 py-1 rounded-xl border border-slate-200" />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Notes</label>
-                <input type="text" value={payNotes} onChange={(e) => setPayNotes(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <input type="text" value={payNotes} onChange={(e) => setPayNotes(e.target.value)} className="w-full px-2.5 py-1 rounded-xl border border-slate-200" />
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setPayingRecord(null)} className="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Cancel</button>
-                <button type="submit" disabled={payBusy} className="px-4 py-2 rounded-xl bg-emerald-700 text-white font-semibold cursor-pointer">
+                <button type="button" onClick={() => setPayingRecord(null)} className="px-3 py-1 rounded-xl border border-slate-200 font-semibold cursor-pointer">Cancel</button>
+                <button type="submit" disabled={payBusy} className="px-3 py-1 rounded-xl bg-emerald-700 text-white font-semibold cursor-pointer">
                   {payBusy ? 'Processing...' : 'Confirm Payment'}
                 </button>
               </div>
@@ -1407,17 +1411,17 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: CONFIGURE SALARY STRUCTURE */}
       {mounted && editingSalaryEmp && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setEditingSalaryEmp(null)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setEditingSalaryEmp(null)}>
           <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <div className="p-4 border-b border-slate-100 flex justify-between items-center">
               <h3 className="text-base font-bold text-slate-900">Configure Salary Structure &amp; PF</h3>
               <button onClick={() => setEditingSalaryEmp(null)} className="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
-            <form onSubmit={handleSaveSalary} className="p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+            <form onSubmit={handleSaveSalary} className="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 text-xs">
               {editingSalaryEmp.isNew && (
-                <div className="col-span-2 sm:col-span-3">
+                <div className="col-span-1 sm:col-span-2 md:col-span-3">
                   <label className="block font-semibold text-slate-700 mb-1">Employee</label>
-                  <ThemedSelect value={salaryForm.userId} onChange={(e) => setSalaryForm((f) => ({ ...f, userId: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                  <ThemedSelect value={salaryForm.userId} onChange={(e) => setSalaryForm((f) => ({ ...f, userId: e.target.value }))} className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-white">
                     {staffOptions.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
                   </ThemedSelect>
                 </div>
@@ -1470,7 +1474,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 <input type="text" value={salaryForm.reason} onChange={(e) => setSalaryForm((f) => ({ ...f, reason: e.target.value }))} placeholder="Annual increment..." className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200" />
               </div>
               <div className="col-span-2 sm:col-span-3 flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setEditingSalaryEmp(null)} className="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Cancel</button>
+                <button type="button" onClick={() => setEditingSalaryEmp(null)} className="px-3 py-1 rounded-xl border border-slate-200 font-semibold cursor-pointer">Cancel</button>
                 <button type="submit" disabled={savingSalary} className="px-5 py-2 rounded-xl bg-emerald-700 text-white font-semibold cursor-pointer">
                   {savingSalary ? 'Saving...' : 'Save Structure'}
                 </button>
@@ -1483,7 +1487,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: ISSUE ADVANCE */}
       {mounted && isAdvanceModalOpen && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setIsAdvanceModalOpen(false)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setIsAdvanceModalOpen(false)}>
           <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center">
               <h3 className="text-base font-bold text-slate-900">Issue Advance Salary</h3>
@@ -1492,31 +1496,31 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
             <form onSubmit={handleCreateAdvance} className="space-y-3 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Employee</label>
-                <ThemedSelect value={advForm.userId} onChange={(e) => setAdvForm((f) => ({ ...f, userId: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                <ThemedSelect value={advForm.userId} onChange={(e) => setAdvForm((f) => ({ ...f, userId: e.target.value }))} className="w-full px-2.5 py-1 rounded-xl border border-slate-200 bg-white">
                   {staffOptions.map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
                 </ThemedSelect>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Advance Amount</label>
-                  <input type="number" min="1" required value={advForm.amount} onChange={(e) => setAdvForm((f) => ({ ...f, amount: Number(e.target.value) }))} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                  <input type="number" min="1" required value={advForm.amount} onChange={(e) => setAdvForm((f) => ({ ...f, amount: Number(e.target.value) }))} className="w-full px-2.5 py-1 rounded-xl border border-slate-200" />
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Monthly Recovery</label>
-                  <input type="number" min="0" required value={advForm.recoveryPerMonth} onChange={(e) => setAdvForm((f) => ({ ...f, recoveryPerMonth: Number(e.target.value) }))} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                  <input type="number" min="0" required value={advForm.recoveryPerMonth} onChange={(e) => setAdvForm((f) => ({ ...f, recoveryPerMonth: Number(e.target.value) }))} className="w-full px-2.5 py-1 rounded-xl border border-slate-200" />
                 </div>
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Date</label>
-                <ThemedDateInput value={advForm.advanceDate} onChange={(e) => setAdvForm((f) => ({ ...f, advanceDate: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <ThemedDateInput value={advForm.advanceDate} onChange={(e) => setAdvForm((f) => ({ ...f, advanceDate: e.target.value }))} className="w-full px-2.5 py-1 rounded-xl border border-slate-200" />
               </div>
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Reason</label>
-                <input type="text" value={advForm.reason} onChange={(e) => setAdvForm((f) => ({ ...f, reason: e.target.value }))} placeholder="Medical / personal..." className="w-full px-3 py-2 rounded-xl border border-slate-200" />
+                <input type="text" value={advForm.reason} onChange={(e) => setAdvForm((f) => ({ ...f, reason: e.target.value }))} placeholder="Medical / personal..." className="w-full px-2.5 py-1 rounded-xl border border-slate-200" />
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setIsAdvanceModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 font-semibold cursor-pointer">Cancel</button>
-                <button type="submit" disabled={savingAdvance} className="px-4 py-2 rounded-xl bg-emerald-700 text-white font-semibold cursor-pointer">
+                <button type="button" onClick={() => setIsAdvanceModalOpen(false)} className="px-3 py-1 rounded-xl border border-slate-200 font-semibold cursor-pointer">Cancel</button>
+                <button type="submit" disabled={savingAdvance} className="px-3 py-1 rounded-xl bg-emerald-700 text-white font-semibold cursor-pointer">
                   {savingAdvance ? 'Saving...' : 'Issue Advance'}
                 </button>
               </div>
@@ -1528,10 +1532,10 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
 
       {/* MODAL: SALARY REVISION HISTORY */}
       {mounted && revisionEmp && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setRevisionEmp(null)}>
+        <div className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4" onClick={() => setRevisionEmp(null)}>
           <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex justify-between items-center">
-              <h3 className="text-base font-bold text-slate-900">Salary Revisions — {revisionEmp.userName}</h3>
+              <h3 className="text-base font-bold text-slate-900">Salary Revisions - {revisionEmp.userName}</h3>
               <button onClick={() => setRevisionEmp(null)} className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             {loadingRevisions ? (
@@ -1559,7 +1563,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
       {/* MODAL: PAYSLIP DETAIL */}
       {mounted && selectedPayslip && createPortal(
         <div
-          className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
           onClick={() => setSelectedPayslip(null)}
         >
           <div
@@ -1585,7 +1589,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => api.downloadPayslipFile(selectedPayslip.id)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Download PDF</span>
@@ -1663,7 +1667,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
       {/* MODAL: ACTION INPUT (HOLD / REJECT / RECOVER) */}
       {mounted && promptModal && createPortal(
         <div
-          className="fixed inset-0 z-[9999] bg-slate-900/15 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-[9999] bg-slate-900/15 flex items-center justify-center p-4"
           onClick={() => !promptBusy && setPromptModal(null)}
         >
           <form
@@ -1701,7 +1705,7 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 value={promptModal.value}
                 placeholder={promptModal.placeholder}
                 onChange={(e) => setPromptModal((prev) => (prev ? { ...prev, value: e.target.value } : null))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
+                className="w-full px-2.5 py-1 rounded-xl border border-slate-200 text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-emerald-600"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2">
@@ -1709,14 +1713,14 @@ export const PayrollModule: React.FC<PayrollModuleProps> = ({
                 type="button"
                 disabled={promptBusy}
                 onClick={() => setPromptModal(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="px-3 py-1 rounded-xl border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={promptBusy}
-                className={`px-4 py-2 rounded-xl text-white font-semibold cursor-pointer disabled:opacity-50 ${promptModal.confirmVariant === 'rose'
+                className={`px-3 py-1 rounded-xl text-white font-semibold cursor-pointer disabled:opacity-50 ${promptModal.confirmVariant === 'rose'
                     ? 'bg-rose-600 hover:bg-rose-700'
                     : promptModal.confirmVariant === 'amber'
                       ? 'bg-amber-600 hover:bg-amber-700'

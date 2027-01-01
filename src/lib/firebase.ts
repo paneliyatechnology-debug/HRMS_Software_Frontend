@@ -1,17 +1,7 @@
 'use client';
 
-import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import {
-  getMessaging,
-  getToken,
-  isSupported,
-  onMessage,
-  deleteToken,
-  type Messaging,
-  type MessagePayload,
-  type Unsubscribe,
-} from 'firebase/messaging';
+import type { FirebaseApp } from 'firebase/app';
+import type { Messaging, MessagePayload, Unsubscribe } from 'firebase/messaging';
 
 export interface FirebaseWebConfig {
   apiKey: string;
@@ -56,12 +46,13 @@ export function getNotificationPermissionState(): NotificationPermission | 'unsu
   return Notification.permission;
 }
 
-export function getFirebaseApp(): FirebaseApp | null {
+export async function getFirebaseApp(): Promise<FirebaseApp | null> {
   if (typeof window === 'undefined') return null;
   const cfg = getFirebaseWebConfig();
   if (!cfg.apiKey || !cfg.projectId || !cfg.messagingSenderId || !cfg.appId) {
     return null;
   }
+  const { initializeApp, getApps, getApp } = await import('firebase/app');
   if (getApps().length > 0) {
     return getApp();
   }
@@ -71,9 +62,10 @@ export function getFirebaseApp(): FirebaseApp | null {
 export async function getFirebaseMessaging(): Promise<Messaging | null> {
   if (typeof window === 'undefined') return null;
   try {
+    const { isSupported, getMessaging } = await import('firebase/messaging');
     const supported = await isSupported();
     if (!supported) return null;
-    const app = getFirebaseApp();
+    const app = await getFirebaseApp();
     if (!app) return null;
     return getMessaging(app);
   } catch {
@@ -113,7 +105,27 @@ export async function registerFcmServiceWorker(): Promise<ServiceWorkerRegistrat
   return reg;
 }
 
+let inFlightFcmTokenPromise: Promise<{
+  token: string | null;
+  permission: NotificationPermission | 'unsupported';
+  error?: string;
+}> | null = null;
+
 export async function requestFcmToken(): Promise<{
+  token: string | null;
+  permission: NotificationPermission | 'unsupported';
+  error?: string;
+}> {
+  if (inFlightFcmTokenPromise) {
+    return inFlightFcmTokenPromise;
+  }
+  inFlightFcmTokenPromise = requestFcmTokenInternal().finally(() => {
+    inFlightFcmTokenPromise = null;
+  });
+  return inFlightFcmTokenPromise;
+}
+
+async function requestFcmTokenInternal(): Promise<{
   token: string | null;
   permission: NotificationPermission | 'unsupported';
   error?: string;
@@ -128,11 +140,6 @@ export async function requestFcmToken(): Promise<{
       error: 'Firebase Web configuration is missing in .env.local.',
     };
   }
-  const supported = await isSupported().catch(() => false);
-  if (!supported) {
-    return { token: null, permission: 'unsupported', error: 'Firebase Cloud Messaging is not supported in this browser.' };
-  }
-
   let permission = Notification.permission;
   if (permission === 'default') {
     permission = await Notification.requestPermission();
@@ -143,6 +150,12 @@ export async function requestFcmToken(): Promise<{
       permission,
       error: permission === 'denied' ? 'Notification permission was denied in browser settings.' : 'Notification permission was not granted.',
     };
+  }
+
+  const { isSupported, getToken } = await import('firebase/messaging');
+  const supported = await isSupported().catch(() => false);
+  if (!supported) {
+    return { token: null, permission: 'unsupported', error: 'Firebase Cloud Messaging is not supported in this browser.' };
   }
 
   try {
@@ -188,6 +201,7 @@ export async function clearFcmToken(): Promise<void> {
   try {
     const messaging = await getFirebaseMessaging();
     if (messaging) {
+      const { deleteToken } = await import('firebase/messaging');
       await deleteToken(messaging);
     }
   } catch {
@@ -196,10 +210,11 @@ export async function clearFcmToken(): Promise<void> {
 }
 
 export async function signInWithGooglePopup(): Promise<{ idToken: string }> {
-  const app = getFirebaseApp();
+  const app = await getFirebaseApp();
   if (!app) {
     throw new Error('Firebase Web configuration is missing. Check NEXT_PUBLIC_FIREBASE_* environment variables.');
   }
+  const { getAuth, GoogleAuthProvider, signInWithPopup } = await import('firebase/auth');
   const auth = getAuth(app);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
@@ -216,5 +231,68 @@ export async function subscribeForegroundMessages(
 ): Promise<Unsubscribe | null> {
   const messaging = await getFirebaseMessaging();
   if (!messaging) return null;
+  const { onMessage } = await import('firebase/messaging');
   return onMessage(messaging, callback);
+}
+
+const FCM_SESSION_TOKEN_KEY = 'fcm_token';
+const FCM_SESSION_USER_PAIR_KEY = 'fcm_registered_user_token';
+
+/**
+ * Retrieve cached FCM token from sessionStorage only if it belongs to `userId`.
+ */
+export function getSessionFcmToken(userId?: string): string | null {
+  if (typeof window === 'undefined' || !userId) return null;
+  try {
+    const token = sessionStorage.getItem(FCM_SESSION_TOKEN_KEY) || '';
+    const pair = sessionStorage.getItem(FCM_SESSION_USER_PAIR_KEY) || '';
+    if (token && pair === `${userId}:${token}`) {
+      return token;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Check if `token` is already registered in the current session for `userId`.
+ */
+export function isSessionFcmTokenRegistered(userId: string, token: string): boolean {
+  if (typeof window === 'undefined' || !userId || !token) return false;
+  try {
+    return (
+      sessionStorage.getItem(FCM_SESSION_TOKEN_KEY) === token &&
+      sessionStorage.getItem(FCM_SESSION_USER_PAIR_KEY) === `${userId}:${token}`
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Persist a valid FCM token and its owning userId in sessionStorage.
+ */
+export function setSessionFcmToken(userId: string, token: string): void {
+  if (typeof window === 'undefined' || !userId || !token) return;
+  try {
+    sessionStorage.setItem(FCM_SESSION_TOKEN_KEY, token);
+    sessionStorage.setItem(FCM_SESSION_USER_PAIR_KEY, `${userId}:${token}`);
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
+
+/**
+ * Clear session-scoped FCM token and user-to-token registration state on logout.
+ */
+export function clearSessionFcmToken(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    sessionStorage.removeItem(FCM_SESSION_TOKEN_KEY);
+    sessionStorage.removeItem(FCM_SESSION_USER_PAIR_KEY);
+    sessionStorage.removeItem('hrms_fcm_saved_token');
+  } catch {
+    // Ignore storage errors
+  }
 }

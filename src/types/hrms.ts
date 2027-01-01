@@ -91,6 +91,11 @@ export interface User {
   permissions?: { key: string; label: string }[];
   customModules?: string[] | null;
   customPermissions?: string[] | null;
+  hasCustomAccess?: boolean;
+  permissionMatrix?: Record<
+    string,
+    string[] | Partial<Record<'view' | 'create' | 'edit' | 'delete' | 'approve' | 'manage', boolean>>
+  > | null;
   industryModules?: string[];
   companyProfile?: {
     id: string;
@@ -245,20 +250,31 @@ export interface AttendanceRecord {
   userId?: string;
   employeeId: string;
   employeeName?: string;
+  avatarUrl?: string | null;
   employeeCode?: string;
   departmentName?: string;
   date: string;
   checkIn: string;
   checkOut?: string;
+  checkInTime?: string | null;
+  checkOutTime?: string | null;
   breakDurationMinutes: number;
   workingHours: number;
+  formattedWorkingHours?: string;
+  breakHours?: string;
+  lateHours?: string;
   overtimeHours: number;
+  formattedOvertimeHours?: string;
   status: AttendanceStatus;
   remarks?: string;
   lateReason?: string;
   createdAt: string;
   activeSeconds?: number;
   breakSeconds?: number;
+  workedSecondsAtServerTime?: number;
+  breakSecondsAtServerTime?: number;
+  attendanceState?: string;
+  stateVersion?: number;
   totalBreakSeconds?: number;
   isLive?: boolean;
   sessionStartTime?: string | null;
@@ -318,6 +334,15 @@ export interface LeaveDayBreakdown {
   duration: number;
 }
 
+export interface LeaveApprover {
+  approverId: string;
+  approverName?: string | null;
+  approverRole?: string | null;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  response?: string | null;
+  reviewedAt?: string | null;
+}
+
 export interface LeaveRequest {
   id: string;
   employeeId: string;
@@ -342,6 +367,7 @@ export interface LeaveRequest {
   assignedTo?: string | null;
   assignedToName?: string | null;
   assignedToRole?: string | null;
+  approvers?: LeaveApprover[];
   reviewedBy?: string | null;
   reviewedByName?: string | null;
   reviewedByRole?: string | null;
@@ -602,7 +628,7 @@ export interface ChatAttachment {
   id: string;
   name: string;
   size: string;
-  type: 'image' | 'document' | 'pdf' | 'audio';
+  type: 'image' | 'video' | 'document' | 'pdf' | 'audio';
   url?: string;
   mimeType?: string;
   duration?: number;

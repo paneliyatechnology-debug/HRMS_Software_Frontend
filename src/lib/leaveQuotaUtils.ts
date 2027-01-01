@@ -236,13 +236,8 @@ export const resolveLeaveQuotaSummary = (
   };
 };
 
-export const fetchLeaveQuotaData = async (employeeId?: string): Promise<RawLeaveQuotaPayload> => {
-  const validEmpId = employeeId && employeeId !== 'emp-self' ? employeeId : '';
-  const [settings, balances] = await Promise.all([
-    api.getSettings().catch(() => null),
-    validEmpId ? api.getLeaveBalances(validEmpId).catch(() => null) : Promise.resolve(null),
-  ]);
-  return { settings, balances };
+export const fetchLeaveQuotaData = async (_employeeId?: string): Promise<RawLeaveQuotaPayload> => {
+  return { settings: null, balances: null };
 };
 
 export interface LeaveTypeCardTheme {

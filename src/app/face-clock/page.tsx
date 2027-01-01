@@ -157,6 +157,39 @@ export default function FaceClockPage() {
     connectedRef.current = isConnected;
   }, [socket, isConnected]);
 
+  const kioskGeoRef = useRef<{ latitude: number; longitude: number; accuracy: number; at: number } | null>(null);
+
+  const readKioskGeo = async () => {
+    const cached = kioskGeoRef.current;
+    if (cached && Date.now() - cached.at < 120_000) {
+      return { latitude: cached.latitude, longitude: cached.longitude, accuracy: cached.accuracy };
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return {};
+    try {
+      const pos = await Promise.race([
+        new Promise<GeolocationPosition | null>((resolve) =>
+          navigator.geolocation.getCurrentPosition(
+            (p) => resolve(p),
+            () => resolve(null),
+            { enableHighAccuracy: true, timeout: 2500, maximumAge: 60_000 },
+          ),
+        ),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2600)),
+      ]);
+      if (!pos) return {};
+      const next = {
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        accuracy: Math.round(pos.coords.accuracy || 0),
+        at: Date.now(),
+      };
+      kioskGeoRef.current = next;
+      return { latitude: next.latitude, longitude: next.longitude, accuracy: next.accuracy };
+    } catch {
+      return {};
+    }
+  };
+
   const runFaceKiosk = async (payload: {
     photoBlob: Blob;
     challengeBlobs?: Blob[];
@@ -164,20 +197,15 @@ export default function FaceClockPage() {
     action?: 'clock-in' | 'clock-out' | 'break-in' | 'break-out';
     scanNonce?: string;
   }): Promise<Awaited<ReturnType<typeof api.faceKioskClock>>> => {
-    let token = kioskSessionRef.current.token;
-    if (!token || Date.now() >= kioskSessionRef.current.expiresAt - 30000) {
-      const fresh = await api.getKioskSession();
-      kioskSessionRef.current = fresh;
-      token = fresh.token;
-    }
+    const session = await ensureKioskSession(false);
+    const geo = await readKioskGeo();
     try {
-      return await api.faceKioskClock({ ...payload, kioskSessionToken: token });
+      return await api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: session.token });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '';
       if (/kiosk session/i.test(msg)) {
-        const fresh = await api.getKioskSession();
-        kioskSessionRef.current = fresh;
-        return api.faceKioskClock({ ...payload, kioskSessionToken: fresh.token });
+        const fresh = await ensureKioskSession(true);
+        return api.faceKioskClock({ ...payload, ...geo, kioskSessionToken: fresh.token });
       }
       throw err;
     }
@@ -189,12 +217,34 @@ export default function FaceClockPage() {
   const missedRef = useRef(0);
   const avgScanMsRef = useRef(120);
   const kioskSessionRef = useRef<{ token: string; expiresAt: number }>({ token: '', expiresAt: 0 });
+  const kioskSessionPromiseRef = useRef<Promise<{ token: string; expiresAt: number }> | null>(null);
+
+  const ensureKioskSession = async (forceRefresh = false): Promise<{ token: string; expiresAt: number }> => {
+    const current = kioskSessionRef.current;
+    if (!forceRefresh && current.token && Date.now() < current.expiresAt - 30000) {
+      return current;
+    }
+    if (kioskSessionPromiseRef.current) {
+      return kioskSessionPromiseRef.current;
+    }
+    const p = api
+      .getKioskSession()
+      .then((fresh) => {
+        kioskSessionRef.current = fresh;
+        return fresh;
+      })
+      .finally(() => {
+        kioskSessionPromiseRef.current = null;
+      });
+    kioskSessionPromiseRef.current = p;
+    return p;
+  };
   const holdRef = useRef(false);
   const holdUntilRef = useRef(0);
   const checkingRef = useRef(false);
   const scanToneRef = useRef<'ok' | 'warn'>('ok');
 
-  const [status, setStatus] = useState('Starting camera…');
+  const [status, setStatus] = useState('Starting cameraâ€¦');
   const [result, setResult] = useState<Result | null>(null);
   const [pendingChoice, setPendingChoice] = useState<PendingChoice | null>(null);
   const pendingChoiceRef = useRef<PendingChoice | null>(null);
@@ -383,29 +433,6 @@ export default function FaceClockPage() {
   }, [voiceGender]);
 
   useEffect(() => {
-    if (!isAuthenticated || !canOpenKiosk(user?.role, user) || (user as any)?.faceKioskOnly) return;
-    let cancelled = false;
-    api.getEmployees()
-      .then((list: any[]) => {
-        if (cancelled || !Array.isArray(list)) return;
-        const next = new Map<string, { designation?: string; employeeCode?: string }>();
-        for (const emp of list) {
-          const info = {
-            designation: emp.designationTitle || emp.designation || emp.role || undefined,
-            employeeCode: emp.employeeCode || undefined,
-          };
-          if (emp.id) next.set(String(emp.id), info);
-          if (emp.userId) next.set(String(emp.userId), info);
-        }
-        employeesMapRef.current = next;
-      })
-      .catch(() => { });
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated, user?.role]);
-
-  useEffect(() => {
     if (!isAuthenticated || !canOpenKiosk(user?.role, user)) return;
     let cancelled = false;
     api.getKioskVoice()
@@ -581,6 +608,7 @@ export default function FaceClockPage() {
     let inFlight = false;
     let lastStatus = '';
     let pendingNoFaceCount = 0;
+    let errorBackoffMs = 0;
     const updateStatus = (next: string) => {
       if (lastStatus === next) return;
       lastStatus = next;
@@ -603,16 +631,35 @@ export default function FaceClockPage() {
       let captured: { blob: Blob; scale: number } | null = null;
       let analysis: Awaited<ReturnType<typeof api.analyzeFaceFrame>> | null = null;
       try {
+        // Local browser FaceDetector pre-check avoids sending empty frames to the backend
+        if (!pendingChoiceRef.current && typeof window !== 'undefined' && 'FaceDetector' in window) {
+          try {
+            const DetectorCtor = (window as unknown as { FaceDetector: new (opts?: { fastMode?: boolean; maxDetectedFaces?: number }) => { detect: (src: HTMLVideoElement) => Promise<unknown[]> } }).FaceDetector;
+            const localFaces = await new DetectorCtor({ fastMode: true, maxDetectedFaces: 2 }).detect(video);
+            if (Array.isArray(localFaces) && localFaces.length === 0) {
+              inFlight = false;
+              if (stopped) return;
+              missedRef.current += 1;
+              paintScan(overlayRef.current, video, null, 'ok');
+              updateStatus('Position your face inside the frame.');
+              return;
+            }
+          } catch {
+            // Fall back to server analysis when local FaceDetector is unsupported on this stream
+          }
+        }
         captured = await captureKioskFrame(video);
         if (!captured) {
           inFlight = false;
           return;
         }
         analysis = await api.analyzeFaceFrame(captured.blob, false);
+        errorBackoffMs = 0;
       } catch (err: unknown) {
         inFlight = false;
         if (stopped) return;
         const msg = err instanceof Error ? err.message : 'Face recognition service unavailable.';
+        errorBackoffMs = /too many|rate|wait/i.test(msg) ? 2500 : 1500;
         updateStatus(msg);
         return;
       }
@@ -774,7 +821,7 @@ export default function FaceClockPage() {
               setResult({
                 tone: 'warn',
                 title: 'Clocked In (Late)',
-                detail: `Late by ${lateText}${saved.logic?.shiftStart ? ` · Shift ${saved.logic.shiftStart}` : ''}`,
+                detail: `Late by ${lateText}${saved.logic?.shiftStart ? ` Â· Shift ${saved.logic.shiftStart}` : ''}`,
                 photo: avatar,
                 speech: { kind: 'clock-in', name, lateText },
                 employee: { ...empMeta, statusLabel: 'Clocked In' },
@@ -784,7 +831,7 @@ export default function FaceClockPage() {
               setResult({
                 tone: 'ok',
                 title: 'You are Clocked In Successfully!',
-                detail: saved.logic?.shiftStart ? `On time · Shift ${saved.logic.shiftStart}` : (saved.message || 'Clock in saved.'),
+                detail: saved.logic?.shiftStart ? `On time Â· Shift ${saved.logic.shiftStart}` : (saved.message || 'Clock in saved.'),
                 photo: avatar,
                 speech: { kind: 'clock-in', name },
                 employee: { ...empMeta, statusLabel: 'Clocked In' },
@@ -851,8 +898,9 @@ export default function FaceClockPage() {
         });
     };
     const nextDelay = () => {
-      if (missedRef.current >= 2) return 260;
-      return 140;
+      if (errorBackoffMs > 0) return errorBackoffMs;
+      if (missedRef.current >= 2) return 1000;
+      return 320;
     };
     const loop = async () => {
       if (stopped) return;
@@ -881,7 +929,7 @@ export default function FaceClockPage() {
   const handleChoiceAction = async (action: 'break-in' | 'break-out' | 'clock-out') => {
     if (!pendingChoice || actionBusy) return;
     setActionBusy(true);
-    setStatus('Saving…');
+    setStatus('Savingâ€¦');
     try {
       const saved = await runFaceKiosk({
         photoBlob: pendingChoice.photoBlob,
@@ -1041,7 +1089,7 @@ export default function FaceClockPage() {
 
           <div className="flex items-center justify-center gap-2 text-[11px] text-slate-500 pt-1">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-            <span>Screen stays awake 24×7 · Works on Mobile &amp; Tablet</span>
+            <span>Screen stays awake 24×7 Â· Works on Mobile &amp; Tablet</span>
           </div>
         </div>
       </div>
@@ -1077,7 +1125,7 @@ export default function FaceClockPage() {
     return (
       <div className="h-[100dvh] w-full bg-slate-950 text-white flex flex-col items-center justify-center gap-3 px-6 text-center">
         <Crown className="w-10 h-10 text-amber-400 animate-pulse" />
-        <p className="text-sm font-semibold text-slate-300">Checking company plan…</p>
+        <p className="text-sm font-semibold text-slate-300">Checking company planâ€¦</p>
       </div>
     );
   }
@@ -1296,28 +1344,6 @@ export default function FaceClockPage() {
             </div>
           </div>
 
-          {/* Center Face Scanning Frame & Animated Scan Line */}
-          {cameraReady && !needsHttps && (
-            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
-              <div className="relative w-52 h-56 sm:w-64 sm:h-72">
-                <span className={`absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 rounded-tl-2xl transition-colors ${frameCornerColor}`} />
-                <span className={`absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 rounded-tr-2xl transition-colors ${frameCornerColor}`} />
-                <span className={`absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 rounded-bl-2xl transition-colors ${frameCornerColor}`} />
-                <span className={`absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 rounded-br-2xl transition-colors ${frameCornerColor}`} />
-
-                {!isErrorTone && (
-                  <div
-                    className={`absolute inset-x-3 h-0.5 rounded-full ${isWarnTone
-                      ? 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]'
-                      : 'bg-emerald-400 shadow-[0_0_14px_rgba(52,211,153,0.95)]'
-                      }`}
-                    style={{ animation: 'faceScanLine 2.4s ease-in-out infinite' }}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-
           {/* Bottom Camera Instruction Pill */}
           <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center px-4">
             <div
@@ -1532,7 +1558,7 @@ export default function FaceClockPage() {
                   }}
                   className="w-full py-2.5 rounded-xl border border-[#E2EAE5] dark:border-slate-700 hover:bg-[#F0F9F4] dark:hover:bg-slate-800 text-xs font-semibold text-[#64748B] dark:text-slate-300 transition cursor-pointer"
                 >
-                  {pendingChoice ? 'Cancel' : 'Done · Scan Next'}
+                  {pendingChoice ? 'Cancel' : 'Done Â· Scan Next'}
                 </button>
               </div>
             </div>
@@ -1624,7 +1650,7 @@ export default function FaceClockPage() {
 
       {/* Voice Language & Gender Customization Modal */}
       {showVoiceModal && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 backdrop-blur-xs px-4">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 px-4">
           <div className="w-full max-w-sm rounded-2xl border border-[#E2EAE5] dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-[#111827] dark:text-white">Voice Settings</h2>

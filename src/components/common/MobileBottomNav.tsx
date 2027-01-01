@@ -60,7 +60,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       <nav
         id="mobile-bottom-nav"
         aria-label="Mobile Navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around lg:hidden shadow-[0_-6px_24px_rgba(15,23,42,0.08)] select-none"
+        className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around md:hidden shadow-[0_-6px_24px_rgba(15,23,42,0.08)] select-none"
       >
         <button
           type="button"
@@ -121,7 +121,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       <nav
         id="mobile-bottom-nav"
         aria-label="Mobile Navigation"
-        className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around lg:hidden shadow-[0_-6px_24px_rgba(15,23,42,0.08)] select-none"
+        className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around md:hidden shadow-[0_-6px_24px_rgba(15,23,42,0.08)] select-none"
       >
         <button
           type="button"
@@ -170,7 +170,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     <nav
       id="mobile-bottom-nav"
       aria-label="Mobile Navigation"
-      className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around lg:hidden shadow-[0_-6px_24px_rgba(15,23,42,0.08)] select-none"
+      className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] flex items-center justify-around md:hidden shadow-[0_-6px_24px_rgba(15,23,42,0.08)] select-none"
     >
       {/* 1. Home / Dashboard */}
       <button
@@ -186,17 +186,19 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       </button>
 
       {/* 2. Attendance */}
-      <button
-        id="btn-mobile-nav-attendance"
-        type="button"
-        onClick={() => setActiveModule('attendance')}
-        className={navItemClass(activeModule === 'attendance')}
-      >
-        <div className={iconWrapClass(activeModule === 'attendance')}>
-          <Clock className="w-5 h-5 stroke-[2.1]" />
-        </div>
-        <span className="text-[10px] tracking-tight mt-0.5 leading-none">Attendance</span>
-      </button>
+      {isModuleAllowedForUser('attendance', user) && (
+        <button
+          id="btn-mobile-nav-attendance"
+          type="button"
+          onClick={() => setActiveModule('attendance')}
+          className={navItemClass(activeModule === 'attendance')}
+        >
+          <div className={iconWrapClass(activeModule === 'attendance')}>
+            <Clock className="w-5 h-5 stroke-[2.1]" />
+          </div>
+          <span className="text-[10px] tracking-tight mt-0.5 leading-none">Attendance</span>
+        </button>
+      )}
 
       {/* 3. Center Elevated Action (Employees for Admin, Punch for Staff) */}
       <div className="relative -mt-3 flex flex-col items-center">
@@ -242,40 +244,56 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       </div>
 
       {/* 4. Leave */}
-      <button
-        id="btn-mobile-nav-leaves"
-        type="button"
-        onClick={() => setActiveModule('leaves')}
-        className={`relative ${navItemClass(activeModule === 'leaves')}`}
-      >
-        <div className={`relative ${iconWrapClass(activeModule === 'leaves')}`}>
-          <CalendarOff className="w-5 h-5 stroke-[2.1]" />
-          {portalMode === 'admin' && pendingLeavesCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
-              {pendingLeavesCount}
-            </span>
-          )}
-        </div>
-        <span className="text-[10px] tracking-tight mt-0.5 leading-none">Leave</span>
-      </button>
+      {isModuleAllowedForUser('leaves', user) && (
+        <button
+          id="btn-mobile-nav-leaves"
+          type="button"
+          onClick={() => setActiveModule('leaves')}
+          className={`relative ${navItemClass(activeModule === 'leaves')}`}
+        >
+          <div className={`relative ${iconWrapClass(activeModule === 'leaves')}`}>
+            <CalendarOff className="w-5 h-5 stroke-[2.1]" />
+            {portalMode === 'admin' && pendingLeavesCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                {pendingLeavesCount}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] tracking-tight mt-0.5 leading-none">Leave</span>
+        </button>
+      )}
 
       {/* 5. Team Chat */}
-      <button
-        id="btn-mobile-nav-chat"
-        type="button"
-        onClick={() => setActiveModule('chat')}
-        className={navItemClass(activeModule === 'chat')}
-      >
-        <div className={`relative ${iconWrapClass(activeModule === 'chat')}`}>
-          <MessageSquare className="w-5 h-5 stroke-[2.1]" />
-          {unreadChatCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
-              {unreadChatCount > 9 ? '9+' : unreadChatCount}
-            </span>
-          )}
-        </div>
-        <span className="text-[10px] tracking-tight mt-0.5 leading-none">Team Chat</span>
-      </button>
+      {isModuleAllowedForUser('chat', user) ? (
+        <button
+          id="btn-mobile-nav-chat"
+          type="button"
+          onClick={() => setActiveModule('chat')}
+          className={navItemClass(activeModule === 'chat')}
+        >
+          <div className={`relative ${iconWrapClass(activeModule === 'chat')}`}>
+            <MessageSquare className="w-5 h-5 stroke-[2.1]" />
+            {unreadChatCount > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">
+                {unreadChatCount > 9 ? '9+' : unreadChatCount}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] tracking-tight mt-0.5 leading-none">Team Chat</span>
+        </button>
+      ) : (
+        <button
+          id="btn-mobile-nav-more"
+          type="button"
+          onClick={onOpenSidebar}
+          className={navItemClass(false)}
+        >
+          <div className={iconWrapClass(false)}>
+            <Menu className="w-5 h-5 stroke-[2.1]" />
+          </div>
+          <span className="text-[10px] tracking-tight mt-0.5 leading-none">More</span>
+        </button>
+      )}
     </nav>
   );
 };

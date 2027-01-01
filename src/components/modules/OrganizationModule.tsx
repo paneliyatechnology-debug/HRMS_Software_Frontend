@@ -108,8 +108,15 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   const [departments, setDepartments] = useState<Department[]>(propDepartments || []);
   const [loadingDepartments, setLoadingDepartments] = useState(false);
 
+  const [activeTab, setActiveTab] = useState<'departments' | 'teams' | 'about' | 'hierarchy'>(() => {
+    if (initialTab === 'teams') return 'teams';
+    if (initialTab === 'about') return 'about';
+    return 'departments';
+  });
+
   useEffect(() => {
-    if (propEmployees.length > 0) return;
+    if (propEmployees.length > 0 || !canManageMembers) return;
+    if (activeTab !== 'teams' && activeTab !== 'hierarchy') return;
     let active = true;
     void api.getTeamCandidates().then((list) => {
       if (active && Array.isArray(list) && list.length > 0) {
@@ -119,7 +126,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
     return () => {
       active = false;
     };
-  }, [propEmployees.length]);
+  }, [propEmployees.length, canManageMembers, activeTab]);
 
   const loadDepartments = useCallback(async () => {
     setLoadingDepartments(true);
@@ -149,12 +156,6 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
       loadDepartments();
     }
   }, [propDepartments, loadDepartments]);
-
-  const [activeTab, setActiveTab] = useState<'departments' | 'teams' | 'about' | 'hierarchy'>(() => {
-    if (initialTab === 'teams') return 'teams';
-    if (initialTab === 'about') return 'about';
-    return 'departments';
-  });
 
   // Dynamic Company State
   const [currentCompany, setCurrentCompany] = useState<any>(propCompany || null);
@@ -542,11 +543,13 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
   }, []);
 
   useEffect(() => {
-    loadTeams();
-  }, [loadTeams]);
+    if (activeTab === 'teams') {
+      loadTeams();
+    }
+  }, [activeTab, loadTeams]);
   useCompanyLive(['organization', 'employees', 'settings'], () => {
-    void loadDepartments();
-    void loadTeams();
+    if (activeTab === 'departments') void loadDepartments();
+    if (activeTab === 'teams') void loadTeams();
   });
 
   // Department Edit & Delete Handlers
@@ -852,9 +855,9 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
 
   return (
     <div className="min-h-[calc(100dvh-64px)] w-full bg-white p-4 sm:p-6 space-y-5 select-none">
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
           TAB: ABOUT / OVERVIEW
-      â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â */}
       {activeTab === 'about' && (
         <div className="-m-4 sm:-m-6 bg-white animate-in fade-in duration-200">
           {(() => {
@@ -864,16 +867,16 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
             const compLogo = resolveCompanyBrandAvatar(currentCompany, user, employees);
             const compIndustry = getSafeString(currentCompany?.industry || currentCompany?.industrySector, 'Corporate Workspace');
             const compDesc = getSafeString(currentCompany?.description, '');
-            const compEmail = getSafeString(currentCompany?.email || currentCompany?.contactEmail || (isUserAdminRole(user?.role) ? user?.email : ''), '—');
-            const compPhone = getSafeString(currentCompany?.phone || currentCompany?.contactPhone || (user as any)?.phone, '—');
-            const compAddress = getSafeString(currentCompany?.address, '—');
+            const compEmail = getSafeString(currentCompany?.email || currentCompany?.contactEmail || (isUserAdminRole(user?.role) ? user?.email : ''), '-');
+            const compPhone = getSafeString(currentCompany?.phone || currentCompany?.contactPhone || (user as any)?.phone, '-');
+            const compAddress = getSafeString(currentCompany?.address, '-');
             const cityStr = getSafeString(currentCompany?.city, '');
             const stateStr = getSafeString(currentCompany?.state, '');
             const compCityState = cityStr && stateStr
               ? `${cityStr}, ${stateStr}`
-              : cityStr || stateStr || '—';
-            const compGst = getSafeString(currentCompany?.gstNumber || currentCompany?.panNumber || currentCompany?.taxId || currentCompany?.companyCode, '—');
-            const compWebsite = getSafeString(currentCompany?.website, '—');
+              : cityStr || stateStr || '-';
+            const compGst = getSafeString(currentCompany?.gstNumber || currentCompany?.panNumber || currentCompany?.taxId || currentCompany?.companyCode, '-');
+            const compWebsite = getSafeString(currentCompany?.website, '-');
             const compStatus = getSafeString(currentCompany?.status, 'Active');
             const isActiveStatus = compStatus.toLowerCase() !== 'inactive';
             const ownerDisplayName = getSafeString(
@@ -886,7 +889,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
 
             return (
               <>
-                {/* ── 1. Simple Edge-to-Edge Company Header (No redundant About Organisation title) ── */}
+                {/* â”€â”€ 1. Simple Edge-to-Edge Company Header (No redundant About Organisation title) â”€â”€ */}
                 <div className="px-4 sm:px-6 py-4 border-b border-slate-200 bg-slate-50/50 flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5 min-w-0">
                     <div className="w-12 h-12 rounded-full bg-[#166534] text-white font-bold text-lg flex items-center justify-center shrink-0 overflow-hidden border border-slate-200">
@@ -920,7 +923,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                     <button
                       type="button"
                       onClick={handleOpenEditCompany}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#166534] hover:bg-[#14532D] text-white transition-colors cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#166534] hover:bg-[#14532D] text-white transition-colors cursor-pointer shrink-0"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                       <span>Edit Company</span>
@@ -928,19 +931,19 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   )}
                 </div>
 
-                {/* ── 2. Flat Workforce Statistics Strip ── */}
+                {/* â”€â”€ 2. Flat Workforce Statistics Strip â”€â”€ */}
                 <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-slate-200 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 bg-white">
                   {[
                     { label: 'Total Workforce', value: totalEmployees, icon: Users },
                     { label: 'Departments', value: totalDepts, icon: Layers },
                     { label: 'Active Teams', value: totalTeams, icon: Network },
-                    { label: 'Locations', value: totalLocations || (compAddress !== '—' ? 1 : 0), icon: MapPin },
+                    { label: 'Locations', value: totalLocations || (compAddress !== '-' ? 1 : 0), icon: MapPin },
                   ].map(({ label, value, icon: Icon }) => (
                     <div
                       key={label}
                       className="px-4 sm:px-6 py-4 flex items-center gap-3"
                     >
-                      <div className="w-9 h-9 rounded-lg border border-slate-200 bg-slate-50 text-[#166534] flex items-center justify-center shrink-0">
+                      <div className="w-9 h-8 rounded-lg border border-slate-200 bg-slate-50 text-[#166534] flex items-center justify-center shrink-0">
                         <Icon className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -951,11 +954,11 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   ))}
                 </div>
 
-                {/* ── 3. Company Details + Leadership & Overview (Edge-to-Edge Split) ── */}
+                {/* â”€â”€ 3. Company Details + Leadership & Overview (Edge-to-Edge Split) â”€â”€ */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 border-b border-slate-200">
                   {/* Company Details (Left) */}
                   <div className="bg-white flex flex-col">
-                    <div className="px-4 sm:px-6 py-3 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
+                    <div className="px-3 sm:px-3 py-1 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
                       <Building2 className="w-4 h-4 text-[#166534]" />
                       <h3 className="text-sm font-bold text-slate-900">Company Details</h3>
                     </div>
@@ -1005,7 +1008,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
 
                   {/* Leadership & Overview (Right) */}
                   <div className="bg-white flex flex-col">
-                    <div className="px-4 sm:px-6 py-3 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
+                    <div className="px-3 sm:px-3 py-1 border-b border-slate-100 bg-slate-50/40 flex items-center gap-2.5">
                       <Crown className="w-4 h-4 text-[#166534]" />
                       <h3 className="text-sm font-bold text-slate-900">Leadership &amp; Overview</h3>
                     </div>
@@ -1050,7 +1053,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
             );
           })()}
 
-          {/* ── 6. Active Departments List (Edge-to-Edge) ── */}
+          {/* â”€â”€ 6. Active Departments List (Edge-to-Edge) â”€â”€ */}
           <div className="bg-white border-b border-slate-200 overflow-hidden">
             <div className="px-5 py-4 border-b border-[#EEF2F0] flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -1110,9 +1113,9 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
           TAB: DEPARTMENTS
-      â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â */}
       {activeTab === 'departments' && (
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1133,7 +1136,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   id="btn-add-dept-modal"
                   onClick={() => setAddDeptModalOpen(true)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition-all active:scale-95 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition-all active:scale-95 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1152,24 +1155,25 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {departments.map((dept, idx) => {
-                const c = DEPT_COLORS[idx % DEPT_COLORS.length];
-                const deptCode = getSafeString(dept.code, 'DEP');
-                const deptName = getSafeString(dept.name, 'Unnamed Department');
-                const deptDesc = getSafeString(dept.description, 'Core business division of the organisation.');
-                const deptHead = getSafeString(dept.headName, 'Unassigned');
+                const deptCode = getSafeString(dept.code, '');
+                const deptName = getSafeString(dept.name, '');
+                const deptDesc = getSafeString(dept.description, '');
+                const deptHead = getSafeString(dept.headName, '');
                 return (
                   <div key={dept.id || idx} className="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all overflow-hidden flex flex-col justify-between">
                     <div className="p-5 flex flex-col flex-1">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-xs font-normal text-slate-500">
-                          {deptCode}
-                        </span>
-                        <span className="text-xs font-normal text-slate-600">Head: {deptHead}</span>
-                      </div>
+                      {(deptCode || deptHead) && (
+                        <div className="flex items-center justify-between mb-3">
+                          {deptCode ? <span className="text-xs font-normal text-slate-500">{deptCode}</span> : <span />}
+                          {deptHead ? <span className="text-xs font-normal text-slate-600">Head: {deptHead}</span> : null}
+                        </div>
+                      )}
                       <h3 className="text-base font-bold text-slate-900 mb-1">{deptName}</h3>
-                      <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                        {deptDesc}
-                      </p>
+                      {deptDesc && (
+                        <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
+                          {deptDesc}
+                        </p>
+                      )}
 
                       <div className="mt-4 pt-3 border-t border-slate-100 space-y-1.5 flex-1">
                         <p className="text-[10px] font-normal uppercase text-slate-400">Teams ({teams.filter((team: any) => team.departmentId === dept.id || (team.departmentName && String(team.departmentName).toLowerCase() === deptName.toLowerCase())).length})</p>
@@ -1216,9 +1220,9 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
           TAB: TEAMS (CROSS-FUNCTIONAL WORKGROUPS)
-      â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â */}
       {activeTab === 'teams' && (
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1239,7 +1243,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddTeamOpen(true)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition-all active:scale-95 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition-all active:scale-95 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -1344,9 +1348,9 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
           TAB: HIERARCHY
-      â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â */}
       {activeTab === 'hierarchy' && (
         <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-8">
@@ -1399,14 +1403,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
           MODAL: Add Department
-      â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â */}
       {addDeptModalOpen && (
         <div
           id="add-department-modal"
           onClick={(e) => { if (e.target === e.currentTarget) setAddDeptModalOpen(false); }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full shadow-2xl border border-slate-200/80 overflow-hidden cursor-default transition-all my-auto max-h-[90vh] flex flex-col">
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
@@ -1459,9 +1463,23 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 transition" />
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-700 block mb-1.5">Dept. Head</label>
-                    <input id="input-dept-head" type="text" value={deptHeadName} onChange={(e) => setDeptHeadName(e.target.value)}
-                      className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 transition" />
+                    <label htmlFor="input-dept-head" className="text-xs font-bold text-slate-700 block mb-1.5">Dept. Head</label>
+                    <ThemedSelect
+                      id="input-dept-head"
+                      value={deptHeadName}
+                      onChange={(e) => setDeptHeadName(e.target.value)}
+                      className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 bg-white text-slate-800"
+                    >
+                      <option value="">Select Dept. Head</option>
+                      {employees.map((emp) => {
+                        const fullName = `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.email || 'Employee';
+                        return (
+                          <option key={emp.id} value={fullName}>
+                            {fullName}
+                          </option>
+                        );
+                      })}
+                    </ThemedSelect>
                   </div>
                 </div>
                 <div>
@@ -1473,12 +1491,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               </div>
               <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
                 <button type="button" onClick={() => setAddDeptModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer">
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer">
                   Cancel
                 </button>
                 <button id="btn-submit-add-dept" type="submit" disabled={deptSubmitting}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50">
-                  {deptSubmitting ? 'Creating…' : 'Create Department'}
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50">
+                  {deptSubmitting ? 'Creating...' : 'Create Department'}
                 </button>
               </div>
             </form>
@@ -1486,16 +1504,16 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
           MODAL: Assign Employee to Department & Auto-Update Role
-      â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â */}
       {isAssignEmpModalOpen && (
         <div
           id="assign-employee-dept-modal"
           onClick={(e) => {
             if (e.target === e.currentTarget && !assignSubmitting) setIsAssignEmpModalOpen(false);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1647,14 +1665,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   type="button"
                   onClick={() => setIsAssignEmpModalOpen(false)}
                   disabled={assignSubmitting}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={assignSubmitting || !assignEmployeeId || !assignDeptId}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
                   <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                   <span>{assignSubmitting ? 'Adding...' : 'Add Employee'}</span>
@@ -1665,13 +1683,13 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* ── Edit Organization Modal for Admin ── */}
+      {/* â”€â”€ Edit Organization Modal for Admin â”€â”€ */}
       {isEditCompanyOpen && (
         <div
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsEditCompanyOpen(false);
           }}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -1818,14 +1836,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsEditCompanyOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingCompany}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
                 >
                   {savingCompany ? 'Saving...' : 'Save Organization Profile'}
                 </button>
@@ -1835,12 +1853,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* ── Edit Department Modal ─────────────────────────── */}
+      {/* â”€â”€ Edit Department Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {Boolean(editingDept) && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setEditingDept(null)}
         >
           <div
@@ -1870,21 +1888,21 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   required
                   value={editDeptName}
                   onChange={(e) => setEditDeptName(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={() => setEditingDept(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingDeptEdit}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {savingDeptEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -1896,12 +1914,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* ── Delete Department Modal ───────────────────────── */}
+      {/* â”€â”€ Delete Department Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {Boolean(deletingDept) && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setDeletingDept(null)}
         >
           <div
@@ -1919,7 +1937,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setDeletingDept(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -1927,7 +1945,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 type="button"
                 disabled={deletingDeptSubmitting}
                 onClick={handleDeleteDept}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
               >
                 {deletingDeptSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Delete</span>
@@ -1937,12 +1955,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* ── Add Team Modal ────────────────────────────────── */}
+      {/* â”€â”€ Add Team Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {isAddTeamOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setIsAddTeamOpen(false)}
         >
           <div
@@ -1973,7 +1991,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
                   placeholder="e.g. Core Platform Engineers"
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
 
@@ -1984,7 +2002,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <ThemedSelect
                   value={teamDeptId}
                   onChange={(e) => setTeamDeptId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">General / Inter-departmental</option>
                   {departments.map((d) => (
@@ -2002,7 +2020,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <ThemedSelect
                   value={teamLeaderUserId}
                   onChange={(e) => setTeamLeaderUserId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">Select Team Leader</option>
                   {employees.map((emp) => {
@@ -2037,7 +2055,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       return (
                         <label
                           key={emp.id}
-                          className="flex items-center gap-2.5 px-3 py-2 hover:bg-white cursor-pointer transition-colors"
+                          className="flex items-center gap-2.5 px-2.5 py-1 hover:bg-white cursor-pointer transition-colors"
                         >
                           <input
                             type="checkbox"
@@ -2068,14 +2086,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddTeamOpen(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingTeam}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {submittingTeam && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -2087,12 +2105,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* ── Edit Team Modal ───────────────────────────────── */}
+      {/* â”€â”€ Edit Team Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {Boolean(editingTeam) && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setEditingTeam(null)}
         >
           <div
@@ -2122,7 +2140,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   required
                   value={editTeamName}
                   onChange={(e) => setEditTeamName(e.target.value)}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                 />
               </div>
 
@@ -2133,7 +2151,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <ThemedSelect
                   value={editTeamDeptId}
                   onChange={(e) => setEditTeamDeptId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">General</option>
                   {departments.map((d) => (
@@ -2151,7 +2169,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <ThemedSelect
                   value={editTeamLeaderUserId}
                   onChange={(e) => setEditTeamLeaderUserId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">Select Team Leader</option>
                   {employees.map((emp) => {
@@ -2169,14 +2187,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setEditingTeam(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingEditTeam}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {submittingEditTeam && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -2188,12 +2206,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* ── Delete Team Modal ─────────────────────────────── */}
+      {/* â”€â”€ Delete Team Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {Boolean(deletingTeam) && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setDeletingTeam(null)}
         >
           <div
@@ -2211,7 +2229,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setDeletingTeam(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -2219,7 +2237,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 type="button"
                 disabled={submittingDeleteTeam}
                 onClick={handleDeleteTeam}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
               >
                 {submittingDeleteTeam && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Delete</span>
@@ -2229,12 +2247,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* ── Set Team Leader Modal ─────────────────────────── */}
+      {/* â”€â”€ Set Team Leader Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {Boolean(settingLeaderTeam) && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setSettingLeaderTeam(null)}
         >
           <div
@@ -2266,7 +2284,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   required
                   value={selectedLeaderUserId}
                   onChange={(e) => setSelectedLeaderUserId(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                  className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                 >
                   <option value="">Select an employee...</option>
                   {employees.map((emp) => (
@@ -2281,14 +2299,14 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setSettingLeaderTeam(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingLeader}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {submittingLeader && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -2300,12 +2318,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* ── View Team Details Modal ───────────────────────── */}
+      {/* â”€â”€ View Team Details Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {Boolean(viewingTeam) && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setViewingTeam(null)}
         >
           <div
@@ -2378,7 +2396,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                           return (
                             <div
                               key={m.id || m.userId || m.employeeId || mIdx}
-                              className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100"
+                              className="flex items-center justify-between px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-100"
                             >
                               <span className="font-semibold text-slate-800 truncate">{memberName}</span>
                               {m.role && (
@@ -2400,7 +2418,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setViewingTeam(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Close
               </button>
@@ -2409,12 +2427,12 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
         </div>
       )}
 
-      {/* ── Manage Team Members Modal ─────────────────────── */}
+      {/* â”€â”€ Manage Team Members Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {Boolean(managingMembersTeam) && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setManagingMembersTeam(null)}
         >
           <div
@@ -2448,7 +2466,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                     required
                     value={selectedAddMemberUserId}
                     onChange={(e) => setSelectedAddMemberUserId(e.target.value)}
-                    className="flex-1 min-w-0 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                    className="flex-1 min-w-0 px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                   >
                     <option value="">Select an employee...</option>
                     {employees
@@ -2476,7 +2494,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                   <button
                     type="submit"
                     disabled={submittingMemberAction || !selectedAddMemberUserId}
-                    className="px-3.5 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer shrink-0 flex items-center gap-1.5"
+                    className="px-2.5 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer shrink-0 flex items-center gap-1.5"
                     style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                   >
                     {submittingMemberAction ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
@@ -2511,7 +2529,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
                       return (
                         <div
                           key={m.id || m.userId || m.employeeId || mIdx}
-                          className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-100"
+                          className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-slate-50 border border-slate-100"
                         >
                           <div className="min-w-0">
                             <p className="font-semibold text-slate-800 truncate">{memberName}</p>
@@ -2544,7 +2562,7 @@ export const OrganizationModule: React.FC<OrganizationModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setManagingMembersTeam(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Done
               </button>

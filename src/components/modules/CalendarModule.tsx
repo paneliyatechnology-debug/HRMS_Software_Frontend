@@ -33,7 +33,9 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { AttendanceRecord, LeaveRequest } from '../../types/hrms';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { ThemedDatePicker } from '../modals/LeaveModal';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { api } from '../../lib/api';
 import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
@@ -509,13 +511,25 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
     }
   };
 
-  const handleDeleteEvent = async (eventId: string) => {
+  const [deletingEventId, setDeletingEventId] = useState<string | null>(null);
+  const [deletingEventBusy, setDeletingEventBusy] = useState(false);
+
+  const handleDeleteEvent = (eventId: string) => {
+    setDeletingEventId(eventId);
+  };
+
+  const confirmDeleteEvent = async () => {
+    if (!deletingEventId) return;
+    setDeletingEventBusy(true);
     try {
-      await api.deleteCalendarEvent(eventId);
-      setEventsList((prev) => prev.filter((ev) => ev.id !== eventId));
+      await api.deleteCalendarEvent(deletingEventId);
+      setEventsList((prev) => prev.filter((ev) => ev.id !== deletingEventId));
       showToast({ type: 'success', title: 'Event Deleted', message: 'Event removed from calendar.' });
+      setDeletingEventId(null);
     } catch (err: any) {
       showToast({ type: 'error', title: 'Delete failed', message: err.message || 'Could not delete event.' });
+    } finally {
+      setDeletingEventBusy(false);
     }
   };
 
@@ -946,7 +960,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       const isOwn = isOwnLeave(lv);
       const s = normalizeDate(lv.startDate);
       const e = normalizeDate(lv.endDate) || s;
-      const dateRange = s === e ? formatDisplayDate(s) : `${formatDisplayDate(s)} – ${formatDisplayDate(e)}`;
+      const dateRange = s === e ? formatDisplayDate(s) : `${formatDisplayDate(s)} - ${formatDisplayDate(e)}`;
       const isApproved = lv.status === 'Approved';
 
       items.push({
@@ -977,7 +991,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           id: `att-${att.id || att.date || idx}`,
           kind: 'attendance',
           title: `Attendance · ${att.status}`,
-          subtitle: `${formatDisplayDate(att.date)} · ${att.checkIn || '--'} – ${att.checkOut || 'Active'}`,
+          subtitle: `${formatDisplayDate(att.date)} · ${att.checkIn || '--'} - ${att.checkOut || 'Active'}`,
           meta: att.workingHours ? `${att.workingHours} hrs logged` : undefined,
           badge: att.status,
           badgeTone: isAbsent
@@ -1027,7 +1041,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
         id: `event-${ev.id || idx}`,
         kind: isBirthday ? 'birthday' : 'event',
         title: ev.title || (isBirthday ? 'Employee Birthday' : 'Company Event'),
-        subtitle: `${formatDisplayDate(evDate)} · ${isBirthday ? 'Birthday' : ev.category || 'Event'}`,
+        subtitle: `${formatDisplayDate(evDate)} · ${isBirthday ? '🎂 Birthday' : ev.category || 'Event'}`,
         meta: ev.description
           ? String(ev.description).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3-$2-$1')
           : undefined,
@@ -1046,7 +1060,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
   })();
 
   return (
-    <div className="min-h-full w-full bg-white flex flex-col select-none">
+    <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none">
       {/* Top Action Bar */}
       <div className="px-4 sm:px-6 py-2.5 border-b border-[#E2EAE5] bg-[#F8FBF9] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -1056,7 +1070,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
               handleJumpToToday();
               setListScope('day');
             }}
-            className="px-3 py-1.5 rounded-lg border border-[#dce6e0] bg-white hover:bg-[#eef6f1] text-xs font-semibold text-[#1b4332] transition cursor-pointer"
+            className="px-2.5 py-1 rounded-lg border border-[#dce6e0] bg-white hover:bg-[#eef6f1] text-xs font-semibold text-[#1b4332] transition cursor-pointer"
           >
             Today
           </button>
@@ -1066,7 +1080,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           <button
             type="button"
             onClick={() => setViewMode(viewMode === 'holidays' ? 'grid' : 'holidays')}
-            className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
               viewMode === 'holidays'
                 ? 'bg-[#2d6a4f] text-white border-[#2d6a4f]'
                 : 'bg-white hover:bg-[#eef6f1] border-[#dce6e0] text-[#212529] hover:text-[#1b4332]'
@@ -1081,7 +1095,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
               <button
                 type="button"
                 onClick={handleOpenWeekendModal}
-                className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#eef6f1] border border-[#dce6e0] text-[#212529] hover:text-[#1b4332] text-xs font-semibold transition-all active:scale-95 cursor-pointer"
+                className="flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-[#eef6f1] border border-[#dce6e0] text-[#212529] hover:text-[#1b4332] text-xs font-semibold transition-all active:scale-95 cursor-pointer"
                 title="Configure Corporate Weekend Policy"
               >
                 <CalendarDays className="w-3.5 h-3.5 text-[#2d6a4f]" />
@@ -1090,7 +1104,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setIsAddEventOpen(true)}
-                className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-[#eef6f1] border border-[#dce6e0] text-[#212529] hover:text-[#1b4332] text-xs font-semibold transition-all active:scale-95 cursor-pointer"
+                className="flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-[#eef6f1] border border-[#dce6e0] text-[#212529] hover:text-[#1b4332] text-xs font-semibold transition-all active:scale-95 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5 text-violet-600" />
                 <span>Add Event</span>
@@ -1098,7 +1112,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setIsAddHolidayOpen(true)}
-                className="flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold transition-all active:scale-95 cursor-pointer"
+                className="flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold transition-all active:scale-95 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Holiday</span>
@@ -1115,7 +1129,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className="px-3 py-1.5 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] hover:bg-[#e9ecef] text-xs font-semibold text-[#212529] flex items-center gap-1.5 transition cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] hover:bg-[#e9ecef] text-xs font-semibold text-[#212529] flex items-center gap-1.5 transition cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
                 <span>Back</span>
@@ -1130,16 +1144,17 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
               </div>
             </div>
 
-            <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-[#6c757d] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={holidaySearchQuery}
-                onChange={(e) => setHolidaySearchQuery(e.target.value)}
-                placeholder="Search holidays..."
-                className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#dee2e6] bg-[#f8f9fa] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f] text-xs text-[#212529]"
-              />
-            </div>
+            <ExpandableSearchButton
+              value={holidaySearchQuery}
+              onChange={(val) => {
+                setHolidaySearchQuery(val);
+                void api.listHolidays(val.trim() ? { search: val.trim() } : undefined).then((list) => {
+                  if (Array.isArray(list)) setHolidaysList(list);
+                }).catch(() => {});
+              }}
+              placeholder="Search holidays..."
+              buttonLabel="Search"
+            />
           </div>
 
           {filteredHolidays.length > 0 ? (
@@ -1217,14 +1232,14 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       ) : (
       /* Main 2-Column Flat Layout: Big Interactive Calendar (Left) + Schedule List (Right) */
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 bg-white">
-    {/* LEFT COLUMN: Full Big Month Calendar */}
-    <div className="lg:col-span-8 w-full p-4 sm:p-6 lg:border-r border-[#E2EAE5]">
-      <div className="flex items-center justify-between mb-4">
+    {/* LEFT COLUMN: Month Calendar */}
+    <div className="lg:col-span-9 w-full p-3 sm:p-4 lg:border-r border-[#E2EAE5] flex flex-col">
+      <div className="flex items-center justify-between mb-3">
         <button
           type="button"
           onClick={handlePrevMonth}
           aria-label="Previous Month"
-          className="w-9 h-9 rounded-xl bg-[#f8f9fa] hover:bg-[#e5f5eb] border border-[#e2eae5] flex items-center justify-center text-[#495057] hover:text-[#166534] transition cursor-pointer"
+          className="w-9 h-8 rounded-xl bg-[#f8f9fa] hover:bg-[#e5f5eb] border border-[#e2eae5] flex items-center justify-center text-[#495057] hover:text-[#166534] transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -1235,17 +1250,17 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           type="button"
           onClick={handleNextMonth}
           aria-label="Next Month"
-          className="w-9 h-9 rounded-xl bg-[#f8f9fa] hover:bg-[#e5f5eb] border border-[#e2eae5] flex items-center justify-center text-[#495057] hover:text-[#166534] transition cursor-pointer"
+          className="w-9 h-8 rounded-xl bg-[#f8f9fa] hover:bg-[#e5f5eb] border border-[#e2eae5] flex items-center justify-center text-[#495057] hover:text-[#166534] transition cursor-pointer"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-1.5">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5 mb-1">
         {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((wd) => (
           <div
             key={wd}
-            className="text-center text-[11px] sm:text-xs font-semibold text-[#6c757d] py-1.5"
+            className="text-center text-[11px] font-semibold text-[#6c757d] py-1"
           >
             {wd}
           </div>
@@ -1253,7 +1268,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       </div>
 
       <div
-        className="grid grid-cols-7 gap-1.5 sm:gap-2"
+        className="flex-1 grid grid-cols-7 auto-rows-fr gap-1 sm:gap-1.5"
         onMouseLeave={() => {
           setHoveredDay(null);
           handleCellMouseLeave();
@@ -1302,7 +1317,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                 handleCellMouseEnter(e as any, item);
               }}
               onMouseLeave={handleCellMouseLeave}
-              className={`min-h-[60px] sm:min-h-[80px] lg:min-h-[90px] w-full p-1.5 sm:p-2 rounded-xl border transition-all duration-150 flex flex-col items-start justify-between text-left group ${isBlocked ? 'cursor-not-allowed' : 'cursor-pointer'} ${cellStyle}`}
+              className={`min-h-[56px] sm:min-h-[68px] h-full w-full p-1.5 rounded-xl border transition-all duration-150 flex flex-col items-start justify-between text-left group ${isBlocked ? 'cursor-not-allowed' : 'cursor-pointer'} ${cellStyle}`}
             >
               <div className="w-full flex items-center justify-between gap-1">
                 <span
@@ -1346,14 +1361,14 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       </div>
     </div>
 
-    {/* RIGHT COLUMN: Upcoming Events & Holidays (Flat List) */}
-    <div className="lg:col-span-4 min-w-0 w-full flex flex-col border-t lg:border-t-0 border-[#E2EAE5] bg-[#FCFEFD]">
-      <div className="px-4 sm:px-5 py-3.5 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-2 bg-white">
+    {/* RIGHT COLUMN: Upcoming Events & Holidays (Compact List) */}
+    <div className="lg:col-span-3 min-w-0 w-full flex flex-col border-t lg:border-t-0 border-[#E2EAE5] bg-[#FCFEFD]">
+      <div className="px-3 sm:px-2.5 py-1 border-b border-[#E2EAE5] flex flex-wrap items-center justify-between gap-2 bg-white">
         <div className="min-w-0">
-          <h3 className="text-sm sm:text-base font-bold text-[#212529] tracking-tight truncate">
+          <h3 className="text-xs sm:text-sm font-bold text-[#212529] tracking-tight truncate">
             {effectiveListScope === 'day' && activeDay
               ? `${activeDay} ${monthNames[month]} ${year}`
-              : 'Upcoming events & holidays'}
+              : 'events & holidays'}
           </h3>
           {effectiveListScope === 'day' && selectedDayInfo && (selectedDayInfo.holiday || selectedDayInfo.isWeekend) && (
             <p className="text-[11px] font-medium text-[#6c757d] mt-0.5 truncate">
@@ -1387,22 +1402,22 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
       </div>
 
       {feedItems.length > 0 ? (
-        <div className="divide-y divide-[#EEF2F0] lg:max-h-[calc(100dvh-210px)] lg:overflow-y-auto [scrollbar-width:thin]">
+        <div className="divide-y divide-[#EEF2F0] lg:max-h-[calc(100dvh-230px)] lg:overflow-y-auto [scrollbar-width:thin]">
           {feedItems.map((ev) => (
             <div
               key={ev.id}
-              className="px-4 sm:px-5 py-3.5 hover:bg-[#F8FBF9] transition-colors"
+              className="px-3 sm:px-2.5 py-1 hover:bg-[#F8FBF9] transition-colors"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${ev.dotColor}`} />
-                  <h4 className="text-sm font-semibold text-[#212529] truncate">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${ev.dotColor}`} />
+                  <h4 className="text-xs font-semibold text-[#212529] truncate">
                     {ev.title}
                   </h4>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-medium text-[#6c757d]">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-[10px] font-medium text-[#6c757d]">
                     {ev.badge}
                   </span>
                   {isAdminCalendar && ev.kind === 'holiday' && ev.holidayId && (
@@ -1433,10 +1448,10 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                 </div>
               </div>
               {ev.subtitle && (
-                <p className="text-xs text-[#6c757d] mt-1 pl-4.5">{ev.subtitle}</p>
+                <p className="text-[11px] text-[#6c757d] mt-0.5 pl-3.5 truncate">{ev.subtitle}</p>
               )}
               {ev.meta && (
-                <p className="text-xs text-[#495057] mt-0.5 pl-4.5">{ev.meta}</p>
+                <p className="text-[11px] text-[#495057] mt-0.5 pl-3.5 truncate">{ev.meta}</p>
               )}
             </div>
           ))}
@@ -1458,7 +1473,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     onClick={(e) => {
                       if (e.target === e.currentTarget) setIsAddEventOpen(false);
                     }}
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
                   >
                     <div
                       onClick={(e) => e.stopPropagation()}
@@ -1493,7 +1508,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                             value={eventTitle}
                             onChange={(e) => setEventTitle(e.target.value)}
                             placeholder="e.g. Annual Townhall"
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
+                            className="w-full px-2.5 py-1 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
                             required
                           />
                         </div>
@@ -1503,7 +1518,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                             <ThemedDateInput
                               value={eventDate}
                               onChange={(e) => setEventDate(e.target.value)}
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
+                              className="w-full px-2.5 py-1 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
                               required
                             />
                           </div>
@@ -1512,7 +1527,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                             <ThemedSelect
                               value={eventCategory}
                               onChange={(e) => setEventCategory(e.target.value as any)}
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
+                              className="w-full px-2.5 py-1 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
                             >
                               <option value="Anniversary">Anniversary</option>
                               <option value="Celebration">Celebration</option>
@@ -1528,20 +1543,20 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                             onChange={(e) => setEventDescription(e.target.value)}
                             rows={2}
                             placeholder="Event details..."
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
+                            className="w-full px-2.5 py-1 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"
                           />
                         </div>
                         <div className="flex justify-end gap-2 pt-2">
                           <button
                             type="button"
                             onClick={() => setIsAddEventOpen(false)}
-                            className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                            className="px-3 py-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                           >
                             Cancel
                           </button>
                           <button
                             type="submit"
-                            className="px-4 py-2 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold cursor-pointer"
+                            className="px-3 py-1 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs font-semibold cursor-pointer"
                           >
                             Save Event
                           </button>
@@ -1560,7 +1575,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     onClick={(e) => {
                       if (e.target === e.currentTarget) setIsAddHolidayOpen(false);
                     }}
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
                   >
                     <div
                       onClick={(e) => e.stopPropagation()}
@@ -1663,7 +1678,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                                           setHolidayType(opt.value as any);
                                           setHolidayTypeDropdownOpen(false);
                                         }}
-                                        className={`w-full px-3 py-2 rounded-xl text-left text-xs font-medium flex items-center justify-between gap-2 transition cursor-pointer ${selected
+                                        className={`w-full px-2.5 py-1 rounded-xl text-left text-xs font-medium flex items-center justify-between gap-2 transition cursor-pointer ${selected
                                           ? 'bg-[#d8f3dc] text-[#1b4332] font-semibold'
                                           : 'text-slate-700 hover:bg-[#f8f9fa] hover:text-[#1b4332]'
                                           }`}
@@ -1694,13 +1709,13 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                           <button
                             type="button"
                             onClick={() => setIsAddHolidayOpen(false)}
-                            className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition cursor-pointer"
+                            className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs transition cursor-pointer"
                           >
                             Cancel
                           </button>
                           <button
                             type="submit"
-                            className="px-5 py-2.5 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer"
+                            className="px-2.5 py-1 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-bold text-xs shadow-xs transition active:scale-95 cursor-pointer"
                           >
                             Add Holiday
                           </button>
@@ -1718,7 +1733,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     onClick={(e) => {
                       if (e.target === e.currentTarget && !isDeletingHoliday) setDeletingHoliday(null);
                     }}
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200"
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 animate-in fade-in duration-200"
                   >
                     <div onClick={(e) => e.stopPropagation()} className="bg-white rounded-2xl sm:rounded-3xl max-w-sm w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-slate-200/80 space-y-4 my-auto animate-in zoom-in-95 duration-200">
                       <div className="flex items-center gap-3">
@@ -1740,7 +1755,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                           type="button"
                           disabled={isDeletingHoliday}
                           onClick={() => setDeletingHoliday(null)}
-                          className="px-4 py-2.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-xl border border-slate-200 transition-colors cursor-pointer disabled:opacity-50"
+                          className="px-2.5 py-1 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 rounded-xl border border-slate-200 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           Cancel
                         </button>
@@ -1748,7 +1763,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                           type="button"
                           disabled={isDeletingHoliday}
                           onClick={handleConfirmDeleteHoliday}
-                          className="px-5 py-2.5 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50 active:scale-95"
+                          className="px-2.5 py-1 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition-colors cursor-pointer disabled:opacity-50 active:scale-95"
                         >
                           {isDeletingHoliday ? 'Deleting...' : 'Confirm Remove'}
                         </button>
@@ -1766,7 +1781,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     onClick={(e) => {
                       if (e.target === e.currentTarget && !isSavingWeekend) setIsWeekendModalOpen(false);
                     }}
-                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/15 p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
                   >
                     <div
                       onClick={(e) => e.stopPropagation()}
@@ -1927,7 +1942,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                           type="button"
                           disabled={isSavingWeekend}
                           onClick={() => setIsWeekendModalOpen(false)}
-                          className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:bg-slate-50 cursor-pointer disabled:opacity-50 transition"
+                          className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-slate-700 font-semibold text-xs hover:bg-slate-50 cursor-pointer disabled:opacity-50 transition"
                         >
                           Cancel
                         </button>
@@ -1935,7 +1950,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                           type="button"
                           disabled={isSavingWeekend}
                           onClick={handleSaveWeekendPolicy}
-                          className="px-5 py-2.5 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-bold text-xs shadow-xs active:scale-95 cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition"
+                          className="px-2.5 py-1 rounded-xl bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-bold text-xs shadow-xs active:scale-95 cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition"
                         >
                           <Check className="w-4 h-4" />
                           <span>{isSavingWeekend ? 'Saving Policy...' : 'Save Weekend Policy'}</span>
@@ -2030,7 +2045,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                             <div className="flex items-center justify-between text-[#495057]">
                               <span className="text-[10px] text-[#6c757d]">Shift:</span>
                               <span className="font-semibold text-[#212529]">
-                                {scheduleConfig.shiftStartTime || '09:00 AM'} – {scheduleConfig.shiftEndTime || '06:00 PM'}
+                                {scheduleConfig.shiftStartTime || '09:00 AM'} - {scheduleConfig.shiftEndTime || '06:00 PM'}
                               </span>
                             </div>
 
@@ -2205,7 +2220,7 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                             <div className="flex items-center justify-between text-[#495057]">
                               <span className="text-[10px] text-[#6c757d]">Shift:</span>
                               <span className="font-semibold text-[#212529]">
-                                {scheduleConfig.shiftStartTime || '09:00 AM'} – {scheduleConfig.shiftEndTime || '06:00 PM'}
+                                {scheduleConfig.shiftStartTime || '09:00 AM'} - {scheduleConfig.shiftEndTime || '06:00 PM'}
                               </span>
                             </div>
 
@@ -2295,6 +2310,17 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
                     </div>,
                     document.body
                   )}
+
+                <ConfirmDialog
+                  isOpen={Boolean(deletingEventId)}
+                  title="Delete Calendar Event"
+                  message="Are you sure you want to delete this event from the calendar?"
+                  confirmLabel="Delete Event"
+                  variant="danger"
+                  busy={deletingEventBusy}
+                  onCancel={() => setDeletingEventId(null)}
+                  onConfirm={confirmDeleteEvent}
+                />
               </div>
             );
 };

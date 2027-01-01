@@ -118,13 +118,78 @@ interface DashboardViewProps {
   portalMode?: 'employee' | 'admin';
 }
 
+const AdminKpi3DCard: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  icon: React.ReactNode;
+  onClick: () => void;
+}> = ({ label, value, icon, onClick }) => {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, active: false });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const ry = (px - 0.5) * 16;
+    const rx = (0.5 - py) * 16;
+    setTilt({ rx, ry, active: true });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rx: 0, ry: 0, active: false });
+  };
+
+  return (
+    <div style={{ perspective: '900px' }} className="h-full">
+      <div
+        onClick={onClick}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        style={{
+          transformStyle: 'preserve-3d',
+          transform: tilt.active
+            ? `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg) scale3d(1.03, 1.03, 1.03)`
+            : 'rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)',
+        }}
+        className={`relative overflow-hidden bg-white bg-[url('/images/admin-kpi-card-bg.jpg')] bg-cover bg-right-top bg-no-repeat rounded-[14px] border px-3.5 py-2.5 cursor-pointer flex items-center justify-between gap-2.5 h-full will-change-transform ${
+          tilt.active
+            ? 'border-[#166534]/50 shadow-[0_14px_26px_-8px_rgba(22,101,52,0.2)] transition-transform duration-75 ease-out'
+            : 'border-[#DCEAE1] shadow-2xs transition-all duration-300 ease-out'
+        }`}
+      >
+        <span
+          style={{ transform: tilt.active ? 'translateZ(12px)' : 'translateZ(0px)' }}
+          className="absolute left-0 top-2.5 bottom-2.5 w-[3px] rounded-r-full bg-[#166534]/80 transition-transform duration-200"
+        />
+        <div
+          style={{ transform: tilt.active ? 'translateZ(18px)' : 'translateZ(0px)' }}
+          className="min-w-0 pl-1.5 transition-transform duration-200"
+        >
+          <span className="text-[11px] font-semibold text-[#64748B] block truncate">{label}</span>
+          <strong className="text-[20px] font-extrabold text-[#0F2A1D] leading-tight block tabular-nums mt-0.5">
+            {value}
+          </strong>
+        </div>
+        <div
+          style={{ transform: tilt.active ? 'translateZ(26px)' : 'translateZ(0px)' }}
+          className={`w-8 h-8 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0 transition-transform duration-200 ${
+            tilt.active ? 'shadow-sm' : ''
+          }`}
+        >
+          {icon}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const DashboardView: React.FC<DashboardViewProps> = ({
   loading = false,
-  stats,
-  employees,
-  leaves,
+  stats: propStats,
+  employees: propEmployees,
+  leaves: propLeaves,
   leaveTypes,
-  attendance,
+  attendance: propAttendance,
   notices,
   onNavigateModule,
   onOpenClockModal,
@@ -139,48 +204,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const { showToast, emitLeaveStatusUpdated } = useSocket();
   const officeRole = String(user?.role || '').toUpperCase();
   const isSuperAdmin = officeRole === 'SUPER_ADMIN';
-  const officeDashboard = portalMode === 'admin' || officeRole === 'MANAGER' || officeRole === 'SUPERVISOR';
+  const officeDashboard = portalMode === 'admin';
   const canReviewPhotos = ['ADMIN', 'HR', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(officeRole);
   const [photoRequests, setPhotoRequests] = useState<Array<{ id: string; userName: string; role: string; email: string }>>([]);
   const [photoBusy, setPhotoBusy] = useState<string | null>(null);
-  const [staffPage, setStaffPage] = useState(1);
-  const [staffLimit, setStaffLimit] = useState(10);
-  const [pagedStaff, setPagedStaff] = useState<Employee[] | null>(null);
-  const [staffTotal, setStaffTotal] = useState(0);
-  const [staffTotalPages, setStaffTotalPages] = useState(1);
-  const [staffPageLoading, setStaffPageLoading] = useState(false);
+  const [dashPayload, setDashPayload] = useState<{
+    stats: any;
+    employees: Employee[];
+    leaves: LeaveRequest[];
+    attendance: AttendanceRecord[];
+    notices: any[];
+    celebrations: any[];
+    holidays: any[];
+    events: any[];
+    leaveBalance: { quota?: number; taken?: number; available?: number } | null;
+    meetings: any[];
+    payslips: any[];
+    tasks: any[];
+    shiftSettings: any | null;
+  } | null>(null);
+  const [dashLoading, setDashLoading] = useState<boolean>(true);
+  const hasLoadedDashRef = React.useRef<boolean>(false);
 
-  useEffect(() => {
-    if (!officeDashboard || isSuperAdmin || !isModuleAllowedForUser('employees', user)) return;
-    let active = true;
-    setStaffPageLoading(true);
-    api
-      .listUsersPaginated({ page: staffPage, limit: staffLimit })
-      .then((res) => {
-        if (!active) return;
-        if (res.employees.length > 0 || res.total > 0) {
-          setPagedStaff(res.employees);
-          setStaffTotal(res.total);
-          setStaffTotalPages(Math.max(1, res.totalPages || 1));
-        } else {
-          setPagedStaff(null);
-          setStaffTotal(employees.length);
-          setStaffTotalPages(Math.max(1, Math.ceil(employees.length / staffLimit)));
-        }
-      })
-      .catch(() => {
-        if (!active) return;
-        setPagedStaff(null);
-        setStaffTotal(employees.length);
-        setStaffTotalPages(Math.max(1, Math.ceil(employees.length / staffLimit)));
-      })
-      .finally(() => {
-        if (active) setStaffPageLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [officeDashboard, isSuperAdmin, user, staffPage, staffLimit, employees.length]);
+  const stats = dashPayload?.stats ?? propStats;
+  const employees = dashPayload?.employees ?? propEmployees;
+  const leaves = dashPayload?.leaves ?? propLeaves;
+  const attendance = dashPayload?.attendance ?? propAttendance;
 
   const [saStats, setSaStats] = useState<{
     stats: Record<string, any>;
@@ -196,60 +245,105 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     loading: boolean;
   }>({ stats: {}, charts: null, companies: [], plans: [], orders: [], support: [], loading: isSuperAdmin });
 
+  const [liveTick, setLiveTick] = useState(0);
+  const mountTimeRef = React.useRef<number>(Date.now());
+
   useEffect(() => {
-    if (!isSuperAdmin) return;
+    if (!user?.id) return;
     let active = true;
-    setSaStats((prev) => ({ ...prev, loading: true }));
+    if (!hasLoadedDashRef.current) {
+      setDashLoading(true);
+    }
+    if (isSuperAdmin && !hasLoadedDashRef.current) {
+      setSaStats((prev) => ({ ...prev, loading: true }));
+    }
     api.getDashboard()
       .then((res: any) => {
         if (!active) return;
-        setSaStats({
+        hasLoadedDashRef.current = true;
+        const nextNotices = Array.isArray(res?.notices) ? res.notices : [];
+        const nextCelebrations = Array.isArray(res?.celebrations)
+          ? res.celebrations
+          : Array.isArray(res?.celebration)
+            ? res.celebration
+            : [];
+        const nextHolidays = Array.isArray(res?.holidays) ? res.holidays : [];
+        const nextEvents = Array.isArray(res?.events)
+          ? res.events
+          : Array.isArray(res?.calendarEvents)
+            ? res.calendarEvents
+            : [];
+        const nextMeetings = Array.isArray(res?.meetings) ? res.meetings : [];
+        const nextPayslips = Array.isArray(res?.payslips) ? res.payslips : [];
+        const nextTasks = Array.isArray(res?.tasks) ? res.tasks : [];
+        const nextLeaveBalance = res?.leaveBalance ?? res?.stats?.leaveBalance ?? null;
+        const nextShiftSettings = res?.shiftSettings ?? null;
+        setDashPayload({
           stats: res?.stats || {},
-          charts: res?.charts || null,
-          companies: Array.isArray(res?.companies) ? res.companies : [],
-          plans: Array.isArray(res?.plans) ? res.plans : [],
-          orders: Array.isArray(res?.orders) ? res.orders : [],
-          support: Array.isArray(res?.support) ? res.support : [],
-          loading: false,
+          employees: Array.isArray(res?.employees) ? res.employees : [],
+          leaves: Array.isArray(res?.leaves) ? res.leaves : [],
+          attendance: Array.isArray(res?.attendance) ? res.attendance : [],
+          notices: nextNotices,
+          celebrations: nextCelebrations,
+          holidays: nextHolidays,
+          events: nextEvents,
+          leaveBalance: nextLeaveBalance,
+          meetings: nextMeetings,
+          payslips: nextPayslips,
+          tasks: nextTasks,
+          shiftSettings: nextShiftSettings,
         });
+        setAnnouncements(nextNotices);
+        setHolidays(nextHolidays);
+        setEmpMeetings(nextMeetings);
+        setEmpPayslips(nextPayslips);
+        setEmpTasks(nextTasks);
+        if (Array.isArray(res?.photoRequests)) {
+          setPhotoRequests(res.photoRequests);
+        }
+        const rawTargetHrs = Number(
+          nextShiftSettings?.targetHours ??
+            res?.stats?.shiftHours ??
+            res?.stats?.targetHours ??
+            res?.shiftHours ??
+            res?.targetHours ??
+            0,
+        );
+        if (Number.isFinite(rawTargetHrs) && rawTargetHrs > 0) {
+          setShiftTargetHours(rawTargetHrs);
+        }
+        if (isSuperAdmin) {
+          setSaStats({
+            stats: res?.stats || {},
+            charts: res?.charts || null,
+            companies: Array.isArray(res?.companies) ? res.companies : [],
+            plans: Array.isArray(res?.plans) ? res.plans : [],
+            orders: Array.isArray(res?.orders) ? res.orders : [],
+            support: Array.isArray(res?.support) ? res.support : [],
+            loading: false,
+          });
+        }
       })
       .catch(() => {
         if (!active) return;
-        setSaStats((prev) => ({ ...prev, loading: false }));
+        if (isSuperAdmin) {
+          setSaStats((prev) => ({ ...prev, loading: false }));
+        }
+      })
+      .finally(() => {
+        if (active) setDashLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [isSuperAdmin]);
+  }, [user?.id, isSuperAdmin, liveTick]);
 
   const loadPhotoRequests = async () => {
-    if (!canReviewPhotos) return;
-    try {
-      setPhotoRequests(await api.listPhotoRequests());
-    } catch {
-      setPhotoRequests([]);
-    }
+    // Dashboard uses only /api/dashboard
   };
 
-  useEffect(() => {
-    void loadPhotoRequests();
-  }, [canReviewPhotos]);
-  const [liveTick, setLiveTick] = useState(0);
   const [celebrations, setCelebrations] = useState<any[]>([]);
   const [wishingId, setWishingId] = useState<string | null>(null);
-
-  const loadCelebrations = React.useCallback(async () => {
-    try {
-      const rows = await api.getTodayCelebrations();
-      setCelebrations(Array.isArray(rows) ? rows : []);
-    } catch {
-      setCelebrations([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadCelebrations();
-  }, [loadCelebrations]);
 
   const handleSendCelebrationWish = async (item: any) => {
     if (!item?.userId || item.isSelf || item.wishedToday) return;
@@ -262,6 +356,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     try {
       await api.sendDirectChat(item.userId, { text });
       setCelebrations((prev) => prev.filter((c) => c.id !== item.id));
+      setDashPayload((prev) =>
+        prev
+          ? {
+              ...prev,
+              celebrations: prev.celebrations.map((c: any) =>
+                c.id === item.id ? { ...c, wishedToday: true } : c
+              ),
+            }
+          : prev
+      );
       showToast?.({
         type: 'success',
         title: 'Wish Sent!',
@@ -285,7 +389,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-4 sm:p-5 shadow-xs space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-pink-50 border border-pink-200 text-pink-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-8 rounded-xl bg-pink-50 border border-pink-200 text-pink-600 flex items-center justify-center shrink-0">
               <Cake className="w-4 h-4" />
             </div>
             <div>
@@ -308,11 +412,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             return (
               <div
                 key={item.id}
-                className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${
-                  isBirthday
-                    ? 'bg-pink-50/40 border-pink-200/80'
-                    : 'bg-amber-50/40 border-amber-200/80'
-                }`}
+                className={`p-3 rounded-2xl border flex items-center justify-between gap-3 ${isBirthday
+                  ? 'bg-pink-50/40 border-pink-200/80'
+                  : 'bg-amber-50/40 border-amber-200/80'
+                  }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-xs font-bold text-slate-700 shrink-0 overflow-hidden">
@@ -334,11 +437,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     type="button"
                     disabled={busy || item.wishedToday}
                     onClick={() => handleSendCelebrationWish(item)}
-                    className={`h-8 px-3 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${
-                      item.wishedToday
-                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
-                        : 'bg-[#086B43] hover:bg-[#065736] text-white shadow-2xs disabled:opacity-60'
-                    }`}
+                    className={`h-8 px-3 rounded-xl text-[11px] font-semibold inline-flex items-center gap-1.5 shrink-0 transition cursor-pointer ${item.wishedToday
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                      : 'bg-[#086B43] hover:bg-[#065736] text-white shadow-2xs disabled:opacity-60'
+                      }`}
                   >
                     {item.wishedToday ? (
                       <>
@@ -366,30 +468,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
   useCompanyLive(['employees'], () => {
     void loadPhotoRequests();
-    void loadCelebrations();
   });
-  useCompanyLive(['all', 'employees', 'attendance', 'leaves', 'announcements', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
+  useCompanyLive(['leaves', 'announcements', 'notices', 'holidays', 'settings', 'tasks', 'payroll'], () => {
+    if (Date.now() - mountTimeRef.current < 3000) return;
     setLiveTick((t) => t + 1);
   });
-
-  // Current system clock
-  const [currentTime, setCurrentTime] = useState<string>('');
-  const [currentDateString, setCurrentDateString] = useState<string>('');
-
-  useEffect(() => {
-    const updateTime = () => {
-      const now = new Date();
-      setCurrentTime(
-        now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })
-      );
-      setCurrentDateString(
-        now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
-      );
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, []);
 
   // Determine current active employee for self-service punch (memoized to prevent re-creation loops)
   const currentEmpId = user.employeeId || user.id || '';
@@ -458,6 +541,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   } = useWorkSession();
 
   const [allAttendance, setAllAttendance] = useState<AttendanceRecord[]>(() => getAllAttendanceRecords());
+  const [breakConfirmAction, setBreakConfirmAction] = useState<'take_break' | 'resume_work' | null>(null);
   const activeEmpId = (currentEmp.id && currentEmp.id !== 'emp-self' ? currentEmp.id : '') || user.employeeId || user.id || '';
 
   // Sync attendance records on system events
@@ -479,20 +563,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [announcementsLoading, setAnnouncementsLoading] = useState<boolean>(portalMode !== 'admin');
   const [announcementsError, setAnnouncementsError] = useState<string | null>(null);
   const [holidays, setHolidays] = useState<any[]>([]);
-  const [holidaysLoading, setHolidaysLoading] = useState<boolean>(portalMode !== 'admin');
+  const [holidaysLoading, setHolidaysLoading] = useState<boolean>(false);
   const [holidaysError, setHolidaysError] = useState<string | null>(null);
   const [leaveTypesList, setLeaveTypesList] = useState<any[]>(leaveTypes || []);
   const [leaveQuotaData, setLeaveQuotaData] = useState<RawLeaveQuotaPayload | null>(null);
-  const [leaveQuotaLoading, setLeaveQuotaLoading] = useState<boolean>(portalMode !== 'admin');
+  const [leaveQuotaLoading, setLeaveQuotaLoading] = useState<boolean>(false);
   const [leaveQuotaError, setLeaveQuotaError] = useState<string | null>(null);
   const [empTasks, setEmpTasks] = useState<any[]>([]);
-  const [empTasksLoading, setEmpTasksLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empTasksLoading, setEmpTasksLoading] = useState<boolean>(false);
   const [empTasksError, setEmpTasksError] = useState<string | null>(null);
   const [empMeetings, setEmpMeetings] = useState<any[]>([]);
-  const [empMeetingsLoading, setEmpMeetingsLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empMeetingsLoading, setEmpMeetingsLoading] = useState<boolean>(false);
   const [empMeetingsError, setEmpMeetingsError] = useState<string | null>(null);
   const [empPayslips, setEmpPayslips] = useState<any[]>([]);
-  const [empPayslipsLoading, setEmpPayslipsLoading] = useState<boolean>(portalMode !== 'admin');
+  const [empPayslipsLoading, setEmpPayslipsLoading] = useState<boolean>(false);
   const [empPayslipsError, setEmpPayslipsError] = useState<string | null>(null);
   const [shiftTargetHours, setShiftTargetHours] = useState<number | null>(null);
   const [companyNameApi, setCompanyNameApi] = useState<string>('');
@@ -504,247 +588,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, [leaveTypes]);
 
   useEffect(() => {
-    if (isSuperAdmin) {
-      setLeaveQuotaLoading(false);
-      setAnnouncementsLoading(false);
-      setHolidaysLoading(false);
-      setEmpTasksLoading(false);
-      setEmpMeetingsLoading(false);
-      setEmpPayslipsLoading(false);
-      return;
-    }
-    let isMounted = true;
-    const fetchExtraData = async () => {
-      if (portalMode !== 'admin' && isMounted) {
-        setHolidaysLoading(true);
-        setAnnouncementsLoading(true);
-        setEmpTasksLoading(true);
-        setEmpMeetingsLoading(true);
-        setEmpPayslipsLoading(true);
-        setLeaveQuotaLoading(true);
-        setHolidaysError(null);
-        setAnnouncementsError(null);
-        setEmpTasksError(null);
-        setEmpMeetingsError(null);
-        setEmpPayslipsError(null);
-        setLeaveQuotaError(null);
-      }
-
-      const holPromise = api.getHolidays()
-        .then((holRes: any) => {
-          if (!isMounted) return;
-          setHolidays(Array.isArray(holRes) ? holRes : Array.isArray(holRes?.data) ? holRes.data : []);
-        })
-        .catch((err: any) => {
-          if (isMounted) {
-            setHolidays([]);
-            setHolidaysError(err?.message || 'Unable to load holidays.');
-          }
-        })
-        .finally(() => {
-          if (isMounted) setHolidaysLoading(false);
-        });
-
-      const ltPromise = api.listLeaveTypes(user?.companyId ? { companyId: user.companyId } : undefined)
-        .then((ltRes: any) => {
-          if (!isMounted) return true;
-          if (Array.isArray(ltRes)) {
-            setLeaveTypesList(ltRes);
-          }
-          return true;
-        })
-        .catch(() => false);
-
-      const settingsPromise = api.getAttendanceSettings()
-        .then((settingsRes: any) => {
-          if (!isMounted || !settingsRes) return;
-          const payload = settingsRes?.data || settingsRes;
-          const explicitHours = Number(
-            payload?.workingHoursPerDay ??
-            payload?.dailyTargetHours ??
-            payload?.targetHours ??
-            payload?.expectedHours
-          );
-          if (Number.isFinite(explicitHours) && explicitHours > 0 && explicitHours <= 16) {
-            setShiftTargetHours(Math.round(explicitHours * 10) / 10);
-            return;
-          }
-          const startStr = String(payload?.shiftStart || '').trim();
-          const endStr = String(payload?.shiftEnd || '').trim();
-          if (startStr && endStr) {
-            const parseMins = (t: string) => {
-              const m = t.match(/(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
-              if (!m) return null;
-              let h = parseInt(m[1], 10);
-              const mins = parseInt(m[2], 10);
-              const ap = m[3]?.toUpperCase();
-              if (ap === 'PM' && h < 12) h += 12;
-              if (ap === 'AM' && h === 12) h = 0;
-              return h * 60 + mins;
-            };
-            const sM = parseMins(startStr);
-            const eM = parseMins(endStr);
-            if (sM !== null && eM !== null && eM > sM) {
-              const hrs = Math.round(((eM - sM) / 60) * 10) / 10;
-              if (hrs > 0 && hrs <= 16) setShiftTargetHours(hrs);
-            }
-          }
-        })
-        .catch(() => {
-          if (isMounted) setShiftTargetHours(null);
-        });
-
-      const companyPromise = api.getMyCompany()
-        .then((comp: any) => {
-          if (isMounted && comp?.name) {
-            setCompanyNameApi(String(comp.name).replace(/\s+Inc\.?$/i, '').trim());
-          }
-        })
-        .catch(() => undefined);
-
-      if (portalMode !== 'admin') {
-        const tasksPromise = api.listTasks()
-          .then((res: any) => {
-            if (!isMounted) return;
-            const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-            setEmpTasks(list);
-          })
-          .catch((err: any) => {
-            if (isMounted) {
-              setEmpTasks([]);
-              setEmpTasksError(err?.message || 'Unable to load tasks.');
-            }
-          })
-          .finally(() => {
-            if (isMounted) setEmpTasksLoading(false);
-          });
-
-        const meetingsPromise = api.getMeetings()
-          .then((res: any) => {
-            if (!isMounted) return;
-            const list = Array.isArray(res?.meetings)
-              ? res.meetings
-              : Array.isArray(res)
-                ? res
-                : Array.isArray(res?.data)
-                  ? res.data
-                  : [];
-            setEmpMeetings(list);
-          })
-          .catch((err: any) => {
-            if (isMounted) {
-              setEmpMeetings([]);
-              setEmpMeetingsError(err?.message || 'Unable to load meetings.');
-            }
-          })
-          .finally(() => {
-            if (isMounted) setEmpMeetingsLoading(false);
-          });
-
-        const payslipPromise = api.listPayslips(true)
-          .then((res: any) => {
-            if (!isMounted) return;
-            const list = Array.isArray(res)
-              ? res
-              : Array.isArray(res?.data)
-                ? res.data
-                : Array.isArray(res?.payslips)
-                  ? res.payslips
-                  : [];
-            setEmpPayslips(list);
-          })
-          .catch((err: any) => {
-            if (isMounted) {
-              setEmpPayslips([]);
-              setEmpPayslipsError(err?.message || 'Unable to load payslips.');
-            }
-          })
-          .finally(() => {
-            if (isMounted) setEmpPayslipsLoading(false);
-          });
-
-        const annPromise = api.getAnnouncements()
-          .then((res: any) => {
-            if (!isMounted) return;
-            const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-            setAnnouncements(list);
-          })
-          .catch((err: any) => {
-            if (isMounted) {
-              setAnnouncements([]);
-              setAnnouncementsError(err?.message || 'Unable to load announcements.');
-            }
-          })
-          .finally(() => {
-            if (isMounted) setAnnouncementsLoading(false);
-          });
-
-        const leavePromise = Promise.all([
-          ltPromise,
-          fetchLeaveQuotaData(activeEmpId)
-            .then((payload) => ({ ok: true as const, payload }))
-            .catch((err: any) => ({ ok: false as const, err })),
-        ])
-          .then(([ltOk, quotaRes]) => {
-            if (!isMounted) return;
-            if (quotaRes.ok) {
-              setLeaveQuotaData(quotaRes.payload);
-              if (!ltOk && !quotaRes.payload?.settings && !quotaRes.payload?.balances) {
-                setLeaveQuotaError('Unable to load leave balances.');
-              }
-            } else {
-              setLeaveQuotaData(null);
-              if (!ltOk) {
-                setLeaveQuotaError(quotaRes.err?.message || 'Unable to load leave balances.');
-              }
-            }
-          })
-          .finally(() => {
-            if (isMounted) setLeaveQuotaLoading(false);
-          });
-
-        await Promise.all([
-          holPromise,
-          settingsPromise,
-          companyPromise,
-          tasksPromise,
-          meetingsPromise,
-          payslipPromise,
-          annPromise,
-          leavePromise,
-        ]);
-      } else {
-        await Promise.all([holPromise, ltPromise, settingsPromise, companyPromise]);
-      }
-    };
-    fetchExtraData();
-
-    const handleLeaveQuotaSync = async () => {
-      if (portalMode === 'admin') return;
-      try {
-        const [payload, ltRes] = await Promise.all([
-          fetchLeaveQuotaData(activeEmpId),
-          api.listLeaveTypes(user?.companyId ? { companyId: user.companyId } : undefined).catch(() => []),
-        ]);
-        if (isMounted) {
-          setLeaveQuotaData(payload);
-          if (Array.isArray(ltRes) && ltRes.length > 0) {
-            setLeaveTypesList(ltRes);
-          }
-        }
-      } catch (_) { }
-    };
-
-    window.addEventListener('hrms_settings_updated', handleLeaveQuotaSync);
-    window.addEventListener('hrms_leaves_updated', handleLeaveQuotaSync);
-    window.addEventListener('hrms_leave_types_updated', handleLeaveQuotaSync);
-    return () => {
-      isMounted = false;
-      window.removeEventListener('hrms_settings_updated', handleLeaveQuotaSync);
-      window.removeEventListener('hrms_leaves_updated', handleLeaveQuotaSync);
-      window.removeEventListener('hrms_leave_types_updated', handleLeaveQuotaSync);
-    };
-  }, [portalMode, activeEmpId, user?.companyId, isSuperAdmin, liveTick]);
+    setLeaveQuotaLoading(false);
+    setAnnouncementsLoading(false);
+    setHolidaysLoading(false);
+    setEmpTasksLoading(false);
+    setEmpMeetingsLoading(false);
+    setEmpPayslipsLoading(false);
+  }, []);
 
   // Set of all identifier keys for this employee to match attendance records accurately
   const myCandidateIds = useMemo(() => {
@@ -779,7 +629,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       const key = `${empId.trim().toLowerCase()}__${rec.date}`;
       const existing = map.get(key);
       if (existing) {
-        const localIn = Boolean(rec.checkIn && rec.checkIn !== '—' && rec.checkIn !== '--:--');
+        const localIn = Boolean(rec.checkIn && rec.checkIn !== '-' && rec.checkIn !== '--:--');
         map.set(key, {
           ...existing,
           ...rec,
@@ -856,7 +706,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         employeeId: user?.id || currentEmp?.id || 'emp-self',
         employeeName: `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Me',
         date: todayStr,
-        checkIn: checkInTime || '—',
+        checkIn: checkInTime || '-',
         checkOut: checkOutTime,
         status: 'Present',
         totalHours: todayTotalHours,
@@ -885,6 +735,72 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
       .slice(0, 3);
   }, [holidays]);
+
+  // Today's celebrations from dashboard API
+  const todayCelebrations = useMemo(() => {
+    const todayStr = getTodayDateString();
+    const list = Array.isArray(dashPayload?.celebrations) ? dashPayload.celebrations : [];
+    return list.filter((item: any) => {
+      const rawDate = item?.date || item?.startDate || item?.eventDate;
+      if (!rawDate) return true;
+      return String(rawDate).slice(0, 10) === todayStr;
+    });
+  }, [dashPayload?.celebrations]);
+
+  // Combined Celebrations, Holidays & Events from dashboard API
+  const dashboardHighlights = useMemo(() => {
+    const celList = Array.isArray(dashPayload?.celebrations) ? dashPayload.celebrations : [];
+    const holList = Array.isArray(dashPayload?.holidays) ? dashPayload.holidays : [];
+    const evtList = Array.isArray(dashPayload?.events) ? dashPayload.events : [];
+
+    const mappedCelebrations = celList.map((item: any, idx: number) => {
+      const isBirthday = item?.type === 'birthday';
+      const isAnniversary = item?.type === 'anniversary';
+      return {
+        kind: 'celebration' as const,
+        key: `cel-${item?.id || idx}`,
+        title: item?.name || item?.employeeName || item?.title || 'Celebration',
+        badge: isBirthday ? 'Birthday' : isAnniversary ? 'Anniversary' : item?.type || 'Celebration',
+        subtitle: isBirthday
+          ? item?.label || '🎂 Happy Birthday'
+          : isAnniversary
+            ? item?.label || (item?.years ? `🎉 ${item.years}-Year Work Anniversary` : '🎉 Work Anniversary')
+            : item?.label || item?.description || item?.time || '',
+        avatarUrl: item?.avatarUrl || '',
+        raw: item,
+      };
+    });
+
+    const mappedHolidays = holList.map((h: any, idx: number) => {
+      const rawDate = h?.date || h?.startDate || '';
+      const dateLabel = rawDate ? formatDisplayDate(rawDate) : '';
+      return {
+        kind: 'holiday' as const,
+        key: `hol-${h?.id || idx}`,
+        title: h?.name || h?.title || 'Holiday',
+        badge: 'Holiday',
+        subtitle: [dateLabel, h?.type].filter(Boolean).join(' • '),
+        avatarUrl: '',
+        raw: h,
+      };
+    });
+
+    const mappedEvents = evtList.map((ev: any, idx: number) => {
+      const rawDate = ev?.date || ev?.startDate || ev?.eventDate || '';
+      const dateLabel = rawDate ? formatDisplayDate(rawDate) : '';
+      return {
+        kind: 'event' as const,
+        key: `evt-${ev?.id || idx}`,
+        title: ev?.title || ev?.name || 'Event',
+        badge: ev?.category || ev?.type || 'Event',
+        subtitle: [dateLabel, ev?.time || ev?.location || ev?.description].filter(Boolean).join(' • '),
+        avatarUrl: '',
+        raw: ev,
+      };
+    });
+
+    return [...mappedCelebrations, ...mappedHolidays, ...mappedEvents];
+  }, [dashPayload?.celebrations, dashPayload?.holidays, dashPayload?.events]);
 
   // Leave processing state for admin
   const pendingLeaves = leaves.filter((l) => (l.status || '').toLowerCase() === 'pending');
@@ -1167,62 +1083,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-4 w-full overflow-x-clip">
-      {/* Welcome & Section Head (Admin Only) */}
-      {officeDashboard && (
-        <div className="relative rounded-[20px] border border-[#E2EAE5] bg-white px-5 py-4 sm:px-6 sm:py-5 shadow-xs overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/admin-dashboard/admin-dashboard-wave.svg"
-            alt=""
-            aria-hidden="true"
-            className="pointer-events-none select-none absolute top-0 right-0 h-full w-auto max-w-[50%] opacity-90"
-          />
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4 min-w-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/images/admin-dashboard/admin-welcome.png"
-                alt="Welcome"
-                className="w-14 h-14 sm:w-16 sm:h-16 object-contain shrink-0"
-              />
-              <div className="min-w-0">
-                <h1 className="text-[22px] sm:text-[26px] font-bold leading-tight tracking-[-0.02em] text-[#111827] flex items-baseline gap-1.5 flex-wrap">
-                  <span>Hello,</span>
-                  <span className="text-[#166534]">{user.firstName || 'Admin'}!</span>
-                </h1>
-                <p className="text-sm text-[#64748B] mt-0.5">
-                  Here&apos;s what&apos;s happening in your organisation today.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-              {isSuperAdmin ? (
-                <button
-                  onClick={() => onNavigateModule('companies')}
-                  className="inline-flex items-center gap-2 px-4 h-[42px] rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
-                >
-                  <Building2 className="w-4 h-4" />
-                  <span>All Companies</span>
-                </button>
-              ) : (
-                isModuleAllowedForUser('announcements', user) && (
-                  <button
-                    onClick={() => onNavigateModule('announcements')}
-                    className="inline-flex items-center gap-2 px-4 h-[42px] rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
-                  >
-                    <Megaphone className="w-4 h-4" />
-                    <span>View Announcements</span>
-                  </button>
-                )
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Employee Welcome Hero Banner */}
-      {portalMode !== 'admin' && !isSuperAdmin && (() => {
+      {!officeDashboard && !isSuperAdmin && (() => {
         const hr = new Date().getHours();
         const greetWord = hr < 12 ? 'Good Morning' : hr < 17 ? 'Good Afternoon' : 'Good Evening';
         const empFullName = formatDisplayName(user.firstName, user.lastName) || user.email || '';
@@ -1269,17 +1132,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 className="w-full h-full object-cover object-center opacity-85"
               />
             </div>
-            <div className="relative z-10 max-w-full sm:max-w-[62%] px-6 pt-5 pb-12 sm:px-8 sm:pt-6 sm:pb-16">
-              <h1 className="text-xl sm:text-[25px] font-extrabold tracking-tight text-[#17251F] leading-snug break-words">
+            <div className="relative z-10 max-w-full sm:max-w-[65%] px-5 pt-4 pb-10 sm:px-7 sm:pt-5 sm:pb-14">
+              <h1 className="text-lg sm:text-[23px] font-extrabold tracking-tight text-[#17251F] leading-snug break-words">
                 {empFullName ? `${greetWord}, ${empFullName}!` : `${greetWord}!`} <span aria-hidden="true">👋</span>
               </h1>
-              <p className="text-xs sm:text-[13.5px] text-[#55695E] mt-1 leading-relaxed">
+              <p className="text-xs sm:text-[13px] text-[#55695E] mt-0.5 leading-relaxed">
                 {compName ? (
                   <>Here&apos;s what&apos;s happening at <span className="font-semibold text-[#17251F]">{compName}</span> today.</>
                 ) : (
                   <>Here&apos;s what&apos;s happening today.</>
                 )}
               </p>
+              {dashPayload?.shiftSettings?.shiftStart && dashPayload?.shiftSettings?.shiftEnd && (() => {
+                const fmt24to12 = (hhmm: string) => {
+                  const [hStr, mStr] = String(hhmm).split(':');
+                  const h = Number(hStr);
+                  const m = Number(mStr || 0);
+                  if (!Number.isFinite(h)) return hhmm;
+                  const suffix = h >= 12 ? 'PM' : 'AM';
+                  const h12 = h % 12 === 0 ? 12 : h % 12;
+                  return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${suffix}`;
+                };
+                const grace = Number(dashPayload.shiftSettings.graceMinutes || 0);
+                return (
+                  <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/85 border border-[#C6E3D1] text-[11px] font-semibold text-[#166534] shadow-2xs">
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span>
+                      Shift: {fmt24to12(dashPayload.shiftSettings.shiftStart)} – {fmt24to12(dashPayload.shiftSettings.shiftEnd)}
+                    </span>
+                    {grace > 0 && <span className="text-[#55695E] font-medium">• {grace}m grace</span>}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         );
@@ -1314,7 +1198,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div>
                   <small>All Companies</small>
                   <strong>{saStats.stats.totalCompanies ?? saStats.companies.length}</strong>
-                  <small>{saStats.stats.activeCompanies ?? 0} active · {saStats.stats.pendingCompanies ?? 0} pending</small>
+                  <small>{saStats.stats.activeCompanies ?? 0} active Â· {saStats.stats.pendingCompanies ?? 0} pending</small>
                 </div>
               </div>
 
@@ -1342,7 +1226,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div>
                   <small>Revenue &amp; Orders</small>
                   <strong>₹{Number(saStats.stats.totalRevenue || 0).toLocaleString('en-IN')}</strong>
-                  <small>{saStats.stats.activeOrders ?? 0} active · {saStats.stats.pendingOrders ?? 0} pending</small>
+                  <small>{saStats.stats.activeOrders ?? 0} active Â· {saStats.stats.pendingOrders ?? 0} pending</small>
                 </div>
               </div>
 
@@ -1573,7 +1457,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </span>
                       </div>
                       <p className="text-[11px] text-[#6c757d] mt-1 truncate">
-                        {comp.email} {comp.industrySector ? `· ${comp.industrySector}` : ''}
+                        {comp.email} {comp.industrySector ? `Â· ${comp.industrySector}` : ''}
                       </p>
                     </div>
                   ))}
@@ -1603,14 +1487,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <div key={ord.id} className="item">
                       <div className="flex items-center justify-between gap-2">
                         <strong className="text-xs text-[#343a40] truncate">
-                          {ord.companyName || ord.companyId} — {ord.planName}
+                          {ord.companyName || ord.companyId} - {ord.planName}
                         </strong>
                         <span className={`tag ${ord.status === 'Active' ? 'green' : ord.status === 'Pending' ? 'orange' : ''}`}>
                           {ord.status}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#6c757d] mt-1">
-                        ₹{Number(ord.price || 0).toLocaleString('en-IN')} · {ord.durationMonths} month(s)
+                        ₹{Number(ord.price || 0).toLocaleString('en-IN')} Â· {ord.durationMonths} month(s)
                       </p>
                     </div>
                   ))}
@@ -1645,7 +1529,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <span className="tag green">{req.kind || 'Inquiry'}</span>
                       </div>
                       <p className="text-[11px] text-[#6c757d] mt-1 line-clamp-1">
-                        {req.email} · {req.message}
+                        {req.email} Â· {req.message}
                       </p>
                     </div>
                   ))}
@@ -1667,7 +1551,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white border border-amber-100 px-3 py-2">
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-slate-900 truncate">{item.userName || item.email}</p>
-                    <p className="text-[11px] text-slate-500">{item.role} · {item.email}</p>
+                    <p className="text-[11px] text-slate-500">{item.role} Â· {item.email}</p>
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -1685,7 +1569,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           setPhotoBusy(null);
                         }
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-60"
+                      className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold disabled:opacity-60"
                     >
                       Approve
                     </button>
@@ -1704,7 +1588,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           setPhotoBusy(null);
                         }
                       }}
-                      className="px-3 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 text-xs font-bold disabled:opacity-60"
+                      className="px-2.5 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 text-xs font-bold disabled:opacity-60"
                     >
                       Reject
                     </button>
@@ -1722,143 +1606,116 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {/* KPI Stats Row */}
           {loading ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-pulse">
-              {[0, 1, 2, 3].map((idx) => (
-                <div key={idx} className="h-[108px] bg-white border border-[#E2EAE5] rounded-[20px] p-5 flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-slate-200/80 shrink-0" />
-                  <div className="space-y-2 flex-1">
-                    <div className="h-3 w-20 bg-slate-200/70 rounded" />
-                    <div className="h-6 w-14 bg-slate-200/80 rounded" />
-                    <div className="h-2.5 w-24 bg-slate-100 rounded" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3 animate-pulse">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <div key={idx} className="h-[60px] bg-white border border-[#E2EAE5] rounded-[14px] px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-2.5 w-16 bg-slate-200/70 rounded" />
+                    <div className="h-4 w-10 bg-slate-200/80 rounded" />
                   </div>
+                  <div className="w-8 h-8 rounded-lg bg-slate-200/80 shrink-0" />
                 </div>
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
               {isModuleAllowedForUser('employees', user) && (
-                <div
+                <AdminKpi3DCard
+                  label="Total Staff"
+                  value={stats?.totalStaff ?? employees.length}
+                  icon={<Users className="w-4 h-4" />}
                   onClick={() => onNavigateModule('employees')}
-                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
-                >
-                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-medium text-[#64748B] block">Total Employees</span>
-                    <strong className="text-[28px] font-extrabold text-[#111827] leading-tight block tabular-nums">
-                      {employees.length}
-                    </strong>
-                    <span className="text-xs text-[#64748B] block">Active workforce</span>
-                  </div>
-                </div>
+                />
               )}
 
               {isModuleAllowedForUser('attendance', user) && (
-                <div
+                <AdminKpi3DCard
+                  label="Present Today"
+                  value={stats?.presentToday ?? todayRecords.length}
+                  icon={<Clock className="w-4 h-4" />}
                   onClick={() => onNavigateModule('attendance')}
-                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
-                >
-                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Clock className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-medium text-[#64748B] block">Present Today</span>
-                    <strong className="text-[28px] font-extrabold text-[#111827] leading-tight block tabular-nums">
-                      {todayRecords.length}
-                    </strong>
-                    <span className="text-xs text-[#64748B] block">
-                      {activeWorkingCount} working, {onBreakCount} break
-                    </span>
-                  </div>
-                </div>
+                />
+              )}
+
+              {isModuleAllowedForUser('attendance', user) && (
+                <AdminKpi3DCard
+                  label="Working Now"
+                  value={stats?.workingNow ?? activeWorkingCount}
+                  icon={<Play className="w-4 h-4" />}
+                  onClick={() => onNavigateModule('attendance')}
+                />
+              )}
+
+              {isModuleAllowedForUser('attendance', user) && (
+                <AdminKpi3DCard
+                  label="On Break"
+                  value={stats?.onBreak ?? onBreakCount}
+                  icon={<Coffee className="w-4 h-4" />}
+                  onClick={() => onNavigateModule('attendance')}
+                />
               )}
 
               {canApproveRejectLeave(user) && isModuleAllowedForUser('leaves', user) && (
-                <div
+                <AdminKpi3DCard
+                  label="Pending Leaves"
+                  value={stats?.pendingLeaves ?? pendingLeaves.length}
+                  icon={<Shield className="w-4 h-4" />}
                   onClick={() => onNavigateModule('leaves')}
-                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
-                >
-                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <Shield className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-medium text-[#64748B] block">Pending Leaves</span>
-                    <strong className="text-[28px] font-extrabold text-[#111827] leading-tight block tabular-nums">
-                      {pendingLeaves.length}
-                    </strong>
-                    <span className="text-xs text-[#64748B] block">Need review</span>
-                  </div>
-                </div>
-              )}
-
-              {isModuleAllowedForUser('chat', user) && (
-                <div
-                  onClick={() => onNavigateModule('chat')}
-                  className="bg-white rounded-[20px] border border-[#E2EAE5] p-5 shadow-xs hover:border-[#166534]/40 hover:shadow-sm transition cursor-pointer flex items-center gap-4 h-full"
-                >
-                  <div className="w-12 h-12 rounded-2xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                    <MessageSquare className="w-6 h-6" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-xs font-medium text-[#64748B] block">Team Hub</span>
-                    <strong className="text-[24px] font-extrabold text-[#111827] leading-tight block">
-                      {employees.length > 0 ? 'Active' : '—'}
-                    </strong>
-                    <span className="text-xs text-[#64748B] block">Real-time collaboration</span>
-                  </div>
-                </div>
+                />
               )}
             </div>
           )}
 
           {/* Main Dashboard Grid */}
-          <div className="space-y-5">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
-                <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                      <Megaphone className="w-4 h-4" />
+          <div className="space-y-3">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <section className="relative overflow-hidden bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] p-4 shadow-2xs flex flex-col">
+                <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#E2EAE5]/70">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0">
+                      <Megaphone className="w-3.5 h-3.5" />
                     </div>
-                    <h3 className="text-sm font-bold text-[#111827] m-0">Announcements</h3>
+                    <h3 className="text-[13px] font-bold text-[#111827] m-0">Announcements</h3>
                   </div>
                   <button
                     onClick={() => onNavigateModule('announcements')}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
                   >
                     <span>View all</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
                 {announcements.length === 0 ? (
-                  <div className="py-6 flex flex-col items-center justify-center text-center gap-2.5 flex-1">
+                  <div className="py-4 flex flex-col items-center justify-center text-center gap-2 flex-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/images/admin-dashboard/announcements-empty.png"
                       alt="No announcements"
-                      className="w-[150px] max-w-full h-auto object-contain"
+                      className="w-[120px] max-w-full h-auto object-contain"
                     />
                     <p className="text-xs font-medium text-[#64748B]">
                       No company announcements published yet.
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
-                    {announcements.slice(0, 3).map((item) => (
-                      <div key={item.id} className="rounded-[14px] border border-[#E2EAE5] bg-[#F8FAF9] p-3.5">
+                  <div className="space-y-1">
+                    {announcements.slice(0, 5).map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-[#E2EAE5]/90 bg-white/85 px-2.5 py-1.5 hover:border-[#166534]/35 transition-colors"
+                      >
                         <div className="flex items-center justify-between gap-2">
-                          <strong className="text-xs font-semibold text-[#111827] truncate">{item.title}</strong>
+                          <strong className="text-[11.5px] font-semibold text-[#111827] truncate">{item.title}</strong>
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0 ${item.priority === 'High' || item.priority === 'Urgent'
-                                ? 'bg-amber-50 text-amber-700'
-                                : 'bg-[#E5F5EB] text-[#166534]'
+                            className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold shrink-0 ${item.priority === 'High' || item.priority === 'Urgent'
+                              ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                              : 'bg-[#E5F5EB] text-[#166534]'
                               }`}
                           >
                             {item.priority || 'Notice'}
                           </span>
                         </div>
-                        <div className="text-xs text-[#64748B] mt-1 leading-relaxed line-clamp-2">
+                        <div className="text-[10.5px] text-[#64748B] leading-tight line-clamp-1">
                           {item.content}
                         </div>
                       </div>
@@ -1868,60 +1725,60 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </section>
 
               {canApproveRejectLeave(user) && (
-                <section className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs flex flex-col">
-                  <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2EAE5]/70">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                        <CheckCircle2 className="w-4 h-4" />
+                <section className="relative overflow-hidden bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] p-4 shadow-2xs flex flex-col">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#E2EAE5]/70">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
                       </div>
-                      <h3 className="text-sm font-bold text-[#111827] m-0">
+                      <h3 className="text-[13px] font-bold text-[#111827] m-0">
                         Pending leave approvals ({pendingLeaves.length})
                       </h3>
                     </div>
                     <button
                       onClick={() => onNavigateModule('leaves')}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
                     >
                       <span>Review all</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>
 
                   {pendingLeaves.length === 0 ? (
-                    <div className="py-6 flex flex-col items-center justify-center text-center gap-2.5 flex-1">
+                    <div className="py-4 flex flex-col items-center justify-center text-center gap-2 flex-1">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src="/images/admin-dashboard/leave-approvals-empty.png"
                         alt="No pending leave requests"
-                        className="w-[150px] max-w-full h-auto object-contain"
+                        className="w-[120px] max-w-full h-auto object-contain"
                       />
                       <p className="text-xs font-medium text-[#64748B]">
                         No leave requests currently pending review.
                       </p>
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#E2EAE5]/70">
-                      {pendingLeaves.slice(0, 3).map((leave, leaveIdx) => {
+                    <div className="space-y-1">
+                      {pendingLeaves.slice(0, 5).map((leave, leaveIdx) => {
                         const isProcessing = processingLeaveId === leave.id;
                         return (
                           <div
                             key={leave.id ? `${leave.id}-${leaveIdx}` : leaveIdx}
-                            className="py-3 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                            className="rounded-lg border border-[#E2EAE5]/90 bg-white/85 px-2.5 py-1.5 hover:border-[#166534]/35 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                           >
                             <div className="space-y-0.5 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <strong className="text-xs font-semibold text-[#111827]">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <strong className="text-[11.5px] font-semibold text-[#111827]">
                                   {leave.employeeName}
                                 </strong>
-                                <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">
+                                <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[9.5px] font-semibold">
                                   {leave.leaveType}
                                 </span>
-                                <span className="text-[11px] text-[#64748B]">
+                                <span className="text-[10.5px] text-[#64748B]">
                                   {formatDisplayDate(leave.startDate)} {leave.endDate !== leave.startDate ? `to ${formatDisplayDate(leave.endDate)}` : ''} ({leave.daysCount}d)
                                 </span>
                               </div>
                               {leave.reason && (
-                                <p className="text-[11px] text-[#64748B] truncate max-w-md">
+                                <p className="text-[10.5px] text-[#64748B] truncate max-w-md">
                                   Reason: <span className="text-[#111827] font-medium">&ldquo;{leave.reason}&rdquo;</span>
                                 </p>
                               )}
@@ -1933,14 +1790,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   <button
                                     onClick={() => handleDashboardOpenApproveModal(leave)}
                                     disabled={isProcessing}
-                                    className="px-3 py-1.5 rounded-[10px] bg-[#166534] hover:bg-[#14532D] text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
+                                    className="px-2.5 py-1 rounded-lg bg-[#166534] hover:bg-[#14532D] text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
                                   >
                                     Approve
                                   </button>
                                   <button
                                     onClick={() => handleDashboardRejectLeave(leave.id, leave.employeeName, leave.employeeId)}
                                     disabled={isProcessing}
-                                    className="px-3 py-1.5 rounded-[10px] border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
+                                    className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
                                   >
                                     Reject
                                   </button>
@@ -1956,64 +1813,150 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               )}
             </div>
 
+            {/* Celebration Card */}
+            <section className="relative overflow-hidden bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] p-3.5 shadow-2xs flex flex-col">
+              <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[#E2EAE5]/70">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0">
+                    <Cake className="w-3.5 h-3.5" />
+                  </div>
+                  <h3 className="text-[13px] font-bold text-[#111827] m-0">
+                    Celebrations, Holidays &amp; Events ({dashboardHighlights.length})
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigateModule('calendar')}
+                  className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
+                >
+                  <span>View more</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+              {dashboardHighlights.length === 0 ? (
+                <p className="text-xs font-medium text-[#64748B] py-2 text-center">
+                  No events today.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {dashboardHighlights.slice(0, 6).map((entry) => {
+                    const item = entry.raw;
+                    const busy = entry.kind === 'celebration' && wishingId === item?.id;
+                    const badgeStyle =
+                      entry.kind === 'holiday'
+                        ? 'bg-amber-50 text-amber-800 border border-amber-200/80'
+                        : entry.kind === 'event'
+                          ? 'bg-sky-50 text-sky-800 border border-sky-200/80'
+                          : 'bg-[#E5F5EB] text-[#166534]';
+                    return (
+                      <div
+                        key={entry.key}
+                        className="rounded-xl border border-[#E2EAE5]/90 bg-white/85 px-2.5 py-1.5 hover:border-[#166534]/35 transition-colors flex items-center justify-between gap-2"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          {entry.kind === 'celebration' && entry.avatarUrl ? (
+                            <img
+                              src={getSharpAvatarUrl(entry.avatarUrl)}
+                              alt={entry.title}
+                              className="w-7 h-7 rounded-full object-cover object-top border border-[#E2EAE5] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-7 h-7 rounded-lg border border-[#DCEAE1] bg-white text-[#166534] flex items-center justify-center shrink-0">
+                              {entry.kind === 'holiday' ? (
+                                <CalendarCheck className="w-3.5 h-3.5 text-amber-700" />
+                              ) : entry.kind === 'event' ? (
+                                <Calendar className="w-3.5 h-3.5 text-sky-700" />
+                              ) : (
+                                <Cake className="w-3.5 h-3.5" />
+                              )}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <strong className="text-[11.5px] font-semibold text-[#111827] truncate">{entry.title}</strong>
+                              <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold shrink-0 ${badgeStyle}`}>
+                                {entry.badge}
+                              </span>
+                            </div>
+                            {entry.subtitle && (
+                              <p className="text-[10px] text-[#64748B] truncate">{entry.subtitle}</p>
+                            )}
+                          </div>
+                        </div>
+                        {entry.kind === 'celebration' && item?.userId && !item?.isSelf && (
+                          <button
+                            type="button"
+                            disabled={busy || item.wishedToday}
+                            onClick={() => handleSendCelebrationWish(item)}
+                            className={`h-6 px-2 rounded-lg text-[10.5px] font-semibold inline-flex items-center gap-1 shrink-0 transition cursor-pointer ${
+                              item.wishedToday
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                                : 'bg-[#086B43] hover:bg-[#065736] text-white disabled:opacity-60'
+                            }`}
+                          >
+                            {item.wishedToday ? (
+                              <>
+                                <Check className="w-3 h-3" />
+                                <span>Wished</span>
+                              </>
+                            ) : (
+                              <>
+                                <Send className="w-3 h-3" />
+                                <span>{busy ? '...' : 'Wish'}</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
             {isModuleAllowedForUser('employees', user) && (
-              <div className="bg-white rounded-[20px] border border-[#E2EAE5] p-6 shadow-xs space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
-                      <Users className="w-4 h-4" />
+              <div className="relative overflow-hidden bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] p-4 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E2EAE5]/70">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#166534] flex items-center justify-center shrink-0">
+                      <Users className="w-3.5 h-3.5" />
                     </div>
-                    <h3 className="text-sm font-bold text-[#111827] m-0">
+                    <h3 className="text-[13px] font-bold text-[#111827] m-0">
                       Staff Directory &amp; Live Time Tracking
                     </h3>
                   </div>
 
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      onClick={() => onNavigateModule('attendance')}
-                      className="inline-flex items-center gap-1.5 px-3.5 h-[40px] rounded-[12px] border border-[#E2EAE5] bg-white hover:bg-[#E5F5EB]/60 text-xs font-semibold text-[#111827] transition cursor-pointer"
-                    >
-                      <Clock className="w-3.5 h-3.5 text-[#166534]" />
-                      <span>Timesheets</span>
-                    </button>
-                    {canCreateUser(user) && (
-                      <button
-                        onClick={onOpenAddEmployeeModal}
-                        className="inline-flex items-center gap-1.5 px-4 h-[40px] rounded-[12px] bg-[#166534] hover:bg-[#14532D] text-white text-xs font-semibold shadow-xs transition cursor-pointer"
-                      >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        <span>Add Employee</span>
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateModule('attendance')}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer"
+                  >
+                    <span>View more</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
                 </div>
 
-                <div className="overflow-x-auto rounded-[14px] border border-[#E2EAE5]">
+                <div className="overflow-x-auto rounded-xl border border-[#E2EAE5]/90 bg-white/90">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-[#E5F5EB] text-[#166534] text-[11px] font-bold uppercase tracking-wider">
-                        <th className="py-3 px-4">EMPLOYEE</th>
-                        <th className="py-3 px-4">ID</th>
-                        <th className="py-3 px-4">DESIGNATION</th>
-                        <th className="py-3 px-4">CLOCK IN</th>
-                        <th className="py-3 px-4">CLOCK OUT</th>
-                        <th className="py-3 px-4">TOTAL WORK TIME</th>
-                        <th className="py-3 px-4">BREAK</th>
-                        <th className="py-3 px-4">STATUS</th>
-                        <th className="py-3 px-4 text-right">ACTION</th>
+                      <tr className="bg-[#E5F5EB]/90 text-[#166534] text-[10.5px] font-bold uppercase tracking-wider">
+                        <th className="py-1.5 px-2.5">EMPLOYEE</th>
+                        <th className="py-1.5 px-2.5">CLOCK IN</th>
+                        <th className="py-1.5 px-2.5">CLOCK OUT</th>
+                        <th className="py-1.5 px-2.5">TOTAL WORK TIME</th>
+                        <th className="py-1.5 px-2.5">BREAK</th>
+                        <th className="py-1.5 px-2.5">STATUS</th>
+                        <th className="py-1.5 px-2.5 text-right">ACTION</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E2EAE5]/70 text-sm">
                       {(() => {
-                        const visibleStaff =
-                          pagedStaff !== null
-                            ? pagedStaff
-                            : employees.slice((staffPage - 1) * staffLimit, staffPage * staffLimit);
+                        const visibleStaff = employees.slice(0, 5);
 
-                        if (staffPageLoading && visibleStaff.length === 0) {
+                        if (dashLoading && visibleStaff.length === 0) {
                           return Array.from({ length: 4 }).map((_, idx) => (
                             <tr key={`staff-skel-${idx}`} className="animate-pulse">
-                              <td colSpan={8} className="py-3.5 px-4">
+                              <td colSpan={7} className="py-1.5 px-2.5">
                                 <div className="h-4 bg-slate-100 rounded w-full" />
                               </td>
                             </tr>
@@ -2023,7 +1966,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         if (visibleStaff.length === 0) {
                           return (
                             <tr>
-                              <td colSpan={8} className="py-10 text-center text-xs text-[#6c757d]">
+                              <td colSpan={7} className="py-10 text-center text-xs text-[#6c757d]">
                                 <div className="flex flex-col items-center justify-center gap-1.5">
                                   <Users className="w-8 h-8 text-emerald-500/50" />
                                   <p className="font-bold text-[#343a40]">No employees in this company yet</p>
@@ -2040,9 +1983,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             mergedAttendance.find((r) => r && r.date === todayDate && isMatchEmployee(r, emp.id)) ||
                             (attendance || []).find((r) => r && r.date === todayDate && isMatchEmployee(r, emp.id)) ||
                             getTodayRecordForEmployee(emp.id, mergedAttendance);
-                          const isDone = todayRec && Boolean(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '—') || (todayRec as any).status === 'Completed');
+                          const isDone = todayRec && Boolean(todayRec.isCompleted || (todayRec.checkOut && todayRec.checkOut !== '-') || (todayRec as any).status === 'Completed');
                           const isOnBreak = todayRec && !isDone && Boolean(todayRec.isOnBreak);
-                          const isWorking = todayRec && !isDone && !isOnBreak && Boolean(todayRec.checkIn && todayRec.checkIn !== '—');
+                          const isWorking = todayRec && !isDone && !isOnBreak && Boolean(todayRec.checkIn && todayRec.checkIn !== '-');
 
                           const liveWorkSecs = todayRec ? getLiveActiveSeconds(todayRec) : 0;
                           const liveBreakSecs = todayRec ? getLiveBreakSeconds(todayRec) : 0;
@@ -2056,13 +1999,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             ? liveWorkSecs > 0
                               ? formatCompactHm(liveWorkSecs)
                               : (todayRec as any)?.durationFormatted ||
-                                (todayRec?.workingHours ? formatCompactHm(Math.round(Number(todayRec.workingHours) * 3600)) : '—')
-                            : '—';
+                                (todayRec?.workingHours ? formatCompactHm(Math.round(Number(todayRec.workingHours) * 3600)) : '-')
+                            : '-';
                           const backendBreakTime = todayRec
                             ? liveBreakSecs > 0
                               ? formatSecondsToWords(liveBreakSecs)
                               : (todayRec as any)?.formattedTotalBreak ||
-                                (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s')
+                              (todayRec?.breakDurationMinutes ? `${todayRec.breakDurationMinutes}m` : '0s')
                             : '0s';
 
                           return (
@@ -2071,37 +2014,35 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               onClick={() => onSelectEmployee(emp)}
                               className="hover:bg-[#F0F9F4]/60 cursor-pointer transition-colors"
                             >
-                              <td className="py-3 px-4 font-semibold text-[#111827]">
-                                <div className="flex items-center gap-2.5">
+                              <td className="py-1.5 px-2.5 font-semibold text-[#111827]">
+                                <div className="flex items-center gap-2">
                                   {emp.avatarUrl ? (
                                     <img
                                       src={getSharpAvatarUrl(emp.avatarUrl, 80)}
                                       alt={`${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Employee'}
-                                      className="w-8 h-8 rounded-full object-cover border border-[#E2EAE5] shrink-0"
+                                      className="w-7 h-7 rounded-full object-cover border border-[#E2EAE5] shrink-0"
                                     />
                                   ) : (
-                                    <div className="w-8 h-8 rounded-full bg-[#DCFCE7] text-[#166534] font-bold text-xs flex items-center justify-center shrink-0">
+                                    <div className="w-7 h-7 rounded-full bg-[#DCFCE7] text-[#166534] font-bold text-[11px] flex items-center justify-center shrink-0">
                                       {emp.firstName?.[0] || 'E'}
                                     </div>
                                   )}
-                                  <span className="truncate">{emp.firstName} {emp.lastName}</span>
+                                  <span className="truncate text-[12.5px] font-medium">{emp.firstName} {emp.lastName}</span>
                                 </div>
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs">{emp.employeeCode}</td>
-                              <td className="py-3 px-4 text-[#111827] text-xs truncate">{emp.designationTitle || 'Staff'}</td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
-                                {todayRec?.checkIn && todayRec.checkIn !== '—' ? todayRec.checkIn : <span className="text-slate-300">—</span>}
+                              <td className="py-1.5 px-2.5 text-[#64748B] font-mono text-xs whitespace-nowrap">
+                                {todayRec?.checkIn && todayRec.checkIn !== '-' ? todayRec.checkIn : <span className="text-slate-300">-</span>}
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs whitespace-nowrap">
-                                {todayRec?.checkOut && todayRec.checkOut !== '—' ? todayRec.checkOut : <span className="text-slate-300">—</span>}
+                              <td className="py-1.5 px-2.5 text-[#64748B] font-mono text-xs whitespace-nowrap">
+                                {todayRec?.checkOut && todayRec.checkOut !== '-' ? todayRec.checkOut : <span className="text-slate-300">-</span>}
                               </td>
-                              <td className="py-3 px-4 font-mono font-bold text-[#111827] text-xs tabular-nums whitespace-nowrap">
-                                {todayRec ? backendWorkTime : '—'}
+                              <td className="py-1.5 px-2.5 font-mono font-bold text-[#111827] text-xs tabular-nums whitespace-nowrap">
+                                {todayRec ? backendWorkTime : '-'}
                               </td>
-                              <td className="py-3 px-4 text-[#64748B] font-mono text-xs tabular-nums whitespace-nowrap">
+                              <td className="py-1.5 px-2.5 text-[#64748B] font-mono text-xs tabular-nums whitespace-nowrap">
                                 {todayRec ? backendBreakTime : '0s'}
                               </td>
-                              <td className="py-3 px-4">
+                              <td className="py-1.5 px-2.5">
                                 {isWorking ? (
                                   <span className="tag green">
                                     <span className="w-1.5 h-1.5 rounded-full bg-[#52b788] animate-pulse" />
@@ -2123,7 +2064,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   </span>
                                 )}
                               </td>
-                              <td className="py-3 px-4 text-right">
+                              <td className="py-1.5 px-2.5 text-right">
                                 <div
                                   className="flex items-center justify-end gap-1.5"
                                   onClick={(e) => e.stopPropagation()}
@@ -2133,7 +2074,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     id={`btn-dash-chat-${emp.id}`}
                                     onClick={() => onOpenChatWithEmployee?.(emp.id)}
                                     aria-label="Chat"
-                                    className="group relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
+                                    className="group relative inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-1.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                                   >
                                     <MessageSquare className="w-3.5 h-3.5 text-[#2d6a4f] shrink-0 transition-transform duration-200 group-hover:scale-110" />
                                     <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
@@ -2147,7 +2088,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     id={`btn-dash-notice-${emp.id}`}
                                     onClick={() => handleOpenNoticeModalDashboard(emp)}
                                     aria-label="Notice"
-                                    className="group relative inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
+                                    className="group relative inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-semibold text-slate-700 hover:text-emerald-800 p-1.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                                   >
                                     <Bell className="w-3.5 h-3.5 text-[#2d6a4f] shrink-0 transition-transform duration-200 group-hover:scale-110" />
                                     <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
@@ -2162,7 +2103,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                       id={`btn-dash-remove-${emp.id}`}
                                       onClick={() => setRemovingEmpDashboard(emp)}
                                       aria-label="Remove"
-                                      className="group relative inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 hover:border-rose-300 text-xs font-semibold text-rose-600 hover:text-rose-700 p-2 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
+                                      className="group relative inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 hover:border-rose-300 text-xs font-semibold text-rose-600 hover:text-rose-700 p-1.5 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-sm active:scale-95 cursor-pointer"
                                     >
                                       <Trash2 className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:scale-110" />
                                       <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-semibold whitespace-nowrap opacity-0 translate-y-1.5 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-200 ease-out shadow-lg z-20">
@@ -2180,101 +2121,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </tbody>
                   </table>
                 </div>
-
-                {/* Backend Pagination Footer */}
-                {(() => {
-                  const totalCount = pagedStaff !== null ? staffTotal : employees.length;
-                  const totalPagesCount = Math.max(
-                    1,
-                    pagedStaff !== null ? staffTotalPages : Math.ceil(employees.length / staffLimit),
-                  );
-                  const safePage = Math.min(staffPage, totalPagesCount);
-                  const startNum = totalCount === 0 ? 0 : (safePage - 1) * staffLimit + 1;
-                  const endNum = Math.min(safePage * staffLimit, totalCount);
-
-                  if (totalCount === 0) return null;
-
-                  return (
-                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-3 text-[#64748B]">
-                        <span>
-                          Showing <strong className="text-[#111827]">{startNum}</strong> to{' '}
-                          <strong className="text-[#111827]">{endNum}</strong> of{' '}
-                          <strong className="text-[#111827]">{totalCount}</strong> employees
-                        </span>
-                        <ThemedSelect
-                          value={String(staffLimit)}
-                          onChange={(e) => {
-                            setStaffLimit(Number(e.target.value) || 10);
-                            setStaffPage(1);
-                          }}
-                          className="h-8 px-2.5 rounded-lg border border-[#E2EAE5] bg-white text-xs font-semibold text-[#111827] cursor-pointer"
-                        >
-                          <option value="5">5 / page</option>
-                          <option value="10">10 / page</option>
-                          <option value="20">20 / page</option>
-                          <option value="50">50 / page</option>
-                        </ThemedSelect>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setStaffPage((p) => Math.max(1, p - 1))}
-                          disabled={safePage <= 1 || staffPageLoading}
-                          className="h-8 px-2.5 rounded-lg border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 disabled:cursor-not-allowed font-medium inline-flex items-center gap-1 transition cursor-pointer"
-                        >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Previous</span>
-                        </button>
-
-                        {Array.from({ length: totalPagesCount }, (_, i) => i + 1).map((pageNum) => {
-                          if (
-                            totalPagesCount > 7 &&
-                            pageNum !== 1 &&
-                            pageNum !== totalPagesCount &&
-                            Math.abs(pageNum - safePage) > 1
-                          ) {
-                            if (pageNum === 2 || pageNum === totalPagesCount - 1) {
-                              return (
-                                <span key={pageNum} className="px-1 text-[#64748B] select-none">
-                                  ...
-                                </span>
-                              );
-                            }
-                            return null;
-                          }
-
-                          const isActive = pageNum === safePage;
-                          return (
-                            <button
-                              type="button"
-                              key={pageNum}
-                              onClick={() => setStaffPage(pageNum)}
-                              disabled={staffPageLoading}
-                              className={`w-8 h-8 rounded-lg text-xs font-bold transition flex items-center justify-center cursor-pointer ${isActive
-                                  ? 'bg-[#166534] text-white shadow-xs'
-                                  : 'bg-white border border-[#E2EAE5] text-[#64748B] hover:bg-[#E5F5EB]/60'
-                                }`}
-                            >
-                              {pageNum}
-                            </button>
-                          );
-                        })}
-
-                        <button
-                          type="button"
-                          onClick={() => setStaffPage((p) => Math.min(totalPagesCount, p + 1))}
-                          disabled={safePage >= totalPagesCount || staffPageLoading}
-                          className="h-8 px-2.5 rounded-lg border border-[#E2EAE5] bg-white text-[#64748B] hover:bg-[#E5F5EB]/60 disabled:opacity-40 disabled:cursor-not-allowed font-medium inline-flex items-center gap-1 transition cursor-pointer"
-                        >
-                          <span className="hidden sm:inline">Next</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })()}
               </div>
             )}
           </div>
@@ -2284,7 +2130,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         /* EMPLOYEE SELF-SERVICE VIEW (HIGH-CLARITY & SIMPLE)             */
         /* ============================================================== */
         <div className="space-y-4">
-          {/* â•â•â• EMPLOYEE STAT CARDS â•â•â• */}
+          {/* Ã¢•ÂÃ¢•ÂÃ¢•Â EMPLOYEE STAT CARDS Ã¢•ÂÃ¢•ÂÃ¢•Â */}
           {(() => {
             const myLeaves = leaves.filter((l) => {
               const eId = currentEmp?.id || user?.employeeId || user?.id || '';
@@ -2309,19 +2155,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               leaveQuotaData?.settings ?? null,
               leaveQuotaData?.balances ?? null
             );
+            const apiLeaveBalance = dashPayload?.leaveBalance ?? stats?.leaveBalance ?? null;
+            const hasApiLeaveBalance = Boolean(
+              apiLeaveBalance &&
+              typeof apiLeaveBalance === 'object' &&
+              Number.isFinite(Number(apiLeaveBalance.available))
+            );
             const hasLeaveBackendData = Boolean(
+              hasApiLeaveBalance ||
               leaveQuotaData?.settings ||
               leaveQuotaData?.balances ||
               leaveTypesList.length > 0
             );
-            const empLeftDays = empLeaveResult.hasConfiguredTypes
-              ? empLeaveResult.totalAvailable
-              : empLeaveSummary.total.available;
+            const empLeftDays = hasApiLeaveBalance
+              ? Number(Number(apiLeaveBalance.available).toFixed(1))
+              : empLeaveResult.hasConfiguredTypes
+                ? empLeaveResult.totalAvailable
+                : empLeaveSummary.total.available;
 
             const todayStr = getTodayDateString();
             const myTodayRec = myAllAttendance.find((r) => String(r.date || '').slice(0, 10) === todayStr) || null;
             const formatClockTime = (raw?: string) => {
-              if (!raw || raw === '—' || raw === '--:--') return '';
+              if (!raw || raw === '-' || raw === '--:--') return '';
               const dt = new Date(raw);
               if (!Number.isNaN(dt.getTime()) && raw.includes('T')) {
                 return dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
@@ -2351,7 +2206,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               effectiveWorkedSecs > 0
             );
             const workHoursText = !hasAttendanceToday
-              ? '—'
+              ? '-'
               : wHrs > 0
                 ? `${wHrs}h ${wMins}m`
                 : `${wMins}m`;
@@ -2427,11 +2282,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             }
 
             return (
-              <div className="mt-3 sm:-mt-20 px-2.5 sm:px-5 relative z-20 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-3 items-stretch">
+              <div className="mt-3 sm:-mt-16 px-2.5 sm:px-5 relative z-20 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-2 sm:gap-2.5 items-stretch">
                 {isModuleAllowedForUser('attendance', user) && (
                   <div
                     onClick={() => onNavigateModule('attendance')}
-                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
+                    className="group bg-white bg-[url('/images/admin-kpi-card-bg.jpg')] bg-cover bg-right-top bg-no-repeat rounded-[14px] border border-[#DCEAE1] shadow-2xs px-3 py-2.5 min-h-[70px] hover:border-[#166534]/45 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
                   >
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <CalendarCheck className="w-[18px] h-[18px]" />
@@ -2459,7 +2314,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isModuleAllowedForUser('attendance', user) && (
                   <div
                     onClick={() => onNavigateModule('attendance')}
-                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
+                    className="group bg-white bg-[url('/images/admin-kpi-card-bg.jpg')] bg-cover bg-right-top bg-no-repeat rounded-[14px] border border-[#DCEAE1] shadow-2xs px-3 py-2.5 min-h-[70px] hover:border-[#166534]/45 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
                   >
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <Clock className="w-[18px] h-[18px]" />
@@ -2479,7 +2334,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isModuleAllowedForUser('leaves', user) && (
                   <div
                     onClick={() => onNavigateModule('leaves')}
-                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
+                    className="group bg-white bg-[url('/images/admin-kpi-card-bg.jpg')] bg-cover bg-right-top bg-no-repeat rounded-[14px] border border-[#DCEAE1] shadow-2xs px-3 py-2.5 min-h-[70px] hover:border-[#166534]/45 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
                   >
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -2522,7 +2377,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isModuleAllowedForUser('tasks', user) && (
                   <div
                     onClick={() => onNavigateModule('tasks')}
-                    className="group bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
+                    className="group bg-white bg-[url('/images/admin-kpi-card-bg.jpg')] bg-cover bg-right-top bg-no-repeat rounded-[14px] border border-[#DCEAE1] shadow-2xs px-3 py-2.5 min-h-[70px] hover:border-[#166534]/45 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
                   >
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <ListChecks className="w-[18px] h-[18px]" />
@@ -2554,7 +2409,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {isModuleAllowedForUser('payslips', user) && (
                   <div
                     onClick={() => onNavigateModule('payslips')}
-                    className="group col-span-2 md:col-span-1 bg-white rounded-[16px] sm:rounded-[18px] border border-[#d6ece0] shadow-[0_2px_10px_rgba(16,56,36,0.05)] px-2.5 sm:px-3.5 py-2.5 sm:py-3 min-h-[82px] sm:min-h-[94px] hover:border-[#a6d8bc] hover:shadow-md transition-all cursor-pointer flex items-center gap-2 sm:gap-2.5 h-full min-w-0"
+                    className="group col-span-2 md:col-span-1 bg-white bg-[url('/images/admin-kpi-card-bg.jpg')] bg-cover bg-right-top bg-no-repeat rounded-[14px] border border-[#DCEAE1] shadow-2xs px-3 py-2.5 min-h-[70px] hover:border-[#166534]/45 hover:-translate-y-0.5 hover:shadow-md transition-all cursor-pointer flex items-center gap-2.5 h-full min-w-0"
                   >
                     <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full border border-[#CBEAD8] text-[#087A50] flex items-center justify-center shrink-0">
                       <FileText className="w-[18px] h-[18px]" />
@@ -2602,7 +2457,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {renderCelebrationsBanner()}
 
-          {/* â•â•â• EMPLOYEE PANELS GRID â•â•â• */}
+          {/* Ã¢•ÂÃ¢•ÂÃ¢•Â EMPLOYEE PANELS GRID Ã¢•ÂÃ¢•ÂÃ¢•Â */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             {/* Row 1 Left: Attendance Today */}
             {isModuleAllowedForUser('attendance', user) && (() => {
@@ -2651,8 +2506,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 const endStr = lastEnd
                   ? formatTimeVal(lastEnd?.punchedAt || lastEnd?.punchTime || lastEnd?.time || lastEnd?.timestamp || lastEnd?.createdAt)
                   : '';
-                if (startStr && endStr) return `${startStr} – ${endStr}`;
-                if (startStr && currentStatus === 'on_break') return `${startStr} – Active`;
+                if (startStr && endStr) return `${startStr} - ${endStr}`;
+                if (startStr && currentStatus === 'on_break') return `${startStr} - Active`;
                 return '';
               })();
 
@@ -2668,7 +2523,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     ? formatTimeVal(todayRec.checkOut)
                     : checkInStr
                       ? 'Pending'
-                      : '—';
+                      : '-';
 
               const rawBreakSecs = totalBreakSeconds || breakSeconds || 0;
               const breakDurationStr =
@@ -2679,7 +2534,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               const breakDisplay =
                 currentStatus === 'on_break'
                   ? breakWindow || `On Break (${liveBreakHMS})`
-                  : breakWindow || breakDurationStr || (checkInStr ? 'No break logged' : '—');
+                  : breakWindow || breakDurationStr || (checkInStr ? 'No break logged' : '-');
 
               const workedSecs = Math.max(
                 0,
@@ -2687,15 +2542,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 elapsedSeconds ||
                 (todayRec?.workingHours ? Math.round(todayRec.workingHours * 3600) : 0)
               );
-              const targetSecs = shiftTargetHours !== null && shiftTargetHours > 0 ? shiftTargetHours * 3600 : 0;
+              const effectiveTargetHours =
+                shiftTargetHours !== null && shiftTargetHours > 0 ? shiftTargetHours : 8;
+              const targetSecs = effectiveTargetHours * 3600;
               const progressPct = targetSecs > 0
-                ? Math.min(100, Math.round((workedSecs / targetSecs) * 100))
-                : checkInStr
-                  ? 100
-                  : 0;
+                ? Math.min(100, Math.max(0, (workedSecs / targetSecs) * 100))
+                : 0;
               const ringRadius = 42;
               const ringCirc = 2 * Math.PI * ringRadius;
               const ringOffset = ringCirc - (ringCirc * progressPct) / 100;
+              const pctStep = Math.min(9, Math.max(0, Math.floor(progressPct / 10)));
+              const progressStepPalette = [
+                { color: '#fca5a5', text: '#7f1d1d' }, // 0-9% Light Red
+                { color: '#ef4444', text: '#ffffff' }, // 10-19% Red
+                { color: '#dc2626', text: '#ffffff' }, // 20-29% Dark Red
+                { color: '#fdba74', text: '#7c2d12' }, // 30-39% Light Orange
+                { color: '#f97316', text: '#ffffff' }, // 40-49% Orange
+                { color: '#fde047', text: '#713f12' }, // 50-59% Light Yellow
+                { color: '#eab308', text: '#ffffff' }, // 60-69% Yellow
+                { color: '#4ade80', text: '#14532d' }, // 70-79% Light Green
+                { color: '#16a34a', text: '#ffffff' }, // 80-89% Green
+                { color: '#15803d', text: '#ffffff' }, // 90-100% Dark Green
+              ];
+              const activeStepColor = progressStepPalette[pctStep];
 
               const statusHeading =
                 currentStatus === 'working'
@@ -2710,7 +2579,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 currentStatus === 'on_break'
                   ? `Break timer: ${liveBreakHMS}`
                   : checkInStr
-                    ? currentStatus === 'completed' && checkOutStr !== 'Pending' && checkOutStr !== '—'
+                    ? currentStatus === 'completed' && checkOutStr !== 'Pending' && checkOutStr !== '-'
                       ? `Out at ${checkOutStr}`
                       : `Since ${checkInStr}`
                     : 'Ready to start shift';
@@ -2724,17 +2593,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               return (
                 <div className="lg:col-span-5 flex flex-col min-w-0">
-                  <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
+                  <div className="bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] shadow-2xs p-4 flex flex-col justify-between h-full">
                     <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
+                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#087A4B] flex items-center justify-center shrink-0">
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M3 12h4l3-7 4 14 3-7h4" />
                           </svg>
                         </span>
-                        <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug">
+                        <h3 className="text-[14px] font-bold text-[#17221D] tracking-tight leading-snug">
                           Attendance Today
                         </h3>
+                        {todayRec?.status && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0">
+                            {todayRec.status}
+                          </span>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -2780,23 +2654,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 stroke={
                                   currentStatus === 'on_break'
                                     ? '#d97706'
-                                    : isCheckedIn
-                                      ? '#159653'
-                                      : '#cbd5e1'
+                                    : !isCheckedIn
+                                      ? '#cbd5e1'
+                                      : activeStepColor.color
                                 }
                                 strokeWidth="7.5"
                                 strokeLinecap="round"
                                 strokeDasharray={ringCirc}
-                                strokeDashoffset={isCheckedIn && progressPct === 0 ? ringCirc * 0.85 : ringOffset}
+                                strokeDashoffset={isCheckedIn && progressPct === 0 ? ringCirc * 0.96 : ringOffset}
                                 className="transition-all duration-500"
                               />
                             </svg>
                             <div
-                              className={`absolute w-12 h-12 rounded-full flex items-center justify-center shadow-2xs ${currentStatus === 'on_break'
+                              style={
+                                currentStatus !== 'on_break' && isCheckedIn
+                                  ? { backgroundColor: activeStepColor.color, color: activeStepColor.text }
+                                  : undefined
+                              }
+                              className={`absolute w-12 h-12 rounded-full flex items-center justify-center shadow-2xs transition-colors duration-500 ${currentStatus === 'on_break'
                                 ? 'bg-amber-600 text-white'
-                                : isCheckedIn
-                                  ? 'bg-[#087A4B] text-white'
-                                  : 'bg-[#f1f5f3] text-[#94a3b8]'
+                                : !isCheckedIn
+                                  ? 'bg-[#f1f5f3] text-[#94a3b8]'
+                                  : ''
                                 }`}
                             >
                               {isCheckedIn ? (
@@ -2904,13 +2783,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 type="button"
                                 disabled={actionLoading}
                                 onClick={() => {
-                                  if (isOnBreak) {
-                                    void handleResumeWorkAction();
-                                  } else {
-                                    void handleTakeBreakAction();
-                                  }
+                                  setBreakConfirmAction(isOnBreak ? 'resume_work' : 'take_break');
                                 }}
-                                className={`px-3.5 py-1.5 rounded-full border text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${isOnBreak
+                                className={`px-2.5 py-1 rounded-full border text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${isOnBreak
                                   ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
                                   : 'bg-white hover:bg-[#f4f9f6] text-[#17221D] border-[#d6e2da] hover:border-[#b7dec7] shadow-2xs'
                                   }`}
@@ -2932,7 +2807,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 id="btn-dashboard-clock-out"
                                 type="button"
                                 disabled={actionLoading || isOnBreak}
-                                onClick={() => setCheckOutModalOpen(true)}
+                                onClick={onOpenClockModal}
                                 className="px-4 py-1.5 rounded-full bg-[#075B3D] hover:bg-[#05452e] text-white border border-[#075B3D] shadow-2xs text-[11.5px] font-semibold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                                 title={
                                   isOnBreak
@@ -2962,343 +2837,224 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               );
             })()}
 
-            {/* Row 1 Right: Upcoming Calendar */}
+            {/* Row 1 Right: Celebration */}
             <div className="lg:col-span-7 flex flex-col min-w-0">
-              {(() => {
-                const todayObj = new Date();
-                const todayWeekday = todayObj.toLocaleDateString('en-US', { weekday: 'short' });
-                const todayDayNum = todayObj.getDate();
-                const todayMonthShort = todayObj.toLocaleDateString('en-US', { month: 'short' });
+              <div className="bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] shadow-2xs p-4 flex flex-col justify-between h-full">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
+                      <Cake className="w-4 h-4" />
+                    </span>
+                    <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug truncate">
+                      Celebrations, Holidays &amp; Events ({dashboardHighlights.length})
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateModule('calendar')}
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <span>View more</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
 
-                const todayHoliday = upcomingHolidays.find(
-                  (h: any) => String(h.date || '').slice(0, 10) === todayDate
-                );
+                <div className="mt-3 flex-1 flex flex-col justify-start space-y-3">
+                  {(() => {
+                    const firstEntry = dashboardHighlights[0];
+                    const restEntries = dashboardHighlights.slice(1, 5);
+                    const rawFirstDate =
+                      firstEntry?.raw?.date || firstEntry?.raw?.startDate || firstEntry?.raw?.eventDate || '';
+                    const parsedFirstDate = rawFirstDate ? new Date(rawFirstDate) : new Date();
+                    const celDate = Number.isNaN(parsedFirstDate.getTime()) ? new Date() : parsedFirstDate;
+                    const celWeekday = celDate.toLocaleDateString('en-US', { weekday: 'short' });
+                    const celDayNum = celDate.getDate();
+                    const celMonthShort = celDate.toLocaleDateString('en-US', { month: 'short' });
+                    const firstDisplayName = firstEntry ? firstEntry.title : 'No event today';
+                    const firstBadge = firstEntry ? firstEntry.badge : '';
+                    const firstSub = firstEntry
+                      ? firstEntry.subtitle || 'Upcoming highlight'
+                      : 'No celebrations, holidays, or events today.';
+                    const firstCel = firstEntry?.kind === 'celebration' ? firstEntry.raw : null;
+                    const firstBusy = firstCel ? wishingId === firstCel.id : false;
+                    const firstBadgeClass =
+                      firstEntry?.kind === 'holiday'
+                        ? 'bg-amber-50 text-amber-800 border border-amber-200/80'
+                        : firstEntry?.kind === 'event'
+                          ? 'bg-sky-50 text-sky-800 border border-sky-200/80'
+                          : 'bg-[#DDF3E5] text-[#087A4B]';
 
-                const eId = currentEmp?.id || user?.employeeId || user?.id || '';
-                const todayApprovedLeave = leaves.find((l) => {
-                  const statusOk = String(l.status || '').toLowerCase() === 'approved';
-                  if (!statusOk) return false;
-                  const mine =
-                    (eId && l.employeeId === eId) ||
-                    (user?.email && (l as any).employeeEmail?.toLowerCase() === user.email.toLowerCase());
-                  if (!mine) return false;
-                  const s = String(l.startDate || '').slice(0, 10);
-                  const e = String(l.endDate || l.startDate || '').slice(0, 10);
-                  return s <= todayDate && e >= todayDate;
-                });
-
-                const todayBannerTitle = todayHoliday
-                  ? todayHoliday.name
-                  : todayApprovedLeave
-                    ? `On Leave (${todayApprovedLeave.leaveType || 'Approved'})`
-                    : 'No Events Today';
-                const todayBannerSub = todayHoliday
-                  ? todayHoliday.type || 'Company Holiday'
-                  : todayApprovedLeave
-                    ? 'Enjoy your approved time off.'
-                    : 'Enjoy your day!';
-
-                return (
-                  <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full min-w-0">
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
-                          <Calendar className="w-4 h-4" />
-                        </span>
-                        <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug">
-                          Upcoming Calendar
-                        </h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigateModule('calendar')}
-                        className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#dce8e0] bg-[#f5faf7] hover:bg-[#e5f4eb] hover:border-[#b7dec7] hover:text-[#075B3D] text-[11px] font-semibold text-[#2d3b34] transition-colors cursor-pointer shrink-0"
-                      >
-                        <span>View Calendar</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    <div className="mt-3 space-y-3 flex-1 flex flex-col justify-between">
-                      {/* Today highlight box */}
-                      <div className="relative rounded-2xl bg-gradient-to-r from-[#f8fbf9] via-[#edf8f1] to-[#d5efe0] border border-[#dce8e0] px-3.5 py-2.5 sm:py-3 flex items-center justify-between gap-3 overflow-hidden">
-                        <div className="flex items-center gap-3.5 min-w-0 flex-1 relative z-10">
-                          <div className="w-13 h-15 rounded-2xl bg-white border border-[#e3ece6] shadow-2xs flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[10px] font-semibold text-[#5c6b63] leading-none">
-                              {todayWeekday}
-                            </span>
-                            <span className="text-[21px] font-extrabold text-[#17221D] leading-tight mt-0.5 tabular-nums">
-                              {todayDayNum}
-                            </span>
-                            <span className="text-[10px] font-semibold text-[#5c6b63] leading-none">
-                              {todayMonthShort}
-                            </span>
+                    return (
+                      <>
+                        {/* Celebration / Holiday / Event highlight (flat inside card, no inner card border) */}
+                        <div className="relative py-2 flex items-center justify-between gap-3 overflow-hidden">
+                          <div className="flex items-center gap-3.5 min-w-0 flex-1 relative z-10">
+                            <div className="w-13 h-15 rounded-2xl bg-white border border-[#e3ece6] shadow-2xs flex flex-col items-center justify-center shrink-0">
+                              <span className="text-[10px] font-semibold text-[#5c6b63] leading-none">
+                                {celWeekday}
+                              </span>
+                              <span className="text-[21px] font-extrabold text-[#17221D] leading-tight mt-0.5 tabular-nums">
+                                {celDayNum}
+                              </span>
+                              <span className="text-[10px] font-semibold text-[#5c6b63] leading-none">
+                                {celMonthShort}
+                              </span>
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {firstEntry?.avatarUrl && (
+                                  <img
+                                    src={getSharpAvatarUrl(firstEntry.avatarUrl)}
+                                    alt={firstDisplayName}
+                                    className="w-6 h-6 rounded-full object-cover object-top border border-[#cde4d5] shrink-0"
+                                  />
+                                )}
+                                <p className="text-[15px] font-bold text-[#17221D] leading-snug truncate">
+                                  {firstDisplayName}
+                                </p>
+                                {firstBadge && (
+                                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${firstBadgeClass}`}>
+                                    {firstBadge}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-[#64736B] mt-0.5 leading-snug break-words">
+                                {firstSub}
+                              </p>
+                              {firstCel?.userId && !firstCel?.isSelf && (
+                                <button
+                                  type="button"
+                                  disabled={firstBusy || firstCel.wishedToday}
+                                  onClick={() => handleSendCelebrationWish(firstCel)}
+                                  className={`mt-2 h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer ${
+                                    firstCel.wishedToday
+                                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                                      : 'bg-[#086B43] hover:bg-[#065736] text-white disabled:opacity-60'
+                                  }`}
+                                >
+                                  {firstCel.wishedToday ? (
+                                    <>
+                                      <Check className="w-3 h-3" />
+                                      <span>Wished</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Send className="w-3 h-3" />
+                                      <span>{firstBusy ? '...' : 'Wish'}</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                            </div>
                           </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[15px] font-bold text-[#17221D] leading-snug break-words">{todayBannerTitle}</p>
-                            <p className="text-xs text-[#64736B] mt-0.5 leading-snug break-words">{todayBannerSub}</p>
-                          </div>
+
+                          {/* Soft Mint Celebration Cake & Confetti SVG */}
+                          <svg
+                            viewBox="0 0 140 84"
+                            className="hidden sm:block -mr-3.5 -mb-3 w-[124px] h-[78px] shrink-0 select-none pointer-events-none"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path d="M6 84C38 58 72 56 140 42V84H6Z" fill="#9bd7b3" fillOpacity="0.48" />
+                            <rect x="44" y="40" width="52" height="28" rx="6" fill="#ffffff" stroke="#cde4d5" strokeWidth="1.5" />
+                            <path d="M44 46C44 42.686 46.686 40 50 40H90C93.314 40 96 42.686 96 46V51C91 54 86 49 81 52C76 55 71 49 66 52C61 55 56 49 51 52C48 53.5 45.5 52 44 50V46Z" fill="#087A50" />
+                            <rect x="57" y="25" width="4" height="15" rx="2" fill="#159653" />
+                            <rect x="68" y="22" width="4" height="18" rx="2" fill="#159653" />
+                            <rect x="79" y="25" width="4" height="15" rx="2" fill="#159653" />
+                            <circle cx="59" cy="21" r="3" fill="#f59e0b" />
+                            <circle cx="70" cy="18" r="3" fill="#f59e0b" />
+                            <circle cx="81" cy="21" r="3" fill="#f59e0b" />
+                            <circle cx="28" cy="30" r="3" fill="#43ae7d" fillOpacity="0.7" />
+                            <circle cx="114" cy="26" r="3.5" fill="#f59e0b" fillOpacity="0.8" />
+                            <circle cx="118" cy="54" r="2.5" fill="#2d6a4f" fillOpacity="0.7" />
+                          </svg>
                         </div>
 
-                        {/* Soft Mint Calendar & Trees Landscape SVG anchored cleanly */}
-                        <svg
-                          viewBox="0 0 140 84"
-                          className="hidden sm:block -mr-3.5 -mb-3 w-[124px] h-[78px] shrink-0 select-none pointer-events-none"
-                          fill="none"
-                          aria-hidden="true"
-                        >
-                          <path d="M6 84C38 58 72 56 140 42V84H6Z" fill="#9bd7b3" fillOpacity="0.48" />
-                          <rect x="38" y="14" width="66" height="54" rx="9" fill="#ffffff" stroke="#cde4d5" strokeWidth="1.5" />
-                          <path d="M38 23C38 18.029 42.029 14 47 14H95C99.971 14 104 18.029 104 23V28H38V23Z" fill="#087A50" />
-                          <rect x="50" y="9" width="4" height="9" rx="2" fill="#065f3d" />
-                          <rect x="88" y="9" width="4" height="9" rx="2" fill="#065f3d" />
-                          <rect x="47" y="35" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="60" y="35" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="73" y="35" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="86" y="35" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="47" y="46" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <rect x="60" y="46" width="9" height="7" rx="2" fill="#159653" />
-                          <rect x="73" y="46" width="9" height="7" rx="2" fill="#dcebe2" />
-                          <circle cx="90.5" cy="49.5" r="4.5" fill="#f59e0b" fillOpacity="0.9" />
-                          <ellipse cx="22" cy="59" rx="7" ry="12" fill="#2d6a4f" fillOpacity="0.72" />
-                          <rect x="21" y="67" width="2" height="11" fill="#176B4D" />
-                          <ellipse cx="118" cy="56" rx="8" ry="13" fill="#43ae7d" fillOpacity="0.78" />
-                          <rect x="117" y="65" width="2" height="11" fill="#176B4D" />
-                        </svg>
-                      </div>
-
-                      {/* Upcoming Holidays list */}
-                      <div>
-                        <p className="text-[12.5px] font-bold text-[#17221D] mb-2">Upcoming Holidays</p>
-                        {holidaysLoading ? (
-                          <div className="space-y-2 animate-pulse">
-                            {[0, 1].map((idx) => (
-                              <div key={idx} className="h-11 rounded-xl bg-slate-100" />
-                            ))}
-                          </div>
-                        ) : holidaysError ? (
-                          <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
-                            <span>{holidaysError}</span>
-                            <button
-                              type="button"
-                              onClick={() => setLiveTick((t) => t + 1)}
-                              className="px-2.5 py-1 rounded-full bg-white border border-rose-200 text-rose-700 font-semibold hover:bg-rose-50 cursor-pointer shrink-0"
-                            >
-                              Retry
-                            </button>
-                          </div>
-                        ) : upcomingHolidays.length === 0 ? (
-                          <div className="py-4 px-3 rounded-xl bg-[#f7faf8] border border-[#e6efe9] text-center text-xs text-[#64736B]">
-                            No upcoming holidays scheduled.
-                          </div>
-                        ) : (
+                        {restEntries.length > 0 && (
                           <div className="space-y-2">
-                            {upcomingHolidays.slice(0, 3).map((h: any) => {
-                              const holDate = new Date(h.date);
-                              const dateLabel = isNaN(holDate.getTime())
-                                ? String(h.date || '')
-                                : holDate.toLocaleDateString('en-US', {
-                                  weekday: 'short',
-                                  day: '2-digit',
-                                  month: 'short',
-                                  year: 'numeric',
-                                });
-                              const todayMidnight = new Date();
-                              todayMidnight.setHours(0, 0, 0, 0);
-                              const holMidnight = new Date(holDate);
-                              holMidnight.setHours(0, 0, 0, 0);
-                              const diffDays = isNaN(holMidnight.getTime())
-                                ? null
-                                : Math.max(
-                                  0,
-                                  Math.round((holMidnight.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24))
-                                );
-                              const daysPill =
-                                diffDays === null
-                                  ? ''
-                                  : diffDays === 0
-                                    ? 'Today'
-                                    : diffDays === 1
-                                      ? 'Tomorrow'
-                                      : `In ${diffDays} days`;
-
+                            {restEntries.map((entry) => {
+                              const item = entry.raw;
+                              const busy = entry.kind === 'celebration' && wishingId === item?.id;
+                              const badgeClass =
+                                entry.kind === 'holiday'
+                                  ? 'bg-amber-50 text-amber-800 border border-amber-200/80'
+                                  : entry.kind === 'event'
+                                    ? 'bg-sky-50 text-sky-800 border border-sky-200/80'
+                                    : 'bg-[#DDF3E5] text-[#087A4B]';
                               return (
-                                <div
-                                  key={h.id || `${h.name}-${h.date}`}
-                                  className="flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-xl bg-[#f8fbf9] border border-[#e7efe9] hover:border-[#b7dec7] transition-colors"
-                                >
-                                  <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
-                                    <span className="w-8 h-8 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
-                                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                                        <path d="M12 2L6.5 10h3.1L5 16.5h4.2L8 20h3v2h2v-2h3l-1.2-3.5H19L14.4 10h3.1L12 2z" />
-                                      </svg>
-                                    </span>
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-[12.5px] font-bold text-[#17221D] leading-snug break-words">{h.name}</p>
-                                      <p className="text-[11px] text-[#64736B] mt-0.5 leading-snug break-words">{dateLabel}</p>
+                                <div key={entry.key} className="p-2.5 rounded-xl bg-[#f8fbf9] border border-[#e7efe9] flex items-center justify-between gap-2.5">
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    {entry.kind === 'celebration' && entry.avatarUrl ? (
+                                      <img
+                                        src={getSharpAvatarUrl(entry.avatarUrl)}
+                                        alt={entry.title}
+                                        className="w-8 h-8 rounded-full object-cover object-top border border-[#e7efe9] shrink-0"
+                                      />
+                                    ) : (
+                                      <div className="w-8 h-8 rounded-xl border border-[#DCEAE1] bg-white text-[#166534] flex items-center justify-center shrink-0">
+                                        {entry.kind === 'holiday' ? (
+                                          <CalendarCheck className="w-4 h-4 text-amber-700" />
+                                        ) : entry.kind === 'event' ? (
+                                          <Calendar className="w-4 h-4 text-sky-700" />
+                                        ) : (
+                                          <Cake className="w-4 h-4" />
+                                        )}
+                                      </div>
+                                    )}
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-2">
+                                        <p className="text-[12.5px] font-bold text-[#17221D] truncate">{entry.title}</p>
+                                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${badgeClass}`}>
+                                          {entry.badge}
+                                        </span>
+                                      </div>
+                                      {entry.subtitle && (
+                                        <p className="text-[11px] text-[#5c6b63] mt-0.5 truncate">{entry.subtitle}</p>
+                                      )}
                                     </div>
                                   </div>
-                                  {daysPill && (
-                                    <span className="px-3 py-1 rounded-full bg-[#DDF3E5] text-[#087A4B] border border-[#c6e8d2] text-[10.5px] font-semibold shrink-0 whitespace-nowrap self-center">
-                                      {daysPill}
-                                    </span>
+                                  {entry.kind === 'celebration' && item?.userId && !item?.isSelf && (
+                                    <button
+                                      type="button"
+                                      disabled={busy || item.wishedToday}
+                                      onClick={() => handleSendCelebrationWish(item)}
+                                      className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition cursor-pointer ${
+                                        item.wishedToday
+                                          ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default'
+                                          : 'bg-[#086B43] hover:bg-[#065736] text-white disabled:opacity-60'
+                                      }`}
+                                    >
+                                      {item.wishedToday ? (
+                                        <>
+                                          <Check className="w-3 h-3" />
+                                          <span>Wished</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Send className="w-3 h-3" />
+                                          <span>{busy ? '...' : 'Wish'}</span>
+                                        </>
+                                      )}
+                                    </button>
                                   )}
                                 </div>
                               );
                             })}
                           </div>
                         )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
+                      </>
+                    );
+                  })()}
+                </div>
+              </div>
             </div>
 
-            {/* Row 2 Left: Meetings */}
-            {isModuleAllowedForUser('meetings', user) && (() => {
-              const liveMeetings = empMeetings.filter(
-                (m: any) => String(m?.effectiveStatus || m?.status || '').toUpperCase() === 'LIVE'
-              );
-              const upcomingMeetings = empMeetings.filter((m: any) => {
-                const st = String(m?.effectiveStatus || m?.status || '').toUpperCase();
-                return st === 'SCHEDULED' || st === 'WAITING';
-              });
-              const completedMeetings = empMeetings.filter((m: any) => {
-                const st = String(m?.effectiveStatus || m?.status || '').toUpperCase();
-                return st === 'COMPLETED' || st === 'EXPIRED';
-              });
-              const previewMeetings = [...liveMeetings, ...upcomingMeetings].slice(0, 3);
-
-              return (
-                <div className="lg:col-span-6 flex flex-col min-w-0">
-                  <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_4px_16px_rgba(16,56,36,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
-                          <Video className="w-4 h-4" />
-                        </span>
-                        <h3 className="text-[15px] font-bold text-[#17221D] tracking-tight leading-snug">
-                          Meetings
-                        </h3>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onNavigateModule('meetings')}
-                        className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#dce8e0] bg-[#f5faf7] hover:bg-[#e5f4eb] hover:border-[#b7dec7] hover:text-[#075B3D] text-[11px] font-semibold text-[#2d3b34] transition-colors cursor-pointer shrink-0"
-                      >
-                        <span>View All Meetings</span>
-                        <ArrowRight className="w-3 h-3" />
-                      </button>
-                    </div>
-
-                    <div className="mt-3 flex-1 flex flex-col justify-center space-y-3">
-                      {empMeetingsLoading ? (
-                        <div className="grid grid-cols-3 gap-2.5 animate-pulse">
-                          {[0, 1, 2].map((idx) => (
-                            <div key={idx} className="h-16 rounded-xl bg-slate-100" />
-                          ))}
-                        </div>
-                      ) : empMeetingsError ? (
-                        <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
-                          <span>{empMeetingsError}</span>
-                          <button
-                            type="button"
-                            onClick={() => setLiveTick((t) => t + 1)}
-                            className="px-2.5 py-1 rounded-full bg-white border border-rose-200 text-rose-700 font-semibold hover:bg-rose-50 cursor-pointer shrink-0"
-                          >
-                            Retry
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="grid grid-cols-3 gap-2.5">
-                            <button
-                              type="button"
-                              onClick={() => onNavigateModule('meetings')}
-                              className="p-2.5 rounded-xl bg-[#fef6f6] border border-[#f9e4e4] hover:border-[#f3c6c6] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                            >
-                              <span className="text-[11px] font-medium text-[#5c6b63]">Live Now</span>
-                              <span className="text-[20px] font-extrabold text-[#e11d48] mt-0.5 tabular-nums leading-tight">
-                                {liveMeetings.length}
-                              </span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onNavigateModule('meetings')}
-                              className="p-2.5 rounded-xl bg-[#f4fbf6] border border-[#d9f0e1] hover:border-[#b7e2c7] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                            >
-                              <span className="text-[11px] font-medium text-[#5c6b63]">Upcoming</span>
-                              <span className="text-[20px] font-extrabold text-[#15803d] mt-0.5 tabular-nums leading-tight">
-                                {upcomingMeetings.length}
-                              </span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onNavigateModule('meetings')}
-                              className="p-2.5 rounded-xl bg-[#f4f8fe] border border-[#dfebfb] hover:border-[#bfd6f7] transition-all text-center flex flex-col items-center justify-center cursor-pointer min-w-0"
-                            >
-                              <span className="text-[11px] font-medium text-[#5c6b63]">Completed</span>
-                              <span className="text-[20px] font-extrabold text-[#2563eb] mt-0.5 tabular-nums leading-tight">
-                                {completedMeetings.length}
-                              </span>
-                            </button>
-                          </div>
-
-                          {previewMeetings.length > 0 ? (
-                            <div className="divide-y divide-[#eef3ef] border-t border-[#eef3ef]">
-                              {previewMeetings.map((m: any) => {
-                                const st = String(m?.effectiveStatus || m?.status || '').toUpperCase();
-                                const isLive = st === 'LIVE';
-                                const timeLabel = m?.scheduledStart
-                                  ? new Date(m.scheduledStart).toLocaleString('en-GB', {
-                                      day: '2-digit',
-                                      month: 'short',
-                                      hour: '2-digit',
-                                      minute: '2-digit',
-                                    })
-                                  : 'Instant';
-                                return (
-                                  <button
-                                    key={m.id || m.meetingCode}
-                                    type="button"
-                                    onClick={() => onNavigateModule('meetings')}
-                                    className="w-full py-2 flex items-center justify-between gap-2 text-left hover:bg-[#f8fbf9] transition-colors cursor-pointer"
-                                  >
-                                    <div className="min-w-0 flex items-center gap-2">
-                                      <span className={`w-2 h-2 rounded-full shrink-0 ${isLive ? 'bg-rose-500 animate-pulse' : 'bg-[#087A4B]'}`} />
-                                      <span className="text-xs font-semibold text-[#17221D] truncate">
-                                        {m.title || 'Untitled Meeting'}
-                                      </span>
-                                    </div>
-                                    <span className="text-[11px] font-medium text-[#5c6b63] shrink-0">
-                                      {isLive ? 'Live' : timeLabel}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <p className="text-xs text-[#64748B] text-center py-1">
-                              No upcoming meetings scheduled.
-                            </p>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Row 2 Right: Announcements */}
-            <div className="lg:col-span-6 flex flex-col min-w-0">
-              <div className="bg-white rounded-[18px] border border-[#E4EDE7] shadow-[0_3px_12px_rgba(20,60,40,0.06)] p-4 sm:p-5 flex flex-col justify-between h-full">
+            {/* Row 2: Announcements (& Upcoming Meetings if present) */}
+            <div className={`${empMeetings.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} flex flex-col min-w-0`}>
+              <div className="bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] shadow-2xs p-4 flex flex-col justify-between h-full">
                 <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#eef3ef]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-7 h-7 rounded-lg bg-[#DDF3E5] text-[#087A4B] flex items-center justify-center shrink-0">
+                    <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] text-[#087A4B] flex items-center justify-center shrink-0">
                       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
                       </svg>
@@ -3310,14 +3066,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateModule('announcements')}
-                    className="inline-flex items-center gap-1 px-3.5 py-1 rounded-full border border-[#dce8e0] bg-[#f5faf7] hover:bg-[#e5f4eb] hover:border-[#b7dec7] hover:text-[#075B3D] text-[11px] font-semibold text-[#2d3b34] transition-colors cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] transition-colors cursor-pointer shrink-0"
                   >
-                    <span>View All</span>
+                    <span>View all</span>
                     <ArrowRight className="w-3 h-3" />
                   </button>
                 </div>
 
-                <div className="mt-3 flex-1 flex flex-col justify-center">
+                <div className="mt-3 flex-1 flex flex-col justify-start">
                   {announcementsLoading ? (
                     <div className="space-y-2.5 animate-pulse">
                       {[0, 1].map((idx) => (
@@ -3340,9 +3096,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       No announcements posted yet.
                     </div>
                   ) : (
-                    <div className="space-y-2.5">
-                      {announcements.slice(0, 3).map((item: any, idx: number) => {
-                        const rawDate = item.createdAt || item.date || item.publishedAt || '';
+                    <div className="space-y-1.5">
+                      {announcements.slice(0, 5).map((item: any, idx: number) => {
+                        const rawDate = item.publishDate || item.createdAt || item.date || item.publishedAt || '';
                         const dObj = rawDate ? new Date(rawDate) : null;
                         const dateStr =
                           dObj && !isNaN(dObj.getTime())
@@ -3359,39 +3115,43 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             key={item.id || `${item.title}-${idx}`}
                             type="button"
                             onClick={() => onNavigateModule('announcements')}
-                            className={`w-full text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 p-3 rounded-xl border transition-all cursor-pointer ${idx === 0
-                              ? 'bg-[#ebf7ef] border-[#cfead8] hover:border-[#9fd5b4]'
-                              : 'bg-[#f8fbf9] border-[#e7efe9] hover:border-[#cddfd3]'
-                              }`}
+                            className="w-full text-left flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-2.5 rounded-xl border transition-all cursor-pointer bg-white/85 border-[#e7efe9] hover:border-[#166534]/35"
                           >
-                            <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                              <span
-                                className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${idx === 0
-                                  ? 'bg-[#c7e9d3] text-[#087A4B]'
-                                  : 'bg-white border border-[#dce6df] text-[#1f2937]'
-                                  }`}
-                              >
-                                {idx === 0 ? (
-                                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-                                    <path d="M18.5 8.5v7a3.5 3.5 0 000-7zM4 10a2 2 0 012-2h3.6l5.9-3.6A1 1 0 0117 5.25v13.5a1 1 0 01-1.5.85L9.6 16H9v3a1 1 0 11-2 0v-3H6a2 2 0 01-2-2v-4z" />
-                                  </svg>
-                                ) : (
-                                  <FileText className="w-4 h-4" />
-                                )}
+                            <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
+                              <span className="w-8 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#ECFDF5]/90 border border-[#CBEAD8] text-[#166534]">
+                                <FileText className="w-3.5 h-3.5" />
                               </span>
                               <div className="min-w-0 flex-1">
-                                <p className="text-[12.5px] font-bold text-[#17221D] leading-snug break-words">
-                                  {item.title || 'Company Announcement'}
-                                </p>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <p className="text-[12px] font-bold text-[#17221D] leading-snug break-words">
+                                    {item.title || 'Company Announcement'}
+                                  </p>
+                                  {item.priority && (
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold shrink-0 ${
+                                        item.priority === 'High' || item.priority === 'Urgent'
+                                          ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                                          : 'bg-[#E5F5EB] text-[#166534]'
+                                      }`}
+                                    >
+                                      {item.priority}
+                                    </span>
+                                  )}
+                                  {item.targetAudience && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[9.5px] font-semibold shrink-0">
+                                      {item.targetAudience}
+                                    </span>
+                                  )}
+                                </div>
                                 {messageText && (
-                                  <p className="text-[11px] text-[#5c6b63] mt-0.5 leading-snug line-clamp-2 break-words">
+                                  <p className="text-[11px] text-[#5c6b63] mt-0.5 leading-snug line-clamp-1 break-words">
                                     {messageText}
                                   </p>
                                 )}
                               </div>
                             </div>
                             {dateStr && (
-                              <span className="px-2.5 py-1 rounded-full bg-white border border-[#dce6df] text-[10.5px] font-semibold text-[#334139] shrink-0 whitespace-nowrap">
+                              <span className="px-2 py-0.5 rounded-full bg-white border border-[#dce6df] text-[10px] font-semibold text-[#334139] shrink-0 whitespace-nowrap">
                                 {dateStr}
                               </span>
                             )}
@@ -3403,6 +3163,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
               </div>
             </div>
+
+            {empMeetings.length > 0 && (
+              <div className="lg:col-span-5 flex flex-col min-w-0">
+                <div className="bg-white bg-[url('/images/admin-section-card-bg.jpg')] bg-cover bg-center bg-no-repeat rounded-[16px] border border-[#DCEAE1] shadow-2xs p-4 flex flex-col justify-between h-full">
+                  <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#eef3ef]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-7 h-7 rounded-lg border border-[#CBEAD8] bg-[#ECFDF5]/90 text-[#087A4B] flex items-center justify-center shrink-0">
+                        <Calendar className="w-4 h-4" />
+                      </span>
+                      <h3 className="text-[14px] font-bold text-[#17221D] tracking-tight leading-snug truncate">
+                        Upcoming Meetings ({empMeetings.length})
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigateModule('calendar')}
+                      className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#166534] hover:text-[#14532D] cursor-pointer shrink-0"
+                    >
+                      <span>View all</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+                  <div className="mt-2.5 space-y-1.5 flex-1">
+                    {empMeetings.slice(0, 5).map((m: any, mIdx: number) => (
+                      <div
+                        key={m?.id || mIdx}
+                        className="p-2.5 rounded-xl border border-[#e7efe9] bg-white/85 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-bold text-[#17221D] truncate">
+                            {m?.title || m?.subject || 'Team Meeting'}
+                          </p>
+                          {(m?.date || m?.startTime || m?.time) && (
+                            <p className="text-[10.5px] text-[#5c6b63] truncate">
+                              {[m?.date ? formatDisplayDate(m.date) : '', m?.startTime || m?.time].filter(Boolean).join(' • ')}
+                            </p>
+                          )}
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-[#E5F5EB] text-[#166534] text-[10px] font-semibold shrink-0">
+                          Meeting
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3414,7 +3221,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setCheckOutModalOpen(false);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3439,7 +3246,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <div className="p-4 sm:p-6 overflow-y-auto text-xs sm:text-sm text-slate-600 leading-relaxed flex-1">
-              Once clocked out, today’s work shift is locked and finalized. You will not be able to punch in again until tomorrow.
+              Once clocked out, today's work shift is locked and finalized. You will not be able to punch in again until tomorrow.
             </div>
 
             <div className="p-4 bg-slate-50/80 border-t border-slate-100 flex items-center justify-end gap-2.5 shrink-0">
@@ -3447,7 +3254,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-checkout"
                 type="button"
                 onClick={() => setCheckOutModalOpen(false)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3456,7 +3263,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={executeCheckOut}
                 disabled={actionLoading}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 {actionLoading ? 'Finalizing...' : 'Confirm Clock Out'}
               </button>
@@ -3473,7 +3280,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setApproveModalData(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3536,7 +3343,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-approve-leave"
                 type="button"
                 onClick={() => setApproveModalData(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3545,7 +3352,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={executeApproveLeave}
                 disabled={processingLeaveId === approveModalData.id}
-                className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 {processingLeaveId === approveModalData.id ? (
                   <>
@@ -3572,7 +3379,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRejectModalData(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3617,7 +3424,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-reject-leave"
                 type="button"
                 onClick={() => setRejectModalData(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3626,7 +3433,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={executeRejectLeave}
                 disabled={processingLeaveId === rejectModalData.id}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 {processingLeaveId === rejectModalData.id ? 'Saving...' : 'Confirm Reject'}
               </button>
@@ -3643,7 +3450,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setRemovingEmpDashboard(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3676,7 +3483,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-dash-remove-emp"
                 type="button"
                 onClick={() => setRemovingEmpDashboard(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3685,7 +3492,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={handleConfirmRemoveEmpDashboard}
                 disabled={removeEmpLoading}
-                className="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 {removeEmpLoading ? 'Removing...' : 'Confirm Remove'}
               </button>
@@ -3702,7 +3509,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           onClick={(e) => {
             if (e.target === e.currentTarget) setNoticeTargetEmpDashboard(null);
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200 cursor-pointer"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200 cursor-pointer"
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -3788,7 +3595,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 id="btn-cancel-dash-send-notice"
                 type="button"
                 onClick={() => setNoticeTargetEmpDashboard(null)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -3797,7 +3604,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={handleConfirmSendNoticeDashboard}
                 disabled={dashNoticeLoading}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer disabled:opacity-50"
               >
                 <Send className="w-4 h-4" />
                 <span>{dashNoticeLoading ? 'Sending...' : 'Send Notice'}</span>
@@ -3809,6 +3616,75 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
 
+      {typeof document !== 'undefined' &&
+        breakConfirmAction &&
+        createPortal(
+          <div
+            onClick={() => {
+              if (!actionLoading) setBreakConfirmAction(null);
+            }}
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/25 animate-in fade-in duration-150"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl border border-emerald-200 text-[#166534] flex items-center justify-center shrink-0">
+                  {breakConfirmAction === 'take_break' ? (
+                    <Coffee className="w-5 h-5" />
+                  ) : (
+                    <Play className="w-5 h-5 fill-current" />
+                  )}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {breakConfirmAction === 'take_break' ? 'Start Break?' : 'Resume Work?'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    {breakConfirmAction === 'take_break'
+                      ? 'Your active work timer will pause and your break timer will start.'
+                      : 'Your break will end and your active work timer will resume.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => setBreakConfirmAction(null)}
+                  className="px-2.5 py-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={async () => {
+                    const action = breakConfirmAction;
+                    setBreakConfirmAction(null);
+                    if (action === 'take_break') {
+                      await handleTakeBreakAction();
+                    } else if (action === 'resume_work') {
+                      await handleResumeWorkAction();
+                    }
+                  }}
+                  className="px-3 py-1 rounded-xl bg-[#166534] hover:bg-[#14532D] text-xs font-bold text-white shadow-xs transition active:scale-95 cursor-pointer disabled:opacity-50"
+                >
+                  {actionLoading
+                    ? breakConfirmAction === 'take_break'
+                      ? 'Starting...'
+                      : 'Resuming...'
+                    : breakConfirmAction === 'take_break'
+                      ? 'Confirm Break'
+                      : 'Confirm Resume'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

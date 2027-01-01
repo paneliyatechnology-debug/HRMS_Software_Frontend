@@ -13,6 +13,7 @@ import {
   Sparkles,
   Lock,
   AlertTriangle,
+  LogOut,
 } from 'lucide-react';
 import { useWorkSession } from '../../context/WorkSessionContext';
 import { ModernDigitClock } from './ModernDigitClock';
@@ -66,26 +67,53 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
 
   useEffect(() => {
     let active = true;
-    const syncTarget = async () => {
-      try {
-        const s: any = (attendanceLogic as any)?.settings || (await api.getAttendanceSettings());
-        const startStr = s?.shiftStart || s?.shiftStartTime;
-        const endStr = s?.shiftEnd || s?.shiftEndTime;
-        if (active && startStr && endStr) {
-          let diff = parseTimeToMinutes(String(endStr)) - parseTimeToMinutes(String(startStr));
-          if (diff <= 0) diff += 24 * 60;
-          const hrs = Math.round((diff / 60) * 10) / 10;
-          if (hrs > 0 && hrs <= 24) setTargetHours(hrs);
+    const applySettingsObj = (s: any) => {
+      const startStr = s?.shiftStart || s?.shiftStartTime;
+      const endStr = s?.shiftEnd || s?.shiftEndTime;
+      if (active && startStr && endStr) {
+        let diff = parseTimeToMinutes(String(endStr)) - parseTimeToMinutes(String(startStr));
+        if (diff <= 0) diff += 24 * 60;
+        const hrs = Math.round((diff / 60) * 10) / 10;
+        if (hrs > 0 && hrs <= 24) {
+          setTargetHours(hrs);
+          return true;
         }
+      }
+      return false;
+    };
+
+    const syncFromLogic = () => {
+      if (!attendanceLogic) return;
+      const directSettings =
+        (attendanceLogic as any)?.settings ||
+        (attendanceLogic as any)?.logic?.settings ||
+        (attendanceLogic as any)?.shiftSettings;
+      if (directSettings && applySettingsObj(directSettings)) return;
+      const targetMins = Number(
+        (attendanceLogic as any)?.logic?.targetMinutes ??
+          (attendanceLogic as any)?.targetMinutes ??
+          0,
+      );
+      if (Number.isFinite(targetMins) && targetMins > 0) {
+        const hrs = Math.round((targetMins / 60) * 10) / 10;
+        if (active && hrs > 0 && hrs <= 24) setTargetHours(hrs);
+      }
+    };
+
+    const onSettingsUpdated = async () => {
+      try {
+        const s = await api.getAttendanceSettings();
+        applySettingsObj(s);
       } catch {
         // ignore
       }
     };
-    syncTarget();
-    window.addEventListener('hrms_settings_updated', syncTarget);
+
+    syncFromLogic();
+    window.addEventListener('hrms_settings_updated', onSettingsUpdated);
     return () => {
       active = false;
-      window.removeEventListener('hrms_settings_updated', syncTarget);
+      window.removeEventListener('hrms_settings_updated', onSettingsUpdated);
     };
   }, [attendanceLogic]);
 
@@ -128,21 +156,36 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
 
   const shiftCheck = verifyShiftTimeWindow();
 
-  // Ultra-compact banner layout for dashboard header without unwanted vertical height or gaps
+  // Ultra-compact banner layout for dashboard / attendance header
   if (variant === 'banner') {
     return (
-      <div className={`bg-white rounded-[20px] border border-[#d6ece0] shadow-sm px-5 py-4 ${className}`}>
-        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3 sm:gap-4">
-          {/* Left: Status Icon, Title & Dynamic Subtitle */}
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 bg-[#E8F5EC] text-[#087A50]">
+      <div className={`relative overflow-hidden bg-gradient-to-r from-[#F4FBF7] via-white to-[#ECF8F1] rounded-2xl border border-[#DCECE3] shadow-xs px-4 py-3 ${className}`}>
+        {/* Full-banner light green Japanese wave illustration */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/images/shift-clock-wave.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-bottom opacity-15"
+        />
+
+        <div className="relative z-10 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3">
+          {/* Left: Clean Clock Icon, Title & Subtitle */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative w-10 h-10 rounded-full bg-[#E8F5EC] border border-[#CBEAD8] text-[#166534] flex items-center justify-center shrink-0">
               <Clock className="w-5 h-5 stroke-[2.2]" />
+              {status === 'working' && (
+                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
+              )}
+              {status === 'on_break' && (
+                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-amber-500 border-2 border-white" />
+              )}
             </div>
             <div className="min-w-0">
-              <h3 className="text-[15px] sm:text-base font-bold text-[#17251F] leading-tight">
+              <h3 className="text-sm sm:text-[15px] font-bold text-[#111827] leading-tight">
                 Daily Shift Clock
               </h3>
-              <p className="text-xs text-[#5c6b63] truncate mt-0.5 font-medium">
+              <p className="text-[11px] sm:text-xs text-[#64748B] truncate mt-0.5 font-medium">
                 {status === 'working'
                   ? `In at ${formatTimeStr(activeSession?.startTime) || 'Recently'} • Target: ${targetHours}h`
                   : status === 'on_break'
@@ -154,45 +197,47 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
             </div>
           </div>
 
-          {/* Center: Dual Timers in sleek compact badges */}
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-3 w-full sm:w-auto shrink-0">
-            {/* Work Timer Badge */}
-            <div className="px-2.5 sm:px-4 py-2 rounded-full border flex items-center justify-center gap-1.5 sm:gap-2 bg-[#E8F5EC] border-[#bde4cc] text-[#087A50] min-w-0">
-              <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-[#087A50] text-[#087A50] shrink-0" />
-              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#087A50] shrink-0">WORK</span>
-              <span className="font-mono font-bold text-xs sm:text-sm text-[#17251F] tabular-nums truncate">
-                {status === 'completed'
-                  ? '00:00:00'
-                  : liveWorkedHMS || '00:00:00'}
-              </span>
-              {status === 'working' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#087A50] animate-pulse shrink-0" />
-              )}
+          {/* Center: Work Time & Break Time Stat Cards */}
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
+            {/* Work Time Card */}
+            <div className="px-3.5 py-2 rounded-xl border border-[#BBF7D0] bg-gradient-to-br from-[#ECFDF5] via-[#F2FBF6] to-[#DCFCE7]/70 flex items-center gap-3 min-w-0 sm:min-w-[165px]">
+              <div className="w-8 h-8 rounded-full bg-[#16A34A] text-white flex items-center justify-center shadow-xs shrink-0">
+                <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-semibold text-slate-600 leading-none">
+                  Work Time
+                </span>
+                <span className="block font-mono font-extrabold text-sm sm:text-base text-[#166534] tabular-nums mt-0.5 leading-tight truncate">
+                  {status === 'completed' ? '00:00:00' : liveWorkedHMS || '00:00:00'}
+                </span>
+              </div>
             </div>
 
-            {/* Break Timer Badge */}
-            <div className="px-2.5 sm:px-4 py-2 rounded-full border flex items-center justify-center gap-1.5 sm:gap-2 bg-slate-50/90 border-slate-200/90 text-slate-700 min-w-0">
-              <Coffee className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#5c6b63] shrink-0" />
-              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-[#5c6b63] shrink-0">BREAK</span>
-              <span className="font-mono font-bold text-xs sm:text-sm text-[#17251F] tabular-nums truncate">
-                {status === 'completed'
-                  ? '00:00:00'
-                  : liveBreakHMS || '00:00:00'}
-              </span>
-              {status === 'on_break' && (
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
-              )}
+            {/* Break Time Card */}
+            <div className="px-3.5 py-2 rounded-xl border border-[#FED7AA] bg-gradient-to-br from-[#FFF7ED] via-[#FFFBF5] to-[#FFEDD5]/70 flex items-center gap-3 min-w-0 sm:min-w-[165px]">
+              <div className="w-8 h-8 rounded-xl bg-orange-500/10 text-[#EA580C] flex items-center justify-center shrink-0">
+                <Coffee className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[11px] font-semibold text-slate-600 leading-none">
+                  Break Time
+                </span>
+                <span className="block font-mono font-extrabold text-sm sm:text-base text-[#EA580C] tabular-nums mt-0.5 leading-tight truncate">
+                  {status === 'completed' ? '00:00:00' : liveBreakHMS || '00:00:00'}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Right: Compact Action Buttons */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Right: Action Buttons */}
+          <div className="flex items-center justify-end gap-2 pr-1 shrink-0">
             {status === 'not_started' && (
               <button
                 id="btn-shift-check-in-banner"
                 onClick={() => checkIn()}
                 disabled={actionLoading}
-                className="px-5 py-2.5 rounded-xl bg-[#087A50] hover:bg-[#066140] text-white font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs whitespace-nowrap"
+                className="h-9 px-4 rounded-xl bg-gradient-to-r from-[#166534] to-[#15803D] hover:from-[#14532D] hover:to-[#166534] text-white font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs whitespace-nowrap"
               >
                 <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                 <span>{actionLoading ? 'Starting...' : 'Clock In Now'}</span>
@@ -205,18 +250,18 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
                   id="btn-shift-take-break-banner"
                   onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'start_break' }))}
                   disabled={actionLoading}
-                  className="px-4 py-2 rounded-xl bg-white hover:bg-[#E8F5EC] text-[#087A50] font-semibold text-xs border border-[#087A50] transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
+                  className="h-9 px-3.5 rounded-xl bg-[#F0FDF4] hover:bg-[#DCFCE7] text-[#166534] font-semibold text-xs border border-[#166534]/40 transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs whitespace-nowrap"
                 >
-                  <Coffee className="w-4 h-4 text-[#087A50] shrink-0" />
+                  <Coffee className="w-3.5 h-3.5 text-[#166534] shrink-0" />
                   <span>{actionLoading ? 'Pausing...' : 'Take Break'}</span>
                 </button>
                 <button
                   id="btn-shift-check-out-banner"
                   onClick={() => checkOut()}
                   disabled={actionLoading}
-                  className="px-4 py-2 rounded-xl bg-[#FEE2E2] hover:bg-[#FCDADA] text-[#DC2626] font-bold text-xs border border-[#FCA5A5] transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
+                  className="h-9 px-4 rounded-xl bg-gradient-to-r from-[#166534] to-[#15803D] hover:from-[#14532D] hover:to-[#166534] text-white font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs whitespace-nowrap"
                 >
-                  <Square className="w-3.5 h-3.5 fill-current text-[#DC2626] shrink-0" />
+                  <LogOut className="w-3.5 h-3.5 text-white shrink-0" />
                   <span>{actionLoading ? 'Clocking out...' : 'Clock Out'}</span>
                 </button>
               </>
@@ -228,7 +273,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
                   id="btn-shift-resume-work-banner"
                   onClick={() => window.dispatchEvent(new CustomEvent('hrms_confirm_break_action', { detail: 'resume_work' }))}
                   disabled={actionLoading}
-                  className="px-5 py-2 rounded-xl bg-[#087A50] hover:bg-[#066140] text-white font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
+                  className="h-9 px-4 rounded-xl bg-gradient-to-r from-[#166534] to-[#15803D] hover:from-[#14532D] hover:to-[#166534] text-white font-bold text-xs transition-all active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs whitespace-nowrap"
                 >
                   <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                   <span>{actionLoading ? 'Resuming...' : 'Resume Work'}</span>
@@ -237,7 +282,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
                   id="btn-shift-check-out-disabled-banner"
                   disabled={true}
                   title="Clock-out is blocked during break. Please resume work first."
-                  className="px-4 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed select-none"
+                  className="h-9 px-3.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-400 font-bold text-xs flex items-center justify-center gap-1.5 cursor-not-allowed select-none whitespace-nowrap"
                 >
                   <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span>Clock Out</span>
@@ -246,7 +291,7 @@ export const DailyShiftConsole: React.FC<DailyShiftConsoleProps> = ({
             )}
 
             {status === 'completed' && (
-              <span className="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs border border-slate-200">
+              <span className="h-9 px-3.5 rounded-xl bg-slate-100 text-slate-600 font-bold text-xs border border-slate-200 inline-flex items-center">
                 Clocked out for today
               </span>
             )}

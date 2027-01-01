@@ -37,7 +37,7 @@ export const AIChatPanel: React.FC = () => {
 
   return (
     <div
-      className={`fixed inset-0 sm:inset-auto sm:bottom-4 sm:right-4 z-[9990] flex flex-col bg-gradient-to-br from-white/75 via-[#eef9f2]/60 to-[#d8f3dc]/50 backdrop-blur-2xl sm:rounded-3xl border border-white/60 ring-1 ring-[#065D35]/10 shadow-[0_24px_60px_-12px_rgba(6,93,53,0.22)] overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 w-full h-full sm:h-[500px] sm:max-h-[calc(100vh-84px)] ${
+      className={`fixed inset-0 sm:inset-auto sm:bottom-4 sm:right-4 z-[9990] flex flex-col bg-gradient-to-br from-white/75 via-[#eef9f2]/60 to-[#d8f3dc]/50 backdrop-blur-2xl sm:rounded-3xl border border-[#2d6a4f]/50 shadow-[0_24px_60px_-12px_rgba(6,93,53,0.22)] overflow-hidden animate-in fade-in slide-in-from-bottom-4 duration-200 w-full h-full sm:h-[500px] sm:max-h-[calc(100vh-84px)] ${
         showHistory ? 'sm:w-[580px]' : 'sm:w-[390px]'
       }`}
     >

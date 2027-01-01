@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { Sidebar } from '../Sidebar';
 import { Header } from '../Header';
-import { DashboardView } from '../DashboardView';
+const DashboardView = dynamic(() => import('../DashboardView').then((m) => m.DashboardView), { loading: () => <ModuleLoadingSkeleton /> });
 import dynamic from 'next/dynamic';
 
 const ModuleLoadingSkeleton = () => (
@@ -110,7 +110,7 @@ import { addChatUnread, subscribeChatUnread } from '../../lib/chatUnread';
 
 const AttendanceModal = dynamic(() => import('../modals/AttendanceModal').then((m) => m.AttendanceModal), { ssr: false });
 const LeaveModal = dynamic(() => import('../modals/LeaveModal').then((m) => m.LeaveModal), { ssr: false });
-import { EmployeeDrawer } from '../modals/EmployeeDrawer';
+const EmployeeDrawer = dynamic(() => import('../modals/EmployeeDrawer').then((m) => m.EmployeeDrawer), { ssr: false });
 const EmployeeProfileModal = dynamic(() => import('../modals/EmployeeProfileModal').then((m) => m.EmployeeProfileModal), { ssr: false });
 const GlobalSearchModal = dynamic(() => import('../modals/GlobalSearchModal').then((m) => m.GlobalSearchModal), { ssr: false });
 import { MobileBottomNav } from '../common/MobileBottomNav';
@@ -164,12 +164,16 @@ function liveAttendanceRow(detail: any): AttendanceRecord | null {
   const employeeId = String(detail?.employeeId || attendance.userId || '');
   if (!employeeId) return null;
   const punches = Array.isArray(detail?.punches) ? detail.punches : [];
+  if (!attendance?.id && !attendance?.checkInAt && punches.length === 0) {
+    return null;
+  }
   const firstIn = punches.find((punch: any) => String(punch?.type || '').toUpperCase() === 'IN');
   const lastOut = [...punches].reverse().find((punch: any) => String(punch?.type || '').toUpperCase() === 'OUT');
   const lastType = String(punches.at(-1)?.type || '').toUpperCase();
   const onBreak = lastType === 'BREAK_START' || Boolean(detail?.logic?.onBreak);
   const completed = lastType === 'OUT';
   const date = String(detail?.date || attendance.workDate || '').slice(0, 10);
+  if (!date) return null;
   return {
     id: String(attendance.id || `live-${employeeId}-${date}`),
     companyId: String(detail?.companyId || attendance.companyId || ''),
@@ -184,7 +188,7 @@ function liveAttendanceRow(detail: any): AttendanceRecord | null {
     breakDurationMinutes: Number(detail?.logic?.breakMinutes || 0),
     workingHours: Number(detail?.logic?.totalMinutes || attendance.totalMinutes || 0) / 60,
     overtimeHours: Number(detail?.logic?.overtimeMinutes || 0) / 60,
-    status: 'Present',
+    status: String(attendance.status || 'Present') as AttendanceRecord['status'],
     remarks: '',
     createdAt: new Date().toISOString(),
     punches,
@@ -239,7 +243,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { user, isAuthenticated, isLoading, portalMode, setPortalMode } = useAuth();
+  const { user, isAuthenticated, isLoading, portalMode, setPortalMode, hasPermission } = useAuth();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -417,6 +421,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
   // Chat integration state
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
   const [targetChatEmployeeId, setTargetChatEmployeeId] = useState<string | null>(null);
+  const [targetChatPersonMeta, setTargetChatPersonMeta] = useState<{ name?: string; email?: string } | null>(null);
 
   const pendingLeavesCount = leaves.filter((l) => l.status === 'Pending').length;
 
@@ -621,19 +626,6 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         })
         .catch(() => { });
     }
-    if (roleUpper === 'ADMIN' && typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          void api.syncOfficeIp({
-            latitude: pos.coords.latitude,
-            longitude: pos.coords.longitude,
-            accuracy: pos.coords.accuracy,
-          }).catch(() => {});
-        },
-        () => {},
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 },
-      );
-    }
     return () => {
       isMounted = false;
     };
@@ -645,11 +637,15 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       pendingReloadRef.current[targetModule] = true;
       return;
     }
+    if ((user as any)?.faceKioskOnly && targetModule !== 'face-clock') return;
+    const hasModAccess = (m: string) => isModuleAllowedForUser(m as any, user);
+
     isFetchingDataRef.current[targetModule] = true;
     setModuleLoading((prev) => ({ ...prev, [targetModule]: true }));
 
     try {
       if (targetModule === 'dashboard') {
+        if (!hasModAccess('dashboard')) return;
         setDashboardLoading(true);
         try {
           const dash = await api.getDashboard();
@@ -667,34 +663,15 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         } finally {
           setDashboardLoading(false);
         }
-      } else if (targetModule === 'employees') {
-        const [employeesData, departmentsData] = await Promise.all([
-          api.getEmployees().catch(() => []),
-          api.getDepartments().catch(() => []),
-        ]);
-        const scopedEmps = scopeEmployees(employeesData);
-        setEmployees(scopedEmps);
-        setLiveEmployees(scopedEmps);
+      } else if (targetModule === 'employees' || targetModule === 'team-directory') {
+        if (!hasModAccess('employees') && !hasModAccess('team-directory') && !hasPermission('users.manage')) return;
+        const departmentsData = await api.getDepartments().catch(() => []);
         setDepartments(Array.isArray(departmentsData) ? departmentsData : Array.isArray((departmentsData as any)?.data) ? (departmentsData as any).data : []);
       } else if (targetModule === 'attendance') {
-        const needEmployees = portalMode === 'admin' && employeesRef.current.length === 0;
-        const [attendanceData, employeesData] = await Promise.all([
-          api.getAttendance().catch(() => []),
-          needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
-        ]);
-        if (needEmployees && Array.isArray(employeesData) && employeesData.length > 0) {
-          const scopedEmps = scopeEmployees(employeesData);
-          setEmployees(scopedEmps);
-          setLiveEmployees(scopedEmps);
-        }
-        const activeEmps = employeesRef.current.length > 0 ? employeesRef.current : (Array.isArray(employeesData) ? scopeEmployees(employeesData) : []);
-        const scopedAtt = scopeAttendance(attendanceData, activeEmps);
-        setAttendance((current) => {
-          const updated = keepNewerPunch(scopedAtt, current);
-          setLiveAttendanceRecords(updated);
-          return updated;
-        });
+        if (!hasModAccess('attendance') && !hasPermission('attendance.manage') && !hasPermission('attendance.own')) return;
+        // AttendanceModule fetches its own filtered attendance records; no need to call /users?limit=100.
       } else if (targetModule === 'recruitment') {
+        if (!hasModAccess('recruitment') && !hasPermission('recruitment.manage')) return;
         const [jobsData, candidatesData, departmentsData] = await Promise.all([
           api.getJobs().catch(() => []),
           api.getCandidates().catch(() => []),
@@ -704,48 +681,25 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         setCandidates(Array.isArray(candidatesData) ? candidatesData : []);
         setDepartments(Array.isArray(departmentsData) ? departmentsData : Array.isArray((departmentsData as any)?.data) ? (departmentsData as any).data : []);
       } else if (targetModule === 'organization') {
+        if (!hasModAccess('organization') && !hasPermission('team.manage') && !hasPermission('users.manage')) return;
+        const canFetchEmps = hasPermission('users.manage') || hasModAccess('employees');
         const [departmentsData, employeesData] = await Promise.all([
           api.getDepartments().catch(() => []),
-          api.getEmployees().catch(() => []),
+          canFetchEmps ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
         ]);
         const scopedEmps = scopeEmployees(employeesData);
         setEmployees(scopedEmps);
         setLiveEmployees(scopedEmps);
         setDepartments(Array.isArray(departmentsData) ? departmentsData : Array.isArray((departmentsData as any)?.data) ? (departmentsData as any).data : []);
       } else if (targetModule === 'calendar') {
-        if (portalMode !== 'admin') {
-          const leavesData = await api.getLeaves().catch(() => []);
-          const ownLeaves = Array.isArray(leavesData) ? leavesData : [];
-          setLeaves(ownLeaves);
-          setLiveLeaves(ownLeaves);
-        } else {
-        const needEmployees = employeesRef.current.length === 0;
-        const [attendanceData, leavesData, employeesData] = await Promise.all([
-          api.getAttendance().catch(() => []),
-          api.getLeaves().catch(() => []),
-          needEmployees ? api.getEmployees().catch(() => []) : Promise.resolve(employeesRef.current),
-        ]);
-        if (needEmployees && Array.isArray(employeesData) && employeesData.length > 0) {
+        // CalendarModule fetches /attendance/calendar, holidays, weekend-rules, events, and leaves directly.
+      } else if (targetModule === 'announcements') {
+        if (employeesRef.current.length === 0 && (hasPermission('users.manage') || hasModAccess('employees'))) {
+          const employeesData = await api.getEmployees().catch(() => []);
           const scopedEmps = scopeEmployees(employeesData);
           setEmployees(scopedEmps);
           setLiveEmployees(scopedEmps);
         }
-        const activeEmps = employeesRef.current.length > 0 ? employeesRef.current : (Array.isArray(employeesData) ? scopeEmployees(employeesData) : []);
-        const scopedAtt = scopeAttendance(attendanceData, activeEmps);
-        setAttendance(scopedAtt);
-        setLiveAttendanceRecords(scopedAtt);
-        const scopedLvs = scopeLeaves(leavesData, activeEmps);
-        setLeaves(scopedLvs);
-        setLiveLeaves(scopedLvs);
-        }
-      } else if (targetModule === 'chat' || targetModule === 'announcements') {
-        const role = String(user?.role || '').toUpperCase();
-        const canListUsers = ['ADMIN', 'HR', 'MANAGER', 'SUPER_ADMIN', 'HR_ADMIN', 'COMPANY_ADMIN', 'ORG_ADMIN'].includes(role);
-        if (!canListUsers) return;
-        const employeesData = await api.getEmployees().catch(() => []);
-        const scopedEmps = scopeEmployees(employeesData);
-        setEmployees(scopedEmps);
-        setLiveEmployees(scopedEmps);
       }
       // Note: leaves, payroll, payslips, training, performance, documents, assets, resignations, audit-logs, settings
       // self-fetch ONLY their own module APIs on mount, so no redundant shell fetch is required.
@@ -779,9 +733,34 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       const detail = (event as CustomEvent).detail;
       const row = liveAttendanceRow(detail);
       if (row?.employeeId && row.date) {
+        const matchedEmp = employeesRef.current.find(
+          (emp) => emp.id === row.employeeId || (emp as { userId?: string }).userId === row.employeeId,
+        );
+        const enrichedRow: AttendanceRecord = matchedEmp
+          ? {
+            ...row,
+            employeeName:
+              row.employeeName && row.employeeName !== 'Employee'
+                ? row.employeeName
+                : `${matchedEmp.firstName || ''} ${matchedEmp.lastName || ''}`.trim() || 'Employee',
+            employeeCode: matchedEmp.employeeCode || row.employeeCode,
+            departmentName: matchedEmp.departmentName || row.departmentName,
+          }
+          : row;
         setAttendance((current) => {
-          const updated = mergeLiveAttendance(current, row);
+          const updated = mergeLiveAttendance(current, enrichedRow);
           setLiveAttendanceRecords(updated);
+          const todayRows = updated.filter((r) => String(r.date || '').slice(0, 10) === enrichedRow.date);
+          setStats((prev: Record<string, unknown> | null) =>
+            prev
+              ? {
+                ...prev,
+                presentToday: todayRows.filter((r) => Boolean(r.checkIn || (r as { checkInAt?: unknown }).checkInAt)).length,
+                workingNow: todayRows.filter((r) => Boolean(r.checkIn || (r as { checkInAt?: unknown }).checkInAt) && !r.checkOut && !(r as { isOnBreak?: boolean }).isOnBreak && !(r as { isCompleted?: boolean }).isCompleted).length,
+                onBreak: todayRows.filter((r) => Boolean((r as { isOnBreak?: boolean }).isOnBreak)).length,
+              }
+              : prev,
+          );
           return updated;
         });
       }
@@ -792,9 +771,9 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     };
     window.addEventListener('hrms_attendance_live', reloadLiveAttendance);
     const watched: Record<string, string[]> = {
-      dashboard: ['employees', 'attendance', 'leaves', 'announcements', 'payroll', 'organization', 'all'],
+      dashboard: ['employees', 'leaves', 'announcements', 'payroll', 'organization'],
       employees: ['employees', 'all'],
-      attendance: ['attendance', 'employees', 'all'],
+      attendance: ['employees', 'all'],
       leaves: ['leaves', 'employees', 'all'],
       payroll: ['payroll', 'employees', 'all'],
       payslips: ['payroll', 'all'],
@@ -804,8 +783,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       chat: ['employees', 'all'],
     };
     let timer = 0;
-    const onCompanyData = (event: Event) => {
-      const scope = String((event as CustomEvent).detail?.scope || 'all');
+    const scheduleModuleRefresh = (scope: string) => {
       const active = activeModuleRef.current;
       const scopes = watched[active];
       if (!scopes || (scope !== 'all' && !scopes.includes(scope))) return;
@@ -814,36 +792,28 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
         void loadDataForModuleRef.current(active);
       }, 300);
     };
+    const onCompanyData = (event: Event) => {
+      const scope = String((event as CustomEvent).detail?.scope || 'all');
+      scheduleModuleRefresh(scope);
+    };
+    const onEmployeesUpdated = () => {
+      scheduleModuleRefresh('employees');
+    };
     window.addEventListener('hrms_company_data', onCompanyData);
+    window.addEventListener('hrms_employees_updated', onEmployeesUpdated);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener('hrms_attendance_live', reloadLiveAttendance);
       window.removeEventListener('hrms_company_data', onCompanyData);
+      window.removeEventListener('hrms_employees_updated', onEmployeesUpdated);
     };
   }, []);
 
+  // Page-wise data loading: runs after auth/role hydration when activeModule or portalMode changes (live updates come from Socket.IO)
   useEffect(() => {
-    const refreshEmployees = () => {
-      loadDataForModuleRef.current(activeModule);
-    };
-    window.addEventListener('hrms_employees_updated', refreshEmployees);
-    return () => window.removeEventListener('hrms_employees_updated', refreshEmployees);
-  }, [activeModule]);
-
-  // Page-wise data loading: runs ONLY when activeModule changes or on user authentication
-  useEffect(() => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated || isLoading || !user?.id) return;
     loadDataForModuleRef.current(activeModule);
-
-    // Lightweight 60s background refresh ONLY for the currently active module while tab is visible
-    const pollTimer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        loadDataForModuleRef.current(activeModule);
-      }
-    }, 60000);
-
-    return () => clearInterval(pollTimer);
-  }, [isAuthenticated, activeModule]);
+  }, [isAuthenticated, isLoading, user?.id, user?.role, portalMode, activeModule]);
 
   // Real-time leave synchronization: strictly refreshes leaves only
   useEffect(() => {
@@ -899,15 +869,22 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
       if (activeModuleRef.current !== 'dashboard') return;
       api.listLeaveTypes().then((types) => {
         if (Array.isArray(types)) setLeaveTypes(types);
-      }).catch(() => {});
+      }).catch(() => { });
+    };
+
+    const handleLeaveTypesSync = (event: Event) => {
+      const list = (event as CustomEvent).detail;
+      if (Array.isArray(list)) setLeaveTypes(list);
     };
 
     window.addEventListener('hrms_leaves_updated', handleRefreshEvent);
     window.addEventListener('hrms_leave_types_updated', handleLeaveTypesUpdate);
+    window.addEventListener('hrms_leave_balance_synced', handleLeaveTypesSync);
 
     return () => {
       window.removeEventListener('hrms_leaves_updated', handleRefreshEvent);
       window.removeEventListener('hrms_leave_types_updated', handleLeaveTypesUpdate);
+      window.removeEventListener('hrms_leave_balance_synced', handleLeaveTypesSync);
     };
   }, [isAuthenticated, scopeLeaves]);
 
@@ -920,6 +897,12 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
     setSubTab(targetTab);
 
     if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('hrms_module_home', {
+          detail: { module: targetModule, subTab: targetTab },
+        })
+      );
+      window.dispatchEvent(new CustomEvent('hrms_header_subroute', { detail: null }));
       try {
         window.history.pushState({ module: targetModule, subTab: targetTab }, '', route);
       } catch (_) { }
@@ -977,6 +960,12 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
 
   const handleOpenMyProfile = () => {
     navigateToModule('profile');
+  };
+
+  const openChatWithEmployee = (empId: string, meta?: { name?: string; email?: string }) => {
+    setTargetChatEmployeeId(empId);
+    setTargetChatPersonMeta(meta || null);
+    navigateToModule('chat');
   };
 
   // Redirect to login if user is not authenticated (performed inside useEffect to avoid updating Router during render)
@@ -1085,10 +1074,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
                 onOpenAddEmployeeModal={() => setAddEmployeeModalOpen(true)}
                 onSelectEmployee={setSelectedEmployee}
                 onRefreshData={loadData}
-                onOpenChatWithEmployee={(empId) => {
-                  setTargetChatEmployeeId(empId);
-                  navigateToModule('chat');
-                }}
+                onOpenChatWithEmployee={openChatWithEmployee}
                 portalMode={portalMode}
               />
             )}
@@ -1126,10 +1112,7 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
                 onSelectEmployee={setSelectedEmployee}
                 onOpenAddModal={() => setAddEmployeeModalOpen(true)}
                 onRefresh={loadData}
-                onOpenChatWithEmployee={(empId) => {
-                  setTargetChatEmployeeId(empId);
-                  navigateToModule('chat');
-                }}
+                onOpenChatWithEmployee={openChatWithEmployee}
                 portalMode={portalMode}
                 loading={Boolean(moduleLoading['employees'] && employees.length === 0)}
               />
@@ -1210,14 +1193,11 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
 
             {activeModule === 'team-directory' &&
               ['TEAM_LEADER', 'SUPERVISOR', 'MANAGER', 'HR', 'ADMIN', 'SUPER_ADMIN'].includes(String(user?.role || '').toUpperCase()) && (
-              <TeamDirectoryModule
-                employees={employees}
-                onOpenChatWithEmployee={(empId) => {
-                  setTargetChatEmployeeId(empId);
-                  navigateToModule('chat');
-                }}
-              />
-            )}
+                <TeamDirectoryModule
+                  employees={employees}
+                  onOpenChatWithEmployee={openChatWithEmployee}
+                />
+              )}
 
             {activeModule === 'tasks' && (
               <TasksModule
@@ -1251,7 +1231,11 @@ export function HrmsAppShell({ initialModule, initialSubTab }: HrmsAppShellProps
               <ChatModule
                 employees={employees}
                 initialEmployeeId={targetChatEmployeeId}
-                onClearInitialEmployee={() => setTargetChatEmployeeId(null)}
+                initialEmployeeMeta={targetChatPersonMeta}
+                onClearInitialEmployee={() => {
+                  setTargetChatEmployeeId(null);
+                  setTargetChatPersonMeta(null);
+                }}
                 portalMode={portalMode}
               />
             )}

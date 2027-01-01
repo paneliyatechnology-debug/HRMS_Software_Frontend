@@ -2081,6 +2081,21 @@ select option:checked {
   overflow: hidden;
 }
 
+/* Global overflow protection & fluid responsive defaults */
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+.hrms-app-shell .overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+.hrms-header-page-title {
+  font-size: clamp(0.875rem, 0.82rem + 0.35vw, 1.05rem);
+}
+
 /* 4. Native Mobile App-Like Experience (< 640px) — Desktop unchanged */
 @media (max-width: 639px) {
   .hrms-app-shell button,
@@ -2097,19 +2112,34 @@ select option:checked {
   }
 
   /* Transform centered modals into native mobile bottom-sheets */
+  div.fixed.inset-0.z-\[80\],
   div.fixed.inset-0.z-\[100\],
-  div.fixed.inset-0.z-\[9999\],
-  div.fixed.inset-0.z-\[80\] {
+  div.fixed.inset-0.z-\[120\],
+  div.fixed.inset-0.z-\[200\],
+  div.fixed.inset-0.z-\[300\],
+  div.fixed.inset-0.z-\[400\],
+  div.fixed.inset-0.z-\[500\],
+  div.fixed.inset-0.z-\[9999\] {
     align-items: flex-end !important;
     padding: 0 !important;
   }
 
+  div.fixed.inset-0.z-\[80\] > div,
+  div.fixed.inset-0.z-\[80\] > form,
   div.fixed.inset-0.z-\[100\] > div,
   div.fixed.inset-0.z-\[100\] > form,
+  div.fixed.inset-0.z-\[120\] > div,
+  div.fixed.inset-0.z-\[120\] > form,
+  div.fixed.inset-0.z-\[200\] > div,
+  div.fixed.inset-0.z-\[200\] > form,
+  div.fixed.inset-0.z-\[300\] > div,
+  div.fixed.inset-0.z-\[300\] > form,
+  div.fixed.inset-0.z-\[400\] > div,
+  div.fixed.inset-0.z-\[400\] > form,
+  div.fixed.inset-0.z-\[500\] > div,
+  div.fixed.inset-0.z-\[500\] > form,
   div.fixed.inset-0.z-\[9999\] > div,
-  div.fixed.inset-0.z-\[9999\] > form,
-  div.fixed.inset-0.z-\[80\] > div,
-  div.fixed.inset-0.z-\[80\] > form {
+  div.fixed.inset-0.z-\[9999\] > form {
     width: 100% !important;
     max-width: 100% !important;
     max-height: 92dvh !important;
@@ -2120,4 +2150,15 @@ select option:checked {
     border-top-right-radius: 1.5rem !important;
     padding-bottom: env(safe-area-inset-bottom) !important;
   }
+}
+
+/* Global list/table headers: always black and bold; body rows: normal font */
+table thead th {
+  color: #111827 !important;
+  font-weight: 700 !important;
+}
+
+table tbody td,
+table tbody td * {
+  font-weight: 400 !important;
 }

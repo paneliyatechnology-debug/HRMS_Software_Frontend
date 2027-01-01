@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { BouncingDotsLoader } from '../common/BouncingDotsLoader';
-import { useCompanyLive } from '../../lib/useCompanyLive';
 import {
   CheckSquare,
   Plus,
@@ -34,6 +33,7 @@ import { useSocket } from '../../context/SocketContext';
 import { useAuth } from '../../context/AuthContext';
 import { canManageTasks } from '../../lib/rolePermissions';
 import { Employee, Department } from '../../types/hrms';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
 interface TasksModuleProps {
@@ -53,7 +53,12 @@ export interface TaskItem {
   dueDate?: string;
   endDate?: string;
   teamId?: string;
+  teamName?: string | null;
+  departmentId?: string | null;
+  departmentName?: string | null;
   assigneeId?: string;
+  assigneeName?: string | null;
+  createdByName?: string | null;
   assignee?: {
     id: string;
     fullName?: string;
@@ -163,6 +168,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
   const [formTeamId, setFormTeamId] = useState('');
   const [formStartDate, setFormStartDate] = useState('');
   const [formEndDate, setFormEndDate] = useState('');
+  const [teamCandidates, setTeamCandidates] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const hasLoadedOnceRef = useRef(false);
@@ -172,7 +178,8 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     if (showFullLoader) setLoading(true);
     setError(null);
     try {
-      const res = await api.listTasks();
+      const searchVal = searchQuery.trim();
+      const res = await api.listTasks(searchVal ? { search: searchVal } : undefined);
       const list = Array.isArray(res) ? res : res?.data || [];
       setTasks(list);
       hasLoadedOnceRef.current = true;
@@ -185,7 +192,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [searchQuery]);
 
   // Fetch Teams
   useEffect(() => {
@@ -204,14 +211,41 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     fetchTeams();
     fetchTasks();
   }, [fetchTasks, user]);
-  useCompanyLive(['tasks', 'organization', 'employees'], () => {
-    void fetchTasks(false);
-  });
+
+  const lastLocalTaskMutationAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    const onTaskUpdate = (event: Event) => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      if (Date.now() - lastLocalTaskMutationAtRef.current < 3000) return;
+      const detail = (event as CustomEvent).detail;
+      const isTargetedNotification = Boolean(detail && detail.module === 'tasks');
+      // Team Leaders / Managers / Admins see live updates for their team;
+      // regular Employees only refetch when they receive a targeted task notification.
+      if (!isTargetedNotification && !canManageTasks(user)) return;
+      void fetchTasks(false);
+    };
+    window.addEventListener('hrms_tasks_updated', onTaskUpdate);
+    return () => {
+      window.removeEventListener('hrms_tasks_updated', onTaskUpdate);
+    };
+  }, [fetchTasks, user]);
 
   const getTodayLocalDate = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
+
+  const loadTeamCandidates = useCallback(async () => {
+    try {
+      const list = await api.getTeamCandidates();
+      if (Array.isArray(list)) {
+        setTeamCandidates(list);
+      }
+    } catch {
+      // Fall back to selected team members if candidates request fails
+    }
+  }, []);
 
   // Open Create Modal
   const handleOpenCreateModal = () => {
@@ -224,6 +258,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     setFormStartDate(getTodayLocalDate());
     setFormEndDate('');
     setCreateModalOpen(true);
+    void loadTeamCandidates();
   };
 
   useEffect(() => {
@@ -269,6 +304,9 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     setFormTeamId(task.teamId || (task.team as any)?.id || '');
     setFormStartDate(task.startDate ? task.startDate.split('T')[0] : '');
     setFormEndDate(task.endDate ? task.endDate.split('T')[0] : (task.dueDate ? task.dueDate.split('T')[0] : ''));
+    if (teamCandidates.length === 0) {
+      void loadTeamCandidates();
+    }
   };
 
   // Open View Modal (calls GET /tasks/:id)
@@ -287,7 +325,13 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
 
   // Team Leader presence check for task submission (Prevents 400 Bad Request)
   const selectedFormTeam = teams.find((t) => String(t.id) === String(formTeamId));
-  const assigneeOptions = (Array.isArray(selectedFormTeam?.members) ? selectedFormTeam.members : []).filter(
+  const rawAssigneeSource =
+    teamCandidates.length > 0
+      ? teamCandidates
+      : Array.isArray(selectedFormTeam?.members)
+        ? selectedFormTeam.members
+        : [];
+  const assigneeOptions = rawAssigneeSource.filter(
     (member: any) => String(member.status || 'Active') === 'Active',
   );
   const teamHasLeader = selectedFormTeam
@@ -486,6 +530,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     );
 
     setStatusSubmitting(true);
+    lastLocalTaskMutationAtRef.current = Date.now();
     try {
       await api.editTask(task.id, {
         title: task.title,
@@ -561,18 +606,14 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
     await applyTaskStatusUpdate(task, newStatus, startDate, dueDate);
   };
 
-  // Filtered Tasks
+  // Filtered Tasks (search handled via backend payload)
   const filteredTasks = useMemo(() => {
     return tasks.filter((t) => {
-      const matchSearch =
-        !searchQuery ||
-        t.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        t.description?.toLowerCase().includes(searchQuery.toLowerCase());
       const matchStatus = statusFilter === 'ALL' || t.status === statusFilter;
       const matchPriority = priorityFilter === 'ALL' || t.priority === priorityFilter;
-      return matchSearch && matchStatus && matchPriority;
+      return matchStatus && matchPriority;
     });
-  }, [tasks, searchQuery, statusFilter, priorityFilter]);
+  }, [tasks, statusFilter, priorityFilter]);
 
   // Statistics
   const stats = useMemo(() => {
@@ -587,8 +628,8 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
 
   return (
     <div className="min-h-[calc(100dvh-64px)] w-full bg-white flex flex-col select-none overflow-x-hidden">
-      {/* ── Flat Metric Strip ──────────────────────────────── */}
-      <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+      {/* â”€â”€ Flat Metric Strip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Total Tasks */}
         <div className="px-3.5 py-2.5 rounded-xl bg-white border border-[#E2EAE5] flex items-center justify-between gap-2">
           <div>
@@ -626,24 +667,20 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         </div>
       </div>
 
-      {/* ── Search & Filter Toolbar ───────────────────────── */}
-      <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-white flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 flex-1 min-w-0 px-3 py-2 bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl focus-within:border-[#087C35] focus-within:bg-white transition">
-          <Search className="w-4 h-4 text-[#68766F] shrink-0" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search task title or description..."
-            className="w-full bg-transparent text-xs text-[#182820] placeholder:text-[#68766F] focus:outline-hidden"
-          />
-        </div>
+      {/* â”€â”€ Search & Filter Toolbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+      <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-white flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <ExpandableSearchButton
+          value={searchQuery}
+          onChange={setSearchQuery}
+          placeholder="Search task title or description..."
+          buttonLabel="Search"
+        />
 
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
           <ThemedSelect
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
+            className="w-full sm:w-auto px-2.5 py-1 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
           >
             <option value="ALL">All Statuses</option>
             <option value="TODO">To Do</option>
@@ -655,7 +692,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
           <ThemedSelect
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="w-full sm:w-auto px-3 py-2 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
+            className="w-full sm:w-auto px-2.5 py-1 text-xs font-semibold bg-[#f5f7f6] border border-[#E1E8E4] rounded-xl text-[#182820] focus:outline-hidden focus:border-[#087C35] cursor-pointer"
           >
             <option value="ALL">All Priorities</option>
             <option value="LOW">Low</option>
@@ -666,7 +703,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         </div>
       </div>
 
-      {/* ── Error Banner ─────────────────────────────────── */}
+      {/* â”€â”€ Error Banner â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {error && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -683,7 +720,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         </div>
       )}
 
-      {/* ── Tasks Table / Cards ───────────────────────────── */}
+      {/* â”€â”€ Tasks Table / Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
       {loading ? (
         <div className="bg-white rounded-3xl border border-[#E1E8E4] p-12 text-center shadow-xs">
           <BouncingDotsLoader size="md" colorClass="bg-[#065D35]" className="mx-auto mb-2" />
@@ -728,7 +765,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     setStatusFilter('ALL');
                     setPriorityFilter('ALL');
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-[#087C35] bg-[#F2F8F5] border border-[#cdebd9] hover:bg-[#d9f3e4] transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  className="px-3 py-1 rounded-xl text-xs font-semibold text-[#087C35] bg-[#F2F8F5] border border-[#cdebd9] hover:bg-[#d9f3e4] transition inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Clear Filters</span>
@@ -739,7 +776,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                 <button
                   type="button"
                   onClick={handleOpenCreateModal}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold text-white transition inline-flex items-center gap-1.5 cursor-pointer shadow-sm hover:opacity-95 active:scale-95"
+                  className="px-2.5 py-1 rounded-xl text-xs font-bold text-white transition inline-flex items-center gap-1.5 cursor-pointer shadow-sm hover:opacity-95 active:scale-95"
                   style={{ background: 'linear-gradient(135deg, #087C35, #065D35)' }}
                 >
                   <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -827,15 +864,14 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                       const pBadge = PRIORITY_BADGES[String(task.priority || 'MEDIUM').toUpperCase()] || PRIORITY_BADGES.MEDIUM;
                       const matchedEmp = employees.find((e) => e.id === task.assigneeId);
                       const assigneeName =
+                        task.assigneeName ||
                         task.assignee?.fullName ||
                         (task.assignee?.firstName ? `${task.assignee.firstName} ${task.assignee.lastName || ''}`.trim() : null) ||
                         (matchedEmp ? `${matchedEmp.firstName} ${matchedEmp.lastName}`.trim() : null) ||
                         'Unassigned';
-                      const shortDate = task.endDate || task.dueDate
-                        ? new Date(task.endDate || task.dueDate!).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
-                        : task.startDate
-                          ? new Date(task.startDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
-                          : null;
+                      const shortDate = task.dueDate || task.endDate
+                        ? new Date(task.dueDate || task.endDate!).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
+                        : null;
 
                       return (
                         <div
@@ -844,8 +880,8 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                           onDragStart={(e) => {
                             e.dataTransfer.setData('text/plain', task.id);
                           }}
-                          style={pBadge.cardStyle}
-                          className={`group rounded-lg border px-2.5 py-2 shadow-2xs hover:shadow-xs transition-all cursor-grab active:cursor-grabbing ${pBadge.cardCls}`}
+                          style={{ backgroundColor: '#EFF6FF', borderColor: '#BFDBFE', borderLeftColor: '#2563EB' }}
+                          className="group rounded-lg border border-l-[3px] px-2.5 py-2 shadow-2xs hover:shadow-xs transition-all cursor-grab active:cursor-grabbing"
                         >
                           {/* Row 1: Title + Priority + Quick Icons */}
                           <div className="flex items-center justify-between gap-1.5">
@@ -947,14 +983,14 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         </div>
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
           CREATE / EDIT TASK MODAL
-      â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â */}
       {(createModalOpen || Boolean(editTaskData)) && typeof document !== 'undefined' && createPortal(
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => {
             setCreateModalOpen(false);
             setEditTaskData(null);
@@ -1007,7 +1043,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
                     placeholder="e.g. Implement employee payroll calculation module"
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                   />
                 </div>
 
@@ -1020,7 +1056,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     value={formDescription}
                     onChange={(e) => setFormDescription(e.target.value)}
                     placeholder="Provide acceptance criteria and task context..."
-                    className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition"
                   />
                 </div>
 
@@ -1032,7 +1068,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <ThemedSelect
                       value={formPriority}
                       onChange={(e) => setFormPriority(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                      className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                     >
                       <option value="LOW">Low</option>
                       <option value="MEDIUM">Medium</option>
@@ -1048,7 +1084,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <ThemedSelect
                       value={formStatus}
                       onChange={(e) => setFormStatus(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                      className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                     >
                       <option value="TODO">To Do</option>
                       <option value="IN_PROGRESS">In Progress</option>
@@ -1065,7 +1101,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <ThemedSelect
                       value={formAssigneeId}
                       onChange={(e) => setFormAssigneeId(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                      className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                     >
                       <option value="">Select a team member</option>
                       {assigneeOptions.map((emp: any) => (
@@ -1083,7 +1119,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <ThemedSelect
                       value={formTeamId}
                       onChange={(e) => setFormTeamId(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                      className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                     >
                       <option value="">No Team</option>
                       {teams.map((t) => (
@@ -1116,7 +1152,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     <ThemedDateInput
                       value={formStartDate}
                       onChange={(e) => setFormStartDate(e.target.value)}
-                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition text-slate-700 text-xs font-medium"
+                      className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition text-slate-700 text-xs font-medium"
                     />
                   </div>
                   <div>
@@ -1127,7 +1163,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                       value={formEndDate}
                       min={formStartDate || undefined}
                       onChange={(e) => setFormEndDate(e.target.value)}
-                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition text-slate-700 text-xs font-medium"
+                      className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:border-emerald-600 focus:bg-white transition text-slate-700 text-xs font-medium"
                     />
                   </div>
                 </div>
@@ -1141,7 +1177,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                     setCreateModalOpen(false);
                     setEditTaskData(null);
                   }}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1149,7 +1185,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   type="submit"
                   disabled={submitting || Boolean(selectedFormTeam && !teamHasLeader)}
                   title={selectedFormTeam && !teamHasLeader ? 'No Team Leader assigned to this team' : undefined}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -1162,14 +1198,14 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         document.body
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
           VIEW TASK DETAILS MODAL (calls GET /tasks/:id)
-      â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â */}
       {Boolean(viewTaskData) && typeof document !== 'undefined' && createPortal(
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setViewTaskData(null)}
         >
           <div
@@ -1223,6 +1259,27 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                     <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Department</span>
+                      <p className="font-medium text-slate-700 mt-0.5">{viewTaskData?.departmentName || '—'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Team</span>
+                      <p className="font-medium text-slate-700 mt-0.5">{viewTaskData?.team?.name || viewTaskData?.teamName || '—'}</p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Assigned To</span>
+                      <p className="font-medium text-slate-700 mt-0.5">
+                        {viewTaskData?.assignee?.fullName || viewTaskData?.assigneeName || '—'}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Assigned / Created By</span>
+                      <p className="font-medium text-slate-700 mt-0.5">{viewTaskData?.createdByName || '—'}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                    <div>
                       <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Starting Date</span>
                       <p className="font-medium text-slate-700 mt-0.5">
                         {viewTaskData?.startDate ? new Date(viewTaskData.startDate).toLocaleDateString() : 'Not Set'}
@@ -1243,7 +1300,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setViewTaskData(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Close
               </button>
@@ -1253,14 +1310,14 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         document.body
       )}
 
-      {/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+      {/* Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â
           DELETE CONFIRMATION MODAL (calls DELETE /tasks/:id)
-      â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */}
+      Ã¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•ÂÃ¢•Â */}
       {Boolean(deletingTaskId) && typeof document !== 'undefined' && createPortal(
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => setDeletingTaskId(null)}
         >
           <div
@@ -1278,7 +1335,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
               <button
                 type="button"
                 onClick={() => setDeletingTaskId(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
+                className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -1286,7 +1343,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                 type="button"
                 disabled={submitting}
                 onClick={handleDeleteTask}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 cursor-pointer"
               >
                 {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>Delete</span>
@@ -1301,7 +1358,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => !statusSubmitting && setStatusChangeModal(null)}
         >
           <div
@@ -1338,7 +1395,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                         prev ? { ...prev, newStatus: e.target.value } : null
                       )
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-700 focus:outline-hidden focus:border-emerald-600 cursor-pointer"
                   >
                     <option value="TODO">To Do</option>
                     <option value="IN_PROGRESS">In Progress</option>
@@ -1351,7 +1408,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     Priority
                   </label>
-                  <div className="w-full px-3 py-2 bg-slate-100/80 border border-slate-200 rounded-xl font-semibold text-slate-600 cursor-not-allowed select-none">
+                  <div className="w-full px-2.5 py-1 bg-slate-100/80 border border-slate-200 rounded-xl font-semibold text-slate-600 cursor-not-allowed select-none">
                     {(PRIORITY_BADGES[statusChangeModal.task.priority] || PRIORITY_BADGES.MEDIUM).label}
                   </div>
                 </div>
@@ -1362,7 +1419,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     Team
                   </label>
-                  <div className="w-full px-3 py-2 bg-slate-100/80 border border-slate-200 rounded-xl font-semibold text-slate-600 cursor-not-allowed select-none truncate">
+                  <div className="w-full px-2.5 py-1 bg-slate-100/80 border border-slate-200 rounded-xl font-semibold text-slate-600 cursor-not-allowed select-none truncate">
                     {teams.find((t) => String(t.id) === String(statusChangeModal.teamId))?.name ||
                       statusChangeModal.task.team?.name ||
                       'No Team'}
@@ -1373,7 +1430,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   <label className="text-xs font-bold text-slate-700 block mb-1">
                     Assignee
                   </label>
-                  <div className="w-full px-3 py-2 bg-slate-100/80 border border-slate-200 rounded-xl font-semibold text-slate-600 cursor-not-allowed select-none truncate">
+                  <div className="w-full px-2.5 py-1 bg-slate-100/80 border border-slate-200 rounded-xl font-semibold text-slate-600 cursor-not-allowed select-none truncate">
                     {(() => {
                       const emp = employees.find((e) => String(e.id) === String(statusChangeModal.assigneeId));
                       if (emp) return `${emp.firstName} ${emp.lastName}`.trim();
@@ -1398,7 +1455,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                         prev ? { ...prev, startDate: e.target.value } : null
                       )
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs font-medium"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs font-medium"
                   />
                 </div>
                 <div>
@@ -1413,7 +1470,7 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                         prev ? { ...prev, dueDate: e.target.value } : null
                       )
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs font-medium"
+                    className="w-full px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-xl text-slate-700 text-xs font-medium"
                   />
                 </div>
               </div>
@@ -1423,14 +1480,14 @@ export const TasksModule: React.FC<TasksModuleProps> = ({
                   type="button"
                   disabled={statusSubmitting}
                   onClick={() => setStatusChangeModal(null)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl text-slate-600 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={statusSubmitting || !statusChangeModal.startDate}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-xl text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 hover:opacity-90 cursor-pointer"
                   style={{ background: 'linear-gradient(135deg, #2d6a4f, #1b4332)' }}
                 >
                   {statusSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}

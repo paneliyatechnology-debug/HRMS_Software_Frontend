@@ -29,6 +29,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import { ThemedSelect } from '../common/ThemedControls';
+import { ExpandableSearchButton } from '../common/ExpandableSearchButton';
 
 interface ResignationsModuleProps {
   portalMode?: 'employee' | 'admin';
@@ -105,7 +106,8 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
     setIsLoading(true);
     setError(null);
     try {
-      const data = await api.getResignations();
+      const searchVal = searchQuery.trim();
+      const data = await api.getResignations(searchVal ? { search: searchVal } : undefined);
       const rows = Array.isArray(data) ? data : [];
       const formatted: ResignationItem[] = rows.map((r: any) => ({
         id: String(r.id || r._id || Math.random()),
@@ -131,12 +133,12 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [searchQuery]);
 
   useEffect(() => {
     loadResignations();
   }, [loadResignations]);
-  useCompanyLive(['resignations', 'employees'], loadResignations);
+  useCompanyLive(['resignations'], loadResignations);
 
   const buildDefaultResignationMail = useCallback(() => {
     const fullName = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() || 'Employee';
@@ -320,14 +322,8 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
       (user?.employeeCode && r.employeeCode === user.employeeCode)
   );
 
-  // Filtered Resignations for Admin Table
+  // Filtered Resignations for Admin Table (search handled via backend payload)
   const filteredResignations = resignations.filter((rec) => {
-    const q = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      rec.employeeName?.toLowerCase().includes(q) ||
-      rec.employeeCode?.toLowerCase().includes(q) ||
-      rec.reason.toLowerCase().includes(q);
     const recStatus = (rec.status || '').toUpperCase();
     const matchesStatus =
       statusFilter === 'ALL' ||
@@ -335,7 +331,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
       (statusFilter === 'NOTICE PERIOD' && recStatus.includes('NOTICE')) ||
       (statusFilter === 'CLEARANCE' && recStatus.includes('CLEARANCE')) ||
       (statusFilter === 'PENDING' && (recStatus.includes('PENDING') || recStatus.includes('SUBMIT')));
-    return matchesSearch && matchesStatus;
+    return matchesStatus;
   });
 
   const getStatusBadge = (status: string) => {
@@ -380,7 +376,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
   };
 
   const formatDate = (isoStr?: string) => {
-    if (!isoStr) return '—';
+    if (!isoStr) return '-';
     try {
       const d = new Date(isoStr);
       if (isNaN(d.getTime())) return isoStr;
@@ -406,24 +402,24 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* Simple Top KPI Strip for Admin/HR */}
       {isAdminOrHr && (
-        <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[#E2EAE5]">
+        <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] bg-[#F8FBF9] grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-white border border-[#E2EAE5]">
             <span className="text-[11px] font-semibold text-[#64748B]">Total</span>
             <span className="text-base font-bold text-[#111827]">{resignations.length}</span>
           </div>
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[#E2EAE5]">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-white border border-[#E2EAE5]">
             <span className="text-[11px] font-semibold text-amber-700">Notice</span>
             <span className="text-base font-bold text-[#111827]">
               {resignations.filter((r) => (r.status || '').toUpperCase().includes('NOTICE')).length}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[#E2EAE5]">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-white border border-[#E2EAE5]">
             <span className="text-[11px] font-semibold text-blue-700">Clearance</span>
             <span className="text-base font-bold text-[#111827]">
               {resignations.filter((r) => (r.status || '').toUpperCase().includes('CLEARANCE')).length}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-[#E2EAE5]">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-white border border-[#E2EAE5]">
             <span className="text-[11px] font-semibold text-[#166534]">Approved</span>
             <span className="text-base font-bold text-[#111827]">
               {resignations.filter((r) => {
@@ -449,7 +445,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
           <button
             type="button"
             onClick={loadResignations}
-            className="px-4 py-2 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold hover:bg-rose-200 transition cursor-pointer"
+            className="px-3 py-1 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold hover:bg-rose-200 transition cursor-pointer"
           >
             Retry Loading
           </button>
@@ -458,23 +454,19 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
         /* ADMIN & HR VIEW: Flat Edge-to-Edge Table */
         <div className="flex-1 bg-white overflow-hidden">
           {/* Table Header Filter Bar */}
-          <div className="px-4 sm:px-6 py-3 border-b border-[#E2EAE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="relative flex-1 sm:w-72">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search by employee name or code..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-hidden focus:border-rose-600"
-              />
-              </div>
+          <div className="px-3 sm:px-3 py-1 border-b border-[#E2EAE5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <ExpandableSearchButton
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search by employee name or code..."
+              buttonLabel="Search"
+            />
 
             <div className="flex flex-wrap items-center gap-2">
               <ThemedSelect
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-1.5 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
+                className="px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-700 cursor-pointer"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="PENDING">Pending Review</option>
@@ -560,14 +552,14 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                         <button
                           type="button"
                           onClick={() => openNoticeModal(rec)}
-                          className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer active:scale-95"
+                          className="min-h-[38px] px-2.5 py-1 rounded-xl text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50 cursor-pointer active:scale-95"
                         >
                           Notice
                         </button>
                         <button
                           type="button"
                           onClick={() => openClearanceModal(rec)}
-                          className="min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 cursor-pointer active:scale-95"
+                          className="min-h-[38px] px-2.5 py-1 rounded-xl text-xs font-semibold bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 cursor-pointer active:scale-95"
                         >
                           Clearance
                         </button>
@@ -575,7 +567,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                           <button
                             type="button"
                             onClick={() => handleApproveResignation(rec)}
-                            className="min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95 ml-auto"
+                            className="min-h-8 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer active:scale-95 ml-auto"
                           >
                             Approve
                           </button>
@@ -613,7 +605,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
                 return (
                       <tr key={rec.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="py-3 px-4 font-medium text-slate-900 flex items-center gap-2.5">
+                        <td className="py-1.5 px-2.5 font-medium text-slate-900 flex items-center gap-2.5">
                           {rec.avatarUrl ? (
                             <img
                               src={getSharpAvatarUrl(rec.avatarUrl, 80)}
@@ -633,11 +625,11 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
             </div>
                         </td>
 
-                        <td className="py-3 px-4 text-slate-600 max-w-xs truncate" title={rec.reason}>
+                        <td className="py-1.5 px-2.5 text-slate-600 max-w-xs truncate" title={rec.reason}>
                           {rec.reason}
                         </td>
 
-                        <td className="py-3 px-4 font-mono text-slate-700">
+                        <td className="py-1.5 px-2.5 font-mono text-slate-700">
                           <div className="space-y-0.5">
                             <span className="font-semibold">{rec.noticeAssigned ? `${rec.noticePeriodDays} Days` : 'Not assigned'}</span>
                             {rec.submittedAt && (
@@ -646,7 +638,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
             </div>
                         </td>
 
-                        <td className="py-3 px-4">
+                        <td className="py-1.5 px-2.5">
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
                               <span>{doneChecks} / {totalChecks} Cleared</span>
@@ -662,9 +654,9 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                           </div>
                         </td>
 
-                        <td className="py-3 px-4">{getStatusBadge(rec.status)}</td>
+                        <td className="py-1.5 px-2.5">{getStatusBadge(rec.status)}</td>
 
-                        <td className="py-3 px-4 text-right">
+                        <td className="py-1.5 px-2.5 text-right">
                           <div className="flex items-center justify-end gap-1.5">
               <button
                             type="button"
@@ -768,7 +760,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                   Departmental Clearance Progress
                 </h4>
                 <div className="divide-y divide-[#EEF2F0] border border-[#E2EAE5] rounded-xl bg-white">
-                  <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="px-2.5 py-1 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <Laptop className="w-4 h-4 text-slate-500" />
                       <span className="text-xs font-semibold text-slate-800">IT Hardware &amp; Assets Handover</span>
@@ -784,7 +776,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                     )}
                   </div>
 
-                  <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="px-2.5 py-1 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <CreditCard className="w-4 h-4 text-slate-500" />
                       <span className="text-xs font-semibold text-slate-800">Finance &amp; Dues Settlement</span>
@@ -800,7 +792,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                     )}
                   </div>
 
-                  <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="px-2.5 py-1 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <UserCheck className="w-4 h-4 text-slate-500" />
                       <span className="text-xs font-semibold text-slate-800">HR Exit Interview</span>
@@ -816,7 +808,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                     )}
                   </div>
 
-                  <div className="px-4 py-3 flex items-center justify-between gap-3">
+                  <div className="px-2.5 py-1 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <Briefcase className="w-4 h-4 text-slate-500" />
                       <span className="text-xs font-semibold text-slate-800">Project Knowledge Transfer</span>
@@ -860,14 +852,14 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* MODAL 1: File Resignation Modal */}
       {isFileModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl text-rose-800 border border-rose-200 flex items-center justify-center font-bold">
+                <div className="w-9 h-8 rounded-xl text-rose-800 border border-rose-200 flex items-center justify-center font-bold">
                   <LogOut className="w-4 h-4" />
                 </div>
                 <div>
@@ -913,7 +905,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                   placeholder="State your formal reason for leaving, career transition, or personal reasons..."
                   value={fileReason}
                   onChange={(e) => setFileReason(e.target.value)}
-                  className="w-full px-3 py-2 text-xs leading-relaxed rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-rose-600 focus:ring-1 focus:ring-rose-600"
+                  className="w-full px-2.5 py-1 text-xs leading-relaxed rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:border-rose-600 focus:ring-1 focus:ring-rose-600"
                 />
                       </div>
 
@@ -922,7 +914,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                               type="button"
                   onClick={() => setIsFileModalOpen(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -952,14 +944,14 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* MODAL 2: Assign Notice Period (Admin & HR) */}
       {isNoticeModalOpen && selectedRecord && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl text-amber-800 border border-amber-200 flex items-center justify-center font-bold">
+                <div className="w-9 h-8 rounded-xl text-amber-800 border border-amber-200 flex items-center justify-center font-bold">
                   <Clock className="w-4 h-4" />
               </div>
                         <div>
@@ -985,7 +977,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                   max={180}
                   value={assignNoticeDays}
                   onChange={(e) => setAssignNoticeDays(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-800"
+                  className="w-full px-2.5 py-1 text-xs rounded-xl border border-slate-200 bg-white font-medium text-slate-800"
                 />
                   </div>
 
@@ -994,7 +986,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                   type="button"
                   onClick={() => setIsNoticeModalOpen(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1014,14 +1006,14 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
 
       {/* MODAL 3: Departmental Clearance Checklist (Admin & HR) */}
       {isClearanceModalOpen && selectedRecord && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200">
           <div
             className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden my-auto animate-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl text-blue-800 border border-blue-200 flex items-center justify-center font-bold">
+                <div className="w-9 h-8 rounded-xl text-blue-800 border border-blue-200 flex items-center justify-center font-bold">
                   <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div>
@@ -1098,7 +1090,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                   type="button"
                   onClick={() => setIsClearanceModalOpen(false)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
+                  className="px-3 py-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1119,7 +1111,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
       {/* Approve Resignation Confirmation Popup */}
       {approveConfirmRecord && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/15 animate-in fade-in duration-200"
           onClick={() => !isSubmitting && setApproveConfirmRecord(null)}
         >
           <div
@@ -1128,7 +1120,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
           >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold">
+                <div className="w-9 h-8 rounded-xl text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold">
                   <CheckCircle2 className="w-4 h-4" />
               </div>
                 <div>
@@ -1183,7 +1175,7 @@ export const ResignationsModule: React.FC<ResignationsModuleProps> = ({
                   type="button"
                   onClick={() => setApproveConfirmRecord(null)}
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
+                  className="px-3 py-1 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>

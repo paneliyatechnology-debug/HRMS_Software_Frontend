@@ -28,12 +28,12 @@ import { useModalOverlay } from '../../lib/useModalOverlay';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { getAllCompanies } from '../../lib/companyService';
+import { AvatarCropModal } from '../common/AvatarCropModal';
 import { compressImage, validateImageFile } from '../../lib/imageUtils';
 import {
   validateEmail,
   validatePhone,
   validateName,
-  checkDuplicateEmailOrPhone,
 } from '../../lib/validation';
 import { ThemedSelect, ThemedDateInput } from '../common/ThemedControls';
 
@@ -72,6 +72,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
   const [photoUploading, setPhotoUploading] = useState(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoFace, setPhotoFace] = useState<number[] | null>(null);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [nextEmployeeCode, setNextEmployeeCode] = useState<string>('');
@@ -109,6 +110,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
     setStep(1);
     setLoading(false);
     setPhotoUploading(false);
+    setPendingCropFile(null);
     setFormError(null);
     setFieldErrors({});
   };
@@ -117,6 +119,13 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
     resetFormState();
     onClose();
   };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    import('../../lib/faceMatch')
+      .then((m) => m.preloadFaceModels())
+      .catch(() => {});
+  }, [isOpen]);
 
   const clearFieldError = (field: string) => {
     setFieldErrors((prev) => {
@@ -170,7 +179,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
   if (!isOpen) return null;
 
   // Validate Step 1 (Personal Details)
-  const validateStep1 = async (): Promise<boolean> => {
+  const validateStep1 = (): boolean => {
     setFormError(null);
     const errors: Record<string, string> = {};
 
@@ -203,39 +212,14 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
       return false;
     }
 
-    // 5. Strict Uniqueness Check: 1 Email = 1 Account & 1 Mobile = 1 Account
-    setLoading(true);
-    try {
-      const freshEmployees = employees && employees.length > 0 ? employees : await api.getEmployees().catch(() => []);
-      const dupCheck = checkDuplicateEmailOrPhone({
-        email: formData.email,
-        phone: formData.phone,
-        existingEmployees: freshEmployees,
-        currentUserEmail: user?.email,
-        currentUserPhone: (user as any)?.phone,
-      });
-      if (!dupCheck.isValid) {
-        const msg = dupCheck.error || 'Duplicate email or phone detected.';
-        if (msg.toLowerCase().includes('email')) {
-          errors.email = msg;
-        } else {
-          errors.phone = msg;
-        }
-        setFieldErrors(errors);
-        return false;
-      }
-    } finally {
-      setLoading(false);
-    }
-
     setFieldErrors({});
     return true;
   };
 
   // Next step handler
-  const handleNextStep = async (e?: React.FormEvent) => {
+  const handleNextStep = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const isValid = await validateStep1();
+    const isValid = validateStep1();
     if (isValid) {
       setStep(2);
     }
@@ -246,7 +230,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
     if (e) e.preventDefault();
 
     if (step === 1) {
-      const isValid = await validateStep1();
+      const isValid = validateStep1();
       if (isValid) setStep(2);
       return;
     }
@@ -337,7 +321,7 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
 
   const drawer = (
     <div
-      className="fixed inset-0 z-[200] overflow-hidden bg-slate-900/15 backdrop-blur-xs animate-in fade-in flex justify-end"
+      className="fixed inset-0 z-[200] overflow-hidden bg-slate-900/15 animate-in fade-in flex justify-end"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
     >
@@ -486,33 +470,19 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
                     )}
                     <input
                       type="file"
-                      accept="image/*"
+                      accept=".jpg,.jpeg,.png,image/jpeg,image/png"
                       disabled={photoUploading}
-                      onChange={async (e) => {
+                      onChange={(e) => {
                         const file = e.target.files?.[0];
+                        e.target.value = '';
                         if (!file) return;
                         const val = validateImageFile(file);
                         if (!val.valid) {
                           setFormError(val.error || 'Invalid file');
-                          e.target.value = '';
                           return;
                         }
-                        setPhotoUploading(true);
                         setFormError(null);
-                        try {
-                          const { assertFaceInPhoto } = await import('../../lib/faceMatch');
-                          const face = await assertFaceInPhoto(file);
-                          const preview = URL.createObjectURL(file);
-                          setPhotoFile(file);
-                          setPhotoFace(face);
-                          setFormData((prev) => ({ ...prev, avatarUrl: preview }));
-                          setFormError(null);
-                        } catch (err: any) {
-                          setFormError(err.message || 'Could not process photo');
-                        } finally {
-                          setPhotoUploading(false);
-                          e.target.value = '';
-                        }
+                        setPendingCropFile(file);
                       }}
                       className="hidden"
                     />
@@ -1083,6 +1053,34 @@ export const EmployeeDrawer: React.FC<EmployeeDrawerProps> = ({
           )}
         </div>
       </div>
+
+      <AvatarCropModal
+        file={pendingCropFile}
+        busy={photoUploading}
+        onCancel={() => setPendingCropFile(null)}
+        onConfirm={async (croppedFile) => {
+          setPhotoUploading(true);
+          setFormError(null);
+          const preview = URL.createObjectURL(croppedFile);
+          setFormData((prev) => ({ ...prev, avatarUrl: preview }));
+          try {
+            const { assertFaceInPhoto } = await import('../../lib/faceMatch');
+            const face = await assertFaceInPhoto(croppedFile);
+            setPhotoFile(croppedFile);
+            setPhotoFace(face);
+            setPendingCropFile(null);
+            setFormError(null);
+          } catch (err: any) {
+            URL.revokeObjectURL(preview);
+            setPhotoFile(null);
+            setPhotoFace(null);
+            setFormData((prev) => ({ ...prev, avatarUrl: '' }));
+            setFormError(err?.message || 'Could not process photo');
+          } finally {
+            setPhotoUploading(false);
+          }
+        }}
+      />
     </div>
   );
 

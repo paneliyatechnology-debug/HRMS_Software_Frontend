@@ -385,12 +385,47 @@ function invalidateCacheForUrl(reqUrl: string) {
   clearApiCache();
 }
 
+function unwrapStandardApiResponse(raw: unknown): unknown {
+  if (raw === null || typeof raw !== 'object') return raw;
+  if (typeof Blob !== 'undefined' && raw instanceof Blob) return raw;
+  if (typeof ArrayBuffer !== 'undefined' && (raw instanceof ArrayBuffer || ArrayBuffer.isView(raw))) {
+    return raw;
+  }
+  if (Array.isArray(raw)) return raw;
+
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.success !== 'boolean' || !Object.prototype.hasOwnProperty.call(obj, 'data')) {
+    return raw;
+  }
+  if (obj.success === false) return raw;
+
+  const inner = obj.data;
+  if (inner !== null && typeof inner === 'object' && !Array.isArray(inner)) {
+    const unwrapped: Record<string, unknown> = { ...(inner as Record<string, unknown>) };
+    if (typeof obj.message === 'string' && obj.message.trim() && unwrapped.message === undefined) {
+      unwrapped.message = obj.message;
+    }
+    for (const [k, v] of Object.entries(obj)) {
+      if (k !== 'success' && k !== 'message' && k !== 'data' && v !== undefined && unwrapped[k] === undefined) {
+        unwrapped[k] = v;
+      }
+    }
+    return unwrapped;
+  }
+
+  return raw;
+}
+
 // Interceptor: handle transient backend restart errors (GET auto-retry) & 401 token refresh
 http.interceptors.response.use(
   (response) => {
     const method = String(response?.config?.method || 'get').toLowerCase();
     if (method === 'post' || method === 'put' || method === 'patch' || method === 'delete') {
       invalidateCacheForUrl(String(response?.config?.url || ''));
+    }
+    const respType = String(response?.config?.responseType || '').toLowerCase();
+    if (respType !== 'blob' && respType !== 'arraybuffer') {
+      response.data = unwrapStandardApiResponse(response.data);
     }
     return response;
   },

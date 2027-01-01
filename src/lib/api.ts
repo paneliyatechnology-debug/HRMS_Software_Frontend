@@ -2176,11 +2176,11 @@ async function createLeaveType(
   if (daysPerYear !== undefined && !isNaN(daysPerYear)) {
     payload.daysPerYear = daysPerYear;
   }
-  if (preDays !== undefined) {
-    payload.preDays = preDays === null ? null : Number(preDays);
+  if (preDays !== undefined && preDays !== null && !isNaN(Number(preDays))) {
+    payload.preDays = Number(preDays);
   }
-  if (postDays !== undefined) {
-    payload.postDays = postDays === null ? null : Number(postDays);
+  if (postDays !== undefined && postDays !== null && !isNaN(Number(postDays))) {
+    payload.postDays = Number(postDays);
   }
 
   try {
@@ -2275,11 +2275,11 @@ async function updateLeaveType(
   if (daysPerYear !== undefined && !isNaN(daysPerYear)) {
     payload.daysPerYear = daysPerYear;
   }
-  if (preDays !== undefined) {
-    payload.preDays = preDays === null ? null : Number(preDays);
+  if (preDays !== undefined && preDays !== null && !isNaN(Number(preDays))) {
+    payload.preDays = Number(preDays);
   }
-  if (postDays !== undefined) {
-    payload.postDays = postDays === null ? null : Number(postDays);
+  if (postDays !== undefined && postDays !== null && !isNaN(Number(postDays))) {
+    payload.postDays = Number(postDays);
   }
 
   try {
@@ -4885,10 +4885,16 @@ async function listLeavesPaginated(params?: {
           ? res.data
           : [];
     const mapped = rawList.map(backendLeaveToFrontend);
+    const rawLeaveTypes = Array.isArray(res?.balance?.data)
+      ? res.balance.data
+      : Array.isArray(res?.leaveTypes)
+        ? res.leaveTypes
+        : [];
+    const leaveTypes = rawLeaveTypes.map(backendLeaveTypeToFrontend);
     const meta = extractPaginationMeta(res, mapped.length, page, limit);
-    return { leaves: mapped, ...meta };
+    return { leaves: mapped, leaveTypes, ...meta };
   } catch {
-    return { leaves: [], total: 0, page, totalPages: 1 };
+    return { leaves: [], leaveTypes: [], total: 0, page, totalPages: 1 };
   }
 }
 

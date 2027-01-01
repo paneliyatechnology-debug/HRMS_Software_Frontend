@@ -279,6 +279,8 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
   const [empStartDate, setEmpStartDate] = useState(() => getWeekStartDateString());
   const [empEndDate, setEmpEndDate] = useState(() => getTodayDateString());
   const [empEndDateOpenSignal, setEmpEndDateOpenSignal] = useState(0);
+  const [empDatePreset, setEmpDatePreset] = useState<'today' | 'week' | 'month' | 'custom'>('week');
+  const [adminDatePreset, setAdminDatePreset] = useState<'today' | 'week' | 'month' | 'custom'>('today');
   const [showCustomDateFilter, setShowCustomDateFilter] = useState(false);
   const isDateRangeMode = Boolean(
     startDate && endDate && (startDate !== endDate || startDate !== getTodayDateString()),
@@ -2732,17 +2734,22 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 { id: 'week', label: 'This Week', from: weekStartStr, to: todayStr },
                 { id: 'month', label: 'This Month', from: monthStartStr, to: todayStr },
               ];
-              const isPresetActive = presets.some((p) => empStartDate === p.from && empEndDate === p.to);
-              const isCustomActive = showCustomDateFilter || (Boolean(empStartDate || empEndDate) && !isPresetActive);
+              const matchedPreset =
+                presets.find((p) => empDatePreset === p.id && empStartDate === p.from && empEndDate === p.to)
+                || presets.find((p) => empStartDate === p.from && empEndDate === p.to);
+              const isPresetActive = Boolean(matchedPreset) && empDatePreset !== 'custom';
+              const isCustomActive =
+                showCustomDateFilter || empDatePreset === 'custom' || (Boolean(empStartDate || empEndDate) && !matchedPreset);
               const activePresetId = isCustomActive
                 ? 'custom'
-                : presets.find((p) => empStartDate === p.from && empEndDate === p.to)?.id || 'week';
+                : matchedPreset?.id || 'week';
               return (
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <DatePresetLiquidBar
                   presets={presets}
                   activeId={activePresetId}
                   onSelectPreset={(p) => {
+                    setEmpDatePreset(p.id);
                     setEmpStartDate(p.from);
                     setEmpEndDate(p.to);
                     setShowCustomDateFilter(false);
@@ -2757,6 +2764,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           max={empEndDate || todayStr}
                           onChange={(e) => {
                             const nextStart = e.target.value || '';
+                            setEmpDatePreset('custom');
                             setEmpStartDate(nextStart);
                             if (nextStart && empEndDate && nextStart > empEndDate) {
                               setEmpEndDate(nextStart);
@@ -2776,6 +2784,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           openSignal={empEndDateOpenSignal}
                           onChange={(e) => {
                             const nextEnd = e.target.value || '';
+                            setEmpDatePreset('custom');
                             setEmpEndDate(nextEnd);
                             if (nextEnd && empStartDate && nextEnd < empStartDate) {
                               setEmpStartDate(nextEnd);
@@ -2810,17 +2819,21 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                 { id: 'week', label: 'This Week', from: weekStartStr, to: todayStr },
                 { id: 'month', label: 'This Month', from: monthStartStr, to: todayStr },
               ];
-              const isPresetActive = presets.some((p) => startDate === p.from && endDate === p.to);
-              const isCustomActive = showCustomDateFilter || !isPresetActive;
+              const matchedPreset =
+                presets.find((p) => adminDatePreset === p.id && startDate === p.from && endDate === p.to)
+                || presets.find((p) => startDate === p.from && endDate === p.to);
+              const isPresetActive = Boolean(matchedPreset) && adminDatePreset !== 'custom';
+              const isCustomActive = showCustomDateFilter || adminDatePreset === 'custom' || !matchedPreset;
               const activePresetId = isCustomActive
                 ? 'custom'
-                : presets.find((p) => startDate === p.from && endDate === p.to)?.id || 'today';
+                : matchedPreset?.id || 'today';
               return (
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <DatePresetLiquidBar
                   presets={presets}
                   activeId={activePresetId}
                   onSelectPreset={(p) => {
+                    setAdminDatePreset(p.id);
                     setStartDate(p.from);
                     setEndDate(p.to);
                     setSelectedDate(p.to);
@@ -2836,6 +2849,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           max={endDate || todayStr}
                           onChange={(e) => {
                             const nextStart = e.target.value || todayStr;
+                            setAdminDatePreset('custom');
                             setStartDate(nextStart);
                             if (nextStart > endDate) {
                               setEndDate(nextStart);
@@ -2858,6 +2872,7 @@ export const AttendanceModule: React.FC<AttendanceModuleProps> = ({
                           openSignal={endDateOpenSignal}
                           onChange={(e) => {
                             const nextEnd = e.target.value || todayStr;
+                            setAdminDatePreset('custom');
                             setEndDate(nextEnd);
                             if (nextEnd < startDate) {
                               setStartDate(nextEnd);

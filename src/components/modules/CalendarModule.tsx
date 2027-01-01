@@ -980,7 +980,11 @@ export const CalendarModule: React.FC<CalendarModuleProps> = ({
           kind: 'attendance',
           title: `Attendance · ${att.status}`,
           subtitle: `${formatDisplayDate(att.date)} · ${att.checkIn || '--'} - ${att.checkOut || 'Active'}`,
-          meta: att.workingHours ? `${att.workingHours} hrs logged` : undefined,
+          meta: att.formattedWorkingHours
+            ? `${att.formattedWorkingHours} logged`
+            : att.workingHours
+              ? `${Number(att.workingHours).toFixed(2)} hrs logged`
+              : undefined,
           badge: att.status,
           badgeTone: isAbsent
             ? 'bg-rose-50 text-rose-700 border-rose-200'
